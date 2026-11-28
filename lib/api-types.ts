@@ -867,10 +867,30 @@ export interface PluginResourceInfo {
   relativePath: string;
 }
 
+/** One source file of a standalone extension; `relativePath` is within the extension's own folder. */
+export interface PluginExtensionFile {
+  path: string;
+  relativePath: string;
+}
+
+/** What an extension's text registers, read statically (nothing is run). */
+export interface PluginExtensionRegistrations {
+  hooks: string[];
+  commands: string[];
+  tools: string[];
+  shortcuts: string[];
+  flags: string[];
+}
+
 export interface PluginStandaloneExtensionInfo extends PluginResourceInfo {
   kind: "extension";
   scope: PluginScope;
   enabled: boolean;
+  /** Entry file first; one entry for a single-file extension. */
+  files: PluginExtensionFile[];
+  /** The comment the entry file opens with. */
+  description?: string;
+  registrations: PluginExtensionRegistrations;
 }
 
 export type PluginUpdateState =

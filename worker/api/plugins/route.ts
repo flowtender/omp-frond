@@ -6,8 +6,9 @@ import { resolveAgentDir } from "@/bin/web-auth-store";
 import { getAllowedFileRoots, isExistingFilePathAllowed } from "@/lib/file-access";
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";
 import { getProjectTrustStatus } from "@/lib/project-trust";
-import { updateGlobalSettings } from "@/lib/global-settings-file";
+import { getGlobalSettingsPath, updateGlobalSettings } from "@/lib/global-settings-file";
 import { isPluginSourceCheckable } from "@/lib/plugin-updates";
+import { describeExtension, listExtensionFiles } from "@/lib/extension-source";
 import { invalidateOmpRuntime } from "@/lib/omp-runtime";
 import {
   getPackageSource,
@@ -17,6 +18,7 @@ import {
   loadProjectPackageScope,
   projectConfigDirs,
   projectSettingsCandidates,
+  projectSettingsPath,
   readDisabledExtensionIds,
   resolveInstalledPackagePath,
   type LoadedPackageScope,
@@ -154,6 +156,24 @@ async function writePackageScope(scope: LoadedPackageScope, next: readonly Plugi
     return undefined;
   } catch (error) {
     return settingsError(scope.path, error);
+  }
+}
+
+/** Adds or removes the id omp's extension loader skips, in one scope's `settings.json`. */
+async function writeExtensionDisabled(settingsPath: string, name: string, disabled: boolean): Promise<string | undefined> {
+  const id = `extension-module:${name}`;
+  try {
+    await updateGlobalSettings(settingsPath, (settings) => {
+      const ids = Array.isArray(settings.disabledExtensions)
+        ? settings.disabledExtensions.filter((value): value is string => typeof value === "string")
+        : [];
+      const next = disabled ? [...new Set([...ids, id])] : ids.filter((value) => value !== id);
+      if (next.length > 0) settings.disabledExtensions = next;
+      else delete settings.disabledExtensions;
+    });
+    return undefined;
+  } catch (error) {
+    return settingsError(settingsPath, error);
   }
 }
 
@@ -336,9 +356,11 @@ function collectStandaloneExtensions(
   }
   const byPath = new Map<string, PluginStandaloneExtensionInfo>();
   for (const { configDir, scope } of roots) {
-    for (const path of discoverExtensionModulePaths(join(configDir, "extensions"))) {
+    const extensionsDir = join(configDir, "extensions");
+    for (const path of discoverExtensionModulePaths(extensionsDir)) {
       if (byPath.has(path)) continue;
       const name = extensionNameFromPath(path);
+      const files = listExtensionFiles(extensionsDir, path);
       byPath.set(path, {
         kind: "extension",
         name,
@@ -346,6 +368,8 @@ function collectStandaloneExtensions(
         relativePath: relativePathFrom(configDir, path),
         scope,
         enabled: !disabledIds.has(`extension-module:${name}`),
+        files,
+        ...describeExtension(files),
       });
     }
   }
@@ -432,7 +456,7 @@ function isFilteredEntry(entry: PluginPackageEntry): boolean {
     && RESOURCE_FILTER_KEYS.some((key) => Array.isArray(entry[key]));
 }
 
-async function readPlugins(cwd: string): Promise<PluginsResponse> {
+export async function readPlugins(cwd: string): Promise<PluginsResponse> {
   const agentDir = getAgentDir();
   const projectTrust = await getProjectTrustStatus(cwd, resolveAgentDir());
   const scopes = loadScopes(cwd, agentDir, projectTrust.trusted);
@@ -536,6 +560,8 @@ export async function POST(req: Request) {
       source?: string;
       scope?: PluginScope;
       packages?: unknown;
+      /** Name of a standalone extension module; enable/disable then act on it, not a package. */
+      extension?: string;
       cwd?: string;
     };
     if (!body.cwd) return Response.json({ error: "cwd required" }, { status: 400 });
@@ -570,6 +596,24 @@ export async function POST(req: Request) {
     if (scope === "project" && !canEditProjectPlugins) {
       return Response.json({ error: UNTRUSTED_PROJECT_ERROR }, { status: 403 });
     }
+
+    if ((body.action === "disable" || body.action === "enable") && body.extension) {
+      const disabled = body.action === "disable";
+      const known = (await readPlugins(body.cwd)).standaloneExtensions
+        .some((extension) => extension.name === body.extension && extension.scope === scope);
+      if (!known) return Response.json({ error: "Extension not found" }, { status: 404 });
+      const settingsPath = scope === "project" ? projectSettingsPath(body.cwd) : getGlobalSettingsPath(agentDir);
+      const writeError = await writeExtensionDisabled(settingsPath, body.extension, disabled);
+      if (writeError) return Response.json({ error: writeError }, { status: 500 });
+      const next = await readPlugins(body.cwd);
+      const stillDisabled = !disabled && next.standaloneExtensions
+        .some((extension) => extension.name === body.extension && !extension.enabled);
+      if (stillDisabled) {
+        return Response.json({ error: "Still disabled by a disabledExtensions entry in config.yml" }, { status: 409 });
+      }
+      return Response.json(next);
+    }
+
     const source = body.source?.trim();
     // omp installs plugins into one shared tree (`<agentDir>/plugins`), so
     // install/remove/update act on it whatever scope the panel was showing;

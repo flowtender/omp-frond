@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { shortenPath } from "@/lib/display-path";
 import { ModelsConfig } from "./ModelsConfig";
 import { ModelRolesConfig } from "./ModelRolesConfig";
 import { NewModelsBadge, useEnabledModels } from "./EnabledModelsSection";
@@ -509,7 +510,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
     <div className={styles.backdrop} onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
       <div ref={dialogRef} className={styles.window} role="dialog" aria-modal="true" aria-label={t("settings.title")} tabIndex={-1}>
         <aside className={styles.sidebar}>
-          <div className={styles.brand}><div className={styles.eyebrow}>omp /settings</div><h1 className={styles.title}>{t("settings.title")}</h1><code className={styles.context} title={cwd ?? "Global configuration"}>{cwd ?? "Global configuration"}</code></div>
+          <div className={styles.brand}><div className={styles.eyebrow}>omp /settings</div><h1 className={styles.title}>{t("settings.title")}</h1><code className={styles.context} title={cwd ?? "Global configuration"}>{cwd ? shortenPath(cwd) : "Global configuration"}</code></div>
           <div className={styles.searchWrap}><svg className={styles.searchIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input className={styles.search} value={query} placeholder="Search /settings" onChange={(event) => setQuery(event.target.value)} /></div>
           <nav className={styles.nav}>
             <div className={styles.navLabel}>Configuration</div>

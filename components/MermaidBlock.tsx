@@ -255,6 +255,8 @@ interface CodeBlockProps {
   lang: string;
   headerAction?: ReactNode;
   isStreaming?: boolean;
+  /** False draws the code as plain text; the language label stays. */
+  highlight?: boolean;
 }
 
 const CODE_HIGHLIGHT_MAX_CHARS = 32_000;
@@ -273,7 +275,7 @@ const CODE_HIGHLIGHT_MAX_CHARS = 32_000;
  * box, no tokens) until an idle slice lets it take its language. Oversized
  * blocks remain plain to avoid a long tokenization task.
  */
-export const CodeBlock = memo(function CodeBlock({ code, lang, headerAction, isStreaming }: CodeBlockProps) {
+export const CodeBlock = memo(function CodeBlock({ code, lang, headerAction, isStreaming, highlight = true }: CodeBlockProps) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   // Loading starts with the first block, streaming or not, so a streamed
@@ -324,7 +326,7 @@ export const CodeBlock = memo(function CodeBlock({ code, lang, headerAction, isS
         </pre>
       ) : (
         <SyntaxHighlighter
-          language={highlighted && code.length <= CODE_HIGHLIGHT_MAX_CHARS ? lang || "text" : "text"}
+          language={highlight && highlighted && code.length <= CODE_HIGHLIGHT_MAX_CHARS ? lang || "text" : "text"}
           useInlineStyles={false}
           showLineNumbers
           lineNumberStyle={{ color: "var(--text-dim)", fontStyle: "normal" }}

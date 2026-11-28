@@ -19,6 +19,7 @@ await writeFile(join(agentDir, "extensions", "rtk.ts"), "export default () => {}
 const jiti = createJiti(import.meta.url, { alias: { "@": process.cwd() } });
 const { allowFileRoot } = await jiti.import("../../../lib/file-access.ts");
 const { GET, POST } = await jiti.import("../../../worker/api/plugins/route.ts");
+const { GET: getSource } = await jiti.import("../../../worker/api/plugins/source/route.ts");
 allowFileRoot(cwd);
 
 after(async () => {
@@ -34,14 +35,13 @@ test("lists auto-discovered top-level extensions", async () => {
 
   assert.equal(response.status, 200);
   assert.deepEqual(body.packages, []);
-  assert.deepEqual(body.standaloneExtensions, [{
-    kind: "extension",
-    name: "rtk",
-    path: join(agentDir, "extensions", "rtk.ts"),
-    relativePath: "extensions/rtk.ts",
-    scope: "global",
-    enabled: true,
-  }]);
+  const [rtk] = body.standaloneExtensions;
+  assert.equal(body.standaloneExtensions.length, 1);
+  assert.equal(rtk.name, "rtk");
+  assert.equal(rtk.relativePath, "extensions/rtk.ts");
+  assert.equal(rtk.scope, "global");
+  assert.equal(rtk.enabled, true);
+  assert.deepEqual(rtk.files, [{ path: join(agentDir, "extensions", "rtk.ts"), relativePath: "rtk.ts" }]);
   assert.equal(body.totals.extensions, 1);
 });
 
@@ -206,4 +206,47 @@ test("enabling keeps an entry's own settings such as autoload", async () => {
   assert.equal(bulk.status, 200);
 
   assert.deepEqual(await readPackages(), [{ source: alpha, autoload: false }, { source: beta, autoload: false }]);
+});
+
+test("disabling a standalone extension writes omp's disabledExtensions id and enabling removes it", async () => {
+  await writeFile(settingsPath, JSON.stringify({ packages: [], theme: "keep" }));
+
+  const disabled = await postPlugins({ action: "disable", extension: "rtk", scope: "global" });
+  assert.equal(disabled.status, 200);
+  assert.equal((await disabled.json()).standaloneExtensions[0].enabled, false);
+  const afterDisable = JSON.parse(await readFile(settingsPath, "utf8"));
+  assert.deepEqual(afterDisable.disabledExtensions, ["extension-module:rtk"]);
+  assert.equal(afterDisable.theme, "keep");
+
+  const enabled = await postPlugins({ action: "enable", extension: "rtk", scope: "global" });
+  assert.equal(enabled.status, 200);
+  assert.equal((await enabled.json()).standaloneExtensions[0].enabled, true);
+  assert.equal("disabledExtensions" in JSON.parse(await readFile(settingsPath, "utf8")), false);
+
+  const unknown = await postPlugins({ action: "disable", extension: "nope", scope: "global" });
+  assert.equal(unknown.status, 404);
+});
+
+test("the source route serves only files of a listed extension", async () => {
+  const folder = join(agentDir, "extensions", "multi");
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, "index.ts"), "/** Multi-file demo. */\nexport default (pi) => { pi.on(\"agent_end\", () => {}); };\n");
+  await writeFile(join(folder, "helper.ts"), "export const helper = 1;\n");
+  await writeFile(join(root, "secret.txt"), "not an extension file");
+  const ask = (extension, file) => getSource(new Request(
+    `http://localhost/api/plugins/source?cwd=${encodeURIComponent(cwd)}&scope=global&extension=${extension}&file=${encodeURIComponent(file)}`,
+  ));
+
+  const listing = await (await GET(new Request(`http://localhost/api/plugins?cwd=${encodeURIComponent(cwd)}`))).json();
+  const multi = listing.standaloneExtensions.find((extension) => extension.name === "multi");
+  assert.deepEqual(multi.files.map((file) => file.relativePath), ["index.ts", "helper.ts"]);
+  assert.equal(multi.description, "Multi-file demo.");
+  assert.deepEqual(multi.registrations.hooks, ["agent_end"]);
+
+  const helper = await ask("multi", "helper.ts");
+  assert.equal(helper.status, 200);
+  assert.equal((await helper.json()).text, "export const helper = 1;\n");
+  assert.equal((await ask("multi", "../../secret.txt")).status, 404);
+  assert.equal((await ask("multi", "missing.ts")).status, 404);
+  assert.equal((await ask("nope", "index.ts")).status, 404);
 });

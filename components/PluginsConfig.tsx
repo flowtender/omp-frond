@@ -6,6 +6,7 @@ import { useSessionReload } from "@/hooks/useSessionReload";
 import type {
   PluginPackageInfo,
   PluginsResponse,
+  PluginStandaloneExtensionInfo,
   ProjectTrustStatus,
 } from "@/lib/api-types";
 import { useI18n } from "@/hooks/useI18n";
@@ -45,10 +46,13 @@ import {
   ConfigTrustNotice,
 } from "./SettingsUi";
 import { itemsToSwitch, projectTrustReloadKey } from "./settings-ui-helpers";
+import { ExtensionSourcePane } from "./ExtensionSourcePane";
 
 type PluginScope = PluginPackageInfo["scope"];
 type PluginAction = "install" | "remove" | "update" | "disable" | "enable";
 type Translate = ReturnType<typeof useI18n>["t"];
+
+const REGISTRATION_KINDS = ["hooks", "commands", "tools", "shortcuts", "flags"] as const;
 
 const PLUGIN_SOURCE_EXAMPLES = ["@scope/omp-plugin", "github:user/repo", "pkg[feature]"];
 
@@ -59,6 +63,18 @@ function normalizePluginSourceInput(value: string): string {
 
 function packageKey(pkg: Pick<PluginPackageInfo, "source" | "scope">): string {
   return `${pkg.scope}\0${pkg.source}`;
+}
+
+/** Distinct from `packageKey` by its prefix, so one `selected` state holds either. */
+function extensionKey(extension: Pick<PluginStandaloneExtensionInfo, "name" | "scope">): string {
+  return `extension\0${extension.scope}\0${extension.name}`;
+}
+
+function firstResourceKey(data: PluginsResponse): string | null {
+  const firstPackage = data.packages[0];
+  if (firstPackage) return packageKey(firstPackage);
+  const firstExtension = data.standaloneExtensions[0];
+  return firstExtension ? extensionKey(firstExtension) : null;
 }
 
 /**
@@ -316,7 +332,6 @@ function AddPluginPanel({
 
 function PackageDetail({
   pkg,
-  cwd,
   busyKey,
   actionError,
   actionMessage,
@@ -325,7 +340,6 @@ function PackageDetail({
   onReloadSession,
 }: {
   pkg: PluginPackageInfo;
-  cwd: string;
   busyKey: string | null;
   actionError: string | null;
   actionMessage: string | null;
@@ -444,15 +458,125 @@ function PackageDetail({
         <ConfigDetailGridRow label={t("i18n.installedPath")} tone={pkg.installedPath ? "muted" : "error"} mono>
           {pkg.installedPath ? shortenPath(pkg.installedPath) : t("i18n.notFound")}
         </ConfigDetailGridRow>
-        <ConfigDetailGridRow label={t("i18n.cwd")} tone="dim" mono>
-          {shortenPath(cwd)}
-        </ConfigDetailGridRow>
       </ConfigDetailGrid>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <ConfigSectionTitle>{t("i18n.resolvedResources")}</ConfigSectionTitle>
         <ResourceList pkg={pkg} />
       </div>
+
+      {actionMessage && (
+        <div style={{ fontSize: 12, color: "#16a34a" }}>
+          {actionMessage}
+        </div>
+      )}
+      {actionError && (
+        <div style={{ fontSize: 12, color: "#ef4444", whiteSpace: "pre-wrap" }}>
+          {actionError}
+        </div>
+      )}
+    </ConfigDetailStack>
+  );
+}
+
+function ExtensionDetail({
+  extension,
+  cwd,
+  busyKey,
+  actionError,
+  actionMessage,
+  sessionId,
+  onToggle,
+  onReloadSession,
+}: {
+  extension: PluginStandaloneExtensionInfo;
+  cwd: string;
+  busyKey: string | null;
+  actionError: string | null;
+  actionMessage: string | null;
+  sessionId: string | null;
+  onToggle: (extension: PluginStandaloneExtensionInfo) => void;
+  onReloadSession: () => void;
+}) {
+  const { t } = useI18n();
+  const busy = busyKey === `extension:${extensionKey(extension)}`;
+  const reloadBusy = busyKey === "reload";
+  const reloadReasonId = useId();
+  const status = extension.enabled ? "loaded" : "disabled";
+
+  return (
+    <ConfigDetailStack>
+      <div className="config-detail-heading">
+        <ConfigDetailHeader className="is-top-aligned">
+          <ConfigDetailHeaderInfo>
+            <ConfigScopeTag scope={extension.scope}>{scopeLabel(extension.scope, t)}</ConfigScopeTag>
+            <span
+              style={{
+                fontFamily: "var(--font-mono)",
+                fontSize: 12,
+                color: "var(--text)",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {extension.name}
+            </span>
+          </ConfigDetailHeaderInfo>
+
+          <ConfigDetailActions>
+            <ConfigButton
+              size="small"
+              onClick={onReloadSession}
+              disabled={!sessionId || reloadBusy || busy}
+              aria-describedby={sessionId ? undefined : reloadReasonId}
+            >
+               {reloadBusy ? t("i18n.reloading") : t("i18n.reloadSession")}
+            </ConfigButton>
+            <ConfigSwitch
+              checked={extension.enabled}
+              loading={busy || reloadBusy}
+              onChange={() => onToggle(extension)}
+              label={extension.enabled ? t("plugins.disableExtension") : t("plugins.enableExtension")}
+            />
+          </ConfigDetailActions>
+        </ConfigDetailHeader>
+        {!sessionId && (
+          <div id={reloadReasonId} className="config-detail-heading-note">
+            {t("i18n.openSessionToReload")}
+          </div>
+        )}
+      </div>
+
+      <ConfigDetailGrid>
+        <ConfigDetailGridRow
+          label={t("i18n.status")}
+          tone="plain"
+          style={{ color: statusColor(status), textTransform: "capitalize" }}
+        >
+          {statusLabel(status, t)}
+        </ConfigDetailGridRow>
+        <ConfigDetailGridRow label={t("i18n.installedPath")} tone="muted" mono>
+          {shortenPath(extension.path)}
+        </ConfigDetailGridRow>
+        {REGISTRATION_KINDS
+          .filter((kind) => extension.registrations[kind].length > 0)
+          .map((kind) => (
+            <ConfigDetailGridRow key={kind} label={t(`plugins.registers.${kind}`)} mono>
+              {extension.registrations[kind].join(", ")}
+            </ConfigDetailGridRow>
+          ))}
+      </ConfigDetailGrid>
+      {REGISTRATION_KINDS.some((kind) => extension.registrations[kind].length > 0) && (
+        <div style={{ fontSize: 11, color: "var(--text-dim)" }}>{t("plugins.registersNote")}</div>
+      )}
+      {extension.description && (
+        <div style={{ fontSize: 12, color: "var(--text-muted)", whiteSpace: "pre-wrap" }}>
+          {extension.description}
+        </div>
+      )}
+
+      <ExtensionSourcePane cwd={cwd} extension={extension} />
 
       {actionMessage && (
         <div style={{ fontSize: 12, color: "#16a34a" }}>
@@ -506,13 +630,19 @@ export function PluginsConfig({
 
   const packages = useMemo(() => data?.packages ?? [], [data?.packages]);
   const selectedPackage = packages.find((pkg) => packageKey(pkg) === selected) ?? null;
+  const extensions = useMemo(() => data?.standaloneExtensions ?? [], [data?.standaloneExtensions]);
+  const selectedExtension = extensions.find((extension) => extensionKey(extension) === selected) ?? null;
   const projectResourcesLoaded = data?.projectResourcesLoaded ?? true;
 
-  const groupedPackages = useMemo(() => {
+  const groupedResources = useMemo(() => {
     return (["project", "global"] as PluginScope[])
-      .map((scope) => ({ scope, packages: packages.filter((pkg) => pkg.scope === scope) }))
-      .filter((group) => group.packages.length > 0);
-  }, [packages]);
+      .map((scope) => ({
+        scope,
+        packages: packages.filter((pkg) => pkg.scope === scope),
+        extensions: extensions.filter((extension) => extension.scope === scope),
+      }))
+      .filter((group) => group.packages.length > 0 || group.extensions.length > 0);
+  }, [packages, extensions]);
 
   const loadPlugins = useCallback(async () => {
     setLoading(true);
@@ -523,10 +653,11 @@ export function PluginsConfig({
       const next = (await res.json()) as PluginsResponse & { error?: string };
       if (!res.ok || next.error) throw new Error(next.error ?? `HTTP ${res.status}`);
       setData(next);
-      setAddMode((current) => next.packages.length === 0 || current);
+      setAddMode((current) => firstResourceKey(next) === null || current);
       setSelected((current) => {
-        if (current && next.packages.some((pkg) => packageKey(pkg) === current)) return current;
-        return next.packages[0] ? packageKey(next.packages[0]) : null;
+        const stillThere = next.packages.some((pkg) => packageKey(pkg) === current)
+          || next.standaloneExtensions.some((extension) => extensionKey(extension) === current);
+        return current && stillThere ? current : firstResourceKey(next);
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -572,8 +703,9 @@ export function PluginsConfig({
       if (!res.ok || next.error) throw new Error(next.error ?? `HTTP ${res.status}`);
       setData(next);
       if (action === "remove") {
-        setSelected(next.packages[0] ? packageKey(next.packages[0]) : null);
-        if (next.packages.length === 0) setAddMode(true);
+        const nextKey = firstResourceKey(next);
+        setSelected(nextKey);
+        if (nextKey === null) setAddMode(true);
         setActionMessage(t("i18n.packageRemoved"));
       } else {
         const messages: Record<Exclude<PluginAction, "remove">, string> = {
@@ -584,6 +716,29 @@ export function PluginsConfig({
         };
         setActionMessage(messages[action]);
       }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyKey(null);
+    }
+  }, [cwd, t]);
+
+  const toggleExtension = useCallback(async (extension: PluginStandaloneExtensionInfo) => {
+    const action = extension.enabled ? "disable" : "enable";
+    setBusyKey(`extension:${extensionKey(extension)}`);
+    setActionError(null);
+    setActionMessage(null);
+    setGroupStatus(null);
+    try {
+      const res = await fetch("/api/plugins", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, extension: extension.name, scope: extension.scope, cwd }),
+      });
+      const next = (await res.json()) as PluginsResponse & { error?: string };
+      if (!res.ok || next.error) throw new Error(next.error ?? `HTTP ${res.status}`);
+      setData(next);
+      setActionMessage(t(action === "enable" ? "plugins.extensionEnabled" : "plugins.extensionDisabled"));
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -720,19 +875,19 @@ export function PluginsConfig({
                 <div className="config-sidebar-message is-error">
                   {error}
                 </div>
-              ) : packages.length === 0 ? (
+              ) : groupedResources.length === 0 ? (
                 <div className="config-sidebar-message is-empty">
                   {t("i18n.noPlugins")}
                 </div>
               ) : (
                 <>
-                  {groupedPackages.map((group) => {
+                  {groupedResources.map((group) => {
                     const enabledCount = group.packages.filter((pkg) => !pkg.disabled).length;
                     const allEnabled = enabledCount === group.packages.length;
                     return (
                       <div key={group.scope} className="config-sidebar-group">
                         <ConfigSidebarGroupLabel
-                          aside={
+                          aside={group.packages.length > 0 ? (
                             <ConfigSidebarGroupSwitch
                               enabled={enabledCount}
                               total={group.packages.length}
@@ -741,7 +896,7 @@ export function PluginsConfig({
                               label={t(allEnabled ? "plugins.groupSwitchOn" : "plugins.groupSwitchOff", { group: scopeLabel(group.scope, t) })}
                               onChange={(enabled) => void setGroupPackages(group.scope, group.packages, enabled)}
                             />
-                          }
+                          ) : undefined}
                         >
                           {scopeLabel(group.scope, t)}
                         </ConfigSidebarGroupLabel>
@@ -766,6 +921,30 @@ export function PluginsConfig({
                               <ConfigStatusDot active={!pkg.disabled} color={statusColor(pkg.status)} />
                               <ConfigSidebarText className={`is-grow${pkg.disabled ? " is-muted" : ""}`}>
                                 {pkg.source}
+                              </ConfigSidebarText>
+                            </ConfigSidebarItem>
+                          );
+                        })}
+                        {group.extensions.map((extension) => {
+                          const key = extensionKey(extension);
+                          return (
+                            <ConfigSidebarItem
+                              key={key}
+                              active={!addMode && selected === key}
+                              title={extension.path}
+                              onClick={() => {
+                                setSelected(key);
+                                setAddMode(false);
+                                setActionError(null);
+                                setActionMessage(null);
+                              }}
+                            >
+                              <ConfigStatusDot
+                                active={extension.enabled}
+                                color={statusColor(extension.enabled ? "loaded" : "disabled")}
+                              />
+                              <ConfigSidebarText className={`is-grow${extension.enabled ? "" : " is-muted"}`}>
+                                {extension.name}
                               </ConfigSidebarText>
                             </ConfigSidebarItem>
                           );
@@ -806,12 +985,23 @@ export function PluginsConfig({
               <PackageDetail
                 key={packageKey(selectedPackage)}
                 pkg={selectedPackage}
-                cwd={cwd}
                 busyKey={busyKey}
                 actionError={actionError}
                 actionMessage={actionMessage}
                 sessionId={sessionId}
                 onAction={runAction}
+                onReloadSession={reloadSession}
+              />
+              ) : selectedExtension ? (
+              <ExtensionDetail
+                key={extensionKey(selectedExtension)}
+                extension={selectedExtension}
+                cwd={cwd}
+                busyKey={busyKey}
+                actionError={actionError}
+                actionMessage={actionMessage}
+                sessionId={sessionId}
+                onToggle={toggleExtension}
                 onReloadSession={reloadSession}
               />
               ) : (
