@@ -77,7 +77,8 @@ import type {
   SessionEntry,
   SubagentSnapshot,
 } from "./types";
-import { createHeadlessExtensionUiHost, DEFAULT_CUSTOM_UI_COLUMNS } from "./custom-ui-terminal";
+import { createHeadlessExtensionUiHost, DEFAULT_CUSTOM_UI_COLUMNS, DEFAULT_CUSTOM_UI_ROWS } from "./custom-ui-terminal";
+import { adaptExtensionRender, createViewScope, type ExtensionViewComponent } from "./extension-node-view";
 import { findLiveCacheMiss } from "./cache-miss-markers";
 import { TRANSCRIPT_NOTICES_KEY } from "./transcript-notices";
 import { isWorkerWorkspacePath } from "./worker-workspace";
@@ -101,17 +102,16 @@ type PendingUiResponse = {
   cancel: () => void;
 };
 
-type CustomUiComponent = {
-  render: (width: number) => string[];
-  handleInput?: (data: string) => void;
-  dispose?: () => void;
-  invalidate?: () => void;
+/** The `ctx.ui.custom` options omp-frond honours (`overlay` gates `onHandle`, as in omp; `fullscreen` has no browser meaning). */
+type ExtensionCustomUiOptions = {
+  overlay?: boolean;
+  onHandle?: (handle: { readonly closed: boolean; close(): void }) => void;
+  signal?: AbortSignal;
 };
 
-type ExtensionWidgetComponent = {
-  render: (width: number) => unknown;
-  dispose?: () => void;
-};
+type CustomUiComponent = ExtensionViewComponent;
+
+type ExtensionWidgetComponent = ExtensionViewComponent;
 
 type ActiveExtensionWidget = {
   key: string;
@@ -2344,35 +2344,49 @@ export class AgentSessionWrapper {
       if (active?.generation === generation) this.renderExtensionWidget(active);
     });
 
-    let component: unknown;
+    const scope = createViewScope();
+    let output: unknown;
     try {
-      component = factory(host, PLAIN_TEXT_THEME);
+      output = scope.run(() => factory(host, PLAIN_TEXT_THEME));
     } catch (error) {
+      scope.dispose();
       this.failExtensionWidget(key, generation, error, hadPrevious);
       return;
     }
     if (this.extensionWidgetGenerations.get(key) !== generation) {
-      this.disposeExtensionWidgetComponent(component);
+      scope.dispose();
+      this.disposeExtensionWidgetComponent(output);
       return;
     }
-    if (
-      !component
-      || (typeof component !== "object" && typeof component !== "function")
-      || typeof (component as { render?: unknown }).render !== "function"
-    ) {
+    let component: ExtensionViewComponent | undefined;
+    try {
+      component = adaptExtensionRender(output, scope, {
+        theme: PLAIN_TEXT_THEME,
+        columns: DEFAULT_CUSTOM_UI_COLUMNS,
+        rows: DEFAULT_CUSTOM_UI_ROWS,
+        requestRender: host.requestRender,
+        onError: (error) => this.emitExtensionWidgetError(key, error),
+      });
+    } catch (error) {
+      scope.dispose();
+      this.failExtensionWidget(key, generation, error, hadPrevious, output);
+      return;
+    }
+    if (!component) {
+      scope.dispose();
       this.failExtensionWidget(
         key,
         generation,
-        new Error("Extension widget factory must return a component with render(width)"),
+        new Error("Extension widget factory must return pi-tui nodes or a component with render(width)"),
         hadPrevious,
-        component,
+        output,
       );
       return;
     }
 
     const active: ActiveExtensionWidget = {
       key,
-      component: component as ExtensionWidgetComponent,
+      component,
       placement: options?.placement ?? "aboveEditor",
       generation,
       clearEmitted: hadPrevious,
@@ -2383,7 +2397,7 @@ export class AgentSessionWrapper {
   }
 
   private emitCustomUiRender(id: string, custom: ActiveCustomUi): void {
-    let lines: string[];
+    let lines: unknown;
     try {
       lines = custom.component.render(DEFAULT_CUSTOM_UI_COLUMNS);
     } catch (error) {
@@ -2399,7 +2413,8 @@ export class AgentSessionWrapper {
     this.emit(event);
   }
 
-  private closeCustomUi(id: string, value: unknown): void {
+  /** Takes the view off the browser; `settlePromise: false` leaves the `custom()` promise pending for a later `done`. */
+  private closeCustomUi(id: string, value: unknown, settlePromise = true): void {
     const custom = this.activeCustomUis.get(id);
     if (!custom || custom.settled) return;
     custom.settled = true;
@@ -2417,7 +2432,7 @@ export class AgentSessionWrapper {
       lines: [],
       closed: true,
     } as ExtensionUiRequest as AgentEvent);
-    custom.resolve(value);
+    if (settlePromise) custom.resolve(value);
   }
 
   private handleExtensionUiInput(id: string, data: string): void {
@@ -2437,25 +2452,41 @@ export class AgentSessionWrapper {
     }
   }
 
-  private requestExtensionCustomUi<T>(factory: unknown): Promise<T> {
+  private requestExtensionCustomUi<T>(factory: unknown, options?: ExtensionCustomUiOptions): Promise<T> {
     if (typeof factory !== "function") return Promise.resolve(undefined as T);
 
     const stopSignal = this.extensionUiAbortController.signal;
     if (stopSignal.aborted) return Promise.reject(stopSignal.reason);
+    const callerSignal = options?.signal;
+    if (callerSignal?.aborted) return Promise.reject(callerSignal.reason ?? new DOMException("Dialog aborted", "AbortError"));
 
     const id = randomUUID();
     const { promise, resolve, reject } = Promise.withResolvers<T>();
+    const scope = createViewScope();
+    const reportError = (event: string) => (error: unknown) => {
+      this.emit({
+        type: "extension_error",
+        extensionPath: `custom-ui:${id}`,
+        event,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    };
 
     let completed = false;
-    const host = createHeadlessExtensionUiHost(() => {
+    let failure: { reason: unknown } | undefined;
+    const requestRender = () => {
       const custom = this.activeCustomUis.get(id);
       if (custom) this.emitCustomUiRender(id, custom);
-    });
+    };
+    const host = createHeadlessExtensionUiHost(requestRender);
     const finish = (value: T) => {
       if (completed) return;
       completed = true;
       stopSignal.removeEventListener("abort", onStop);
-      if (stopSignal.aborted) reject(stopSignal.reason);
+      callerSignal?.removeEventListener("abort", onCallerAbort);
+      scope.dispose();
+      if (failure) reject(failure.reason);
+      else if (stopSignal.aborted) reject(stopSignal.reason);
       else resolve(value);
     };
     const done = (value: T) => {
@@ -2466,39 +2497,52 @@ export class AgentSessionWrapper {
       }
     };
     const onStop = () => done(undefined as T);
+    const onCallerAbort = () => {
+      failure = { reason: callerSignal?.reason ?? new DOMException("Dialog aborted", "AbortError") };
+      done(undefined as T);
+    };
     stopSignal.addEventListener("abort", onStop, { once: true });
+    callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
 
     void Promise.resolve()
-      .then(() => completed ? undefined : factory(host, PLAIN_TEXT_THEME, CUSTOM_UI_KEYBINDINGS, done))
-      .then((component) => {
+      .then(() => completed ? undefined : scope.run(() => factory(host, PLAIN_TEXT_THEME, CUSTOM_UI_KEYBINDINGS, done)))
+      .then((output) => {
         if (completed) {
           try {
-            (component as CustomUiComponent | undefined)?.dispose?.();
+            (output as { dispose?: () => void } | undefined)?.dispose?.();
           } catch {
             // Ignore dispose errors from a component completed before mounting.
           }
           return;
         }
-        if (!component || typeof component !== "object" || typeof (component as CustomUiComponent).render !== "function") {
+        const component = adaptExtensionRender(output, scope, {
+          theme: PLAIN_TEXT_THEME,
+          columns: DEFAULT_CUSTOM_UI_COLUMNS,
+          rows: DEFAULT_CUSTOM_UI_ROWS,
+          requestRender,
+          onError: reportError("custom_ui_render"),
+        });
+        if (!component) {
           finish(undefined as T);
           return;
         }
         const custom: ActiveCustomUi = {
-          component: component as CustomUiComponent,
+          component,
           resolve: (value) => finish(value as T),
           settled: false,
         };
         this.activeCustomUis.set(id, custom);
         this.emitCustomUiRender(id, custom);
+        if (options?.overlay) options.onHandle?.({
+          get closed() {
+            return custom.settled || completed;
+          },
+          close: () => this.closeCustomUi(id, undefined, false),
+        });
       })
       .catch((error) => {
         if (completed) return;
-        this.emit({
-          type: "extension_error",
-          extensionPath: `custom-ui:${id}`,
-          event: "custom_ui",
-          error: error instanceof Error ? error.message : String(error),
-        });
+        reportError("custom_ui")(error);
         finish(undefined as T);
       });
     return promise;
@@ -2706,7 +2750,8 @@ export class AgentSessionWrapper {
           title,
         } as ExtensionUiRequest as AgentEvent);
       },
-      custom: <T = unknown>(factory: unknown) => this.requestExtensionCustomUi<T>(factory),
+      custom: <T = unknown>(factory: unknown, options?: ExtensionCustomUiOptions) =>
+        this.requestExtensionCustomUi<T>(factory, options),
       pasteToEditor: (text) => {
         this.emit({
           type: "extension_ui_request",

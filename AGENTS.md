@@ -149,6 +149,7 @@ lib/
   form-dialog.ts       ask form: SDK parse -> browser shape, browser state -> form data, picture loading
   form-dialog-types.ts client-safe wire types of the ask form
   form-media.ts        ask form pictures: <img src> loader (10 MB cap, 10 s fetch timeout) + standalone <svg>
+  extension-node-view.ts  pi-tui node views of extension widgets and `ctx.ui.custom`: offline `renderBlock` at 92 columns, repaint on signal change, raw browser keys routed to the focused node (terminal backend order: ancestor `onKey`, then the widget); the clock never ticks, so spinners stay on one frame, and there is no mouse
   file-upload-client.ts browser upload to /api/files, shared by explorer and chat drops
   markdown.ts          shared markdown helpers
   enabled-models.ts    pure minimal-edit editor for enabledModels patterns
