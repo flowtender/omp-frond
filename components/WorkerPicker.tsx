@@ -8,8 +8,8 @@ import { CheckIcon, ChevronIcon, PlusIcon, RefreshIcon, SpinnerIcon, TerminalIco
 
 type Panel =
   | { kind: "select" }
-  /** The worker is mid-run: restarting it needs a second, forced request. */
-  | { kind: "busy" }
+  /** The worker is mid-run or holds a warm prompt cache: restarting it needs a second, forced request. */
+  | { kind: "busy"; running: boolean }
   | { kind: "failed"; message: string };
 
 interface MenuState {
@@ -128,8 +128,11 @@ export function WorkerPicker({ mobile }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ force }),
       });
-      if (response.status === 409 && (await response.clone().json().catch(() => null))?.busy) {
-        if (mountedRef.current) openMenu({ kind: "busy" }, opener, 260);
+      const refusal = response.status === 409
+        ? await response.clone().json().catch(() => null) as { busy?: boolean; runningSessions?: number } | null
+        : null;
+      if (refusal?.busy) {
+        if (mountedRef.current) openMenu({ kind: "busy", running: (refusal.runningSessions ?? 0) > 0 }, opener, 260);
         return;
       }
       if (!response.ok) failure = await errorOf(response) ?? t("worker.restartFailed");
@@ -167,10 +170,12 @@ export function WorkerPicker({ mobile }: Props) {
     },
   ];
 
+  const busyRunning = menu?.panel.kind === "busy" && menu.panel.running;
+  const busyTitle = busyRunning ? t("worker.restartBusyTitle") : t("worker.restartCacheWarmTitle");
   const busyBody = (
     <div className="sidebar-worktree-form">
-      {!mobile && <div className="sidebar-menu-header">{t("worker.restartBusyTitle")}</div>}
-      <div className="sidebar-worktree-message">{t("worker.restartBusy")}</div>
+      {!mobile && <div className="sidebar-menu-header">{busyTitle}</div>}
+      <div className="sidebar-worktree-message">{busyRunning ? t("worker.restartBusy") : t("worker.restartCacheWarm")}</div>
       <div className="sidebar-worktree-form-buttons">
         <button type="button" className="sidebar-worktree-force" onClick={() => { void restart(true); }}>
           {t("worker.restartAnyway")}
@@ -194,7 +199,7 @@ export function WorkerPicker({ mobile }: Props) {
   ) : null;
 
   const panel = menu?.panel.kind;
-  const menuTitle = panel === "select" ? t("worker.select") : panel === "busy" ? t("worker.restartBusyTitle") : t("worker.restartFailed");
+  const menuTitle = panel === "select" ? t("worker.select") : panel === "busy" ? busyTitle : t("worker.restartFailed");
   const restartLabel = restarted
     ? t("worker.restarted")
     : !selected.managed ? t("worker.notManaged") : stopped ? t("worker.start") : t("worker.restart");

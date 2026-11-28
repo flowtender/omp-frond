@@ -324,6 +324,8 @@ export const enLocale: LocalePlugin = {
     "worker.notManaged": "This worker is not managed by the launcher",
     "worker.restartBusyTitle": "Worker is busy",
     "worker.restartBusy": "The worker is in the middle of a task. Restarting it now stops that task. Restart anyway?",
+    "worker.restartCacheWarmTitle": "Prompt cache is warm",
+    "worker.restartCacheWarm": "A session on this worker has a warm prompt cache. Restarting stops its cache warmer, and a changed system prompt or tool list makes the next message miss the cache. Restart anyway?",
     "worker.restartAnyway": "Restart anyway",
     "worker.restartFailed": "Could not restart the worker",
     "worker.restarted": "Worker restarted",

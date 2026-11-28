@@ -310,6 +310,8 @@ export const zhTWLocale: LocalePlugin = {
     "worker.notManaged": "此 Worker 不由啟動器管理",
     "worker.restartBusyTitle": "Worker 忙碌中",
     "worker.restartBusy": "Worker 正在執行任務。現在重新啟動會中斷該任務。仍要重新啟動嗎？",
+    "worker.restartCacheWarmTitle": "提示快取仍然有效",
+    "worker.restartCacheWarm": "此 Worker 上有工作階段的提示快取仍然有效。重新啟動會停止其快取保溫，且系統提示或工具清單一旦變更，下一則訊息就會未命中快取。仍要重新啟動嗎？",
     "worker.restartAnyway": "仍然重新啟動",
     "worker.restartFailed": "無法重新啟動 Worker",
     "worker.restarted": "Worker 已重新啟動",

@@ -324,6 +324,8 @@ export const zhCNLocale: LocalePlugin = {
     "worker.notManaged": "此 Worker 不由启动器管理",
     "worker.restartBusyTitle": "Worker 正忙",
     "worker.restartBusy": "Worker 正在执行任务。现在重启会中断该任务。仍要重启吗？",
+    "worker.restartCacheWarmTitle": "提示缓存仍然有效",
+    "worker.restartCacheWarm": "此 Worker 上有会话的提示缓存仍然有效。重启会停止其缓存保温，且系统提示或工具列表一旦变化，下一条消息就会未命中缓存。仍要重启吗？",
     "worker.restartAnyway": "仍然重启",
     "worker.restartFailed": "无法重启 Worker",
     "worker.restarted": "Worker 已重启",
