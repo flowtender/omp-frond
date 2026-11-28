@@ -1,3 +1,5 @@
+/** Serves a cached, allow-listed listing of a directory's files for the @ file-picker, fuzzy-matching queries against the full set. */
+
 import { execFile } from "child_process";
 import { promisify } from "util";
 import fs from "fs";

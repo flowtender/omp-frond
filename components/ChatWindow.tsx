@@ -1,4 +1,7 @@
 "use client";
+
+/** Chat composition + completion sound wrapper. */
+
 import { registerAbortHandler } from "@/hooks/useKeyboardShortcuts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";

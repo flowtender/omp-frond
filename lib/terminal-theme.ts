@@ -1,3 +1,5 @@
+/** Defines the dark and light xterm color palettes and the parser that resolves the saved terminal theme choice. */
+
 import type { ITheme } from "@xterm/xterm";
 
 /** The terminal's own light/dark choice, apart from the app theme. */

@@ -1,3 +1,5 @@
+/** Pi-tui node views of extension widgets and `ctx.ui.custom`: offline `renderBlock` at 92 columns, repaint on signal change, raw browser keys routed to the focused node (terminal backend order: ancestor `onKey`, then the widget); the clock never ticks, so spinners stay on one frame, and there is no mouse. */
+
 import {
   batch,
   createRoot,

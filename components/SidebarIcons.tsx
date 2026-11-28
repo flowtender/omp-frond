@@ -1,3 +1,5 @@
+/** Exports the session sidebar's stroke icons, drawn on a 24-unit grid in `currentColor`, for rows, group headers, menus and the files tab. */
+
 import type { ReactNode } from "react";
 
 /**

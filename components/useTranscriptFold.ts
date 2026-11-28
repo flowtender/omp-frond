@@ -1,3 +1,5 @@
+/** Animates the collapse and expand of transcript sections, coordinating height and bracket-sweep transitions for the chat UI. */
+
 import { useCallback, useContext, useLayoutEffect, useRef, useState } from "react";
 import { ChatAnimationsContext } from "@/hooks/useChatAnimations";
 

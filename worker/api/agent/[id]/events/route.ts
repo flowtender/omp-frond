@@ -1,3 +1,5 @@
+/** SSE stream. */
+
 import type { AssistantMessage } from "@oh-my-pi/pi-ai";
 import { getStreamingPartialJson } from "@oh-my-pi/pi-ai/utils/block-symbols";
 import { resolveSessionPath } from "@/lib/session-reader";

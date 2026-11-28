@@ -1,5 +1,7 @@
 "use client";
 
+/** A React component that renders the list of tool calls a codemode script made, with status icons, durations, costs, and a button to reveal calls folded beyond the first 20. */
+
 import { useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import {

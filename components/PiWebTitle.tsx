@@ -1,5 +1,7 @@
 "use client";
 
+/** A clickable sidebar brand that scrambles "omp" into the app and oh-my-pi SDK versions, then back, for the Pi web UI's sidebar. */
+
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 

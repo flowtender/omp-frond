@@ -1,3 +1,5 @@
+/** Strips provider signature fields from message content blocks so browser-facing copies omit model-context signatures. */
+
 const SIGNATURE_FIELDS = ["thinkingSignature", "textSignature", "thoughtSignature"] as const;
 
 function isObject(value: unknown): value is Record<string, unknown> {

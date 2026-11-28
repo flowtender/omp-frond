@@ -1,3 +1,5 @@
+/** Create ~/omp-cwd-YYYYMMDD. */
+
 import { mkdirSync } from "fs";
 import { defaultCwdPath } from "@/lib/default-cwd";
 import { workerWorkspaceRoot } from "@/lib/worker-workspace";

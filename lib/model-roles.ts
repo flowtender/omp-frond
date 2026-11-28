@@ -1,3 +1,5 @@
+/** Omp's model roles, read/written for the browser; the role candidate pool. */
+
 import type { ModelRegistry, Settings } from "@oh-my-pi/pi-coding-agent";
 import {
   formatModelRoleAlias,

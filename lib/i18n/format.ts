@@ -1,3 +1,5 @@
+/** Formats interpolated i18n messages and locale-aware relative and short timestamps for the app's UI strings. */
+
 import type { Locale, TranslationParams } from "./types";
 
 type MessagesByLocale = Record<string, Record<string, string>>;

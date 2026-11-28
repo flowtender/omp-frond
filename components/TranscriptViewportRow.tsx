@@ -1,3 +1,5 @@
+/** A React component that virtualizes chat transcript rows by unmounting off-screen content while preserving their height, keeping rows mounted when pinned, focused, or expanded by the reader. */
+
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 const ROW_OVERSCAN = "700px 0px";

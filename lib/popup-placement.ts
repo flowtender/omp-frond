@@ -1,3 +1,5 @@
+/** Computes whether a popup opens above or below its anchor and caps its height to the space available there. */
+
 export type PopupSide = "above" | "below";
 
 export interface PopupPlacement {

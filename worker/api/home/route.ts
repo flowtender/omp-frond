@@ -1,3 +1,5 @@
+/** User home directory. */
+
 import { homedir } from "os";
 import { workerWorkspaceRoot } from "@/lib/worker-workspace";
 

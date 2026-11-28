@@ -1,3 +1,5 @@
+/** Filters and reshapes agent session events into the slimmer payloads the pi-web browser client receives over the wire. */
+
 import type { AgentSessionEvent as JsonAgentSessionEvent } from "@oh-my-pi/pi-coding-agent";
 import { withoutContentSignatures, withoutMessageSignatures } from "./message-signatures";
 

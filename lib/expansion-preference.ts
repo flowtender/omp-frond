@@ -1,3 +1,5 @@
+/** Persists per-kind expansion modes for thinking, tool, process, and compaction panels in browser storage and exposes them to React components. */
+
 import { useSyncExternalStore } from "react";
 
 export type ExpansionKind = "thinking" | "tools" | "process" | "compaction";

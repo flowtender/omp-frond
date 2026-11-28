@@ -1,3 +1,5 @@
+/** Shared Settings + AuthStorage + ModelRegistry. */
+
 import {
   discoverAuthStorage,
   getAgentDir,

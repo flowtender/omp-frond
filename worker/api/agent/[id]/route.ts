@@ -1,3 +1,5 @@
+/** State | POST any command. */
+
 import { resolveSessionPath } from "@/lib/session-reader";
 import { startRpcSession, getRpcSession, getFinalRpcSessionId, setRpcSessionTools } from "@/lib/rpc-manager";
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";

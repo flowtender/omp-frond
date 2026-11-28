@@ -1,3 +1,5 @@
+/** Serves the Settings API endpoint that reads and toggles the Windows PowerShell tool, which swaps the global default shell between `bash` and `powershell`. */
+
 import type { ToolSettingsResponse } from "@/lib/api-types";
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";
 import {

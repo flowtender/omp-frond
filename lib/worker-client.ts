@@ -1,3 +1,5 @@
+/** Proxies HTTP requests from the web app to a configured worker process, authenticating with its token and streaming back the response. */
+
 import { Agent, request, type IncomingMessage } from "node:http";
 import { pipeline, Readable } from "node:stream";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";

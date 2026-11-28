@@ -1,3 +1,5 @@
+/** Formats Python source by piping it through an installed ruff or black formatter, caching which formatters are available. */
+
 import { spawn } from "child_process";
 import path from "path";
 import {

@@ -1,3 +1,5 @@
+/** Parses the URL's cwd, session, and sidebar parameters into an initial navigation state, and applies per-tab session memory after mount to avoid hydration mismatches. */
+
 import type { TabOpen } from "./tab-session";
 
 export interface InitialNavigation {

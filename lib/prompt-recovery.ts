@@ -1,3 +1,5 @@
+/** Builds stable keys identifying user messages by their text and image content, so prompts can be matched during recovery. */
+
 import type { AgentMessage } from "@/lib/types";
 
 function extractMessageText(message: Partial<AgentMessage>): string {

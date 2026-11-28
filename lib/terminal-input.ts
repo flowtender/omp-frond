@@ -1,3 +1,5 @@
+/** Converts browser keyboard events into terminal byte sequences and wraps pasted text in bracketed-paste markers for terminal emulators. */
+
 export interface TerminalKeyEventLike {
   key: string;
   altKey: boolean;

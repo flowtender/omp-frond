@@ -1,3 +1,5 @@
+/** Provides safe, size-limited reading of saved bash output log files, rejecting symlinks and paths outside the temp directory. */
+
 import { constants } from "node:fs";
 import { lstat, open } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";

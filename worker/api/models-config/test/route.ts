@@ -1,3 +1,5 @@
+/** Test a configured model/provider. */
+
 import { mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";

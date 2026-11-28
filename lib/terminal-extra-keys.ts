@@ -1,3 +1,5 @@
+/** Defines the extra-key bar layout and converts on-screen terminal key presses, with Ctrl and Alt modifiers, into the escape sequences a shell expects. */
+
 export type TerminalExtraKey =
   | "Escape" | "/" | "-" | "Home" | "ArrowUp" | "End" | "PageUp"
   | "Tab" | "ArrowLeft" | "ArrowDown" | "ArrowRight" | "PageDown";

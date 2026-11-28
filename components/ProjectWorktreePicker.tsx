@@ -1,5 +1,7 @@
 "use client";
 
+/** A React component that lets users pick a project and git worktree, open menus to switch or create or remove worktrees, and reports the chosen target to its owner. */
+
 import { useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import {

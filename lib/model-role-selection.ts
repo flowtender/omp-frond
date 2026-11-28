@@ -1,3 +1,5 @@
+/** Defines the thinking-effort levels for model role selectors and provides helpers to filter, read, and rewrite the `:level` suffix on those selectors. */
+
 export const MODEL_ROLE_THINKING_LEVELS = [
   "inherit",
   "off",

@@ -1,5 +1,7 @@
 "use client";
 
+/** Renders the inline form where users type a branch name and create a new git worktree, with optional cancel and error display. */
+
 import { useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 

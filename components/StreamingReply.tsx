@@ -1,3 +1,5 @@
+/** Renders the in-progress assistant reply during streaming, reporting each committed update back to the chat and showing a placeholder while waiting on the model. */
+
 import { memo, useLayoutEffect, useMemo } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useSequencedReply } from "@/hooks/useSequencedReply";

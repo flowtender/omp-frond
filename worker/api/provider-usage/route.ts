@@ -1,3 +1,5 @@
+/** Serves subscription quota usage for a provider's account, guarded by request security and never cached by clients. */
+
 import { isApiRequestAllowed } from "@/lib/request-security";
 import { fetchProviderUsage } from "@/lib/provider-usage";
 

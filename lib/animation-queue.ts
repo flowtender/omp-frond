@@ -1,3 +1,5 @@
+/** Serializes animation steps so each starts only after the previous one settles or is cancelled, for UI callers. */
+
 export interface AnimationQueue {
   enqueue(start: () => Promise<unknown> | undefined): void;
 }

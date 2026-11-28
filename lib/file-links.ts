@@ -1,3 +1,5 @@
+/** Resolves local file hrefs and click events into normalized filesystem paths, keeping in-app previews for Pi Web's HTTP origin. */
+
 interface LocalFileClickEvent {
   defaultPrevented: boolean;
   button: number;

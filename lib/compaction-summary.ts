@@ -1,3 +1,5 @@
+/** Parses a compaction summary into its body text and lists of read and modified file paths. */
+
 export interface ParsedCompactionSummary {
   body: string;
   readFiles: string[];

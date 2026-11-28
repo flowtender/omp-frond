@@ -1,3 +1,5 @@
+/** Serves session-referenced bash output temp files over GET, either inline with a size cap or as a streamed attachment download. */
+
 import { tmpdir } from "node:os";
 import { Readable } from "node:stream";
 import {

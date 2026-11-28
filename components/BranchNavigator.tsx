@@ -1,5 +1,7 @@
 "use client";
 
+/** In-session branch switcher. */
+
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import type { BranchPreview, SessionEntry, SessionTreeNode } from "@/lib/types";
 import { useI18n } from "@/hooks/useI18n";

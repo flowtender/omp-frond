@@ -1,4 +1,4 @@
-/** Width of an extension dialog before its content asks for more (#947). */
+/** Width of an extension dialog before its content asks for more. */
 export const EXTENSION_DIALOG_BASE_WIDTH = 560;
 
 /** A block scrolling by a pixel or less is sub-pixel rounding, not content that is cut off. */

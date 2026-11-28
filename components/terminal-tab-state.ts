@@ -1,3 +1,5 @@
+/** Defines the terminal tab data shape, creates new tabs, and validates saved tab state from storage for the web terminal UI. */
+
 export interface TerminalTab {
   id: string;
   cwd: string;

@@ -1,3 +1,5 @@
+/** Provider API key status/storage. */
+
 import { invalidateModelsCache } from "@/lib/models-cache";
 import { getOmpRuntime, refreshOmpRuntime } from "@/lib/omp-runtime";
 

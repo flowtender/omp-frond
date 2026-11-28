@@ -1,3 +1,5 @@
+/** Holds removed MCP server entries in server memory under random tokens so Settings › MCP can undo a removal within 60 seconds. */
+
 import { randomUUID } from "node:crypto";
 import type { McpScope } from "./api-types";
 

@@ -1,5 +1,7 @@
 "use client";
 
+/** Renders a virtualized, scrollable table view of parsed CSV or TSV files, with a sticky header and line-number gutter. */
+
 import { useEffect, useMemo, useState, type CSSProperties, type RefObject } from "react";
 import { measureColumnWidths, parseDelimitedTable, visibleRowRange } from "@/lib/delimited-table";
 

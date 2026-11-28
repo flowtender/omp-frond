@@ -1,5 +1,7 @@
 "use client";
 
+/** A React hook that loads all Prism syntax languages on demand and reports when highlighters can render colored code. */
+
 import { useEffect, useState } from "react";
 import { loadPrismLanguages, prismLanguagesLoaded } from "@/lib/prism-languages";
 

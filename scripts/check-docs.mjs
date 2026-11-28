@@ -9,11 +9,14 @@
 //   missing-symbol   a current doc names a globalThis.__symbol that no source file mentions
 //   missing-script   a current doc names `bun run <script>` and package.json has no such script
 //   volatile-ref     a current doc cites a line number or an issue number
+//   missing-header   a source file under app/, worker/, lib/, components/ or hooks/ opens with code instead of a header comment
+//   stale-file-map   docs/reference/file-map.md differs from what `bun run docs:map` generates
 //
 // "Current docs" are AGENTS.md, architecture.md, CONTEXT.md and docs/reference/.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { posix } from "node:path";
+import { buildFileMap } from "./generate-file-map.mjs";
 
 const IGNORED_PREFIXES = [".claude/", ".gitnexus/", ".omp/", "public/", "node_modules/", "src-tauri/"];
 const CURRENT_DOC = /^(?:AGENTS\.md|architecture\.md|CONTEXT\.md|docs\/reference\/.+\.md)$/;
@@ -209,6 +212,12 @@ function main() {
     readDoc: (path) => (existsSync(`${root}/${path}`) ? readFileSync(`${root}/${path}`, "utf8") : undefined),
     sourceMentions: (symbol) => sourceMentionsIn(root, symbol),
   });
+  process.chdir(root);
+  const { text: generatedMap, missing } = buildFileMap();
+  for (const path of missing) problems.push({ file: path, line: 1, rule: "missing-header", message: "opens with code; add a one-sentence header comment" });
+  if (missing.length === 0 && readFileSync(`${root}/docs/reference/file-map.md`, "utf8") !== generatedMap) {
+    problems.push({ file: "docs/reference/file-map.md", line: 1, rule: "stale-file-map", message: "run bun run docs:map" });
+  }
   for (const { file, line, rule, message } of problems) console.error(`${file}:${line}  ${rule}  ${message}`);
   console.log(problems.length === 0 ? `docs ok (${Object.keys(docs).length} files)` : `${problems.length} documentation problem(s)`);
   process.exitCode = problems.length === 0 ? 0 : 1;

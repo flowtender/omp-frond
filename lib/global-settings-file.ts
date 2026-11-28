@@ -1,3 +1,5 @@
+/** Provides locked read and write access to the global settings.json for keys lacking SettingsManager setters, such as defaultTools. */
+
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAgentDir } from "@oh-my-pi/pi-coding-agent";

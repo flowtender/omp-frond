@@ -1,3 +1,5 @@
+/** A picture of an open ask form. */
+
 import { getRpcSession } from "@/lib/rpc-manager";
 import { isApiRequestAllowed } from "@/lib/request-security";
 

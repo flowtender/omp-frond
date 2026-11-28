@@ -1,3 +1,5 @@
+/** Issues sessions for password-protected web requests, storing hashed token files that expire and revoke with credential changes. */
+
 import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

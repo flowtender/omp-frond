@@ -1,3 +1,5 @@
+/** Npx runner used by skill install. */
+
 import { execFile } from "child_process";
 import { promisify } from "util";
 import { nodeCliInvocation } from "./node-cli";

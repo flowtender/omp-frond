@@ -1,3 +1,5 @@
+/** Filters the rows a group switch would change and builds the reload key for project trust state. */
+
 import type { ProjectTrustStatus } from "@/lib/api-types";
 
 /**

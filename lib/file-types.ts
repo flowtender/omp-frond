@@ -1,3 +1,5 @@
+/** Maps file extensions to MIME types and size limits, letting the preview code decide how to render images, audio, video, and documents. */
+
 export const TEXT_PREVIEW_MAX_BYTES = 256 * 1024;
 export const IMAGE_PREVIEW_MAX_BYTES = 10 * 1024 * 1024;
 export const DOCX_PREVIEW_MAX_BYTES = 10 * 1024 * 1024;

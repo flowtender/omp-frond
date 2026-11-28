@@ -1,3 +1,5 @@
+/** Display helpers that escape hidden characters and format MCP server commands, targets, and config problems for the trust dialog and Settings. */
+
 import type { McpConfigFieldRef, McpConfigFileProblem, McpOverrideKey, McpServerInfo, McpVariableReference } from "./api-types";
 
 // Display helpers for MCP server descriptions (`McpServerInfo`), shared by the

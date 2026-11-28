@@ -1,5 +1,7 @@
 "use client";
 
+/** Composer chip that shows the active model preset and lets users switch to another usable preset from a popup menu. */
+
 import { useEffect, useRef, useState } from "react";
 import type { ModelPresetView } from "@/lib/api-types";
 import { useI18n } from "@/hooks/useI18n";

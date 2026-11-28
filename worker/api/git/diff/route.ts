@@ -1,3 +1,5 @@
+/** Serves git diffs for a single file to the client, after checking that both the repository directory and the file path fall within allowed roots. */
+
 import { lstatSync } from "fs";
 import path from "path";
 import { getAllowedFileRoots, isExistingFilePathAllowed, isFilePathAllowed, isWindowsAbsolutePath } from "@/lib/file-access";

@@ -1,5 +1,7 @@
 "use client";
 
+/** A client component that polls the session endpoint and redirects expired users to the login page with a return path. */
+
 import { useEffect } from "react";
 
 export function AuthSessionGuard() {

@@ -1,3 +1,5 @@
+/** Serves read-only source text for one file of a standalone plugin extension, restricted to that extension's listed files. */
+
 import { EXTENSION_SOURCE_MAX_BYTES, readExtensionSource } from "@/lib/extension-source";
 import { getAllowedFileRoots, isExistingFilePathAllowed } from "@/lib/file-access";
 import { readPlugins } from "../route";

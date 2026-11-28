@@ -1,3 +1,5 @@
+/** Extracts the latest non-empty text line from a tool's partial result, normalized and truncated to 500 characters, for displaying live execution progress. */
+
 const MAX_PROGRESS_LENGTH = 500;
 
 function isObject(value: unknown): value is Record<string, unknown> {

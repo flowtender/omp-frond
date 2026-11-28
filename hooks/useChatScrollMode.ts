@@ -1,3 +1,5 @@
+/** Stores the chat scroll mode preference, either "follow" or "anchor", persisted in localStorage and shared with React components. */
+
 import { useSyncExternalStore } from "react";
 
 export type ChatScrollMode = "follow" | "anchor";

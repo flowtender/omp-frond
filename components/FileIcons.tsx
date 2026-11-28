@@ -1,3 +1,5 @@
+/** File icon helpers. */
+
 import type { CSSProperties } from "react";
 
 

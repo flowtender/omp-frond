@@ -1,3 +1,5 @@
+/** Omp's modelRoles record (candidates follow enabledModels). */
+
 import { resolve } from "path";
 import { getRoleInfo } from "@oh-my-pi/pi-coding-agent/config/model-roles";
 import { getSupportedEfforts } from "@oh-my-pi/pi-catalog/model-thinking";

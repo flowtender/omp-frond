@@ -1,3 +1,5 @@
+/** Renders the chat message transcript in React, combining message rows, tool results, token flow, notices, and scroll-anchor behavior for the session view. */
+
 import type { ReactNode, Ref, RefObject } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { TokenDisplayMode } from "@/hooks/useTokenDisplay";

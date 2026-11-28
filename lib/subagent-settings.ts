@@ -1,3 +1,5 @@
+/** Persists and reads the sub-agent feature settings, including built-in profile toggles and concurrency limits, in the agent directory's settings file. */
+
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAgentDir } from "@oh-my-pi/pi-coding-agent";

@@ -1,3 +1,5 @@
+/** Serves the API endpoints that report whether and open a session workspace directory in the local OS file manager. */
+
 import { stat } from "fs/promises";
 import { resolve } from "path";
 import { getAllowedFileRoots, isExistingFilePathAllowed } from "@/lib/file-access";

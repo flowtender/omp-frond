@@ -1,5 +1,7 @@
 "use client";
 
+/** Client-side picker component that lets users select a worker for a new session and start or restart it, with confirmation prompts when a restart would interrupt a running job or cache. */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { WorkerSummary } from "@/lib/worker-control";

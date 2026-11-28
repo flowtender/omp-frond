@@ -1,5 +1,7 @@
 "use client";
 
+/** Tab bar (Chat + open file tabs). */
+
 import { useEffect, useRef, useState } from "react";
 import { getFileIcon } from "./FileIcons";
 import { useI18n } from "@/hooks/useI18n";

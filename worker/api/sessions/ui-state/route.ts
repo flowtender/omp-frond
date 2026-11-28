@@ -1,3 +1,5 @@
+/** Serves the sidebar's pins, archive, project order and project names, reading and updating them for the session list UI. */
+
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";
 import {
   readSessionUiState,

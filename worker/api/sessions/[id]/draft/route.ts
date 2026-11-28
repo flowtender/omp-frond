@@ -1,3 +1,5 @@
+/** Serves a saved session's shared composer draft over GET with revision-based polling and PUT for saving, so every viewing device stays in sync. */
+
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";
 import {
   parseSharedSessionDraftRequest,

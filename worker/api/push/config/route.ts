@@ -1,3 +1,5 @@
+/** VAPID public key. */
+
 import { getVapidPublicKey } from "@/lib/web-push";
 import type { PushConfigResponse } from "@/lib/api-types";
 

@@ -1,3 +1,5 @@
+/** Checks configured plugin packages for newer npm or git versions and reports each one's update state. */
+
 import { execFile } from "child_process";
 import { existsSync, readFileSync } from "fs";
 import { join } from "path";

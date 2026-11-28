@@ -1,3 +1,5 @@
+/** Parses multipart request bodies into FormData while enforcing a byte limit on the full wire payload, including chunked requests. */
+
 export class RequestBodyTooLargeError extends Error {
   constructor() {
     super("Request body exceeds the allowed size");

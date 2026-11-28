@@ -1,3 +1,5 @@
+/** Computes chat scroll position, render-window sizes, and paging limits for lazily loaded conversation history. */
+
 export const VISIBLE_PAGE_SIZE = 50;
 // Server-side entry cap for one upward page (`/context?before=…&tail=…`).
 // Bounded pages keep long-session paging from shipping the whole branch.

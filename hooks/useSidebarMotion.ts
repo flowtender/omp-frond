@@ -1,3 +1,5 @@
+/** Provides the timed phase state and the derived fold and archive-view visibility rules for the sidebar's files-section and archive-view animations. */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**

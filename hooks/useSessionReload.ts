@@ -1,3 +1,5 @@
+/** Settings panels' session reload, asking first while the chat's cache is warm. */
+
 import { useCallback, type ReactNode } from "react";
 import { usePromptCacheLossDialog } from "@/components/PromptCacheLossDialog";
 import { sendAgentCommand, sendConfirmingCacheLoss, type RuntimeSessionBinding } from "@/lib/agent-client";

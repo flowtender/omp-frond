@@ -1,3 +1,5 @@
+/** Builds a read-only preview of project MCP server configurations, masking secrets and flagging unreadable or unsafe config files for the code map. */
+
 import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { McpConfigFieldRef, McpConfigFileInfo, McpConfigFileProblemReason, McpServerInfo, ProjectExecutableResource, ProjectMcpListing } from "./api-types";

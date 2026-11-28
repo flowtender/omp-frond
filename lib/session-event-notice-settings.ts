@@ -1,3 +1,5 @@
+/** Client-safe kinds, defaults and parsing of those switches. */
+
 import type { TranscriptNoticeKind } from "./transcript-notices";
 
 // Client-safe: which session entries beside the conversation the chat draws as

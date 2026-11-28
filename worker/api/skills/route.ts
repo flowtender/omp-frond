@@ -1,3 +1,5 @@
+/** Loaded skills and disable-model-invocation. */
+
 import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from "fs";
 import { homedir } from "os";
 import path from "path";

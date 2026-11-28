@@ -1,5 +1,7 @@
 "use client";
 
+/** Read-only source viewer for a standalone extension's files, with a file picker, syntax-highlight and Prettier formatting toggles. */
+
 import { useEffect, useState } from "react";
 import type { PluginStandaloneExtensionInfo } from "@/lib/api-types";
 import { useI18n } from "@/hooks/useI18n";

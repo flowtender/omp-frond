@@ -1,3 +1,5 @@
+/** List all sessions. */
+
 import {
   attachSessionProjectInfo,
   getSessionListVersion,

@@ -1,5 +1,7 @@
 "use client";
 
+/** Modal for providers/auth (opened from sidebar bottom). */
+
 import { useState, useEffect, useCallback, useId, useRef } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { SearchableSelect } from "./SearchableSelect";

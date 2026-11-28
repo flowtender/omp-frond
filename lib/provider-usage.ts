@@ -1,3 +1,5 @@
+/** Reduces omp's cached usage reports to the 5h and 7d windows and saved resets for one provider, model and account. */
+
 import type { OAuthAccountIdentity, UsageLimit, UsageReport } from "@oh-my-pi/pi-ai";
 import { limitMatchesActiveAccount, reportMatchesActiveAccount } from "@oh-my-pi/pi-coding-agent/slash-commands/helpers/active-oauth-account";
 import { bankedResetCreditExpiryMs, summarizeUsageResetCredits } from "@oh-my-pi/pi-coding-agent/session/usage-display";

@@ -1,3 +1,5 @@
+/** Builds the web UI's theme palettes by mapping resolved terminal theme colors to CSS variables, with contrast-adjusted text and session accents. */
+
 import {
   getAvailableThemesWithPaths,
   getThemeByName,

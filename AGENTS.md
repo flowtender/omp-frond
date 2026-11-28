@@ -77,7 +77,7 @@ Each kind of fact has one home. Link to it; do not copy it.
 | --- | --- |
 | `architecture.md` | the current target architecture only: processes, data ownership, boundaries, code map |
 | `docs/adr/` | one decision per file with its reasons; index in `docs/adr/README.md` |
-| `docs/reference/` | verified behavior per area of the code, naming the files and symbols that own it |
+| `docs/reference/` | verified behavior per area of the code, naming the files and symbols that own it; `file-map.md` is generated from the source headers |
 | `docs/*.md` | user and operator guides (authentication, HTTPS, Docker, terminal, worktrees, project trust, i18n) and maintenance notes |
 | `CONTEXT.md` | glossary of domain terms |
 | `AGENTS.md` | commands, environment traps, and these rules; each trap is at most three lines and points to its home |
@@ -91,6 +91,8 @@ Rules:
 5. Every file under `docs/` is linked from `docs/README.md`; every ADR is listed in `docs/adr/README.md`.
 6. Each sentence names who acted, the concrete action, what it acted on and where. Use specific verbs instead of slang or umbrella words, and cite evidence by location.
 7. Run `bun run docs:check` after editing any markdown file and fix everything it reports. It checks relative links and heading anchors, orphaned docs, the ADR index, and that the paths, `globalThis.__` symbols and `bun run` scripts named in `AGENTS.md`, `architecture.md`, `CONTEXT.md` and `docs/reference/` exist. It is separate from `bun run lint`.
+8. Every `.ts` and `.tsx` file under `app/`, `worker/`, `lib/`, `components/` and `hooks/` (tests excepted) opens with a one-sentence `/** … */` header comment, above its imports and after any `"use client"` line. It states what the file is for in a concrete sentence of at most 20 words: the thing it holds or does, and for whom, with a specific verb (not "handles", "manages" or "utilities"), no file name, no history, no line or issue numbers. For a route file, leave the HTTP methods out; the map reads them from the exports. Anything longer (design reasons, caveats) goes after the first sentence in the same comment or beside the code it explains. When a change alters what a file is for, rewrite its header in the same change.
+9. `docs/reference/file-map.md` is generated from those headers by `bun run docs:map`; never edit it by hand and never keep a separate list of descriptions. Use it to find where something lives: search it for the feature, route or noun you are after (for example `grep -i "prompt cache" docs/reference/file-map.md`), then read the files it names. After adding, renaming or deleting a source file, or rewording a header, run `bun run docs:map`. `bun run docs:check` fails on a file without a header and on a stale map.
 
 ## Traps
 

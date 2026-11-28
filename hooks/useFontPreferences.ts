@@ -1,5 +1,7 @@
 "use client";
 
+/** React hook and store that persist UI and mono font family and weight choices to localStorage and sync them to CSS variables. */
+
 import { useSyncExternalStore } from "react";
 import {
   DEFAULT_FONT_PREFERENCES,

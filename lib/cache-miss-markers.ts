@@ -1,3 +1,5 @@
+/** Omp's cache-miss marker per assistant entry (history routes + live message_end). */
+
 import { buildSessionContext as ompBuildSessionContext, type SessionEntry as OmpSessionEntry } from "@oh-my-pi/pi-coding-agent";
 import { detectCacheInvalidation } from "@oh-my-pi/pi-coding-agent/session/transcript/cache-invalidation-marker";
 import type { Usage } from "@oh-my-pi/pi-ai";

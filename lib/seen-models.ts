@@ -1,3 +1,5 @@
+/** Models already shown, for the "new" tags (omp-frond-seen-models.json). */
+
 import { mkdirSync, readFileSync } from "fs";
 import { join } from "path";
 import { writePrivateFileAtomicSync } from "./atomic-file";

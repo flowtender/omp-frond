@@ -1,5 +1,7 @@
 "use client";
 
+/** A React client component that shows a popover dialog listing the files a chat turn wrote, letting users open each one in the preview pane. */
+
 import { useId, useRef } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { getFileName } from "@/lib/file-paths";

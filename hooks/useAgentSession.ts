@@ -1,5 +1,7 @@
 "use client";
 
+/** Messages + streaming + SSE + fork/navigate/reconciliation logic. */
+
 import { useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo, useReducer } from "react";
 import type {
   AgentMessage,

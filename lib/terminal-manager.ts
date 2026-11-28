@@ -1,3 +1,5 @@
+/** Server-side PTY sessions with connection leases. */
+
 import { randomUUID } from "crypto";
 import { homedir } from "os";
 import type { IPty, spawn as spawnNodePty } from "node-pty";

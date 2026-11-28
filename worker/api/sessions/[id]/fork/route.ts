@@ -1,3 +1,5 @@
+/** Serves POST requests that fork a session's current branch into a new session file for the sidebar's Fork action. */
+
 import { getRpcSession } from "@/lib/rpc-manager";
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";
 import { forkSessionBranch, readForkSourceTitle, SessionForkError } from "@/lib/session-fork";

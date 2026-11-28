@@ -1,5 +1,7 @@
 "use client";
 
+/** A menu row component that selects on click and shows a default-marker star or a hover-revealed save-as-default button in its right gutter. */
+
 import { useState, type ReactNode } from "react";
 import { useIsMobile } from "@/hooks/useIsMobile";
 

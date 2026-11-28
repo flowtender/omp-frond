@@ -1,3 +1,5 @@
+/** Parses npm-prefixed pi package source strings into package name, spec, and pinned version for update checks and subagent resolution. */
+
 export type ParsedNpmSource = {
   name: string;
   spec: string;

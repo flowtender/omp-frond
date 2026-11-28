@@ -1,5 +1,7 @@
 "use client";
 
+/** A React panel that lists the root session and its subagents with status, usage stats, and controls to select sessions or open their viewer tabs. */
+
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { countRunningSubagents } from "@/lib/session-family";

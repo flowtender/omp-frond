@@ -1,5 +1,7 @@
 "use client";
 
+/** React component and helpers that render extension status items as a shelf of text spans and clickable slash-command buttons, alongside any extension widgets. */
+
 import { stripAnsi } from "@/lib/ansi";
 import type { ExtensionStatusItem, ExtensionWidgetItem } from "@/lib/types";
 import { AnsiText } from "./AnsiText";

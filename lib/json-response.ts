@@ -1,3 +1,5 @@
+/** Builds JSON HTTP responses for API handlers, gzip-compressing bodies of at least 1 KB when the client accepts gzip. */
+
 const MIN_GZIP_BYTES = 1024;
 
 function acceptedEncodingQuality(header: string, encoding: string): number {

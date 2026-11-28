@@ -1,5 +1,7 @@
 "use client";
 
+/** A shared client-side store that fetches omp's render-affecting display settings and exposes them to React components. */
+
 import { useEffect, useSyncExternalStore } from "react";
 import type { DisplaySettings } from "@/lib/settings-api";
 

@@ -1,3 +1,5 @@
+/** Serves base64-encoded tool result images from a session entry as validated, cacheable binary responses for the web client. */
+
 import { getSessionEntries, resolveSessionPath } from "@/lib/session-reader";
 import { MAX_TOOL_RESULT_IMAGE_BYTES, TOOL_RESULT_IMAGE_MIMES } from "@/lib/tool-result-images";
 

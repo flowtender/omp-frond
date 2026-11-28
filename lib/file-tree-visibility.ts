@@ -1,3 +1,5 @@
+/** Decides which directory entries the file tree lists, using Git ignore rules or a fixed name list outside Git. */
+
 import { execFile } from "child_process";
 import { projectGitEnvironment } from "./child-environment";
 

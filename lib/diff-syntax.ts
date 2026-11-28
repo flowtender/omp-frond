@@ -1,3 +1,5 @@
+/** Tokenizes split-view diff hunks into syntax-highlighted old and new source fragments, and gates highlighting by total patch size. */
+
 import { refractor } from "refractor/core";
 import type { RootContent } from "hast";
 import type { SplitDiffCell, SplitDiffFile } from "./patch";

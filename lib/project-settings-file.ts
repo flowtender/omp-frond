@@ -1,3 +1,5 @@
+/** Writes a project's .omp/config.yml (omp writes only model roles there). */
+
 import { existsSync, mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { getProjectAgentDir, isRecord, stringifyYamlConfig, withFileLock } from "@oh-my-pi/pi-utils";

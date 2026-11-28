@@ -1,3 +1,5 @@
+/** Shared TypeScript types. */
+
 import type { FormDialogForm } from "./form-dialog-types";
 
 // Types mirrored from pi-mono coding-agent session-manager

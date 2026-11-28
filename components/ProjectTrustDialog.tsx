@@ -1,5 +1,7 @@
 "use client";
 
+/** A React dialog that asks the user to trust a project's repository before its MCP servers and other resources load, and that lists the project paths and MCP configuration it covers. */
+
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type {

@@ -1,5 +1,7 @@
 "use client";
 
+/** A React client component that renders extension widget triggers and an expandable panel, flagging widgets whose lines recently changed. */
+
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { AnsiText } from "@/components/AnsiText";

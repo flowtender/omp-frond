@@ -1,3 +1,5 @@
+/** Paces the growing final content block of a streaming assistant message so text reveals gradually while completed blocks and replacements remain authoritative. */
+
 import type { AssistantContentBlock, AssistantMessage } from "./types";
 
 function streamingText(block: AssistantContentBlock | undefined): string | undefined {

@@ -1,3 +1,5 @@
+/** POST endpoint that renews an agent's selected-session SSE liveness leases and returns the renewed count. */
+
 import { renewSessionLivenessLeases } from "@/lib/session-liveness";
 
 // POST /api/agent/[id]/lease - Renew selected-session SSE leases.

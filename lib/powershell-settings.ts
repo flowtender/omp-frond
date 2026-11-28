@@ -1,3 +1,5 @@
+/** Stores and resolves the Windows PowerShell tool toggle in pi's global settings, swapping the bash and powershell shell tools in the default tool list. */
+
 import {
   defaultToolEntries,
   getGlobalSettingsPath,

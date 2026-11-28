@@ -1,5 +1,7 @@
 "use client";
 
+/** Provides React hooks that subscribe components to slices of the streaming chat store and pace the reveal of streamed reply text. */
+
 import { useContext, useLayoutEffect, useState } from "react";
 import type { StreamingState, StreamingStore } from "@/lib/streaming-message";
 import { splitMarkdownBlocks } from "@/lib/markdown-blocks";

@@ -1,3 +1,5 @@
+/** Validates incoming API requests by checking Host headers, Origin and Fetch Metadata to block cross-site and DNS-rebinding attacks. */
+
 import { isIP } from "node:net";
 
 function normalizeHostname(value: string): string {

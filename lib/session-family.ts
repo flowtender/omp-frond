@@ -1,3 +1,5 @@
+/** Groups main and fork sessions with their persisted subagent descendants into families, and computes the sidebar's Agents badge counts. */
+
 import type { SessionInfo } from "./types";
 
 export interface SessionFamily {

@@ -1,3 +1,5 @@
+/** Serves git status for a validated absolute directory path, returning 403 for disallowed paths and 404 for missing directories. */
+
 import fs from "fs";
 import { getAllowedFileRoots, isExistingFilePathAllowed, isFilePathAllowed, isWindowsAbsolutePath } from "@/lib/file-access";
 import { getGitStatus } from "@/lib/git-changes";

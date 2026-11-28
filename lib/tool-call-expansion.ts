@@ -1,3 +1,5 @@
+/** Counts failed tool calls and their nested child failures, and remembers which tool-call cards the user has expanded across remounts. */
+
 import { applyPatchResultHasFailures } from "./apply-patch";
 import { shellToolDispatches } from "./inline-tool-display";
 import { taskToolCards } from "./task-tool-display";

@@ -1,3 +1,5 @@
+/** — read/write ~/.omp/agent/models.yml. */
+
 import { existsSync, mkdirSync, readFileSync } from "fs";
 import { dirname, join } from "path";
 import { getAgentDir } from "@oh-my-pi/pi-coding-agent";

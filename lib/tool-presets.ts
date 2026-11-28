@@ -1,3 +1,5 @@
+/** PRESET_NONE/DEFAULT/FULL + getPresetFromTools(). */
+
 export interface ToolEntry {
   name: string;
   description: string;

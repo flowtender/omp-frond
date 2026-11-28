@@ -1,3 +1,5 @@
+/** Persists browser-chosen model and thinking level as the saved startup defaults, shared with the terminal's `/model` setting. */
+
 import type { ThinkingLevel } from "@oh-my-pi/pi-agent-core";
 import type { ConfiguredThinkingLevel } from "@oh-my-pi/pi-coding-agent/utils/render-utils";
 import type { Settings } from "@oh-my-pi/pi-coding-agent";

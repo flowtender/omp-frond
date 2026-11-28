@@ -1,5 +1,7 @@
 "use client";
 
+/** Renders muted inline notice lines for transcript events such as cache misses and model changes, and translates them into display text. */
+
 import { memo } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { formatNoticeTokens, type CacheMissSummary, type TranscriptNotice } from "@/lib/transcript-notices";

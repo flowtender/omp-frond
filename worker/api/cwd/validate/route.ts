@@ -1,3 +1,5 @@
+/** Validate/select a cwd. */
+
 import { realpathSync, statSync } from "fs";
 import { allowFileRoot } from "@/lib/file-access";
 import { normalizeDirectory } from "@/lib/directory-browser";

@@ -1,3 +1,5 @@
+/** Computes the Enter-key edit for Markdown list items in a textarea, continuing the list or clearing an empty item. */
+
 export interface TextareaEdit {
   start: number;
   end: number;

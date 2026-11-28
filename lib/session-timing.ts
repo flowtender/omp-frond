@@ -1,3 +1,5 @@
+/** Estimates active session time from timestamped log entries, excluding idle gaps that end at user input. */
+
 interface TimingEntry {
   type: string;
   timestamp: string;

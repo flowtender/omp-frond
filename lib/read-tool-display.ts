@@ -1,3 +1,5 @@
+/** Builds a preview of a read tool's output, extracting URL envelope metadata or markdown and row-prefix formatting for display. */
+
 export interface ReadToolPreview {
   text: string;
   markdown: boolean;

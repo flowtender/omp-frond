@@ -1,3 +1,5 @@
+/** Orders each provider's enabled-model switch rows like the omp model browser and tags recent models and role assignments. */
+
 import type { Model } from "@oh-my-pi/pi-ai";
 import type { ModelRegistry, Settings } from "@oh-my-pi/pi-coding-agent";
 import { createModelBrowserSource } from "@oh-my-pi/pi-coding-agent/modes/model-browser-source";

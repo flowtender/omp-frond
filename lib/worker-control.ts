@@ -1,3 +1,5 @@
+/** Connects to the local worker launcher over HTTP to list and restart the workers it supervises, bypassing proxies so the bearer token stays local. */
+
 import { request } from "node:http";
 import { WORKER_CONTROL_HOST } from "@/worker/protocol";
 

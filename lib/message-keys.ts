@@ -1,3 +1,5 @@
+/** Assigns stable React render keys to chat messages so unchanged messages stay mounted when the session file is reread. */
+
 import type { AgentMessage, CustomMessage } from "./types";
 import { userMessageKey } from "./prompt-recovery";
 

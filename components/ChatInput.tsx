@@ -1,5 +1,7 @@
 "use client";
 
+/** Input bar + model/role/thinking/tools/compact controls. */
+
 import React, { memo, useRef, useState, useCallback, useEffect, useLayoutEffect, useImperativeHandle, forwardRef, KeyboardEvent } from "react";
 import { CompactControl } from "./CompactControl";
 import type { CompactRequest } from "@/lib/compact-modes";

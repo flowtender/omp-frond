@@ -1,5 +1,7 @@
 "use client";
 
+/** A virtualized sidebar tree component that renders session families grouped by project, pinned sessions, and footer links, keeping only scroll position, viewport size, focus, and drag state locally while all other state comes in through props. */
+
 import {
   memo,
   useCallback,

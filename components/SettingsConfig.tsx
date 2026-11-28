@@ -1,5 +1,7 @@
 "use client";
 
+/** A React settings panel component that lets users edit OMP configuration across UI, model, role, skill, plugin, MCP, and access sections, with per-project overrides for tool settings. */
+
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { shortenPath } from "@/lib/display-path";
 import { ModelsConfig } from "./ModelsConfig";

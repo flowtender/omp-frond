@@ -1,3 +1,5 @@
+/** Maintains per-session liveness leases and a global provider registry that keeps browser-selected sessions from being idle-evicted. */
+
 const SESSION_LIVENESS_PROTOCOL_VERSION = 1;
 export const SESSION_LIVENESS_REGISTRY_KEY = "@agegr/pi-web/session-liveness/v1";
 export const SESSION_LIVENESS_LEASE_TTL_MS = 90_000;

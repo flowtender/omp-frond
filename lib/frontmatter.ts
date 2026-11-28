@@ -1,3 +1,5 @@
+/** Parses YAML frontmatter from Markdown documents and formats its values and titles for display. */
+
 import { load as parseYaml } from "js-yaml";
 
 const FRONTMATTER_OPEN_RE = /^(?:\uFEFF)?---[ \t]*(?:\r\n|\n|\r)/;

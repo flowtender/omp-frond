@@ -1,3 +1,5 @@
+/** Write a preset into the role setup + switch the open chat. */
+
 import type { ModelPresetActivateResponse, ModelRoleScope } from "@/lib/api-types";
 import { invalidateModelsCache } from "@/lib/models-cache";
 import {

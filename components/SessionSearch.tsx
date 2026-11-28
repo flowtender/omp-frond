@@ -1,5 +1,7 @@
 "use client";
 
+/** A React sidebar component that runs debounced full-text searches over sessions and renders the matching results as selectable rows. */
+
 import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { formatRelativeTime } from "@/lib/i18n/format";

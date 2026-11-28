@@ -1,3 +1,5 @@
+/** Holds the subagent transcript page types and the pure functions that pair tool results with calls and merge polled or older pages into the viewer's state. */
+
 import type { AgentMessage, ToolResultMessage } from "@/lib/types";
 import { attachDeferredTaskResults } from "@/lib/task-tool-display";
 

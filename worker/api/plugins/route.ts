@@ -1,3 +1,5 @@
+/** Omp plugin management. */
+
 import { existsSync, readFileSync, readdirSync, statSync, type Dirent } from "fs";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import { getAgentDir } from "@oh-my-pi/pi-utils";

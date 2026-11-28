@@ -1,3 +1,5 @@
+/** Client-safe rules of a saved session's shared composer draft. */
+
 import type { ChatDraft, ChatDraftImage } from "./draft-store";
 import { MAX_ATTACHED_IMAGES, isBase64ImageWithinLimits } from "./image-attachments";
 import { SESSION_ID_PATTERN } from "./session-ui-state-shared";

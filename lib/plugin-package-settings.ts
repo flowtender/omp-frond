@@ -1,3 +1,5 @@
+/** Reads and normalizes the configured plugin package list from user and project settings files, supporting omp-frond's pi-compatible storage. */
+
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { getConfigDirName, getPluginsDir } from "@oh-my-pi/pi-utils";

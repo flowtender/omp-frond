@@ -1,3 +1,5 @@
+/** Fetches the latest omp-frond version from npm and GitHub, compares it with the running app, and builds update install plans. */
+
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { getSafeNpxEnv, redactNpxOutput } from "@/lib/npx";

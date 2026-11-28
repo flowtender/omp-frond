@@ -1,3 +1,5 @@
+/** Restarts a launcher-managed worker by ID, first refusing with a 409 when it has running sessions or a warm prompt cache unless forced. */
+
 import { NextResponse } from "next/server";
 import { promptCacheViewAt, type PromptCacheReports } from "@/lib/prompt-cache-shared";
 import { isApiRequestAllowed } from "@/lib/request-security";

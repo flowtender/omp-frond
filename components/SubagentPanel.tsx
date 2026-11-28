@@ -1,5 +1,7 @@
 "use client";
 
+/** Renders the detail view for a single subagent, showing its live transcript, status, and progress metrics with a back-navigation control. */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AgentMessage, BackgroundJob, SubagentSnapshot, ToolResultMessage } from "@/lib/types";
 import { useI18n } from "@/hooks/useI18n";

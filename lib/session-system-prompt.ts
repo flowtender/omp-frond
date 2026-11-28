@@ -1,3 +1,5 @@
+/** SYSTEM.md / APPEND_SYSTEM.md resolution per session cwd. */
+
 import { findConfigFile } from "@oh-my-pi/pi-coding-agent/config";
 import { resolvePromptInput } from "@oh-my-pi/pi-coding-agent/system-prompt";
 

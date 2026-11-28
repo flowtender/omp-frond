@@ -1,3 +1,5 @@
+/** A React hook that keeps a saved session's composer draft synchronized across devices by polling for remote updates and returning a save trigger. */
+
 import { useCallback, useEffect, useRef } from "react";
 import type { SharedSessionDraft } from "@/lib/session-draft-shared";
 import { getSessionDraftSync, type SessionDraftComposer } from "@/lib/session-draft-sync";

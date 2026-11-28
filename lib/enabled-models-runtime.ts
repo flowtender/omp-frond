@@ -1,3 +1,5 @@
+/** Omp SDK adapter for it: per-pattern resolution, config.yml read/write. */
+
 import { homedir } from "os";
 import { join, sep } from "path";
 import type { Api, Model } from "@oh-my-pi/pi-ai";

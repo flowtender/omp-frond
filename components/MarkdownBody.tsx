@@ -1,5 +1,7 @@
 "use client";
 
+/** Markdown renderer. */
+
 import { Children, createContext, createElement, memo, useCallback, useContext, useMemo, useState, type ComponentProps, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
 import { parsePdfPageFragment, resolveLocalFileHref, shouldOpenLocalFileInApp } from "@/lib/file-links";

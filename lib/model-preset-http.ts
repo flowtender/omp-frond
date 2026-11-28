@@ -1,3 +1,5 @@
+/** Request helpers shared by the model-presets routes. */
+
 import { resolve } from "path";
 import type { ModelPresetsResponse } from "./api-types";
 import { requireAllowedCwd } from "./file-access";

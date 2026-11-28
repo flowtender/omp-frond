@@ -1,5 +1,7 @@
 "use client";
 
+/** Password lock panel inside the settings modal. */
+
 import { useCallback, useEffect, useState } from "react";
 import type { WebAccessStatus } from "@/lib/api-types";
 import { clearStoredDrafts } from "@/lib/draft-store";

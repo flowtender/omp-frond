@@ -1,3 +1,5 @@
+/** Rewrites child session files so they point to a new parent, or to none, after their parent session is deleted. */
+
 import { readdirSync, readFileSync } from "fs";
 import { join } from "path";
 import { parseTitleSlotLine } from "@oh-my-pi/pi-coding-agent/session/session-title-slot";

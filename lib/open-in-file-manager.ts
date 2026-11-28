@@ -1,3 +1,5 @@
+/** Spawns the platform's file manager command to open a directory, with a loopback Host-header check guarding who can trigger it. */
+
 import { spawn } from "child_process";
 import { isIP } from "net";
 import { sanitizeProjectCommandEnvironment } from "./child-environment";

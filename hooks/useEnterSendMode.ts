@@ -1,3 +1,5 @@
+/** A React hook and shared store that persist the Enter-to-send preference, letting chat inputs choose between plain Enter or Ctrl+Enter. */
+
 import { useSyncExternalStore } from "react";
 
 export type EnterSendMode = "enter" | "ctrlEnter";

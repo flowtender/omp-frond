@@ -1,3 +1,5 @@
+/** Parses ANSI escape sequences into styled text segments and normalizes terminal-rendered panel lines for React display. */
+
 import type { CSSProperties } from "react";
 
 const ANSI_ESCAPE_RE = /\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1B\\))/g;

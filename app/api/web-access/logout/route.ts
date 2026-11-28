@@ -1,3 +1,5 @@
+/** Browser logout. */
+
 import { NextResponse, type NextRequest } from "next/server";
 import { revokeWebSession, WEB_SESSION_COOKIE, webSessionCookieOptions } from "@/lib/web-auth";
 

@@ -1,3 +1,5 @@
+/** Builds the display name for a forked session copy, pairing a shortened source title with a random hex suffix so the copy can be told apart in the sidebar tree. */
+
 import { skillExpansionToCommand } from "./slash-display";
 
 /**

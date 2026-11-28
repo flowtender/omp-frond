@@ -1,5 +1,7 @@
 "use client";
 
+/** A client-side React indicator that shows an OMP update badge and a dialog with changelog, install, and copy-command actions. */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { copyText } from "@/lib/clipboard";

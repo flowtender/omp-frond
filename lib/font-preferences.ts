@@ -1,3 +1,5 @@
+/** Stores and sanitizes UI and monospace font family and weight preferences, converting them into safe CSS font-family values for the app's styles. */
+
 export type FontKind = "ui" | "mono";
 /**
  * Base weights stop at Semi Bold (600): headings and labels use 600, bold text,

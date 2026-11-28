@@ -1,3 +1,5 @@
+/** Lazily loads Prettier and per-language parser plugins to produce display-only formatted text for supported source file types. */
+
 import type { Plugin } from "prettier";
 
 // Prettier and its parsers are large and only needed once someone turns formatting on, so

@@ -1,3 +1,5 @@
+/** Defines the subagent profile types, built-in profiles, and frontmatter handling that lets Pi Web read and save subagent definition files. */
+
 import type { ThinkingLevel } from "@oh-my-pi/pi-agent-core";
 import { getAgentDir, type LoadExtensionsResult } from "@oh-my-pi/pi-coding-agent";
 import { dump as stringifyYaml } from "js-yaml";

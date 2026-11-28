@@ -1,3 +1,5 @@
+/** The password lock (settings -> Access). */
+
 import { NextResponse } from "next/server";
 import {
   clearWebPassword,

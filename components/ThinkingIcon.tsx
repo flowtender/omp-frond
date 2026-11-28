@@ -1,3 +1,5 @@
+/** Renders an SVG lightbulb icon that glows gold when active, for toggling a thinking or reasoning mode in the UI. */
+
 export function ThinkingIcon({ active, size = 14 }: { active: boolean; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>

@@ -1,3 +1,5 @@
+/** Register a web-push subscription. */
+
 import { addSubscription, type PushSubscriptionRecord } from "@/lib/web-push";
 
 

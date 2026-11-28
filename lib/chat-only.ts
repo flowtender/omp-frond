@@ -1,3 +1,5 @@
+/** Defines resource loader options that disable extensions, skills, and themes for chat-only sessions, and joins context file contents into a system prompt. */
+
 export interface ContextFileContent {
   path: string;
   content: string;

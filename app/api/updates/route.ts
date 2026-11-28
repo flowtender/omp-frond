@@ -1,3 +1,5 @@
+/** Exposes GET and POST endpoints that report omp-frond update status and install available updates for the web UI. */
+
 import { NextResponse } from "next/server";
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";
 import { getOmpWebUpdateStatus, installOmpWebUpdate } from "@/lib/omp-updates";

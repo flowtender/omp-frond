@@ -1,3 +1,5 @@
+/** A collapsible React component that groups a turn's chat messages, model requests, tool calls, and token usage into one expandable transcript fold, with a flow-mode variant that draws the group along a token-flow wire. */
+
 import { useId, useLayoutEffect, useState, type ReactNode } from "react";
 import type { TokenDisplayMode } from "@/hooks/useTokenDisplay";
 import { useExpansionPreference } from "@/lib/expansion-preference";

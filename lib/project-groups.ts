@@ -1,3 +1,5 @@
+/** Groups session metadata by workspace key to derive recent project lists and per-project running and unread counts for the sidebar. */
+
 import type { SessionInfo } from "./types";
 import { workspaceKeyOf } from "./workspace-memory";
 

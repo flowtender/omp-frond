@@ -1,3 +1,5 @@
+/** A React component rendering the omp wordmark, an inline SVG pi-shaped mark with a gradient beside a bold label. */
+
 import { useId, type CSSProperties, type ReactNode } from "react";
 
 type OmpWordmarkProps = {

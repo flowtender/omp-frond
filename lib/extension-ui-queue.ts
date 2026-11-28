@@ -1,3 +1,5 @@
+/** Keeps ordered queues of blocking extension UI requests, deduplicating replays and removing requests once they are answered or closed. */
+
 import type { BlockingExtensionUiRequest, ExtensionUiRequest } from "./types";
 
 /**

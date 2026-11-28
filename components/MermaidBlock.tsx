@@ -1,5 +1,7 @@
 "use client";
 
+/** Renders Mermaid diagram source as an interactive SVG preview, with source toggling, SVG download, and a zoomable modal viewer. */
+
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import SyntaxHighlighter from "react-syntax-highlighter/dist/esm/prism-light";
 import { useTheme } from "@/hooks/useTheme";

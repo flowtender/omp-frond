@@ -1,3 +1,5 @@
+/** SSE stream. */
+
 import { hasTerminal, subscribeTerminal, type TerminalEvent } from "@/lib/terminal-manager";
 
 

@@ -1,3 +1,5 @@
+/** Structural view of omp's AgentSession. */
+
 import type {
   AgentSessionEvent,
   ExtensionUISelectItem,

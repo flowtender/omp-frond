@@ -1,3 +1,5 @@
+/** Omp settings (?cwd= or ?project=) | DELETE a project's own value. */
+
 import {
   getDefault,
   getEnumValues,

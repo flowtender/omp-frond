@@ -1,5 +1,7 @@
 "use client";
 
+/** Renders the password sign-in page that posts credentials to the web access login API and redirects the user afterward. */
+
 import Link from "next/link";
 import { useState, type SubmitEvent } from "react";
 import styles from "../recover/recover.module.css";

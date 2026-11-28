@@ -1,3 +1,5 @@
+/** Activates a model preset via the activate API, asking the user before switching an open chat whose warm prompt cache would be lost. */
+
 import type { ModelPresetActivateResponse, ModelRoleScope } from "./api-types";
 import { PROMPT_CACHE_WARM_CODE, type PromptCacheLossWarning } from "./prompt-cache-shared";
 

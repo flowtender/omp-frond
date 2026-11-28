@@ -1,3 +1,5 @@
+/** Relays every other /api request to the worker. */
+
 import { configuredWorker, requestWorker, WorkerUnavailableError } from "@/lib/worker-client";
 import { isApiRequestAllowed } from "@/lib/request-security";
 import { WORKER_UNAVAILABLE_CODE, WORKER_UNAVAILABLE_MESSAGE } from "@/worker/protocol";

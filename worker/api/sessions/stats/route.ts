@@ -1,3 +1,5 @@
+/** Answers batched POST requests with usage totals for each requested session, reusing cached summaries until new entries arrive. */
+
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";
 import { getRpcSession } from "@/lib/rpc-manager";
 import type { SessionManager } from "@oh-my-pi/pi-coding-agent";

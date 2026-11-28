@@ -1,5 +1,7 @@
 "use client";
 
+/** Renders the chat UI settings panel, letting users adjust appearance, input behavior, tool display, and PowerShell access. */
+
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import {

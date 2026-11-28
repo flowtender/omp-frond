@@ -1,3 +1,5 @@
+/** Opens a server-sent events stream for one agent session, applying backpressure, coalescing tool updates, and closing on shutdown or client backlog. */
+
 import {
   isEventIncludedInSnapshot,
   toClientAgentEvent,

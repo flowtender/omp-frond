@@ -1,5 +1,7 @@
 "use client";
 
+/** Theme state. */
+
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { isDarkTheme, isThemePreference, type ThemePreference, type ResolvedTheme } from "@/lib/theme";
 import type { WebThemeConfig } from "@/lib/settings-api";

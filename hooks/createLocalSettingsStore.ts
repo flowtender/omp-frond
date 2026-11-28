@@ -1,3 +1,5 @@
+/** Shared localStorage store behind those per-browser settings. */
+
 import { useSyncExternalStore } from "react";
 
 /**

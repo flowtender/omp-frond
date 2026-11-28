@@ -1,5 +1,7 @@
 "use client";
 
+/** Layout + URL state + tab management. */
+
 import { useState, useCallback, useRef, useEffect, useLayoutEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useGlobalKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";

@@ -1,3 +1,5 @@
+/** Prompt-cache status of every listed session, read off its transcript. */
+
 import { savedPromptCacheReports } from "@/lib/prompt-cache";
 import { isApiRequestAllowed } from "@/lib/request-security";
 import { listAllSessions } from "@/lib/session-reader";

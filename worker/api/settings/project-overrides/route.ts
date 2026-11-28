@@ -1,3 +1,5 @@
+/** Which settings each project's own config sets on a tab. */
+
 import { getPathsForTab, isSetInProjectLayer, isSettingTab } from "@/lib/omp-settings";
 import { getSettingsForCwd } from "@/lib/omp-runtime";
 import { requireAllowedCwd } from "@/lib/file-access";

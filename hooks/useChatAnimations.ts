@@ -1,5 +1,7 @@
 "use client";
 
+/** Stores the user's chat animation toggle and duration in localStorage and exposes React hooks that return the effective animation length, zero when motion is off or reduced. */
+
 import { createContext, useSyncExternalStore } from "react";
 
 export const CHAT_ANIMATION_DURATION_MIN_MS = 400;

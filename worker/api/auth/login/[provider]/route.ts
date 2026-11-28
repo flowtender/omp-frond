@@ -1,3 +1,5 @@
+/** OAuth/device-code SSE | POST manual code. */
+
 import type { OAuthAuthInfo, OAuthPrompt } from "@oh-my-pi/pi-ai/oauth";
 import { invalidateModelsCache } from "@/lib/models-cache";
 import { getOmpRuntime, refreshOmpRuntime } from "@/lib/omp-runtime";

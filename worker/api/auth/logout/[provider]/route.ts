@@ -1,3 +1,5 @@
+/** OAuth logout. */
+
 import { invalidateModelsCache } from "@/lib/models-cache";
 import { getOmpRuntime, refreshOmpRuntime } from "@/lib/omp-runtime";
 import { resolveOAuthLoginId } from "@/lib/provider-listing-runtime";

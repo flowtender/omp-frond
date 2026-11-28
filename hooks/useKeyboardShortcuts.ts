@@ -1,5 +1,7 @@
 "use client";
 
+/** Provides global keyboard shortcuts for stopping the agent on Esc, creating sessions with Ctrl+Alt+N, and focusing the composer on typing. */
+
 import { useEffect } from "react";
 
 // ---------------------------------------------------------------------------

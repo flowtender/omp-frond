@@ -1,5 +1,7 @@
 "use client";
 
+/** A React hook that loads the model presets for a chat and activates one into its project, reporting the result through a notice callback. */
+
 import { useCallback, useEffect, useState } from "react";
 import type { ModelPresetActivateResponse, ModelPresetsResponse, ModelRoleAssignment } from "@/lib/api-types";
 import { activateModelPresetAskingCacheLoss, type AskCacheLoss } from "@/lib/model-preset-client";

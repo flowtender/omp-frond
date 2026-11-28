@@ -1,3 +1,5 @@
+/** Serves the web client's display preferences, such as whether thinking blocks and cache-miss markers appear, after checking the request and working-directory path. */
+
 import { getAllowedFileRoots, isExistingFilePathAllowed } from "@/lib/file-access";
 import { getSettingsForCwd } from "@/lib/omp-runtime";
 import { isApiRequestAllowed } from "@/lib/request-security";

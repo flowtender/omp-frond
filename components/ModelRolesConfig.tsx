@@ -1,5 +1,7 @@
 "use client";
 
+/** Settings › Model roles: current roles + presets list (draft, Apply; Activate per row). */
+
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import type {
   ModelPresetActivateResponse,

@@ -1,3 +1,5 @@
+/** Resolves and validates the OMP_FROND_WORKER_WORKSPACE environment variable into a canonical directory and checks whether paths fall inside it. */
+
 import { realpathSync, statSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { isExistingPathWithinRoots, isPathWithinRoots } from "./path-security";

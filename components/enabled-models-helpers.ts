@@ -1,3 +1,5 @@
+/** Pure helper functions that filter enabled-model rows and derive bulk and per-provider toggle state for the models settings UI. */
+
 import type {
   EnabledModelsModelView,
   EnabledModelsProviderView,

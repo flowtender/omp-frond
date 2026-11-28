@@ -1,3 +1,5 @@
+/** Provides path containment checks that verify whether a target lies inside allowed root directories, resolving symlinks and rejecting parent-directory escapes. */
+
 import { realpathSync } from "fs";
 import path from "path";
 import { isWindowsAbsolutePath } from "./paths";

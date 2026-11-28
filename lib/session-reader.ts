@@ -1,3 +1,5 @@
+/** Session listing + path cache + buildSessionContext adapter. */
+
 import {
   SessionManager,
   buildSessionContext as ompBuildSessionContext,

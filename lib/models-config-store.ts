@@ -1,3 +1,5 @@
+/** Reads, normalizes, and atomically writes the models.json provider configuration, refusing to overwrite unreadable files. */
+
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAgentDir } from "@oh-my-pi/pi-coding-agent";

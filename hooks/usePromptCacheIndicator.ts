@@ -1,3 +1,5 @@
+/** Prompt-cache marker settings (localStorage). */
+
 import {
   parsePromptCacheIndicatorSettings,
   PROMPT_CACHE_INDICATOR_DEFAULTS,

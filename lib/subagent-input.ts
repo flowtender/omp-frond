@@ -1,3 +1,5 @@
+/** Loads and validates files a subagent receives inline, enforcing path containment, UTF-8 decoding, and a context-window-based size cap. */
+
 import { readFileSync, realpathSync, statSync } from "fs";
 import { relative, resolve } from "path";
 import { isPathWithinRoots } from "./path-security";

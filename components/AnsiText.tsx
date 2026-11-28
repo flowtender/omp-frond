@@ -1,5 +1,7 @@
 "use client";
 
+/** A React component that converts ANSI escape sequences into styled HTML via the ansi_up library for rendering terminal-style widget output in the browser. */
+
 import { useMemo } from "react";
 import { AnsiUp } from "ansi_up";
 

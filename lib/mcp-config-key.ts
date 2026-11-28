@@ -1,3 +1,5 @@
+/** Derives the stable per-process HMAC key that identifies an `mcp.json` entry's content, shared by the MCP host and Settings › MCP. */
+
 import { createHmac, randomBytes } from "node:crypto";
 
 // How an `mcp.json` entry is identified across the modules that compare

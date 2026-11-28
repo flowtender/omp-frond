@@ -1,3 +1,5 @@
+/** Parses shell tool-dispatch metadata and derives inline display targets and result summaries for chat tool calls, including GitNexus impact risk. */
+
 import { isBashToolName } from "./tool-names";
 import { mcpToolLabel } from "./mcp-tool-display";
 import type { TranslationParams } from "./i18n/types";

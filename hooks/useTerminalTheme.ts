@@ -1,3 +1,5 @@
+/** Terminal's own dark/light choice (localStorage). */
+
 import { useSyncExternalStore } from "react";
 import {
   parseTerminalTheme,

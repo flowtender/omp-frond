@@ -1,3 +1,5 @@
+/** Validates base64 image attachments for agent messages, enforcing count, MIME type, and a 10MB decoded size limit. */
+
 export const MAX_ATTACHED_IMAGE_BYTES = 10 * 1024 * 1024;
 export const MAX_ATTACHED_IMAGES = 10;
 

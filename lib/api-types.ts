@@ -1,3 +1,5 @@
+/** Declares the TypeScript types shared between the omp-frond web UI and its API for MCP, subagent, codemode, skill, and project trust settings. */
+
 import type { SubagentProfile } from "./subagents";
 
 // `McpExposure` / `McpImportNote` come from the SDK importer stack upstream; the

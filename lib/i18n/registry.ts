@@ -1,3 +1,5 @@
+/** Registers the built-in English, Simplified Chinese, and Traditional Chinese locale plugins and resolves browser language preferences to a supported locale. */
+
 import { enLocale } from "./messages/en";
 import { zhCNLocale } from "./messages/zh-CN";
 import { zhTWLocale } from "./messages/zh-TW";

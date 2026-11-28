@@ -1,3 +1,5 @@
+/** Serves the web theme configuration as JSON for a requested working directory, after verifying the request and that the directory lies within allowed file roots. */
+
 import { getAllowedFileRoots, isExistingFilePathAllowed } from "@/lib/file-access";
 import { getSettingsForCwd } from "@/lib/omp-runtime";
 import { getWebThemeConfig } from "@/lib/omp-theme";

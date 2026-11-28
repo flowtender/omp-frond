@@ -1,3 +1,5 @@
+/** Create a shell terminal session. */
+
 import { stat } from "fs/promises";
 import { resolve } from "path";
 import { getAllowedFileRoots, isExistingFilePathAllowed } from "@/lib/file-access";

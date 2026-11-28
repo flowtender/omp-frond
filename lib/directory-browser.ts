@@ -1,3 +1,5 @@
+/** Server-side helpers that let the web UI browse, normalize, resolve, and create directories on the worker's filesystem. */
+
 import { mkdir, readdir, realpath, stat } from "fs/promises";
 import { homedir } from "os";
 import path from "path";

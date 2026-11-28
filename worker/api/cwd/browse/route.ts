@@ -1,3 +1,5 @@
+/** Serves the directory-browsing API that lists readable subfolders within the worker workspace and creates new child folders on request. */
+
 import { stat } from "fs/promises";
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";
 import {

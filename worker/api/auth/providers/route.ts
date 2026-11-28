@@ -1,3 +1,5 @@
+/** OAuth + API-key provider lists for the Models panel. */
+
 import { buildApiKeyProviderList, buildOAuthProviderList } from "@/lib/provider-listing";
 import { collectProviderListingInputs } from "@/lib/provider-listing-runtime";
 

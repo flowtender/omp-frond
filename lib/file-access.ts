@@ -1,3 +1,5 @@
+/** Allowed file roots for /api/files and worktrees. */
+
 import { readdirSync } from "fs";
 import { homedir } from "os";
 import path from "path";

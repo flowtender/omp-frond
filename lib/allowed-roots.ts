@@ -1,3 +1,5 @@
+/** Stores directory roots in global memory so the file browser can access them alongside session-derived roots across hot reloads. */
+
 import { toSlashPath } from "./paths";
 
 // In-memory roots that should be browsable in addition to roots derived from

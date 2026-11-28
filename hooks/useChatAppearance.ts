@@ -1,5 +1,7 @@
 "use client";
 
+/** Provides a React hook that stores and applies chat content width and font size preferences, persisted to localStorage. */
+
 import { useSyncExternalStore } from "react";
 
 export const CHAT_CONTENT_WIDTH_DEFAULT = 820;

@@ -1,3 +1,5 @@
+/** Copies a string to the system clipboard, falling back to a hidden textarea where the async Clipboard API is unavailable. */
+
 export function copyText(text: string): Promise<void> {
   if (navigator.clipboard?.writeText) {
     return navigator.clipboard.writeText(text);

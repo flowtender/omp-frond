@@ -1,3 +1,5 @@
+/** Recovery code request/redeem (unauthenticated). */
+
 import { NextResponse } from "next/server";
 import {
   RECOVERY_CODE_TTL_MS,

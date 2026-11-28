@@ -1,3 +1,5 @@
+/** Browser upload to /api/files, shared by explorer and chat drops. */
+
 import { buildAtMentionText } from "./file-fuzzy";
 import { encodeFilePathForApi } from "./file-paths";
 

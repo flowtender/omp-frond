@@ -1,3 +1,5 @@
+/** Splits an extension notice into prose and block-character art runs, such as terminal QR codes, so the art keeps its monospace grid layout. */
+
 export interface NoticeTextPart {
   kind: "text" | "art";
   text: string;

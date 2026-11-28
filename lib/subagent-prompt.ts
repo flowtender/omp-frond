@@ -1,3 +1,5 @@
+/** Builds the system prompt and task plan for a delegated subagent, deciding whether it runs chat-only and how parent context is passed along. */
+
 export interface SubagentPromptPlan {
   chatOnly: boolean;
   appendSystemPrompt: string[];

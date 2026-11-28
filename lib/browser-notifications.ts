@@ -1,3 +1,5 @@
+/** Provides browser notification delivery for extension UI requests, via service worker or page notifications with fallback. */
+
 import { isBlockingExtensionUiRequest } from "./extension-ui-queue.ts";
 import type { BlockingExtensionUiRequest, ExtensionUiRequest } from "./types";
 

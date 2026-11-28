@@ -1,3 +1,5 @@
+/** Resolves whether a directory entry is a directory, falling back to a stat call when the entry type is unknown. */
+
 import fs from "fs";
 
 type DirentType = Pick<fs.Dirent, "isDirectory" | "isFile">;

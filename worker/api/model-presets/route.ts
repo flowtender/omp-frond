@@ -1,3 +1,5 @@
+/** Omp's modelPresets (saved in the global config). */
+
 import type { Settings } from "@oh-my-pi/pi-coding-agent";
 import { invalidateModelsCache } from "@/lib/models-cache";
 import {

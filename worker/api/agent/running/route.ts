@@ -1,3 +1,5 @@
+/** Currently-running session ids + live prompt-cache statuses. */
+
 import { getRpcSessionActivitySnapshot } from "@/lib/rpc-manager";
 import { getSessionListVersion } from "@/lib/session-reader";
 import { getSessionUiStateRevision } from "@/lib/session-ui-state";

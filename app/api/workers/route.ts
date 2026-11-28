@@ -1,3 +1,5 @@
+/** The workers new conversations can start on. */
+
 import { NextResponse } from "next/server";
 import { isApiRequestAllowed } from "@/lib/request-security";
 import { configuredWorker } from "@/lib/worker-client";

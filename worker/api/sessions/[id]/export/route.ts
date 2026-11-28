@@ -1,3 +1,5 @@
+/** Exported HTML for a session. */
+
 import { randomUUID } from "crypto";
 import { execFile } from "child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "fs";

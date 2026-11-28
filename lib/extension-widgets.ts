@@ -1,3 +1,5 @@
+/** Returns an updated list of extension widget items, adding, replacing, or removing one keyed widget for the editor UI. */
+
 import type { ExtensionWidgetItem } from "@/lib/types";
 
 export function updateExtensionWidgets(

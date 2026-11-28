@@ -1,3 +1,5 @@
+/** Persists and reads per-session built-in tool selections in an append-only session log, letting a cleared entry retract earlier pins. */
+
 import type { SessionManager } from "@oh-my-pi/pi-coding-agent";
 import { PRESET_FULL } from "./tool-presets";
 import type { SessionEntry } from "./types";

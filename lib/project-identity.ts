@@ -1,3 +1,5 @@
+/** Builds a normalized, comparison-only key for project paths, case-folded on Windows so equal projects group together. */
+
 import path from "node:path";
 
 /**

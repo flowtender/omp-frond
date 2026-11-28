@@ -1,5 +1,7 @@
 "use client";
 
+/** React dropdown component that filters a list of options by search text, supports keyboard navigation, and places its popup above or below the trigger. */
+
 import {
   type CSSProperties,
   type KeyboardEvent,

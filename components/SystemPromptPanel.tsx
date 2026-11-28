@@ -1,3 +1,5 @@
+/** Renders a scrollable panel that displays a system prompt, or a loading, empty, or prompt-to-load placeholder message. */
+
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
 interface Props {

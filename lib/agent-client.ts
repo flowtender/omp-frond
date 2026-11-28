@@ -1,3 +1,5 @@
+/** Typed fetch helper for /api/agent commands. */
+
 import { PROMPT_CACHE_WARM_CODE, type PromptCacheLossWarning } from "./prompt-cache-shared";
 import { clearSessionContinuation } from "./workspace-memory";
 

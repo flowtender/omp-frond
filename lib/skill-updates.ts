@@ -1,3 +1,5 @@
+/** Checks installed skills against GitHub and skills.sh for newer versions, and builds the CLI arguments that install them. */
+
 import { execFile } from "child_process";
 import { mkdtemp, rm } from "fs/promises";
 import { tmpdir } from "os";

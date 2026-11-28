@@ -1,3 +1,5 @@
+/** POST endpoint that checks installed skills in a working directory for available updates, with request validation and path access control. */
+
 import type { SkillInstallScope } from "@/lib/api-types";
 import { checkSkillUpdates } from "@/lib/skill-updates";
 import { loadSkillsWithInstallInfo } from "@/lib/skills-service";

@@ -1,3 +1,5 @@
+/** React hook that wires the browser's CloseWatcher API so Android Back triggers an open surface's close handler without touching history. */
+
 import { useEffect, useEffectEvent } from "react";
 
 type CloseWatcher = EventTarget & { destroy(): void };

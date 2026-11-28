@@ -1,3 +1,5 @@
+/** { models, modelList, defaultModel, roles }. */
+
 import { readModelsForCwd } from "@/worker/models";
 
 

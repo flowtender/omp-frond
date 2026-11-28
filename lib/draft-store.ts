@@ -1,3 +1,5 @@
+/** Local draft persistence helpers. */
+
 import {
   MAX_ATTACHED_IMAGES,
   isBase64ImageWithinLimits,

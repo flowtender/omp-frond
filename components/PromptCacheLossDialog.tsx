@@ -1,5 +1,7 @@
 "use client";
 
+/** Asks before a model/thinking/reload change discards a warm prompt cache. */
+
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { PromptCacheLossWarning } from "@/lib/prompt-cache-shared";

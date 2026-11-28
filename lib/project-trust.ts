@@ -1,3 +1,5 @@
+/** Gates a project's executable resources. */
+
 import { mkdirSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { ProjectExecutableResource, ProjectTrustChoice, ProjectTrustStatus } from "./api-types";

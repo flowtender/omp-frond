@@ -1,3 +1,5 @@
+/** Validates uploaded file names, detects conflicting targets in a directory, and safely replaces existing regular files for upload requests. */
+
 import fs from "fs";
 import path from "path";
 

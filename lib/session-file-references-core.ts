@@ -1,3 +1,5 @@
+/** Decides whether a session's entries authorize access to a file path by checking exact references in trusted content, excluding system prompts, codemode stores, and untrusted tool output. */
+
 import type { SUBAGENT_CONTROL_TOOL_NAMES } from "./subagents";
 import type { SessionEntry, ToolResultMessage } from "./types";
 

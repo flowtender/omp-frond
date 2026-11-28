@@ -1,3 +1,5 @@
+/** Keeps the composer draft in step with other devices (client). */
+
 import { getDraft, setDraft } from "@/lib/draft-store";
 import {
   EMPTY_SHARED_SESSION_DRAFT,

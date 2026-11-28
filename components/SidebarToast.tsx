@@ -1,5 +1,7 @@
 "use client";
 
+/** A React component rendering the session sidebar's auto-dismissing one-line toast with optional Undo and View actions, pausing its countdown on hover or focus. */
+
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { CloseIcon } from "./SidebarIcons";
 

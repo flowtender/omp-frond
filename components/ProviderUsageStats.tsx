@@ -1,5 +1,7 @@
 "use client";
 
+/** Renders provider usage windows and free-reset counts as compact stats-bar readouts, tooltip lines, and popover rows. */
+
 import type { ProviderUsageSummary, ProviderUsageWindow } from "@/lib/provider-usage-types";
 import { formatResetCountdown, usageLevelColor } from "@/lib/session-stats-format";
 

@@ -1,3 +1,5 @@
+/** Parses omp task-tool results and async delivery reports into display cards, attaching deferred results to the transcript entries that spawned them. */
+
 import { shellToolDispatches } from "./inline-tool-display";
 import type { AgentMessage, CustomMessage, ToolResultMessage } from "./types";
 

@@ -1,3 +1,5 @@
+/** Defines the viewer state shape and display mode types, plus a helper choosing the starting display mode for the file viewer. */
+
 export type FileViewerDisplayMode = "source" | "preview" | "diff";
 
 export interface FileViewerState {

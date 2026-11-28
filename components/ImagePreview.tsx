@@ -1,5 +1,7 @@
 "use client";
 
+/** A React component that wraps children in a button which opens a modal dialog showing the full-size image, with focus restoration and keyboard close. */
+
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 

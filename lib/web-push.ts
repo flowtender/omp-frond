@@ -1,3 +1,5 @@
+/** VAPID keys + web-push notification sending. */
+
 import { existsSync, mkdirSync, readFileSync } from "fs";
 import { dirname, join } from "path";
 import webpush from "web-push";

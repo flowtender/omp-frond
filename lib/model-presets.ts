@@ -1,3 +1,5 @@
+/** Omp's model presets: list, create, edit, delete, activate into a scope. */
+
 import type { Settings } from "@oh-my-pi/pi-coding-agent";
 import {
   deleteModelPreset,

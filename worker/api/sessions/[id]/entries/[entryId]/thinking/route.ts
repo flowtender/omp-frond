@@ -1,3 +1,5 @@
+/** Returns a thinking block's text from an assistant message in a session, looked up by session ID, entry ID, and block index. */
+
 import { getSessionEntries, resolveSessionPath } from "@/lib/session-reader";
 
 export async function GET(

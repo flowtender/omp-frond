@@ -1,3 +1,5 @@
+/** A React wrapper that animates the height of chat transcript content as it grows, easing large insertions and tool output arrivals. */
+
 import { useContext, useLayoutEffect, useRef, type ComponentProps } from "react";
 import { ChatAnimationsContext } from "@/hooks/useChatAnimations";
 import { createAnimationQueue, type AnimationQueue } from "@/lib/animation-queue";

@@ -1,3 +1,5 @@
+/** Defines the project-level MCP override rules, detecting override entries and validating which keys they may set against global servers. */
+
 import type { McpOverrideKey } from "./api-types";
 
 // Project overrides of global MCP servers (pi 1.0.1): a project `.pi/mcp.json`

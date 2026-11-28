@@ -1,3 +1,5 @@
+/** Serves a session's live RPC state, reporting whether it is running or returning 404 for unknown sessions. */
+
 import { getRpcSession } from "@/lib/rpc-manager";
 import { resolveSessionPath } from "@/lib/session-reader";
 

@@ -1,5 +1,7 @@
 "use client";
 
+/** React component that renders a markdown file's frontmatter as a card, showing title, tags, and key-value rows with links for URLs. */
+
 import type { ReactNode } from "react";
 import { formatFrontmatterValue, getFrontmatterTitle } from "@/lib/frontmatter";
 

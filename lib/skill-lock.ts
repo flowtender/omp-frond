@@ -1,3 +1,5 @@
+/** Annotates discovered agent skills with install provenance by reading global and project skill lock files and matching each skill's install root. */
+
 import { existsSync, readFileSync } from "fs";
 import { homedir } from "os";
 import { isAbsolute, join, relative, resolve, sep } from "path";

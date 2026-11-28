@@ -1,5 +1,7 @@
 "use client";
 
+/** Read-only right-panel viewer that polls a subagent's session context every two seconds, paging older entries on demand. */
+
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MessageView } from "./MessageView";
 import { StatusIcon, statusColor } from "./AgentSessionPanel";

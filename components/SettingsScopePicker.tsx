@@ -1,5 +1,7 @@
 "use client";
 
+/** "Edit for": global or one project, on project-scoped settings tabs. */
+
 import { useRef, useState } from "react";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { describeProjectChoices, type ProjectChoice } from "@/lib/new-session-context";

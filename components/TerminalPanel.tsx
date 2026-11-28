@@ -1,5 +1,7 @@
 "use client";
 
+/** Terminal tab in the right-hand file panel. */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";

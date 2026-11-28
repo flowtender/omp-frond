@@ -1,5 +1,7 @@
 "use client";
 
+/** React hook that syncs the app height to the visual viewport so the composer stays above an open mobile keyboard. */
+
 import { useEffect } from "react";
 
 interface ViewportHeightState {

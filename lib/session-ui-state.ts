@@ -1,3 +1,5 @@
+/** Persists the sidebar's pins, archive, project order and names to a locked, atomically replaced JSON file for the web UI. */
+
 import { mkdirSync, renameSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAgentDir } from "@oh-my-pi/pi-coding-agent";

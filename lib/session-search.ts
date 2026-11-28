@@ -1,3 +1,5 @@
+/** Scans recent session transcript files line by line for a literal query, returning matched message snippets with a title-match fallback. */
+
 import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
 import type { SessionInfo } from "./types";

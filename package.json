@@ -56,6 +56,7 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test --parallel",
     "docs:check": "bun scripts/check-docs.mjs",
+    "docs:map": "bun scripts/generate-file-map.mjs",
     "release": "npm version patch --no-git-tag-version && npm run build && npm publish --access public",
     "desktop:build": "bun scripts/stage-desktop.mjs && bun scripts/build-desktop.mjs",
     "desktop:dev": "tauri dev",

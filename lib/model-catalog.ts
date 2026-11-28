@@ -1,3 +1,5 @@
+/** Derives model metadata and price recommendations for catalog lookups by matching provider, base URL, and consensus across catalog entries. */
+
 export interface ModelCatalogCost {
   input?: number;
   output?: number;

@@ -1,3 +1,5 @@
+/** Serves a GET endpoint that searches session transcripts by query string, reading from the sidebar's cached session catalog. */
+
 import { listAllSessions } from "@/lib/session-reader";
 import { searchSessionContents } from "@/lib/session-search";
 

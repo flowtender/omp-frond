@@ -1,3 +1,5 @@
+/** Renders an animated SVG border spark for chat cards, styled by input, output, or model variant. */
+
 import type { AnimationEventHandler } from "react";
 
 export function SparkOutline({ variant, lap, onAnimationEnd }: {

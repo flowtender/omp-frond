@@ -1,5 +1,7 @@
 "use client";
 
+/** A client-rendered password recovery page where a person enters a one-time console-printed code to set a new password. */
+
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import styles from "./recover.module.css";

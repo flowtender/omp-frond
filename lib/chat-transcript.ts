@@ -1,3 +1,5 @@
+/** Builds the chat transcript rows for an agent conversation by partitioning messages into visible items and folding runs of tool calls, model requests, and results between user-facing text. */
+
 import { isHiddenAssistantBlock, isHiddenCustomMessage, type DisplayOptions } from "./message-display";
 import { visibleTranscriptNotices, type TranscriptNoticeVisibility } from "./transcript-notices";
 import type { AgentMessage, AgentUsage } from "./types";

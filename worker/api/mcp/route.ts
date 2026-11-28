@@ -1,3 +1,5 @@
+/** Reads and writes the user and project MCP server config files, redacting secrets and validating edits before saving. */
+
 import { existsSync, mkdirSync, realpathSync } from "fs";
 import { dirname, join } from "path";
 import { getAgentDir } from "@oh-my-pi/pi-coding-agent";

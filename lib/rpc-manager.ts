@@ -1,3 +1,5 @@
+/** AgentSessionWrapper + registry + startRpcSession. */
+
 import { isDeepStrictEqual } from "node:util";
 import { resolveAgentDir } from "../bin/web-auth-store";
 import { getSetting } from "@/lib/omp-settings";

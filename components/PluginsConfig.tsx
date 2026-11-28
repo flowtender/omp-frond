@@ -1,5 +1,7 @@
 "use client";
 
+/** Modal for installed omp plugins. */
+
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { RuntimeSessionBinding } from "@/lib/agent-client";
 import { useSessionReload } from "@/hooks/useSessionReload";

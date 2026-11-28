@@ -1,5 +1,7 @@
 "use client";
 
+/** The cache marker (composer + sidebar rows), per the Appearance settings. */
+
 import { useEffect, useState, type CSSProperties } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { usePromptCacheIndicatorSettings } from "@/hooks/usePromptCacheIndicator";

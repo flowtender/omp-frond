@@ -1,3 +1,5 @@
+/** Derives the distinct files an assistant turn actually wrote from successful write, edit, and apply_patch tool calls. */
+
 import type { AssistantContentBlock, ToolResultMessage } from "./types";
 import { resolveLocalFilePath } from "./file-links";
 import { isApplyPatchToolName, isEditToolName, isWriteToolName } from "./tool-names";

@@ -1,3 +1,5 @@
+/** Serves the Python formatter API, reporting installed ruff and black versions and formatting posted eval-cell source for display. */
+
 import os from "os";
 import { requireAllowedCwd } from "@/lib/file-access";
 import { formatPythonSource, installedPythonFormatters } from "@/lib/python-formatter";

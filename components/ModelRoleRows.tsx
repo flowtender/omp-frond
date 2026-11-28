@@ -1,5 +1,7 @@
 "use client";
 
+/** Per-role model picker + thinking strip, shared by roles and preset drafts. */
+
 import { Fragment } from "react";
 
 import type { ModelRoleCandidate } from "@/lib/api-types";

@@ -1,5 +1,7 @@
 "use client";
 
+/** File tree inside sidebar. */
+
 import { forwardRef, useState, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import { getFileIcon, FolderIcon } from "./FileIcons";
 import { DismissButton } from "./DismissButton";

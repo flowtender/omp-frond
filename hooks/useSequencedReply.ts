@@ -1,3 +1,5 @@
+/** A React hook that keeps the final streamed assistant reply visible until its fade-in animations finish. */
+
 import { useContext, useLayoutEffect, useRef, useState } from "react";
 import type { AssistantMessage } from "@/lib/types";
 import type { StreamingStore } from "@/lib/streaming-message";

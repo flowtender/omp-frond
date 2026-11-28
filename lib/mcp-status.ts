@@ -1,3 +1,5 @@
+/** Holds the in-memory last-known connection status of each `mcp.json` server entry, keyed by file, name, and content, for the Settings › MCP status dots. */
+
 import type { McpHostInactiveInfo, McpScope, McpServerInfo, McpServerStatus } from "./api-types";
 import { samePath } from "./paths";
 

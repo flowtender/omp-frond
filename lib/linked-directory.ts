@@ -1,3 +1,5 @@
+/** Resolves directory links that point outside the allowed roots and validates operator requests to browse their targets. */
+
 import fs from "fs";
 import os from "os";
 import path from "path";

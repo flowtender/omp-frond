@@ -1,3 +1,5 @@
+/** POST endpoint that updates an installed skill package via npx, after checking request trust, path access, and project trust. */
+
 import { resolveAgentDir } from "@/bin/web-auth-store";
 import { runNpx, getSafeNpxEnv, redactNpxOutput } from "@/lib/npx";
 import type { SkillInstallScope } from "@/lib/api-types";

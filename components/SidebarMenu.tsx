@@ -1,5 +1,7 @@
 "use client";
 
+/** A portaled popup menu component for the session sidebar that renders as a desktop dropdown or a phone bottom sheet, with item lists, an optional filter field, and keyboard shortcuts. */
+
 import { Children, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { useMobileCloseRequest } from "@/hooks/useMobileCloseRequest";

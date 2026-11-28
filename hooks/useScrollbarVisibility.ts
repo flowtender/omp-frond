@@ -1,3 +1,5 @@
+/** React hook that shows a scrollable element's scrollbar on hover or scroll and hides it after a short delay. */
+
 import { useEffect, type RefObject } from "react";
 
 const HIDE_DELAY_MS = 500;

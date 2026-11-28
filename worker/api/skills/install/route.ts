@@ -1,3 +1,5 @@
+/** Install skills through npx skills add. */
+
 import { resolveAgentDir } from "@/bin/web-auth-store";
 import { runNpx, getSafeNpxEnv, redactNpxOutput } from "@/lib/npx";
 import { getAllowedFileRoots, isExistingFilePathAllowed } from "@/lib/file-access";

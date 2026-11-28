@@ -1,3 +1,5 @@
+/** Creates persisted, cross-component visibility toggles for the header's theme and language switches, read via React hooks. */
+
 import { useSyncExternalStore } from "react";
 
 function headerVisibilityPreference(key: string) {

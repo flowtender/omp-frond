@@ -1,5 +1,7 @@
 "use client";
 
+/** A numeric text input for overriding a model's context window in the Models panel draft, showing the currently resolved window as its placeholder. */
+
 import { useI18n } from "@/hooks/useI18n";
 import { parseContextWindow } from "@/lib/model-context";
 

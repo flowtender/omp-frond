@@ -1,3 +1,5 @@
+/** Parses model-list responses from OpenAI-compatible, Anthropic, and Google gateways into deduplicated, sorted model records with capability metadata. */
+
 const EFFORT_LEVELS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
 type EffortLevel = typeof EFFORT_LEVELS[number];
 

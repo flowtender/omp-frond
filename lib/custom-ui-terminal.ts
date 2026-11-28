@@ -1,3 +1,5 @@
+/** Builds the headless ExtensionUiHost that gives extension widgets and custom views a fixed-size, non-suspending render surface for browser output. */
+
 import type { ExtensionUiHost } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/render-types";
 
 export const DEFAULT_CUSTOM_UI_COLUMNS = 92;

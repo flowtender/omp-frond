@@ -1,3 +1,5 @@
+/** Server store of each saved session's shared draft. */
+
 import { mkdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAgentDir } from "@oh-my-pi/pi-coding-agent";

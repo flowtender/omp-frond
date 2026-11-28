@@ -1,3 +1,5 @@
+/** Serves GET and POST endpoints that read and record project trust decisions and their MCP listings for a validated working directory. */
+
 import { stat } from "fs/promises";
 import { isAbsolute, resolve } from "path";
 import { resolveAgentDir } from "@/bin/web-auth-store";

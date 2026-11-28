@@ -1,5 +1,7 @@
 "use client";
 
+/** A modal help dialog that explains each chat compaction mode's purpose, pros, cons, and focus so users can pick one from the compact menu. */
+
 import { useEffect, useId, useRef } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { COMPACT_MODES } from "@/lib/compact-modes";

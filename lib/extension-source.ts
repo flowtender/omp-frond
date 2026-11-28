@@ -1,3 +1,5 @@
+/** Lists the source files of a standalone extension, reads their text, and scans them for registered hooks, commands, tools, shortcuts and flags. */
+
 import { readdirSync, readFileSync, statSync, type Dirent } from "node:fs";
 import { basename, join, relative, sep } from "node:path";
 import type { PluginExtensionFile, PluginExtensionRegistrations } from "./api-types";

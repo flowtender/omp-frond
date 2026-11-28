@@ -1,3 +1,5 @@
+/** Toggles the disable-model-invocation key in a skill file's YAML frontmatter, editing only that line so other formatting stays intact. */
+
 import { parseFrontmatter } from "@oh-my-pi/pi-utils";
 
 const KEY = "disable-model-invocation";

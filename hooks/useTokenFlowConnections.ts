@@ -1,3 +1,5 @@
+/** A React layout hook that draws SVG connector paths between transcript rows, bubbles, and the composer in a token-flow view. */
+
 import { useLayoutEffect, type RefObject } from "react";
 
 const landmarks = "[data-transcript-port], [data-transcript-gap]";

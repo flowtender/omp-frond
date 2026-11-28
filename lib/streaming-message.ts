@@ -1,3 +1,5 @@
+/** Reduces streaming assistant message events into live partial-reply state, plus an external store for React subscriptions. */
+
 import type { ClientAssistantMessageEvent } from "./agent-event-wire";
 import { normalizeStreamingToolCalls } from "./normalize";
 import type {

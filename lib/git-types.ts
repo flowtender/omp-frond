@@ -1,3 +1,5 @@
+/** Defines TypeScript types for git file status, repository status responses, and per-file diff results used by the code map. */
+
 export type GitFileStatusKind =
   | "modified"
   | "added"

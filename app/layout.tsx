@@ -1,3 +1,5 @@
+/** Root Next.js layout that sets page metadata, PWA icons and viewport, imports global styles, and applies the saved theme before paint. */
+
 import type { Metadata, Viewport } from "next";
 import { PwaRegistration } from "@/components/PwaRegistration";
 import { AuthSessionGuard } from "@/components/AuthSessionGuard";

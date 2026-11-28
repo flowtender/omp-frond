@@ -1,3 +1,5 @@
+/** EnabledModels resolution shared by UI and startup. */
+
 import { CLI_THINKING_LEVELS } from "@oh-my-pi/pi-coding-agent/thinking/levels";
 import type { ConfiguredThinkingLevel } from "@oh-my-pi/pi-coding-agent/utils/render-utils";
 import type { ModelRegistry, Settings } from "@oh-my-pi/pi-coding-agent";

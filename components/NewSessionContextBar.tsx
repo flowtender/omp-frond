@@ -1,5 +1,7 @@
 "use client";
 
+/** The bar in the new-session page header where a fresh composer picks its project, worktree and worker, each pick restarting the composer in that folder. */
+
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { NewSessionContext, NewSessionTarget, ProjectChoice } from "@/lib/new-session-context";

@@ -1,3 +1,5 @@
+/** Reads the text of a regular file without blocking on FIFOs or devices, enforcing an optional size limit for synchronous server reads. */
+
 import { closeSync, constants, fstatSync, openSync, readFileSync, readSync } from "node:fs";
 
 /** Windows defines no O_NONBLOCK; it has no FIFOs either. */

@@ -1,3 +1,5 @@
+/** Lists project-local tools, extensions, hooks, and MCP server configurations that could execute code, without reading links that point outside the checkout. */
+
 import { lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { parse as parseYaml } from "yaml";

@@ -1,3 +1,5 @@
+/** Builds the provider listing inputs by merging model catalog, OAuth logins, and stored credentials into one flat list. */
+
 import { getOAuthProviders } from "@oh-my-pi/pi-ai/oauth";
 import { PROVIDER_DESCRIPTORS } from "@oh-my-pi/pi-catalog/provider-models/descriptors";
 import type { ProviderCredentialType, ProviderListingInput } from "@/lib/provider-listing";

@@ -1,3 +1,5 @@
+/** Builds the daily scratch folder path, ~/omp-cwd-<YYYYMMDD>, that the "Use default directory" option opens. */
+
 import { homedir } from "os";
 import path from "path";
 

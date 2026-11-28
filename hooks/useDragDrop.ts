@@ -1,5 +1,7 @@
 "use client";
 
+/** Shared drag/drop state. */
+
 import { useState, useCallback, useRef } from "react";
 import type { DroppedItem } from "@/lib/file-upload-client";
 

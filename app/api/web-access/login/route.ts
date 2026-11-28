@@ -1,3 +1,5 @@
+/** Browser login. */
+
 import { NextResponse } from "next/server";
 import { getAuthRetryAfterMs, recordAuthFailure, retryAfterSeconds } from "@/lib/auth-throttle";
 import { hasJsonContentType } from "@/lib/request-security";

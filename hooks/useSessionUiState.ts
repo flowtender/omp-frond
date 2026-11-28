@@ -1,5 +1,7 @@
 "use client";
 
+/** React hook that syncs sidebar session pin, archive, and order state with the server, applying writes optimistically and queueing them in order. */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   applySessionUiStateRequest,

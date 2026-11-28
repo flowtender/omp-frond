@@ -1,3 +1,5 @@
+/** Reads a UTF-8-safe chunk of a text file at a given offset for the file preview endpoint, trimming any split multibyte character. */
+
 import fs from "fs";
 import { TEXT_PREVIEW_MAX_BYTES } from "./file-types";
 

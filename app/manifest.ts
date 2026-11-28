@@ -1,3 +1,5 @@
+/** Builds the web app manifest for the omp coding agent's local web view, with an app name from environment config. */
+
 import type { MetadataRoute } from "next";
 
 export const dynamic = "force-dynamic";

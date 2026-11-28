@@ -1,3 +1,5 @@
+/** Builds git status summaries and per-file unified diffs for the code view, resolving each file's own repository. */
+
 import { execFile } from "child_process";
 import fs from "fs";
 import path from "path";

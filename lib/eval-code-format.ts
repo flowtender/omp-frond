@@ -1,3 +1,5 @@
+/** Formats JavaScript and Python notebook cells for display, using Prettier in the browser and a server endpoint for Python with a per-source cache. */
+
 import { PYTHON_FORMAT_MAX_CHARS, type PythonFormatterChoice } from "./python-format-shared";
 
 export async function formatEvalJavaScript(source: string): Promise<string> {

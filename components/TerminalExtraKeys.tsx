@@ -1,5 +1,7 @@
 "use client";
 
+/** Renders a touch-friendly toolbar of terminal extra keys with sticky CTRL and ALT modifiers and auto-repeating arrow and page keys. */
+
 import { useEffect, useRef, useSyncExternalStore, type PointerEvent } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import {

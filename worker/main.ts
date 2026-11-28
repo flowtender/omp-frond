@@ -1,3 +1,5 @@
+/** Starts a token-authenticated Bun HTTP server for the frond SDK worker, guarding its agent home with a lockfile. */
+
 import { timingSafeEqual } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";

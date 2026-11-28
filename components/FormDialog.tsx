@@ -1,5 +1,7 @@
 "use client";
 
+/** The ask tool's HTML form, drawn natively (ui.formDialog). */
+
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { FormBlock, FormChoiceField, FormDialogForm, FormDialogState, FormField, FormSpan, FormTextField } from "@/lib/form-dialog-types";

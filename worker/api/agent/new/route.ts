@@ -1,3 +1,5 @@
+/** Starts a new agent session in a working directory and sends its first message. */
+
 import { parseConfiguredThinkingLevel as parseOmpThinkingLevel } from "@oh-my-pi/pi-coding-agent/thinking/levels";
 import type { ConfiguredThinkingLevel } from "@oh-my-pi/pi-coding-agent/utils/render-utils";
 import { existsSync } from "fs";

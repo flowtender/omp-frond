@@ -1,3 +1,5 @@
+/** Which session-event lines the chat draws (localStorage). */
+
 import {
   parseSessionEventNoticeSettings,
   SESSION_EVENT_NOTICE_DEFAULTS,

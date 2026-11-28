@@ -1,3 +1,5 @@
+/** Serves the app's update status by checking the npm registry for the latest pi-web version, caching the result for twelve hours. */
+
 import { NextResponse } from "next/server";
 import type { AppUpdateResponse } from "@/lib/api-types";
 import { getPiWebReleaseUrl, isNewerStableVersion } from "@/lib/app-update";

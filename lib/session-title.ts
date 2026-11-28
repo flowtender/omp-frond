@@ -1,3 +1,5 @@
+/** Thin wrapper over omp's own title generator. */
+
 import { generateSessionTitle as generateOmpSessionTitle } from "@oh-my-pi/pi-coding-agent/utils/title-generator";
 import type { AgentMessage } from "@oh-my-pi/pi-agent-core";
 import type { AgentSessionLike } from "./omp-types";

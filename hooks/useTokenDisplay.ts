@@ -1,3 +1,5 @@
+/** React hook that persists and subscribes to the user's token display mode (flow, text, or off) via localStorage. */
+
 import { useSyncExternalStore } from "react";
 
 export const TOKEN_DISPLAY_MODES = ["flow", "text", "off"] as const;

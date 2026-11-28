@@ -1,3 +1,5 @@
+/** Manages a single EventSource to an agent session, including the readiness handshake, timeouts, and passive reconnect scheduling for the client. */
+
 import type { AgentEventLike } from "./agent-event-wire";
 
 export interface AgentEventSourceLike {

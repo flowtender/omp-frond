@@ -1,3 +1,5 @@
+/** Defines the typed details shape for subagent control tool calls, which the message view uses to recognize and render their cards. */
+
 import type { SubagentRunInfo } from "./subagents";
 
 /**

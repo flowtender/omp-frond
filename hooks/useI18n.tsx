@@ -1,5 +1,7 @@
 "use client";
 
+/** Provides React context for the UI locale, including persisted language selection, browser-language detection, and translation lookup. */
+
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { getLocalePlugin, getSupportedLocales, resolveBrowserLocale } from "@/lib/i18n/registry";
 import { translateMessage } from "@/lib/i18n/format";

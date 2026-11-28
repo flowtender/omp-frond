@@ -1,5 +1,7 @@
 "use client";
 
+/** Renders a two-pane React panel that lists the active tools sent to the model and shows the selected tool's description, parameters, and guidelines. */
+
 import { useEffect, useMemo, useState } from "react";
 import type { ToolEntry } from "@/lib/tool-presets";
 

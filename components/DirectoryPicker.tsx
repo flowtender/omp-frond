@@ -1,5 +1,7 @@
 "use client";
 
+/** A React modal dialog that lets users browse server directories, navigate up or into folders, and create or select a directory. */
+
 import { type CSSProperties, type FormEvent, useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "@/hooks/useI18n";

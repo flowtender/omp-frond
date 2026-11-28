@@ -1,5 +1,7 @@
 "use client";
 
+/** Renders the composer's compact button, which opens a menu of compaction modes and a help dialog or stops an in-progress compaction. */
+
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { COMPACT_MODES, type CompactRequest } from "@/lib/compact-modes";

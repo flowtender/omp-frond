@@ -1,3 +1,5 @@
+/** Parses git porcelain v1 status output into entries and classifies each file as untracked, conflicted, deleted, renamed, added, or modified. */
+
 import type { GitFileStatus } from "./git-types";
 
 export interface GitPorcelainEntry {

@@ -1,3 +1,5 @@
+/** Defines width constants and clamping rules that keep the sidebar, right panel, and chat area sized within the viewport. */
+
 export const MOBILE_MAX_WIDTH = 640;
 export const SPLIT_PANEL_MIN_WIDTH = 960;
 

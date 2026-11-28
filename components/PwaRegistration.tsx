@@ -1,5 +1,7 @@
 "use client";
 
+/** Registers the production service worker and removes leftover ones and their caches in development. */
+
 import { useEffect } from "react";
 
 // Same prefixes public/sw.js deletes on activate.

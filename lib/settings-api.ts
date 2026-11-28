@@ -1,3 +1,5 @@
+/** Defines the TypeScript types for the settings and MCP server configuration API, shared by the web client and server. */
+
 export type SettingsValue = boolean | string | number | string[] | Record<string, number> | null;
 
 export interface SettingsOption {

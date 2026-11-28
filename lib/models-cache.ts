@@ -1,3 +1,5 @@
+/** Caches per-working-directory model listings, including thinking levels and role assignments, with a 60-second expiry and in-flight load deduplication. */
+
 import type { ModelRoleAssignment } from "./model-roles";
 
 export interface ModelsData {

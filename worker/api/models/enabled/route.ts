@@ -1,3 +1,5 @@
+/** EnabledModels switches (minimal pattern edits) + new-model tags. */
+
 import { stat } from "fs/promises";
 import { resolve } from "path";
 import type { Api, Model } from "@oh-my-pi/pi-ai";

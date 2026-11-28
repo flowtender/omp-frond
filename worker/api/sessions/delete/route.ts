@@ -1,3 +1,5 @@
+/** Handles the bulk session-delete POST endpoint that validates a list of session ids and removes them and their subagent sessions while keeping running ones. */
+
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";
 import { deleteSessions, MAX_SESSION_DELETE_IDS, type SessionDeleteResult } from "@/lib/session-delete";
 import { SESSION_ID_PATTERN } from "@/lib/session-ui-state-shared";

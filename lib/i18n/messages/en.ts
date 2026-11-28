@@ -1,3 +1,5 @@
+/** Defines the English locale package for omp-frond, supplying UI message strings keyed by identifier for the interface's translation lookup. */
+
 import type { LocalePlugin } from "../types";
 
 /** omp-frond 内置英语语言包。 */

@@ -1,5 +1,5 @@
 /**
- * Prompt-cache status for the browser's `cache` marker (#58), from a live
+ * Prompt-cache status for the browser's `cache` marker, from a live
  * session's own warmer or, for a session nobody has open, from its transcript.
  *
  * The transcript path mirrors omp's private `scanBranchPromptCache()` and

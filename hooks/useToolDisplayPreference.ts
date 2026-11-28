@@ -1,3 +1,5 @@
+/** React hook and setter that persist per-tool display toggles to localStorage and sync them across components and tabs. */
+
 import { useSyncExternalStore } from "react";
 
 export type ToolDisplayPreference = "compactJson" | "readPreviews" | "wideDiff";

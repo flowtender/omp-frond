@@ -1,3 +1,5 @@
+/** Per-parent FIFO queue that limits concurrent subagent runs, tracks their queued or running state, and supports cancellation of queued items. */
+
 export type SubagentQueueState = "queued" | "running";
 
 interface QueueItem<T> {

@@ -1,3 +1,5 @@
+/** A React hook and persisted setter that let users keep cash cost visible alongside subscription usage. */
+
 import { useSyncExternalStore } from "react";
 
 export const SHOW_COST_WITH_USAGE_STORAGE_KEY = "omp-show-cost-with-usage";

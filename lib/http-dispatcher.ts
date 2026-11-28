@@ -1,3 +1,5 @@
+/** Configures the global undici HTTP dispatcher and idle timeouts for the Web UI's outbound fetch calls, reading the user's configured timeout from global settings. */
+
 import { EventEmitter } from "node:events";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";

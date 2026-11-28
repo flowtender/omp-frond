@@ -1,3 +1,5 @@
+/** Defines the window event name and payload type for session row context menus, and dispatches that event so a listener can claim the menu. */
+
 export const SESSION_ROW_CONTEXT_MENU_EVENT = "pi-web:session-row-contextmenu";
 
 export interface SessionRowContextMenuDetail {

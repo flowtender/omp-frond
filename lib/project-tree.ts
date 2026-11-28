@@ -1,3 +1,5 @@
+/** Projects the session tree into a shallow navigation structure for the client, pruning metadata-only branches and collapsing single-child chains. */
+
 import type { BranchPreview } from "@/lib/types";
 import { withoutMessageSignatures } from "./message-signatures";
 

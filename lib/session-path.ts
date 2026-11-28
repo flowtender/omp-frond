@@ -1,3 +1,5 @@
+/** Produces a platform-normalized, case-folded-on-Windows key from a file path for matching session files. */
+
 import path from "node:path";
 
 export function sessionPathKey(

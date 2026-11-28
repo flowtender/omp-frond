@@ -1,3 +1,5 @@
+/** Parses unified diff text into split-view rows with line numbers, hunk gaps, and file paths, and renders single-column diffs for the UI. */
+
 import type { TranslationParams } from "./i18n/types";
 
 export type SplitDiffCellType = "context" | "removed" | "added" | "empty";

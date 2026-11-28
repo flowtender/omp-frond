@@ -1,3 +1,5 @@
+/** Ask form: SDK parse -> browser shape, browser state -> form data, picture loading. */
+
 import { choiceValue, fieldQuestions, textValue, type HtmlFormData } from "@oh-my-pi/pi-coding-agent/tools/html-form/data";
 import { loadMedia, svgMedia, type Media } from "./form-media";
 import { parseHtmlForm, type FormBlock as SdkFormBlock, type HtmlForm } from "@oh-my-pi/pi-coding-agent/tools/html-form/parse";

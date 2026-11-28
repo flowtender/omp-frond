@@ -1,5 +1,7 @@
 "use client";
 
+/** Renders one message (user/assistant/toolCall/toolResult). */
+
 import { memo, useState, useRef, useEffect, useMemo, type CSSProperties, type ReactNode } from "react";
 import Github from "@lobehub/icons/es/Github";
 import Firecrawl from "@lobehub/icons/es/Firecrawl";

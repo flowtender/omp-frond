@@ -1,3 +1,5 @@
+/** Builds the model, thinking level, tool preset, and shimmer snapshot that a session composer shows, either restored from saved entries or read live from a running session. */
+
 import { cfgMotionResolved } from "@oh-my-pi/pi-coding-agent/modes/settings";
 import { getModelMatchPreferences, pickDefaultAvailableModel, resolveAllowedModels, resolveModelRoleValue } from "@oh-my-pi/pi-coding-agent/config/model-resolver";
 import { cfgDefaultThinkingLevel } from "@oh-my-pi/pi-coding-agent/session/settings";

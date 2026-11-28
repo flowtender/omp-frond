@@ -1,3 +1,5 @@
+/** A React component that renders a token-usage flow diagram, showing input, output, and cache token counts around a model icon, with optional live animation and collapsible fold support. */
+
 import { useState, type ReactNode, type Ref } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { AgentUsage } from "@/lib/types";

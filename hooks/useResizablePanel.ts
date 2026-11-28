@@ -1,5 +1,7 @@
 "use client";
 
+/** A React hook that makes a panel resizable by pointer drag or keyboard, clamping its width to window limits and persisting the user's choice in local storage. */
+
 import {
   useCallback,
   useEffect,

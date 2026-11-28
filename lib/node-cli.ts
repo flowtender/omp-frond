@@ -1,3 +1,5 @@
+/** Locates the bundled npm and npx CLI scripts so they can run directly through Node.js without a shell. */
+
 import { existsSync } from "fs";
 import { dirname, join } from "path";
 import { execPath } from "process";

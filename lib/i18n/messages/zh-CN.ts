@@ -1,3 +1,5 @@
+/** Defines the Simplified Chinese locale plugin for omp-frond, mapping every interface string key to its zh-CN translation. */
+
 import type { LocalePlugin } from "../types";
 
 /** omp-frond 内置简体中文语言包。 */

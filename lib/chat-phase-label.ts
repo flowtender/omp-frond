@@ -1,3 +1,5 @@
+/** Produces the status line shown during an agent turn, choosing a translated label from the current phase and tool activity, with compaction taking precedence. */
+
 import type { AgentPhase } from "@/hooks/useAgentSession";
 
 /** The i18n translate function shape this module needs. */

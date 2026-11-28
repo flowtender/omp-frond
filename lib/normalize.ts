@@ -1,3 +1,5 @@
+/** NormalizeToolCalls() — field name mismatch between file format and our types. */
+
 import type { AgentMessage, AssistantMessage, ToolCallContent } from "./types";
 
 function isObject(val: unknown): val is Record<string, unknown> {

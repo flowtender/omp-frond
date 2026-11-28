@@ -1,3 +1,5 @@
+/** Converts flat search-result file paths into a sorted, deduplicated directory tree for displaying results. */
+
 export interface SearchTreeNode {
   name: string;
   /** Full relative path of this node, e.g. "components/App.tsx" or "components". */

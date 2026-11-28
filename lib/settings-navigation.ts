@@ -1,3 +1,5 @@
+/** Persists each settings section's last-chosen item in browser storage, keyed per project, so the settings page reopens where the user left off. */
+
 type SettingsDetailSection = "skills" | "plugins" | "mcp" | "models";
 export type OmpSettingsShortcut = "models" | "mcp";
 

@@ -1,5 +1,7 @@
 "use client";
 
+/** A React hook that polls the server each minute for the subscription usage report of the active model's provider account. */
+
 import { useEffect, useState } from "react";
 import type { ProviderUsageSummary } from "@/lib/provider-usage-types";
 

@@ -1,3 +1,5 @@
+/** Manages the /goal command for omp-frond, restoring goal mode state and driving continuation turns through GoalRuntime. */
+
 import type { GoalModeState } from "@oh-my-pi/pi-coding-agent/goals/state";
 import type { Goal } from "@oh-my-pi/pi-coding-agent/tools/details/goal";
 import type { GoalModeSession, GoalStatusInfo } from "./omp-types";

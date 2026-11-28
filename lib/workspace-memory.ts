@@ -1,3 +1,5 @@
+/** Stores and restores each workspace's last-open session in browser storage, plus a per-tab session continuation. */
+
 import type { SessionInfo } from "./types";
 /**
  * Per-workspace "last open session" memory.

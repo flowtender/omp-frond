@@ -1,5 +1,7 @@
 "use client";
 
+/** Pointer-driven hook that lets users drag project group headers to reorder groups in the session tree, with long-press activation for touch and pen input. */
+
 import {
   useCallback,
   useEffect,

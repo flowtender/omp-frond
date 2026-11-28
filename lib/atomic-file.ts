@@ -1,3 +1,5 @@
+/** Writes files atomically via a temp file and rename, with an option to force owner-only permissions for credentials. */
+
 import { randomUUID } from "crypto";
 import { chmodSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "fs";
 import { basename, dirname, join } from "path";

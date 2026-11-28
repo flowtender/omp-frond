@@ -1,3 +1,5 @@
+/** Defines the scroll-position types for a chat view and finds the entry at the viewport top to anchor restoration. */
+
 export type ChatScrollPosition =
   | { atBottom: true }
   | {

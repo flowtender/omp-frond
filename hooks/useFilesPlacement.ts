@@ -1,3 +1,5 @@
+/** React hook and store that persist the desktop sidebar's file browser placement, below sessions or in a tab, across browser tabs. */
+
 import { useSyncExternalStore } from "react";
 
 /** Where the desktop sidebar shows the file browser: under the sessions, or behind its own tab. Phones always use tabs. */

@@ -1,3 +1,5 @@
+/** Writes a session fork to disk as a named copy of a session's branch, beside the source, without starting an agent. */
+
 import { randomBytes } from "crypto";
 import { copyFileSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "fs";
 import { basename, dirname, join } from "path";

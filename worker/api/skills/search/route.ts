@@ -1,3 +1,5 @@
+/** POST endpoint that searches skills through the skills.sh API, falling back to the npx CLI, returning ranked results to the web client. */
+
 import { runNpx, getSafeNpxEnv, redactNpxOutput } from "@/lib/npx";
 import type { SkillSearchResult } from "@/lib/api-types";
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";

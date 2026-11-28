@@ -1,5 +1,7 @@
 "use client";
 
+/** React hook that tracks whether a popup anchored to an element opens above or below it, and how tall it may be. */
+
 import { type RefObject, useCallback, useEffect, useState } from "react";
 import {
   computePopupPlacement,

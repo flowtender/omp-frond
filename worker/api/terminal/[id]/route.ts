@@ -1,3 +1,5 @@
+/** Session info | POST input/resize | DELETE kill. */
+
 import { getTerminalCwd, killTerminal, resizeTerminal, writeTerminal } from "@/lib/terminal-manager";
 
 

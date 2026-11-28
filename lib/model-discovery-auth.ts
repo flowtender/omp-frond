@@ -1,3 +1,5 @@
+/** Resolves the API key, headers, base URL, and protocol needed to query a provider's model list, using omp's built-in catalog or a temporary models config. */
+
 import { mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";

@@ -1,3 +1,5 @@
+/** Aggregates token, cost, and message counts across every entry in a session file, including compaction and usage entries, for accurate session statistics. */
+
 import type { AgentMessage, AgentUsage, SessionEntry, SessionMessage } from "./types";
 
 export interface SessionFileStats {

@@ -1,3 +1,5 @@
+/** A React hook module that stores the user's Python formatting preference in local storage, syncs it across browser tabs, and reports which formatters the server has installed. */
+
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   parsePythonFormatSettings,

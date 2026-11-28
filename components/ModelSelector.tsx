@@ -1,5 +1,7 @@
 "use client";
 
+/** A React dropdown component that lets users pick, reselect, clear, or set a default AI model from a provider-grouped, optionally filterable list. */
+
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";

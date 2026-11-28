@@ -1,3 +1,5 @@
+/** A modal dialog component that displays a markdown tools report with a localized title, close button, and Escape-key dismissal. */
+
 import { useEffect, useRef } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { MarkdownBody } from "./MarkdownBody";

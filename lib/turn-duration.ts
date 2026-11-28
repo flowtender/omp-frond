@@ -1,3 +1,5 @@
+/** Computes how long a finished agent turn took, excluding idle gaps, and formats that duration for the chat display. */
+
 import type { AgentMessage } from "./types";
 
 function recordedMs(value: unknown): number | undefined {

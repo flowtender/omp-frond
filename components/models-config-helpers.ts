@@ -1,3 +1,5 @@
+/** Form-state helpers for the models config panel: model cost draft parsing, compat flag updates, header row serialization, and tracking of provider and model renames so enabled-model references can follow them on save. */
+
 export interface CompatEntry {
   compat?: Record<string, unknown>;
 }

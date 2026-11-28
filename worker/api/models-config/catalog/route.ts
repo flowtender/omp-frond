@@ -1,3 +1,5 @@
+/** Models.dev pricing presets. */
+
 import {
   flattenModelsDevCatalog,
   recommendModelCatalogPreset,

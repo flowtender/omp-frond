@@ -1,5 +1,7 @@
 "use client";
 
+/** A React panel that shows OAuth sign-in paste instructions and a box for the redirected address or code, with Enter and button submission rules. */
+
 import type { ReactNode, Ref } from "react";
 
 /** The parts of a keydown the paste box decides on. */

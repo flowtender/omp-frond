@@ -1,3 +1,5 @@
+/** Merges a refreshed catalogue row into the on-screen session, clearing stale optional fields the spread would keep. */
+
 import type { SessionInfo } from "@/lib/types";
 
 /**

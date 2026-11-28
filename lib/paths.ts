@@ -1,3 +1,5 @@
+/** Converts and compares filesystem paths across Windows and POSIX separator styles and casing, for code that touches fs APIs, cwds, or user-facing output. */
+
 import { normalize, parse, sep } from "path";
 
 // ============================================================================

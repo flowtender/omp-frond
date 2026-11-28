@@ -1,3 +1,5 @@
+/** Traditional Chinese (zh-TW) locale definition for omp-frond's UI, mapping message keys to translated strings for settings, auth, skills, plugins, and agents. */
+
 import type { LocalePlugin } from "../types";
 
 /** omp-frond 內建繁體中文語系。 */

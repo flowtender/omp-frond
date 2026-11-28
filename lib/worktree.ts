@@ -1,3 +1,5 @@
+/** Project/worktree resolution and git worktree operations. */
+
 import { execFile } from "child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync } from "fs";
 import { basename, dirname, join, resolve } from "path";

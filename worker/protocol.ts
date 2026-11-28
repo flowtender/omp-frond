@@ -1,3 +1,5 @@
+/** Defines the shared constants and models-result type that the SDK worker and its clients use to exchange control messages. */
+
 import type { ModelsData } from "@/lib/models-cache";
 
 export const WORKER_CONTROL_HOST = "127.0.0.1";

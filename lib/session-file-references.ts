@@ -1,3 +1,5 @@
+/** Checks whether a file path or bash output path is referenced in a session's stored entries, returning false on any error or invalid session. */
+
 import { getSessionEntries, resolveSessionPath } from "./session-reader";
 export { isFilePathReferencedByEntries } from "./session-file-references-core";
 import {

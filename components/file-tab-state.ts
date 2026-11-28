@@ -1,3 +1,5 @@
+/** Stores and restores per-workspace file tab state, including parking inactive workspaces and saving viewer state against revisions. */
+
 import type { FileViewerState } from "@/lib/file-viewer-state";
 import type { Tab } from "./TabBar";
 

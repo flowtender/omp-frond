@@ -1,3 +1,5 @@
+/** Notices for model usage and model/thinking/service-tier changes, per message. */
+
 import type { SessionEntry as OmpSessionEntry } from "@oh-my-pi/pi-coding-agent";
 import { findCacheMisses } from "./cache-miss-markers";
 import { withTranscriptNotices, type TranscriptNotice } from "./transcript-notices";

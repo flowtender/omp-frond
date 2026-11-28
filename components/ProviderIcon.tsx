@@ -1,3 +1,5 @@
+/** Maps model provider IDs to brand icons and renders each as an SVG, with an initials badge for unknown providers. */
+
 import { modelFamilyProvider } from "@/lib/model-family";
 
 const PROVIDER_ICONS: Record<string, { symbol: string; color: boolean }> = {

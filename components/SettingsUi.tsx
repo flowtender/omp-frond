@@ -1,5 +1,7 @@
 "use client";
 
+/** A set of React components that build the shell, sidebar, detail pane, and scope controls for a settings dialog or embedded configuration panel. */
+
 import { Fragment, useEffect, useId, useRef } from "react";
 import type { ButtonHTMLAttributes, ClipboardEvent, CSSProperties, HTMLAttributes, ReactNode, Ref } from "react";
 

@@ -1,3 +1,5 @@
+/** Compares stable semver strings and builds GitHub release URLs for pi-web app update checks. */
+
 const STABLE_VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;
 
 function parseStableVersion(version: string): [number, number, number] | null {

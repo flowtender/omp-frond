@@ -1,3 +1,5 @@
+/** Maps every /api route path to its handler module and dispatches incoming HTTP requests by method and dynamic segments. */
+
 import * as agent from "./api/agent/[id]/route";
 import * as agentBashOutput from "./api/agent/[id]/bash-output/route";
 import * as agentEvents from "./api/agent/[id]/events/route";

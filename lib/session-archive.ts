@@ -1,3 +1,5 @@
+/** Stores the frontend-only registry of archived session ids, letting users hide or restore sessions without touching their files. */
+
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { getAgentDir } from "@/lib/session-reader";
