@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { WorkerSummary } from "@/lib/worker-control";
 import { SidebarMenu, type SidebarMenuAnchor, type SidebarMenuItem } from "./SidebarMenu";
-import { ChevronIcon, PlusIcon, RefreshIcon, SpinnerIcon, TerminalIcon } from "./SidebarIcons";
+import { CheckIcon, ChevronIcon, PlusIcon, RefreshIcon, SpinnerIcon, TerminalIcon } from "./SidebarIcons";
 
 type Panel =
   | { kind: "select" }
@@ -18,6 +18,10 @@ interface MenuState {
   opener: HTMLElement;
   width: number;
 }
+
+const RESTARTED_FLASH_MS = 2500;
+const RUNNING_POLL_ATTEMPTS = 20;
+const RUNNING_POLL_INTERVAL_MS = 500;
 
 // The bar mounts again with every move of the fresh composer: the list found
 // once seeds the next mount, so the picker does not blink out meanwhile.
@@ -33,6 +37,18 @@ async function loadWorkers(): Promise<WorkerSummary[] | null> {
   } catch {
     return null;
   }
+}
+
+/** Polls the worker list until the worker reports running; false if it never does. */
+async function waitUntilRunning(workerId: string): Promise<boolean> {
+  for (let attempt = 0; attempt < RUNNING_POLL_ATTEMPTS; attempt++) {
+    const found = await loadWorkers();
+    if (found?.find((worker) => worker.id === workerId)?.state === "running") return true;
+    const { promise, resolve } = Promise.withResolvers<void>();
+    setTimeout(resolve, RUNNING_POLL_INTERVAL_MS);
+    await promise;
+  }
+  return false;
 }
 
 /** Why a restart did not happen, from the route's JSON body. */
@@ -58,6 +74,8 @@ export function WorkerPicker({ mobile }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [restarting, setRestarting] = useState(false);
+  const [restarted, setRestarted] = useState(false);
+  const restartedTimerRef = useRef<number | undefined>(undefined);
   const restartButtonRef = useRef<HTMLButtonElement>(null);
   const mountedRef = useRef(false);
 
@@ -71,8 +89,16 @@ export function WorkerPicker({ mobile }: Props) {
     void refresh();
     return () => {
       mountedRef.current = false;
+      clearTimeout(restartedTimerRef.current);
     };
   }, [refresh]);
+
+  const flashRestarted = () => {
+    if (!mountedRef.current) return;
+    clearTimeout(restartedTimerRef.current);
+    setRestarted(true);
+    restartedTimerRef.current = window.setTimeout(() => setRestarted(false), RESTARTED_FLASH_MS);
+  };
 
   if (!workers || workers.length === 0) return null;
 
@@ -107,12 +133,14 @@ export function WorkerPicker({ mobile }: Props) {
         return;
       }
       if (!response.ok) failure = await errorOf(response) ?? t("worker.restartFailed");
+      else if (!(await waitUntilRunning(selected.id))) failure = t("worker.restartNotRunning");
     } catch (error) {
       failure = error instanceof Error ? error.message : t("worker.restartFailed");
     } finally {
       if (mountedRef.current) setRestarting(false);
     }
     if (failure !== null && mountedRef.current) openMenu({ kind: "failed", message: failure }, opener, 260);
+    if (failure === null) flashRestarted();
     await refresh();
   };
 
@@ -167,7 +195,9 @@ export function WorkerPicker({ mobile }: Props) {
 
   const panel = menu?.panel.kind;
   const menuTitle = panel === "select" ? t("worker.select") : panel === "busy" ? t("worker.restartBusyTitle") : t("worker.restartFailed");
-  const restartLabel = !selected.managed ? t("worker.notManaged") : stopped ? t("worker.start") : t("worker.restart");
+  const restartLabel = restarted
+    ? t("worker.restarted")
+    : !selected.managed ? t("worker.notManaged") : stopped ? t("worker.start") : t("worker.restart");
 
   return (
     <div className="project-picker is-inline worker-picker" role="group" aria-label={t("worker.group")}>
@@ -196,7 +226,7 @@ export function WorkerPicker({ mobile }: Props) {
         aria-haspopup={panel === "busy" ? "dialog" : undefined}
         onClick={() => { void restart(false); }}
       >
-        {restarting ? <SpinnerIcon size={12} className="project-picker-icon" /> : <RefreshIcon size={12} className="project-picker-icon" />}
+        {restarting ? <SpinnerIcon size={12} className="project-picker-icon" /> : restarted ? <CheckIcon size={12} className="project-picker-icon" /> : <RefreshIcon size={12} className="project-picker-icon" />}
       </button>
       <SidebarMenu
         open={menu !== null}

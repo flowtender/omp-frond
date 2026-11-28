@@ -326,6 +326,8 @@ export const enLocale: LocalePlugin = {
     "worker.restartBusy": "The worker is in the middle of a task. Restarting it now stops that task. Restart anyway?",
     "worker.restartAnyway": "Restart anyway",
     "worker.restartFailed": "Could not restart the worker",
+    "worker.restarted": "Worker restarted",
+    "worker.restartNotRunning": "The worker was restarted but is not running",
     "workspace.project": "Project",
     "files.hidePanel": "Hide file panel",
     "files.expandPanel": "Expand file panel",

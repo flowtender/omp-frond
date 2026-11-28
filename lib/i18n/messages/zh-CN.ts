@@ -326,6 +326,8 @@ export const zhCNLocale: LocalePlugin = {
     "worker.restartBusy": "Worker 正在执行任务。现在重启会中断该任务。仍要重启吗？",
     "worker.restartAnyway": "仍然重启",
     "worker.restartFailed": "无法重启 Worker",
+    "worker.restarted": "Worker 已重启",
+    "worker.restartNotRunning": "Worker 已重启，但未在运行",
     "workspace.project": "项目",
     "files.hidePanel": "隐藏文件面板",
     "files.expandPanel": "全宽展示文件面板",

@@ -312,6 +312,8 @@ export const zhTWLocale: LocalePlugin = {
     "worker.restartBusy": "Worker 正在執行任務。現在重新啟動會中斷該任務。仍要重新啟動嗎？",
     "worker.restartAnyway": "仍然重新啟動",
     "worker.restartFailed": "無法重新啟動 Worker",
+    "worker.restarted": "Worker 已重新啟動",
+    "worker.restartNotRunning": "Worker 已重新啟動，但未在運行",
     "workspace.project": "專案",
     "files.hidePanel": "隱藏檔案面板",
     "files.expandPanel": "全寬顯示檔案面板",
