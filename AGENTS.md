@@ -75,24 +75,39 @@ Each kind of fact has one home. Link to it; do not copy it.
 
 | File | Holds |
 | --- | --- |
-| `architecture.md` | the current target architecture only: processes, data ownership, boundaries, code map |
+| `architecture.md` | the current target architecture only: processes, data ownership, boundaries |
 | `docs/adr/` | one decision per file with its reasons; index in `docs/adr/README.md` |
-| `docs/reference/` | verified behavior per area of the code, naming the files and symbols that own it; `file-map.md` is generated from the source headers |
-| `docs/*.md` | user and operator guides (authentication, HTTPS, Docker, terminal, worktrees, project trust, i18n) and maintenance notes |
+| `docs/reference/` | verified behavior per area of the code, naming the files and symbols that own it |
+| `docs/reference/file-map.md` | one line per source file, generated from the file headers |
+| `docs/*.md` | user and operator guides and maintenance notes |
 | `CONTEXT.md` | glossary of domain terms |
-| `AGENTS.md` | commands, environment traps, and these rules; each trap is at most three lines and points to its home |
+| `AGENTS.md` | commands, environment traps and these rules; each trap is at most three lines and points to its home |
 
-Rules:
+### Finding code
 
-1. A change that alters documented behavior updates that document in the same change. Before finishing, search `architecture.md` and `docs/reference/` for the routes, files and symbols you touched.
+Search `docs/reference/file-map.md` for the feature, route or noun you need (`grep -i "prompt cache" docs/reference/file-map.md`), then read the files it names.
+
+### File headers
+
+Every `.ts` and `.tsx` file under `app/`, `worker/`, `lib/`, `components/` and `hooks/` (tests excepted) opens with a `/** … */` comment above its imports and after any `"use client"`. Its first sentence:
+
+- says what the file holds or does, in at most 20 words, with a specific verb (not "handles", "manages" or "utilities");
+- omits the file name, history, line and issue numbers, and, for routes, the HTTP methods (the map reads them from the exports).
+
+Caveats and design reasons follow in later sentences or sit beside the code they explain. Rewrite the header in the same change that alters what the file is for. Run `bun run docs:map` after adding, renaming or deleting a file or rewording a header; never edit `file-map.md` by hand or keep a separate list of descriptions.
+
+### Writing docs
+
+1. A change that alters documented behavior updates that document in the same change. Search `architecture.md` and `docs/reference/` for the routes, files and symbols you touched.
 2. A decision with trade-offs gets an ADR (follow the `architecture-decisions` skill), and `architecture.md` changes to the new target in the same change. Rationale, rejected options and dates stay out of `architecture.md` and `docs/reference/`.
-3. `docs/reference/` and `architecture.md` name files and symbols, never line numbers or issue numbers. Debugging steps and rejected attempts go in commit messages.
-4. A note that no one has checked against the code is deleted, not kept behind a disclaimer. If it needs re-investigating, open an issue on GitHub.
-5. Every file under `docs/` is linked from `docs/README.md`; every ADR is listed in `docs/adr/README.md`.
-6. Each sentence names who acted, the concrete action, what it acted on and where. Use specific verbs instead of slang or umbrella words, and cite evidence by location.
-7. Run `bun run docs:check` after editing any markdown file and fix everything it reports. It checks relative links and heading anchors, orphaned docs, the ADR index, and that the paths, `globalThis.__` symbols and `bun run` scripts named in `AGENTS.md`, `architecture.md`, `CONTEXT.md` and `docs/reference/` exist. It is separate from `bun run lint`.
-8. Every `.ts` and `.tsx` file under `app/`, `worker/`, `lib/`, `components/` and `hooks/` (tests excepted) opens with a one-sentence `/** … */` header comment, above its imports and after any `"use client"` line. It states what the file is for in a concrete sentence of at most 20 words: the thing it holds or does, and for whom, with a specific verb (not "handles", "manages" or "utilities"), no file name, no history, no line or issue numbers. For a route file, leave the HTTP methods out; the map reads them from the exports. Anything longer (design reasons, caveats) goes after the first sentence in the same comment or beside the code it explains. When a change alters what a file is for, rewrite its header in the same change.
-9. `docs/reference/file-map.md` is generated from those headers by `bun run docs:map`; never edit it by hand and never keep a separate list of descriptions. Use it to find where something lives: search it for the feature, route or noun you are after (for example `grep -i "prompt cache" docs/reference/file-map.md`), then read the files it names. After adding, renaming or deleting a source file, or rewording a header, run `bun run docs:map`. `bun run docs:check` fails on a file without a header and on a stale map.
+3. `architecture.md` and `docs/reference/` name files and symbols, never line or issue numbers. Debugging steps and rejected attempts go in commit messages.
+4. Delete a note no one has checked against the code; if it needs re-investigating, open a GitHub issue.
+5. Each sentence names who acted, the concrete action, what it acted on and where, with specific verbs and evidence cited by location.
+6. Link every file under `docs/` from `docs/README.md` and every ADR from `docs/adr/README.md`.
+
+### Checks
+
+Run `bun run docs:check` after editing markdown or adding, renaming or deleting source files, and fix what it reports. It checks links and heading anchors, orphaned docs, the ADR index, that the paths, `globalThis.__` symbols and scripts named in the current docs exist, and that every source file has a header and the file map is current. It is separate from `bun run lint`.
 
 ## Traps
 
@@ -107,43 +122,6 @@ Rules:
 - **API-key endpoints** never return the raw key.
 - **Client code** never contains a RegExp lookbehind (`(?<=`, `(?<!`); Safari 16.2 cannot parse it. See [client](docs/reference/client.md).
 - **`pi` identifiers** (`.pi` paths, `pi-web:` persisted ids, `globalThis.__piSessions`, SDK imports) are not renamed mechanically: some are compatibility contracts. Check the route and the SDK adapter first.
-
-## choosing when to use gitnexus
-
-for a local change with known callers, use the language server for definitions, references, and renames. verify the affected behavior with focused tests. a graph query is not a prerequisite to editing or committing.
-
-use the gitnexus cli when tracing an unfamiliar flow across components, changing a shared contract, or planning a refactor whose callers are unclear. from the repo root, use `gitnexus list` to confirm the checkout and `gitnexus status` to check index freshness. use `gitnexus query` to find flows and `gitnexus impact` to find callers worth inspecting; confirm the relevant paths in source. a high risk rating is a reason to inspect those paths, not a verdict on the proposed change. zero callers or an unknown rating is not proof that nothing depends on a symbol.
-
-this project policy takes precedence over workflow rules in generated gitnexus notes and skills. refresh the index with `node .gitnexus/run.cjs analyze --index-only` unless you intend to regenerate those files.
-
-<!-- gitnexus:start -->
-# GitNexus — Code Intelligence
-
-This project is indexed by GitNexus as **omp-frond**.
-
-> Index stale? Run `node .gitnexus/run.cjs analyze --index-only` from the project root — it auto-selects an available runner. No `.gitnexus/run.cjs` yet? Bootstrap with `npx`, `bunx`, or `pnpm dlx` — e.g. `bunx gitnexus@latest analyze` (npm 11 npx crash; #1939).
-
-## Resources
-
-| Resource | Use for |
-| --- | --- |
-| `gitnexus://repo/omp-frond/context` | Codebase overview, check index freshness |
-| `gitnexus://repo/omp-frond/clusters` | All functional areas |
-| `gitnexus://repo/omp-frond/processes` | All execution flows |
-| `gitnexus://repo/omp-frond/process/{name}` | Step-by-step execution trace |
-
-## CLI
-
-| Task | Read this skill file |
-| --- | --- |
-| Understand architecture / "How does X work?" | `.claude/skills/gitnexus-exploring/SKILL.md` |
-| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus-impact-analysis/SKILL.md` |
-| Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus-debugging/SKILL.md` |
-| Rename / extract / split / refactor | `.claude/skills/gitnexus-refactoring/SKILL.md` |
-| Tools, resources, schema reference | `.claude/skills/gitnexus-guide/SKILL.md` |
-| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus-cli/SKILL.md` |
-
-<!-- gitnexus:end -->
 
 <!-- BEGIN:nextjs-agent-rules -->
 
