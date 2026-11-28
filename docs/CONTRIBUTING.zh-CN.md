@@ -19,7 +19,7 @@
 - **修 bug 时写清楚**如何在基础分支上复现，以及为什么这个改动修的是根因而不是症状。
 - **运行检查**：`bun run typecheck`、`bun run lint`、`bun run test`。开发期间不要运行 `bun run build` 或 `next build`（见 [AGENTS.md](../AGENTS.md)）。
 - **新增界面文字要做翻译**，应用支持的每种语言都要加上（见 [国际化](./i18n.md)）。
-- **阅读相关的专题笔记**：[AGENTS.md](../AGENTS.md) 列出了代码各部分对应的 `docs/agents/` 笔记，改动哪些文件，就读哪些笔记。
+- **阅读相关的参考文档**：[架构](../architecture.md) 说明代码布局，[docs/reference/](./README.md#reference) 记录各部分的行为；改动哪些部分，就读对应的文档，并在同一次改动中更新它们。
 - **尽量不引入新的运行时依赖**；确实需要时请说明理由。
 
 负责向上游仓库准备提交的维护者，请遵循 [docs/upstream-maintenance.md](./upstream-maintenance.md) 中的流程。只向本仓库提交 PR 的贡献者不需要阅读它。

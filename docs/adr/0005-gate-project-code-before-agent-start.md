@@ -2,7 +2,7 @@
 
 ## status
 
-accepted, 2026-11-27. supersedes the shared CLI trust policy described by [ADR 0006](0006-mcp-and-code-mode.md) for worker startup and project admission.
+accepted, 2026-11-27.
 
 ## context
 

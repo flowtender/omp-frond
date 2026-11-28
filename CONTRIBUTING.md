@@ -19,7 +19,7 @@ This repository, `flowtender/omp-frond`, is a fork of omp-web, the browser front
 - **For a bug fix, explain how to reproduce it** on the base branch and why the change fixes the cause rather than a symptom.
 - **Run the checks:** `bun run typecheck`, `bun run lint`, and `bun run test`. Do not run `bun run build` or `next build` during development (see [AGENTS.md](./AGENTS.md)). Do not run `bun test` without --parallel at all.
 - **Translate new UI text.** Add new strings to every locale the app uses ([Internationalization](./docs/i18n.md)).
-- **Read the relevant topic notes.** [AGENTS.md](./AGENTS.md) maps each area of the code to notes in `docs/agents/`. Read the notes for every file you change.
+- **Read and update the relevant docs.** [architecture.md](./architecture.md) describes the code layout and [docs/reference/](./docs/README.md#reference) describes each area's behavior. Read the documents for every area you change, and update them in the same pull request ([AGENTS.md](./AGENTS.md) has the documentation rules). Run `bun run docs:check`.
 - **Avoid new runtime dependencies.** If one is needed, say why.
 
 Maintainers who prepare submissions to upstream repositories follow the workflow in [docs/upstream-maintenance.md](./docs/upstream-maintenance.md). Contributors opening a pull request here do not need it.
