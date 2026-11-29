@@ -150,7 +150,7 @@ export function ChatTranscript({
         data-chat-scroll-anchor={entryIds[idx] && (isMessageGroupAnchor(msg) || part?.kind === "chat") ? "" : undefined}
         ref={item.kind === "user" && idx === lastUserIdx ? latestPromptRef : undefined}>
         {canReveal ? (
-          <TranscriptGrowth from={arriving && !wasStreamed ? 0 : undefined}
+          <TranscriptGrowth arrival={arriving && !wasStreamed} entranceKey={`${sessionId}:${key}`}
             data-chat-arrival={arriving && !wasStreamed ? part?.kind === "status" ? "attention" : item.kind : undefined}>
             {view}
             {noticeLines}

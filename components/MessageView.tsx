@@ -1045,7 +1045,7 @@ function AssistantMessageView({
       </div>}
 
       {live ? (
-        <TranscriptGrowth live={lastBlock?.block.type !== "toolCall"} from={0}
+        <TranscriptGrowth arrival entranceKey={message.timestamp === undefined ? undefined : `reply:${sessionId}:${message.timestamp}`}
           data-transcript-port={hasLiveOutput ? "output" : undefined}>
           {outputBlocks}
         </TranscriptGrowth>
@@ -1188,11 +1188,22 @@ function AssistantMessageView({
   );
 }
 
-function CardSpark({ kind, active, repeat }: { kind: "input" | "output"; active?: boolean; repeat?: boolean }) {
-  const [started, setStarted] = useState(Boolean(active));
+/** Cards whose spark has played, so a card that remounts when its tool finishes does not play it again. */
+const playedSparks = new Set<string>();
+const PLAYED_SPARK_LIMIT = 512;
+
+function CardSpark({ kind, active, repeat, sparkKey }: { kind: "input" | "output"; active?: boolean; repeat?: boolean; sparkKey?: string }) {
+  const playable = Boolean(repeat) || !sparkKey || !playedSparks.has(sparkKey);
+  const [started, setStarted] = useState(Boolean(active) && playable);
   const [lap, setLap] = useState(0);
-  if (active && !started) setStarted(true);
-  if (!active && !started) return null;
+  if (active && playable && !started) setStarted(true);
+  useEffect(() => {
+    if (!started || !sparkKey) return;
+    playedSparks.add(sparkKey);
+    const oldest = playedSparks.values().next().value;
+    if (playedSparks.size > PLAYED_SPARK_LIMIT && oldest !== undefined) playedSparks.delete(oldest);
+  }, [started, sparkKey]);
+  if (!started) return null;
   return <SparkOutline variant={kind} lap={lap} onAnimationEnd={repeat ? () => setLap(lap + 1) : undefined} />;
 }
 
@@ -1416,7 +1427,7 @@ export function TranscriptToolResult({ result, call, requestTime, cwd, onOpenSub
     <TranscriptBlock className="transcript-message" data-transcript-port="input">
       {call ? <ToolCallBlock block={call} result={result} cwd={cwd} onOpenSubagent={onOpenSubagent} arrived={live}
         duration={duration !== undefined && duration >= TOOL_DURATION_MIN_MS ? duration : undefined} />
-        : <TranscriptGrowth toolArrival={live} data-chat-tool-state={live ? result.isError ? "failed" : "done" : undefined}>
+        : <TranscriptGrowth toolArrival={live} entranceKey={`result:${result.toolCallId}`} data-chat-tool-state={live ? result.isError ? "failed" : "done" : undefined}>
           <ToolCard callId={result.toolCallId} toolName={result.toolName ?? "tool"} isError={Boolean(result.isError)} spark={live}>
             {() => <>
               <pre className="max-h-80 overflow-auto whitespace-pre-wrap">{getMessageText(result.content)}</pre>
@@ -1454,7 +1465,7 @@ function ToolCallBlock(props: ToolCallBlockProps) {
   const { block, result, liveTiming, arrived, toolArrival } = props;
   const failed = toolCallFailureCount(block, result) > 0;
   return (
-    <TranscriptGrowth live={Boolean(liveTiming)} toolArrival={toolArrival || arrived}
+    <TranscriptGrowth toolArrival={toolArrival || arrived} entranceKey={`${arrived ? "result" : "call"}:${block.toolCallId}`}
       data-chat-tool-state={toolMotion(liveTiming, arrived, failed)}>
       <ToolCallBody {...props} hasFailure={failed} />
     </TranscriptGrowth>
@@ -1466,12 +1477,13 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
   const compactJson = useToolDisplayPreference("compactJson");
   const readPreviews = useToolDisplayPreference("readPreviews");
   const isStreamingInput = block.rawInput !== undefined;
-  const spark = Boolean(toolArrival || arrived || liveTiming || isStreamingInput);
+  const running = liveTiming !== undefined && liveTiming.endedAt === undefined;
+  const spark = Boolean(toolArrival || arrived || running || isStreamingInput);
   const isEditTool = isEditToolName(block.toolName);
   const isPatchTool = isApplyPatchToolName(block.toolName);
   const isWriteTool = isWriteToolName(block.toolName);
   const isFileMutation = isEditTool || isPatchTool || isWriteTool;
-  const repeatSpark = isStreamingInput && isFileMutation;
+  const repeatSpark = (isStreamingInput && isFileMutation) || running;
   const fileArgs = useMemo(() => {
     const raw = block.rawInput;
     if (raw === undefined || !isFileMutation) return block.input;
@@ -1823,7 +1835,7 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
       border: isError ? "1px solid rgba(248,113,113,0.45)" : "1px solid rgba(34,197,94,0.25)",
       background: isError ? "rgba(248,113,113,0.05)" : "rgba(34,197,94,0.04)",
     }}>
-      <CardSpark kind="input" active={spark} repeat={repeatSpark} />
+      <CardSpark kind="input" active={spark} repeat={repeatSpark} sparkKey={callId} />
       <div className="chat-tool-header" style={{ display: "flex", alignItems: "stretch", minWidth: 0 }}>
         <button
           type="button"
@@ -2119,7 +2131,7 @@ function ConsoleOutputPreview({
 
   return (
     <div className={`shell-output-preview${isError ? " is-error" : ""}`}>
-      <CardSpark kind="input" active={spark ?? pending} />
+      <CardSpark kind="input" active={spark ?? pending} repeat={pending} sparkKey={callId} />
       <button type="button" className="shell-command-line chat-tool-header" aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
         style={{ width: "100%", border: 0, background: "none", textAlign: "left", cursor: "pointer" }}>
@@ -2213,6 +2225,7 @@ function MountedToolCards({ callId, dispatches, result, command, output, isError
   const { t } = useI18n();
   const readPreviews = useToolDisplayPreference("readPreviews");
   const single = dispatches.length === 1;
+  const running = liveTiming !== undefined && liveTiming.endedAt === undefined;
   return (
     <div className="shell-tool-commands">
       {dispatches.map(({ tool, mode, args, inner, exitCode }, index) => {
@@ -2242,6 +2255,7 @@ function MountedToolCards({ callId, dispatches, result, command, output, isError
             callId={dispatchId}
             toolName={tool}
             spark={spark}
+            repeatSpark={running}
             mcpLabel={mcpToolLabel(tool, inner)}
             target={target}
             targetLanguage={inputView?.targetLanguage}

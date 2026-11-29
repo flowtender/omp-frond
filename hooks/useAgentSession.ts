@@ -29,6 +29,7 @@ import { getDraft, holdStoredDraft, restoreDraftSubmission } from "@/lib/draft-s
 import { carryMessageKeys, messageRenderKeys } from "@/lib/message-keys";
 import { userMessageKey } from "@/lib/prompt-recovery";
 import { isScrollAtTail, shouldShowScrollToLatest } from "@/lib/chat-lazy-load";
+import { createScrollFollower } from "@/lib/scroll-follow";
 import { isNestedToolExecutionEvent } from "@/lib/agent-event-wire";
 import { getToolExecutionProgress } from "@/lib/tool-execution-progress";
 import { CODEMODE_TOOL_NAME, getCodemodeProgress } from "@/lib/codemode-view";
@@ -663,6 +664,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   // Whether content growth keeps the log pinned to its tail: set by the initial
   // jump, cleared when the user scrolls away or a jump targets a message.
   const stickToTailRef = useRef(false);
+  // Spring-follows the tail while content streams; every other scroll command cancels it.
+  const [tailFollower] = useState(createScrollFollower);
+  useEffect(() => () => tailFollower.cancel(), [tailFollower]);
   // Forward reference: handleSend/executeBash are declared above setAutoFollow.
   const setAutoFollowRef = useRef<(following: boolean) => void>(() => {});
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -3164,16 +3168,23 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   }, []);
   setAutoFollowRef.current = setAutoFollow;
 
-  const scrollToBottom = useCallback((behavior: ScrollBehavior = "smooth") => {
+  const scrollToBottom = useCallback((behavior: ScrollBehavior | "follow" = "smooth") => {
     stickToTailRef.current = true;
     const container = scrollContainerRef.current;
-    container?.scrollTo({ top: container.scrollHeight, behavior });
-  }, []);
+    if (!container) return;
+    if (behavior === "follow") {
+      tailFollower.follow(container);
+      return;
+    }
+    tailFollower.cancel();
+    container.scrollTo({ top: container.scrollHeight, behavior });
+  }, [tailFollower]);
 
   // Jump to a search hit or branch row: the clicked message becomes the top
   // of the viewport, and follow stays paused until the user resumes it.
   const scrollToMessage = useCallback((element: HTMLElement, viewportOffset = 16) => {
     stickToTailRef.current = false;
+    tailFollower.cancel();
     const container = scrollContainerRef.current;
     if (!container) return;
     initialScrollDoneRef.current = true;
@@ -3186,12 +3197,13 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         - viewportOffset,
       behavior: "instant",
     });
-  }, []);
+  }, [tailFollower]);
 
   // A freshly sent prompt opens at the top of the viewport instead of the
   // usual bottom-anchored follow.
   const scrollUserMsgToTop = useCallback(() => {
     stickToTailRef.current = false;
+    tailFollower.cancel();
     const container = scrollContainerRef.current;
     const el = lastUserMsgRef.current;
     if (!container || !el) return;
@@ -3199,7 +3211,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     const maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight);
     const targetTop = Math.min(Math.max(0, elAbsTop - 16), maxScrollTop);
     container.scrollTo({ top: targetTop, behavior: "auto" });
-  }, []);
+  }, [tailFollower]);
 
   const resumeAutoFollow = useCallback(() => {
     // Clear any lingering intent window so the smooth scroll we are about to
@@ -3215,7 +3227,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       if (event.target instanceof Element && event.target.closest("input, textarea, [contenteditable='true']")) return;
     }
     userScrollIntentUntilRef.current = Date.now() + USER_SCROLL_INTENT_MS;
-  }, []);
+    tailFollower.cancel();
+  }, [tailFollower]);
 
   const handleScrollPositionChange = useCallback(() => {
     const watched = scrollContainerRef.current;
@@ -3376,10 +3389,10 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     if (!container) return;
     const frame = requestAnimationFrame(() => {
       if (!completionScrollAllowedRef.current) return;
-      container.scrollTo({ top: container.scrollHeight, behavior: "instant" });
+      tailFollower.follow(container);
     });
     return () => cancelAnimationFrame(frame);
-  }, [agentRunning, bashRunning, messages.length, streamState.streamingMessage, agentPhase, pendingBash, promptAnchorActive]);
+  }, [agentRunning, bashRunning, messages.length, streamState.streamingMessage, agentPhase, pendingBash, promptAnchorActive, tailFollower]);
 
   useLayoutEffect(() => {
     if (messages.length === 0) return;
@@ -3395,7 +3408,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       return;
     }
     if (!promptAnchorActive && completionScrollAllowedRef.current) {
-      scrollToBottom(agentRunningRef.current || bashRunningRef.current ? "instant" : "smooth");
+      scrollToBottom(agentRunningRef.current || bashRunningRef.current ? "follow" : "smooth");
     }
   }, [messages.length, agentRunning, bashRunning, scrollToBottom, scrollUserMsgToTop, promptAnchorActive]);
 
@@ -3413,14 +3426,15 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         && isScrollAtTail(scrollTop, previousClientHeight, previousScrollHeight, 1);
       previousClientHeight = clientHeight;
       previousScrollHeight = scrollHeight;
-      if (stickToTailRef.current || wasAtBottomBeforeShrink) {
-        container.scrollTo({ top: scrollHeight, behavior: "instant" });
-      }
+      if (stickToTailRef.current) {
+        if (agentRunningRef.current || bashRunningRef.current) tailFollower.follow(container);
+        else container.scrollTo({ top: scrollHeight, behavior: "instant" });
+      } else if (wasAtBottomBeforeShrink) container.scrollTo({ top: scrollHeight, behavior: "instant" });
     });
     observer.observe(content);
     observer.observe(container);
     return () => observer.disconnect();
-  }, [messages.length, loading]);
+  }, [messages.length, loading, tailFollower]);
 
   // Load the model list with bounded retries; loadModels exposes each failure.
   useEffect(() => {

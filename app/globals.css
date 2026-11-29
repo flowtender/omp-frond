@@ -1253,10 +1253,6 @@ pre, code {
   :where([data-chat-animations]) .chat-attention { animation: chat-attention-ring var(--chat-animation-duration) ease-out; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .transcript-growth { height: auto !important; overflow: visible !important; }
-}
-
 @keyframes chat-card-orbit {
   from { opacity: 1; stroke-dashoffset: 0; }
   to { opacity: 1; stroke-dashoffset: -100; }

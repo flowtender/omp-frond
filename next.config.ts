@@ -42,6 +42,11 @@ const nextConfig: NextConfig = {
     rules: {
       "**/mdast-util-gfm-autolink-literal/lib/index.js": { loaders: [gfmAutolinkEmailLoader] },
     },
+    // micromark's dev build calls debug() for every token it reads, and the debug package makes each call
+    // costly even when logging is off. Production bundles use micromark's build without those calls.
+    resolveAlias: {
+      debug: { browser: "./lib/debug-noop.ts" },
+    },
   },
   // Node modules keep the syntax they ship unless listed here, and mermaid's
   // lazy diagram chunks are full of class `static {}` blocks (#753).

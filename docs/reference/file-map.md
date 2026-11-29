@@ -143,6 +143,7 @@ lib/codemode-view.ts                  Display helpers for pi's `codemode` tool, 
 lib/compact-modes.ts                  omp's one-off compaction modes (`session/compact-modes.ts` in the SDK), kept here because the browser cannot bundle the SDK.
 lib/compaction-summary.ts             Parses a compaction summary into its body text and lists of read and modified file paths.
 lib/custom-ui-terminal.ts             Builds the headless ExtensionUiHost that gives extension widgets and custom views a fixed-size, non-suspending render surface for browser output.
+lib/debug-noop.ts                     Replaces the debug package in browser bundles with a no-op so micromark's dev build skips its per-token logging.
 lib/default-cwd.ts                    Builds the daily scratch folder path, ~/omp-cwd-<YYYYMMDD>, that the "Use default directory" option opens.
 lib/delimited-table.ts                Client-safe parsing and layout for the file viewer's table of a `.csv` / `.tsv` file (components/DelimitedTable.tsx).
 lib/diff-syntax.ts                    Tokenizes split-view diff hunks into syntax-highlighted old and new source fragments, and gates highlighting by total patch size.
@@ -274,6 +275,7 @@ lib/read-tool-display.ts              Builds a preview of a read tool's output, 
 lib/regular-file.ts                   Reads the text of a regular file without blocking on FIFOs or devices, enforcing an optional size limit for synchronous server reads.
 lib/request-security.ts               Validates incoming API requests by checking Host headers, Origin and Fetch Metadata to block cross-site and DNS-rebinding attacks.
 lib/rpc-manager.ts                    AgentSessionWrapper + registry + startRpcSession.
+lib/scroll-follow.ts                  Glides a scroll container toward its bottom with a critically damped spring, so streamed content arrives as motion instead of a snap.
 lib/search-tree.ts                    Converts flat search-result file paths into a sorted, deduplicated directory tree for displaying results.
 lib/seen-models.ts                    Models already shown, for the "new" tags (omp-frond-seen-models.json).
 lib/session-archive.ts                Stores the frontend-only registry of archived session ids, letting users hide or restore sessions without touching their files.
@@ -434,7 +436,7 @@ components/TokenFlow.tsx               A React component that renders a token-us
 components/ToolDefinitionsPanel.tsx    Renders a two-pane React panel that lists the active tools sent to the model and shows the selected tool's description, parameters, and guidelines.
 components/ToolReportDialog.tsx        A modal dialog component that displays a markdown tools report with a localized title, close button, and Escape-key dismissal.
 components/TranscriptBlock.tsx         Renders a styled transcript box in React, tagging it with a context or response kind for CSS hooks.
-components/TranscriptGrowth.tsx        A React wrapper that animates the height of chat transcript content as it grows, easing large insertions and tool output arrivals.
+components/TranscriptGrowth.tsx        Fades and slides newly arrived transcript content in once per key, staggering tool outputs.
 components/TranscriptNotices.tsx       Renders muted inline notice lines for transcript events such as cache misses and model changes, and translates them into display text.
 components/TranscriptViewportRow.tsx   A React component that virtualizes chat transcript rows by unmounting off-screen content while preserving their height, keeping rows mounted when pinned, focused, or expanded by the reader.
 components/TurnWrittenFiles.tsx        A React client component that shows a popover dialog listing the files a chat turn wrote, letting users open each one in the preview pane.

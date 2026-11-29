@@ -1,138 +1,102 @@
-/** A React wrapper that animates the height of chat transcript content as it grows, easing large insertions and tool output arrivals. */
+/** Fades and slides newly arrived transcript content in once per key, staggering tool outputs. */
 
 import { useContext, useLayoutEffect, useRef, type ComponentProps } from "react";
 import { ChatAnimationsContext } from "@/hooks/useChatAnimations";
 import { createAnimationQueue, type AnimationQueue } from "@/lib/animation-queue";
 
-const REVEAL_THRESHOLD = 48;
-const TOOL_GROWTH_MAX_MS = 300;
+const TOOL_ENTRANCE_MAX_MS = 300;
+/** Pause after one tool output starts entering before the next may start. */
+const TOOL_STAGGER_MS = 120;
+const ENTRANCE_OFFSET_PX = 12;
+// Cubic Bézier with a steep start: about half the opacity and travel arrive in the first tenth
+// of the duration, and the remainder tapers out slowly.
+const ENTRANCE_EASING = "cubic-bezier(.16, 1, .3, 1)";
+// Only opacity and transform animate: the block takes its full height at once,
+// so layout and the scroll follower never chase a growing height.
+const ENTRANCE_FRAMES = [
+  { opacity: 0, transform: `translateY(${ENTRANCE_OFFSET_PX}px)` },
+  { opacity: 1, transform: "translateY(0)" },
+];
 const toolArrivals = new WeakMap<Element, AnimationQueue>();
 
-/** Ease large insertions and live output bursts without delaying the content itself. */
-export function TranscriptGrowth({ live, from, toolArrival, className, children, ...props }: ComponentProps<"div"> & {
-  live?: boolean;
-  /** Height already on screen, or zero for a new message. */
-  from?: number;
+/** Entrances that have started. A row that unmounts off-screen and remounts renders its final state. */
+const startedEntrances = new Set<string>();
+const STARTED_ENTRANCE_LIMIT = 512;
+
+function markEntranceStarted(key: string) {
+  startedEntrances.add(key);
+  if (startedEntrances.size <= STARTED_ENTRANCE_LIMIT) return;
+  const oldest = startedEntrances.values().next().value;
+  if (oldest !== undefined) startedEntrances.delete(oldest);
+}
+
+export function TranscriptGrowth({ arrival, toolArrival, entranceKey, className, children, ...props }: ComponentProps<"div"> & {
+  /** The content arrived live and enters immediately. */
+  arrival?: boolean;
+  /** The content is a tool output that waits for earlier tool outputs to finish entering. */
   toolArrival?: boolean;
+  /** Identifies the content across remounts; its entrance runs only the first time the key is seen. */
+  entranceKey?: string;
 }) {
   const duration = useContext(ChatAnimationsContext);
-  const outerRef = useRef<HTMLDivElement>(null);
-  const innerRef = useRef<HTMLDivElement>(null);
-  const initialHeight = useRef(from);
-  const animationRef = useRef<Animation | null>(null);
-  const initialToolArrival = useRef(toolArrival);
-  const revealRef = useRef<(() => void) | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const key = useRef(entranceKey);
+  const pending = useRef(Boolean((arrival || toolArrival) && !(entranceKey && startedEntrances.has(entranceKey))));
+  const queued = useRef(toolArrival);
 
   useLayoutEffect(() => {
-    const outer = outerRef.current;
-    const inner = innerRef.current;
-    const chat = outer?.closest(".chat-content");
-    if (!outer || !inner || !chat || !initialToolArrival.current) return;
+    const outer = ref.current;
+    if (!outer || !pending.current) return;
+    if (key.current) markEntranceStarted(key.current);
     if (!duration) {
-      initialToolArrival.current = false;
+      pending.current = false;
       return;
     }
+    const chat = queued.current ? outer.closest(".chat-content") : null;
+    if (queued.current && !chat) return;
+    const animation = outer.animate(ENTRANCE_FRAMES, {
+      duration: queued.current ? Math.min(duration, TOOL_ENTRANCE_MAX_MS) : duration,
+      fill: "backwards",
+      easing: ENTRANCE_EASING,
+    });
+    animation.onfinish = () => {
+      pending.current = false;
+      outer.removeAttribute("data-tool-entrance-queued");
+    };
+    if (!chat) {
+      return () => {
+        animation.onfinish = null;
+        animation.cancel();
+      };
+    }
+    // Hold the first frame until earlier tool outputs have started entering.
+    animation.pause();
+    animation.currentTime = 0;
+    outer.setAttribute("data-tool-entrance-queued", "");
     let queue = toolArrivals.get(chat);
     if (!queue) {
       queue = createAnimationQueue();
       toolArrivals.set(chat, queue);
     }
-    const step = Math.min(duration, TOOL_GROWTH_MAX_MS);
-    const frames = [
-      { height: "0px", overflow: "clip", visibility: "hidden" },
-      { height: `${inner.getBoundingClientRect().height}px`, overflow: "clip", visibility: "visible" },
-    ];
-    const animation = outer.animate(frames, { duration: step, fill: "backwards", easing: "ease-out" });
-    animation.pause();
-    animation.currentTime = 0;
-    outer.setAttribute("data-tool-entrance-queued", "");
     let cancelled = false;
-    const effect = animation.effect as KeyframeEffect;
-    const observer = new ResizeObserver(([entry]) => {
-      const height = `${entry.contentRect.height}px`;
-      if (height === frames[1].height) return;
-      frames[1].height = height;
-      effect.setKeyframes(frames);
-    });
-    observer.observe(inner);
     queue.enqueue(() => {
       if (cancelled) return;
       animation.play();
-      return animation.finished;
+      const { promise, resolve } = Promise.withResolvers<void>();
+      setTimeout(resolve, TOOL_STAGGER_MS);
+      return promise;
     });
-    animation.onfinish = () => {
-      outer.removeAttribute("data-tool-entrance-queued");
-      initialToolArrival.current = false;
-      observer.disconnect();
-    };
     return () => {
       cancelled = true;
       outer.removeAttribute("data-tool-entrance-queued");
-      observer.disconnect();
       animation.onfinish = null;
       animation.cancel();
     };
   }, [duration]);
 
-  useLayoutEffect(() => {
-    const outer = outerRef.current;
-    const inner = innerRef.current;
-    const start = initialHeight.current;
-    initialHeight.current = undefined;
-    if (!duration) {
-      animationRef.current?.cancel();
-      return;
-    }
-    if (!outer || !inner) return;
-    if (!live && start === undefined) {
-      animationRef.current?.cancel();
-      return;
-    }
-    const animateHeight = (visible: number, height: number, duration: number, easing = "cubic-bezier(.35,.1,.25,1)") => {
-      animationRef.current?.cancel();
-      const animation = outer.animate([
-        { height: `${visible}px`, overflow: "hidden" },
-        { height: `${height}px`, overflow: "hidden" },
-      ], { duration, easing });
-      // Apply the starting height before the parent measures where to scroll.
-      animation.currentTime = 0;
-      animationRef.current = animation;
-    };
-    let previous = start ?? inner.offsetHeight;
-    const reveal = () => {
-      const height = inner.offsetHeight;
-      const growth = height - previous;
-      if (!growth) return;
-      const animation = animationRef.current;
-      const remaining = animation?.playState === "running"
-        ? Number(animation.effect?.getComputedTiming().endTime ?? 0) - Number(animation.currentTime) : 0;
-      previous = height;
-      if (initialToolArrival.current) return;
-      if (growth < 0) {
-        animation?.cancel();
-        return;
-      }
-      if (growth < REVEAL_THRESHOLD && remaining <= 0) return;
-      const visible = remaining > 0 ? outer.offsetHeight : height - growth;
-      animateHeight(visible, height, growth >= REVEAL_THRESHOLD ? duration : remaining);
-    };
-    reveal();
-    if (live) revealRef.current = reveal;
-    const observer = live ? new ResizeObserver(reveal) : undefined;
-    observer?.observe(inner);
-    return () => {
-      revealRef.current = null;
-      observer?.disconnect();
-    };
-  }, [live, duration]);
-
-  // Waiting for ResizeObserver alone lets the scroll follower see full height
-  // in the same commit as a large chunk, before the reveal can start.
-  useLayoutEffect(() => { revealRef.current?.(); });
-
   return (
-    <div ref={outerRef} className={className ? `transcript-growth ${className}` : "transcript-growth"} {...props}>
-      <div ref={innerRef} className="flow-root min-w-0">{children}</div>
+    <div ref={ref} className={className ? `transcript-growth flow-root min-w-0 ${className}` : "transcript-growth flow-root min-w-0"} {...props}>
+      {children}
     </div>
   );
 }

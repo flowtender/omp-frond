@@ -948,7 +948,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
           : "";
       }
       if (needsInitialAdjustment && !autoFollowPaused) scrollUserMsgToTop();
-      if (agentRunning && !autoFollowPaused && !pendingScrollRestore) scrollToBottom("instant");
+      if (agentRunning && !autoFollowPaused && !pendingScrollRestore) scrollToBottom("follow");
     };
 
     promptAnchorUpdateRef.current = updatePromptAnchorSpacer;
@@ -994,7 +994,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   const updatePromptAnchor = useCallback(() => {
     promptAnchorUpdateRef.current?.();
     if (!promptAnchorActive && !autoFollowPaused && !pendingScrollRestore && (agentRunning || bashRunning)) {
-      scrollToBottom("instant");
+      scrollToBottom("follow");
     }
   }, [promptAnchorActive, autoFollowPaused, pendingScrollRestore, agentRunning, bashRunning, scrollToBottom]);
   useLayoutEffect(updatePromptAnchor, [isStreaming, hasStreamingContent, updatePromptAnchor]);
