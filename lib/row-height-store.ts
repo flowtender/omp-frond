@@ -2,9 +2,17 @@
 
 import { isExpired, type RowHeightLayout } from "./row-height-layouts";
 
+export interface RowHeightStoreUsage {
+  sessions: number;
+  /** The stored records' size as JSON text; the browser's own bookkeeping adds some overhead on disk. */
+  bytes: number;
+}
+
 export interface RowHeightStore {
   load(sessionId: string): Promise<RowHeightLayout[]>;
   save(sessionId: string, layouts: RowHeightLayout[]): Promise<void>;
+  usage(): Promise<RowHeightStoreUsage>;
+  clear(): Promise<void>;
 }
 
 interface SessionRecord {
@@ -89,6 +97,27 @@ export const indexedDbRowHeightStore: RowHeightStore = {
       await transactionDone(tx);
     } catch {
       // A full or blocked database only costs the next visit its cache hit.
+    }
+  },
+  async usage() {
+    const db = await open();
+    if (!db) return { sessions: 0, bytes: 0 };
+    try {
+      const records = await request<SessionRecord[]>(db.transaction(STORE).objectStore(STORE).getAll());
+      return { sessions: records.length, bytes: records.reduce((total, record) => total + JSON.stringify(record).length, 0) };
+    } catch {
+      return { sessions: 0, bytes: 0 };
+    }
+  },
+  async clear() {
+    const db = await open();
+    if (!db) return;
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).clear();
+    try {
+      await transactionDone(tx);
+    } catch {
+      // Nothing to clear if the database is blocked.
     }
   },
 };

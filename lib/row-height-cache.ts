@@ -3,8 +3,9 @@
  * Heights belong to the layout they were measured in (column width and font size) and are persisted per conversation, so reopening one at the same layout starts from real heights.
  */
 
+import { readPersistRowHeights } from "./optimization-preferences";
 import { pruneLayouts, sameLayout, type RowHeightLayout } from "./row-height-layouts";
-import { indexedDbRowHeightStore, type RowHeightStore } from "./row-height-store";
+import { indexedDbRowHeightStore, type RowHeightStore, type RowHeightStoreUsage } from "./row-height-store";
 
 const MAX_ROWS = 4000;
 const SETTLE_DELAY_MS = 250;
@@ -13,6 +14,8 @@ const SAVE_DELAY_MS = 1000;
 type MeasuredLayout = Pick<RowHeightLayout, "width" | "fontSize">;
 
 const heights = new Map<string, number>();
+/** Per row, how long after its content mounted its height last changed; reports earlier than that are transient. */
+const settleAges = new Map<string, number>();
 let store: RowHeightStore = indexedDbRowHeightStore;
 let bound: { sessionId: string; root: Element } | null = null;
 let layouts: RowHeightLayout[] = [];
@@ -29,16 +32,35 @@ export function getRowHeight(key: string): number | undefined {
   return heights.get(key);
 }
 
+export function getRowSettleAge(key: string): number {
+  return settleAges.get(key) ?? 0;
+}
+
 /** Keeps the most recently measured rows; the oldest measurement is dropped first. */
 export function setRowHeight(key: string, height: number) {
   if (!(height > 0)) return;
   heights.delete(key);
   heights.set(key, height);
-  if (heights.size > MAX_ROWS) heights.delete(heights.keys().next().value!);
+  if (heights.size > MAX_ROWS) {
+    const oldest = heights.keys().next().value!;
+    heights.delete(oldest);
+    settleAges.delete(oldest);
+  }
   if (!active) return;
   dirty = true;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => void saveRowHeights(), SAVE_DELAY_MS);
+}
+
+/**
+ * Stores a height the row's mounted content reported `age` ms after it mounted.
+ * A row whose content has taken `n` ms to reach its final height before still shows unfinished content
+ * earlier than that, so reports before `n` are ignored; a later report that changes the height moves `n` to its age.
+ */
+export function reportRowHeight(key: string, height: number, age: number) {
+  if (age < getRowSettleAge(key)) return;
+  if (Math.abs(height - (heights.get(key) ?? 0)) > 1) settleAges.set(key, age);
+  setRowHeight(key, height);
 }
 
 /** Replaces the in-memory test seam; production uses IndexedDB. */
@@ -88,6 +110,7 @@ export function bindRowHeights(sessionId: string | undefined, root: Element | nu
     layouts = [];
     active = null;
     heights.clear();
+    settleAges.clear();
     notify();
   }
   void settleRowHeights();
@@ -107,14 +130,16 @@ export function settleRowHeights(): Promise<void> {
   const mine = ++activation;
   ready = (async () => {
     await saveRowHeights();
-    const stored = layouts.length ? layouts : await store.load(target.sessionId);
+    const stored = layouts.length ? layouts : readPersistRowHeights() ? await store.load(target.sessionId) : [];
     if (mine !== activation) return;
     layouts = stored;
     active = layouts.find((candidate) => sameLayout(candidate, layout))
       ?? { ...layout, heights: {}, lastUsed: Date.now() };
     if (!layouts.includes(active)) layouts.push(active);
     heights.clear();
+    settleAges.clear();
     for (const [key, height] of Object.entries(active.heights)) heights.set(key, height);
+    for (const [key, age] of Object.entries(active.settleAges ?? {})) settleAges.set(key, age);
     dirty = false;
     notify();
   })();
@@ -123,12 +148,24 @@ export function settleRowHeights(): Promise<void> {
 
 async function saveRowHeights() {
   clearTimeout(saveTimer);
-  if (!dirty || !active || !bound) return;
+  if (!dirty || !active || !bound || !readPersistRowHeights()) return;
   dirty = false;
   active.heights = Object.fromEntries(heights);
+  active.settleAges = Object.fromEntries(settleAges);
   active.lastUsed = Date.now();
   layouts = pruneLayouts(layouts.filter((layout) => layout === active || Object.keys(layout.heights).length > 0), active, Date.now());
   await store.save(bound.sessionId, layouts);
+}
+
+export function getStoredRowHeightUsage(): Promise<RowHeightStoreUsage> {
+  return store.usage();
+}
+
+/** Deletes every conversation's stored heights; the layout on screen keeps measuring and saves again on its next change. */
+export async function clearStoredRowHeights() {
+  await store.clear();
+  layouts = active ? [active] : [];
+  dirty = false;
 }
 
 function notify() {

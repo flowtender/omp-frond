@@ -5,6 +5,8 @@ export interface RowHeightLayout {
   width: number;
   fontSize: number;
   heights: Record<string, number>;
+  /** Row key to how many ms after its content mounted the row's height last changed; absent in layouts stored before it was tracked. */
+  settleAges?: Record<string, number>;
   lastUsed: number;
 }
 

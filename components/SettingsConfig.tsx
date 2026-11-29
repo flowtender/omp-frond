@@ -11,6 +11,7 @@ import { PluginsConfig } from "./PluginsConfig";
 import { AccessConfig } from "./AccessConfig";
 import { SettingsScopeToggle } from "./SettingsScopeToggle";
 import { UiSettings } from "./UiSettings";
+import { OptimizationsSettings } from "./OptimizationsSettings";
 import { SearchableSelect } from "./SearchableSelect";
 import { PlugGlyph } from "./PlugGlyph";
 import { refreshOmpTheme, useTheme } from "@/hooks/useTheme";
@@ -34,7 +35,7 @@ import type {
 } from "@/lib/settings-api";
 import styles from "./SettingsConfig.module.css";
 
-type SettingsSection = "ui" | "models" | "roles" | "themes" | "skills" | "plugins" | "mcp" | "access" | `settings:${string}`;
+type SettingsSection = "ui" | "optimizations" | "models" | "roles" | "themes" | "skills" | "plugins" | "mcp" | "access" | `settings:${string}`;
 
 interface SettingsConfigProps {
   cwd?: string | null;
@@ -54,6 +55,7 @@ interface SettingsConfigProps {
 /** `translated` labels are i18n keys; the rest are product terms shown as is. */
 const CORE_SECTIONS: Array<{ id: SettingsSection; label: string; icon: string; requiresCwd?: boolean; translated?: boolean }> = [
   { id: "ui", label: "settings.ui", icon: "ui", translated: true },
+  { id: "optimizations", label: "settings.optimizations", icon: "optimizations", translated: true },
   { id: "models", label: "Models", icon: "model" },
   { id: "roles", label: "roles.title", icon: "roles", translated: true },
   { id: "themes", label: "Themes", icon: "theme" },
@@ -65,6 +67,7 @@ const CORE_SECTIONS: Array<{ id: SettingsSection; label: string; icon: string; r
 
 const ICON_PATHS: Record<string, React.ReactNode> = {
   ui: <><path d="M20 7h-9M14 17H5"/><circle cx="7" cy="7" r="3"/><circle cx="17" cy="17" r="3"/></>,
+  optimizations: <><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></>,
   model: <><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9zM9 1v3m6-3v3M9 20v3m6-3v3M1 9h3m16 0h3M1 15h3m16 0h3"/></>,
   roles: <><path d="M4 16a8 8 0 0 1 16 0M2.5 16h19v2.5h-19zM12 8v8M9 9.5V16m6-6.5V16"/></>,
   theme: <><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z"/></>,
@@ -567,6 +570,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
             : section === "roles" ? <ModelRolesConfig cwd={cwd ?? null} scope={scopedRoot ? "project" : "global"} session={runtimeId ?? sessionId} openingId={openingId} onClose={close} onRolesChanged={rolesChanged} />
             : section === "themes" ? renderThemeSection()
             : section === "mcp" ? <McpSettings cwd={cwd} sessionId={sessionId} runtimeId={runtimeId} openingId={openingId} onRuntimeIdentity={onRuntimeIdentity} onReloaded={onReloaded} />
+            : section === "optimizations" ? <OptimizationsSettings />
             : section === "access" ? <AccessConfig />
             : renderGenericSettings()}
         </main>

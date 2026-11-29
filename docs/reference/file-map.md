@@ -244,6 +244,7 @@ lib/omp-types.ts                      Structural view of omp's AgentSession.
 lib/omp-updates.ts                    Fetches the latest omp-frond version from npm and GitHub, compares it with the running app, and builds update install plans.
 lib/open-external.ts                  In a Tauri desktop webview, window.open(url, "_blank") opens a new webview window instead of a system browser tab, which would silently break OAuth login.
 lib/open-in-file-manager.ts           Spawns the platform's file manager command to open a directory, with a loopback Host-header check guarding who can trigger it.
+lib/optimization-preferences.ts       Reads and writes the browser-local switches for features that trade storage or work for speed, and notifies subscribers when one changes.
 lib/panel-layout.ts                   Defines width constants and clamping rules that keep the sidebar, right panel, and chat area sized within the viewport.
 lib/patch.ts                          Parses unified diff text into split-view rows with line numbers, hunk gaps, and file paths, and renders single-column diffs for the UI.
 lib/path-security.ts                  Provides path containment checks that verify whether a target lies inside allowed root directories, resolving symlinks and rejecting parent-directory escapes.
@@ -410,6 +411,7 @@ components/NewSessionContextBar.tsx    The bar in the new-session page header wh
 components/OAuthPastePanel.tsx         A React panel that shows OAuth sign-in paste instructions and a box for the redirected address or code, with Enter and button submission rules.
 components/OmpUpdateIndicator.tsx      A client-side React indicator that shows an OMP update badge and a dialog with changelog, install, and copy-command actions.
 components/OmpWordmark.tsx             A React component rendering the omp wordmark, an inline SVG pi-shaped mark with a gradient beside a bold label.
+components/OptimizationsSettings.tsx   Renders the optimizations settings panel: the switch for saving measured transcript row heights in this browser, with the space they use and a button to clear them.
 components/PiWebTitle.tsx              A clickable sidebar brand that scrambles "omp" into the app and oh-my-pi SDK versions, then back, for the Pi web UI's sidebar.
 components/PlugGlyph.tsx               Renders an SVG plug icon path for React components needing a power or connection glyph.
 components/PluginsConfig.tsx           Modal for installed omp plugins.

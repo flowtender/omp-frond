@@ -838,7 +838,8 @@ pre, code {
   --chat-font-size-offset: calc(var(--chat-content-font-size, 14px) - 14px);
 }
 
-.transcript-viewport-row { display: flow-root; }
+.transcript-viewport-row,
+.transcript-viewport-content { display: flow-root; }
 
 .transcript-message { margin-bottom: 16px; }
 .transcript-process { margin-bottom: 14px; }
