@@ -125,7 +125,7 @@ lib/agent-event-wire.ts               Filters and reshapes agent session events 
 lib/allowed-roots.ts                  Stores directory roots in global memory so the file browser can access them alongside session-derived roots across hot reloads.
 lib/animation-queue.ts                Serializes animation steps so each starts only after the previous one settles or is cancelled, for UI callers.
 lib/ansi.ts                           Parses ANSI escape sequences into styled text segments and normalizes terminal-rendered panel lines for React display.
-lib/api-types.ts                      Declares the TypeScript types shared between the omp-frond web UI and its API for MCP, subagent, codemode, skill, and project trust settings.
+lib/api-types.ts                      Declares the TypeScript types shared between the omp-frond web UI and its API for MCP, codemode, skill, and project trust settings.
 lib/app-update.ts                     Compares stable semver strings and builds GitHub release URLs for pi-web app update checks.
 lib/apply-patch.ts                    Rendering support for Codex-style `apply_patch` tools (e.g.
 lib/atomic-file.ts                    Writes files atomically via a temp file and rename, with an option to force owner-only permissions for credentials.
@@ -234,7 +234,7 @@ lib/new-session-context.ts            Where a new session starts, and what the b
 lib/node-cli.ts                       Locates the bundled npm and npx CLI scripts so they can run directly through Node.js without a shell.
 lib/normalize.ts                      NormalizeToolCalls() — field name mismatch between file format and our types.
 lib/notice-text.ts                    Splits an extension notice into prose and block-character art runs, such as terminal QR codes, so the art keeps its monospace grid layout.
-lib/npm-source.ts                     Parses npm-prefixed pi package source strings into package name, spec, and pinned version for update checks and subagent resolution.
+lib/npm-source.ts                     Parses npm-prefixed pi package source strings into package name, spec, and pinned version for plugin update checks.
 lib/npx.ts                            Npx runner used by skill install.
 lib/omp-runtime.ts                    Shared Settings + AuthStorage + ModelRegistry.
 lib/omp-settings.ts                   omp 18.2 replaced the path-keyed `settings.get("a.b")` / `settings-schema` surface with a registry of typed `Setting` handles (`config/registry`).
@@ -326,11 +326,7 @@ lib/stream-token-rate.ts              Where a streaming reply's tokens-per-secon
 lib/streaming-message.ts              Reduces streaming assistant message events into live partial-reply state, plus an external store for React subscriptions.
 lib/streaming-presentation.ts         Paces the growing final content block of a streaming assistant message so text reveals gradually while completed blocks and replacements remain authoritative.
 lib/subagent-extension.ts             Defines the typed details shape for subagent control tool calls, which the message view uses to recognize and render their cards.
-lib/subagent-input.ts                 Loads and validates files a subagent receives inline, enforcing path containment, UTF-8 decoding, and a context-window-based size cap.
-lib/subagent-prompt.ts                Builds the system prompt and task plan for a delegated subagent, deciding whether it runs chat-only and how parent context is passed along.
-lib/subagent-queue.ts                 Per-parent FIFO queue that limits concurrent subagent runs, tracks their queued or running state, and supports cancellation of queued items.
-lib/subagent-settings.ts              Persists and reads the sub-agent feature settings, including built-in profile toggles and concurrency limits, in the agent directory's settings file.
-lib/subagents.ts                      Defines the subagent profile types, built-in profiles, and frontmatter handling that lets Pi Web read and save subagent definition files.
+lib/subagents.ts                      Reads the `pi-web:subagent` metadata that earlier omp-frond builds persisted in session files, so those sessions keep their parent link and status.
 lib/tab-session.ts                    Per-tab "open session" memory.
 lib/task-tool-display.ts              Parses omp task-tool results and async delivery reports into display cards, attaching deferred results to the transcript entries that spawned them.
 lib/terminal-client.ts                Browser side of /api/terminal (create, input, SSE).

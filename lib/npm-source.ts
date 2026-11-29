@@ -1,4 +1,4 @@
-/** Parses npm-prefixed pi package source strings into package name, spec, and pinned version for update checks and subagent resolution. */
+/** Parses npm-prefixed pi package source strings into package name, spec, and pinned version for plugin update checks. */
 
 export type ParsedNpmSource = {
   name: string;
@@ -9,8 +9,8 @@ export type ParsedNpmSource = {
 /**
  * Split a pi package source such as `npm:@scope/pkg@1.2.3` into its package
  * name, the spec after `npm:`, and the pinned version. Non-npm sources return
- * undefined. Kept free of Node and SDK imports so both the plugin update check
- * and subagent selector resolution can share it.
+ * undefined. Kept free of Node and SDK imports so the update check and the
+ * plugin package settings can share it.
  */
 export function parseNpmSource(source: string): ParsedNpmSource | undefined {
   if (!source.startsWith("npm:")) return undefined;

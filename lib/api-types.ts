@@ -1,6 +1,4 @@
-/** Declares the TypeScript types shared between the omp-frond web UI and its API for MCP, subagent, codemode, skill, and project trust settings. */
-
-import type { SubagentProfile } from "./subagents";
+/** Declares the TypeScript types shared between the omp-frond web UI and its API for MCP, codemode, skill, and project trust settings. */
 
 // `McpExposure` / `McpImportNote` come from the SDK importer stack upstream; the
 // fork's MCP stack (pi-mcp-adapter) treats both as opaque pass-through values.
@@ -11,15 +9,6 @@ export type McpExposure = string;
 export interface McpImportNote {
   code: string;
   params?: Record<string, string | number>;
-}
-
-export interface SubagentProfilesResponse {
-  profiles: SubagentProfile[];
-}
-
-export interface SubagentSettingsResponse {
-  enabled: boolean;
-  maxConcurrent: number;
 }
 
 /** Code mode's one choice (ADR 0006): Automatic writes nothing, Always on adds `+codemode` to the global defaultTools. */
