@@ -1713,6 +1713,8 @@ export const zhCNLocale: LocalePlugin = {
     "models.enabledNew": "新",
     "models.enabledNewCount": "{count} 个新模型",
     "models.enabledUnavailable": "登录该 provider 后即可选择模型。",
+    "models.otherKindsSection": "其他类型的模型",
+    "models.otherKindsNote": "评审、搜索、图像等非聊天模型。omp 始终会把它们提供给角色，因此没有开关；请在“设置 › 模型角色”中分配。",
     "models.refreshCatalog": "刷新模型目录",
     "models.refreshingCatalog": "刷新中…",
     "models.refreshCatalogHint": "立即获取该 provider 当前发布的模型列表。omp 内置的列表固定在 omp-frond 附带的 omp 版本上，新发布的模型需要刷新后才会出现。",

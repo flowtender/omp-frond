@@ -411,6 +411,7 @@ components/ProjectWorktreePicker.tsx   A React component that lets users pick a 
 components/PromptCacheIndicator.tsx    The cache marker (composer + sidebar rows), per the Appearance settings.
 components/PromptCacheLossDialog.tsx   Asks before a model/thinking/reload change discards a warm prompt cache.
 components/ProviderIcon.tsx            Maps model provider IDs to brand icons and renders each as an SVG, with an initials badge for unknown providers.
+components/ProviderLogin.tsx           Runs a provider's browser login over `/api/auth/login/[provider]` and renders the step it is waiting on.
 components/ProviderUsageStats.tsx      Renders provider usage windows and free-reset counts as compact stats-bar readouts, tooltip lines, and popover rows.
 components/PwaRegistration.tsx         Registers the production service worker and removes leftover ones and their caches in development.
 components/SearchableSelect.tsx        React dropdown component that filters a list of options by search text, supports keyboard navigation, and places its popup above or below the trigger.

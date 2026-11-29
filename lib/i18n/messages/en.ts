@@ -1713,6 +1713,8 @@ export const enLocale: LocalePlugin = {
     "models.enabledNew": "new",
     "models.enabledNewCount": "{count} new models",
     "models.enabledUnavailable": "Sign in to this provider to choose its models.",
+    "models.otherKindsSection": "Other model kinds",
+    "models.otherKindsNote": "Judge, search, image and other non-chat models. omp always offers them to roles, so they have no switch; assign them in Settings › Model roles.",
     "models.refreshCatalog": "Refresh catalog",
     "models.refreshingCatalog": "Refreshing…",
     "models.refreshCatalogHint": "Fetch the model list this provider publishes now. omp's built-in list is fixed at the omp version omp-frond ships with, so a newly released model only shows up after a refresh.",

@@ -1,6 +1,7 @@
 /** Builds the provider listing inputs by merging model catalog, OAuth logins, and stored credentials into one flat list. */
 
 import { getOAuthProviders } from "@oh-my-pi/pi-ai/oauth";
+import { authPolicyFor } from "@oh-my-pi/pi-catalog/compat/auth";
 import { PROVIDER_DESCRIPTORS } from "@oh-my-pi/pi-catalog/provider-models/descriptors";
 import type { ProviderCredentialType, ProviderListingInput } from "@/lib/provider-listing";
 import { getOmpRuntime } from "@/lib/omp-runtime";
@@ -44,15 +45,16 @@ export async function collectProviderListingInputs(): Promise<ProviderListingInp
   }
 
   return [...ids].sort().map((id) => {
-    const oauth = oauthByProvider.get(id);
+    const login = oauthByProvider.get(id);
     const origin = authStorage.keys.source(id);
     return {
       id,
-      name: oauth?.name ?? id,
+      name: login?.name ?? id,
       // Every catalog provider accepts a bearer key; OAuth-only logins do not.
-      hasApiKeyLogin: descriptorsById.has(id) || modelCounts.has(id),
-      hasOAuth: Boolean(oauth),
-      ...(oauth?.name ? { oauthName: oauth.name } : {}),
+      hasApiKeyLogin: descriptorsById.has(id) || modelCounts.has(id) || Boolean(login?.storesApiKey),
+      hasOAuth: login !== undefined && !login.storesApiKey,
+      hasKeyLogin: login?.storesApiKey === true,
+      ...(login?.name ? { oauthName: login.name } : {}),
       status: {
         configured: authStorage.keys.source(id) !== undefined,
         ...(origin?.kind ? { source: origin.kind } : {}),
@@ -64,17 +66,21 @@ export async function collectProviderListingInputs(): Promise<ProviderListingInp
 }
 
 /**
- * Available OAuth logins keyed by the provider id the model catalog uses.
+ * Available login flows keyed by the provider id the model catalog uses.
  *
- * An OAuth login may store its credential under a different provider id
+ * A login may store its credential under a different provider id
  * (e.g. `openai-codex-device` ⇒ `openai-codex`); keying by the catalog's id
- * keeps a logged-in provider from being listed twice.
+ * keeps a logged-in provider from being listed twice. `storesApiKey` marks
+ * logins whose credential is a plain API key: a paste-a-key prompt, or an
+ * OAuth exchange that keeps only its access token.
  */
-export function oauthProvidersByCatalogId(): Map<string, { id: string; name: string }> {
-  const byProvider = new Map<string, { id: string; name: string }>();
+export function oauthProvidersByCatalogId(): Map<string, { id: string; name: string; storesApiKey: boolean }> {
+  const byProvider = new Map<string, { id: string; name: string; storesApiKey: boolean }>();
   for (const provider of getOAuthProviders()) {
     if (!provider.available) continue;
-    byProvider.set(provider.storeCredentialsAs ?? provider.id, { id: provider.id, name: provider.name });
+    const policy = authPolicyFor(provider.id);
+    const storesApiKey = policy?.login?.kind === "api-key" || policy?.result === "api-key";
+    byProvider.set(provider.storeCredentialsAs ?? provider.id, { id: provider.id, name: provider.name, storesApiKey });
   }
   return byProvider;
 }

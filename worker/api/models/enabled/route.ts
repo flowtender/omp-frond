@@ -69,6 +69,7 @@ async function buildView(context: RequestContext): Promise<EnabledModelsView> {
   const view = buildEnabledModelsView({
     input,
     models: context.models,
+    runnerModels: context.runnerModels,
     providerNames,
     newRefs: reconcileSeenModels(context.agentDir, input.availableRefs),
     settingsPath: path,

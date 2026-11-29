@@ -95,6 +95,21 @@ export interface EnabledModelsProviderView {
   models: EnabledModelsModelView[];
 }
 
+/** A non-chat model (judge, search, image…): listed for reference, outside the `enabledModels` scope. */
+export interface EnabledModelsRunnerView {
+  id: string;
+  name: string;
+  ref: string;
+  /** The model's `kind`, e.g. `judge`. */
+  kind: string;
+}
+
+export interface EnabledModelsRunnerProviderView {
+  id: string;
+  name: string;
+  models: EnabledModelsRunnerView[];
+}
+
 /**
  * Why the switches are read-only, when they are: a project config sets the
  * value (it replaces the global one), or the global value holds path-scoped
@@ -114,6 +129,8 @@ export interface EnabledModelsView {
   /** Models flagged `isNew`, for the badge on Settings › Models. */
   newTotal: number;
   providers: EnabledModelsProviderView[];
+  /** Providers' non-chat models. omp keeps them out of `enabledModels`, so they have no switch. */
+  runnerProviders: EnabledModelsRunnerProviderView[];
   /** The file the effective value comes from, shortened for display, e.g. `~/.omp/agent/config.yml`. */
   settingsPath: string;
   /** False when the switches cannot write the effective value; `readOnlyReason` says why. */

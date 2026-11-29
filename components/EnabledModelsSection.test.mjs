@@ -34,6 +34,7 @@ function view(models, overrides = {}) {
       enabledCount: models.filter((model) => model.enabled).length,
       models,
     }],
+    runnerProviders: [],
     settingsPath: "~/.omp/agent/config.yml",
     editable: true,
     ...overrides,

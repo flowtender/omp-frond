@@ -371,6 +371,8 @@ export function EnabledModelsSection({
     return <div className="enabled-models-empty">{t("agents.modelsLoading")}</div>;
   }
   if (!provider) {
+    // A provider with only non-chat models has no switches; EnabledModelsOtherKinds lists them.
+    if (view?.runnerProviders.some((entry) => entry.id === providerId)) return null;
     return failure?.message
       ? <div className="enabled-models-error">{failure.message}</div>
       : <div className="enabled-models-empty">{t("models.enabledUnavailable")}</div>;
@@ -499,6 +501,39 @@ export function EnabledModelsSection({
             </Fragment>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+/** Read-only list of a provider's non-chat models; omp keeps them out of the `enabledModels` scope. */
+export function EnabledModelsOtherKinds({
+  providerId,
+  controller,
+}: {
+  providerId: string;
+  controller: EnabledModelsController;
+}) {
+  const { t } = useI18n();
+  const provider = controller.view?.runnerProviders.find((entry) => entry.id === providerId);
+  if (!provider) return null;
+  return (
+    <div className="enabled-models-section is-other-kinds">
+      <div className="enabled-models-header">
+        <span className="enabled-models-title">{t("models.otherKindsSection")}</span>
+        <span className="enabled-models-count">{provider.models.length}</span>
+      </div>
+      <div className="enabled-models-note">{t("models.otherKindsNote")}</div>
+      <div className="enabled-models-list">
+        {provider.models.map((model) => (
+          <div key={model.ref} className="enabled-models-row">
+            <span className="enabled-models-row-text">
+              <span className="enabled-models-row-name">{model.name}</span>
+              <code className="enabled-models-row-id">{model.id}</code>
+            </span>
+            <span className="enabled-models-pin">{model.kind}</span>
+          </div>
+        ))}
       </div>
     </div>
   );

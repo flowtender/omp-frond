@@ -357,6 +357,10 @@
   padding-top: 10px;
 }
 
+.enabled-models-section.is-other-kinds {
+  flex: 0 1 auto;
+}
+
 .models-auth-detail > :not(.enabled-models-section),
 .enabled-models-section > :not(.enabled-models-list) {
   flex-shrink: 0;

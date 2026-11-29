@@ -3,6 +3,7 @@
 import { homedir } from "os";
 import { join, sep } from "path";
 import type { Api, Model } from "@oh-my-pi/pi-ai";
+import { modelKind } from "@oh-my-pi/pi-catalog/types";
 import type { Settings } from "@oh-my-pi/pi-coding-agent";
 import { resolveModelScope } from "@oh-my-pi/pi-coding-agent/config/model-resolver";
 // A separate type-only import: under jiti (the integration tests' loader), an
@@ -14,6 +15,7 @@ import {
   type EnabledModelsInput,
   type EnabledModelsModelView,
   type EnabledModelsProviderView,
+  type EnabledModelsRunnerProviderView,
   type EnabledModelsReadOnlyReason,
   type EnabledModelsView,
   type PatternResolution,
@@ -137,6 +139,8 @@ export interface EnabledModelsViewOptions {
   settingsPath: string;
   readOnlyReason?: EnabledModelsReadOnlyReason;
   modelError?: string;
+  /** Available non-chat models, listed per provider without switches. */
+  runnerModels?: readonly Model<Api>[];
 }
 
 export function buildEnabledModelsView({
@@ -147,6 +151,7 @@ export function buildEnabledModelsView({
   settingsPath,
   readOnlyReason,
   modelError,
+  runnerModels = [],
 }: EnabledModelsViewOptions): EnabledModelsView {
   const state = computeEnabledModelsState(input);
   const enabled = new Set(state.enabled);
@@ -180,6 +185,20 @@ export function buildEnabledModelsView({
   });
   providers.sort((a, b) => modelNameCollator.compare(a.name, b.name) || modelNameCollator.compare(a.id, b.id));
 
+  const runnersByProvider = new Map<string, EnabledModelsRunnerProviderView>();
+  for (const model of runnerModels) {
+    const provider = runnersByProvider.get(model.provider)
+      ?? { id: model.provider, name: providerNames.get(model.provider) ?? model.provider, models: [] };
+    provider.models.push({ id: model.id, name: model.name || model.id, ref: modelRef(model), kind: modelKind(model) });
+    runnersByProvider.set(model.provider, provider);
+  }
+  const runnerProviders = [...runnersByProvider.values()];
+  for (const provider of runnerProviders) {
+    provider.models.sort((a, b) => modelNameCollator.compare(a.kind, b.kind)
+      || modelNameCollator.compare(a.name, b.name) || modelNameCollator.compare(a.id, b.id));
+  }
+  runnerProviders.sort((a, b) => modelNameCollator.compare(a.name, b.name) || modelNameCollator.compare(a.id, b.id));
+
   return {
     allEnabled: state.allEnabled,
     patterns: input.patterns ?? null,
@@ -188,6 +207,7 @@ export function buildEnabledModelsView({
     availableTotal: input.availableRefs.length,
     newTotal: input.availableRefs.filter((ref) => newRefs.has(ref)).length,
     providers,
+    runnerProviders,
     settingsPath,
     editable: readOnlyReason === undefined,
     ...(readOnlyReason ? { readOnlyReason } : {}),

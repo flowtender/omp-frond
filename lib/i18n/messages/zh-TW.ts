@@ -1540,6 +1540,8 @@ export const zhTWLocale: LocalePlugin = {
     "models.enabledNew": "新",
     "models.enabledNewCount": "{count} 個新模型",
     "models.enabledUnavailable": "登入該 provider 後即可選擇模型。",
+    "models.otherKindsSection": "其他類型的模型",
+    "models.otherKindsNote": "評審、搜尋、圖像等非聊天模型。omp 一律會把它們提供給角色，因此沒有開關；請在「設定 › 模型角色」中指派。",
     "models.refreshCatalog": "重新整理模型目錄",
     "models.refreshingCatalog": "重新整理中…",
     "models.refreshCatalogHint": "立即取得該 provider 目前發布的模型列表。omp 內建的列表固定在 omp-frond 附帶的 omp 版本上，新發布的模型需要重新整理後才會出現。",

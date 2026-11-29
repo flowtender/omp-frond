@@ -9,6 +9,10 @@
  * (#309). Which providers are dual-auth is a property of the SDK's provider
  * definitions and changes between releases — read it from `auth`, never assume
  * it from an id.
+ *
+ * A login flow that ends in an API key (a console page plus a key prompt, or an
+ * OAuth exchange that returns a key) stores an `api_key` credential, so it is an
+ * API-key provider with `supportsLogin`, not an OAuth subscription.
  */
 
 /** Credential kinds pi stores in `auth.json`. */
@@ -29,8 +33,10 @@ export interface ProviderListingInput {
   name: string;
   /** True when the provider declares an API-key login method. */
   hasApiKeyLogin: boolean;
-  /** True when the provider declares an OAuth login method. */
+  /** True when the provider declares a login that stores an OAuth credential. */
   hasOAuth: boolean;
+  /** True when the provider declares a login flow that stores an API key. */
+  hasKeyLogin: boolean;
   /** Label of the OAuth method, e.g. "Anthropic (Claude Pro/Max)". */
   oauthName?: string;
   /** Result of `ModelRuntime.getProviderAuthStatus()`. */
@@ -48,6 +54,8 @@ export interface ApiKeyProviderListing {
   modelCount: number;
   /** True when the same provider can also be authenticated with OAuth. */
   supportsOAuth: boolean;
+  /** True when a login flow can obtain the key, so the detail offers it next to the key field. */
+  supportsLogin: boolean;
 }
 
 export interface OAuthProviderListing {
@@ -94,6 +102,7 @@ export function buildApiKeyProviderList(
       ...(configured && provider.status.source ? { source: provider.status.source } : {}),
       modelCount: provider.modelCount,
       supportsOAuth: provider.hasOAuth,
+      supportsLogin: provider.hasKeyLogin,
     });
   }
   return result;
