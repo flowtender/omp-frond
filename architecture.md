@@ -73,6 +73,5 @@ Per-file purposes are in the [file map](docs/reference/file-map.md).
 
 - [Project command environments](docs/adr/0001-isolate-project-command-environments.md)
 - [Enabled-model switches](docs/adr/0002-edit-enabled-models-with-minimal-pattern-edits.md)
-- [Chat-only tool selection](docs/adr/0003-treat-an-empty-tool-selection-as-chat-only.md)
 - [Built-in subagent switches](docs/adr/0004-switch-built-in-subagents-in-settings.md)
 - [Gating project code before the agent starts](docs/adr/0005-gate-project-code-before-agent-start.md)

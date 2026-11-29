@@ -9,7 +9,7 @@ project). Tool names can still be passed at session
 creation (`POST /api/agent/new` → `toolNames[]`) or with `set_tools`; the
 browser sends neither. When tools are fully disabled (`toolNames = []`),
 `rpc-manager.ts` passes `toolNames: []` with `restrictToolNames: true` and runs
-the session as Chat only ([ADR 0003](../adr/0003-treat-an-empty-tool-selection-as-chat-only.md)).
+the session as Chat only (inherited from pi-web, with no browser control).
 
 ## Project trust is omp-frond's own
 omp has no trust store — it runs a repository's extensions because you ran it
