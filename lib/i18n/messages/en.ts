@@ -71,6 +71,7 @@ export const enLocale: LocalePlugin = {
     "settings.toolDisplay.compactJson": "Compact JSON arguments",
     "settings.toolDisplay.readPreviews": "Compact Read headers and Markdown previews",
     "settings.toolDisplay.wideDiff": "Double-wide diff view (side by side, desktop only)",
+    "settings.toolDisplay.unlimitedHeight": "No maximum height on tool blocks (watch long output stream in)",
     "settings.toolDisplayDescription": "Changes the display only. Commands, saved results, and terminal output are unchanged.",
     "settings.pythonFormat": "Format Python eval cells",
     "settings.pythonFormatter": "Python formatter",

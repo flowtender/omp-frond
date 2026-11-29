@@ -474,6 +474,7 @@ export function UiSettings({ sessionId, runtimeId, openingId, onRuntimeIdentity,
           <ToolDisplaySetting kind="compactJson" />
           <ToolDisplaySetting kind="readPreviews" />
           <ToolDisplaySetting kind="wideDiff" />
+          <ToolDisplaySetting kind="unlimitedHeight" />
           <PythonFormatSetting installed={installedPythonFormatters} />
         </div>
         <p className="settings-general-description">{t("settings.toolDisplayDescription")}</p>

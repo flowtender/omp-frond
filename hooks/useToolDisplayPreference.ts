@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-export type ToolDisplayPreference = "compactJson" | "readPreviews" | "wideDiff";
+export type ToolDisplayPreference = "compactJson" | "readPreviews" | "wideDiff" | "unlimitedHeight";
 
 const eventName = "omp-tool-display-changed";
 const storageKey = (kind: ToolDisplayPreference) => `omp-tool-display-${kind}`;
