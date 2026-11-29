@@ -18,6 +18,7 @@ import { ModelTokenFlow } from "./ModelTokenFlow";
 import { TranscriptGrowth } from "./TranscriptGrowth";
 import { TranscriptNoticeLines } from "./TranscriptNotices";
 import { TranscriptViewportRow } from "./TranscriptViewportRow";
+import { SnapshotLinesContext, useSnapshotLinesProvider } from "@/hooks/useSnapshotLines";
 
 interface Props {
   transcript: ReturnType<typeof buildChatTranscript>;
@@ -66,6 +67,7 @@ export function ChatTranscript({
   visibleCount, hasEarlierMessages, earlierTurnCount, earlierSentinelRef,
 }: Props) {
   const { t } = useI18n();
+  const snapshotLines = useSnapshotLinesProvider(messages, streamingIndex ?? messages.length);
   const { rows, results, lastUserIndex: lastUserIdx, foldedRequests } = transcript;
 
   const pinMessage = (idx: number) => {
@@ -259,7 +261,7 @@ export function ChatTranscript({
   const { startIndex } = getVisibleRenderWindow(rendered.length - liveCount, visibleCount);
   const hasMore = startIndex > 0 || hasEarlierMessages;
   return (
-    <>
+    <SnapshotLinesContext.Provider value={snapshotLines}>
       {hasMore && (
         <div ref={earlierSentinelRef} className="py-3 text-center text-xs text-text-muted">
           {t("chat.loadEarlier", { count: earlierTurnCount })}
@@ -268,6 +270,6 @@ export function ChatTranscript({
       {rendered.slice(startIndex).map(({ key, pinned, absorbedKeys, render }, index) => (
         <TranscriptViewportRow key={key} cacheKey={key} absorbedKeys={absorbedKeys} pinned={pinned || index + startIndex >= rendered.length - 2} render={render} />
       ))}
-    </>
+    </SnapshotLinesContext.Provider>
   );
 }

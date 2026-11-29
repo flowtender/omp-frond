@@ -8,6 +8,8 @@ export interface SplitDiffCell {
   lineNo: number | null;
   text: string;
   type: SplitDiffCellType;
+  /** A context line the browser has never seen; `text` is empty. */
+  unloaded?: boolean;
 }
 
 export type SplitDiffRow =
@@ -175,6 +177,7 @@ export function unifiedDiffLines(file: SplitDiffFile): Array<UnifiedDiffLine | S
       lines.push(row);
       continue;
     }
+    if (row.left.unloaded) continue;
     if (row.left.type === "context" && row.right.type === "context") {
       lines.push({
         type: "context",

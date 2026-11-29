@@ -322,7 +322,9 @@ lib/skill-lock.ts                     Annotates discovered agent skills with ins
 lib/skill-updates.ts                  Checks installed skills against GitHub and skills.sh for newer versions, and builds the CLI arguments that install them.
 lib/skills-service.ts                 Loads the skills an omp session sees for a working directory, with install info, warnings, and per-skill model-invocation flags for the skills panel.
 lib/slash-display.ts                  Display-only restoration for the exact envelope emitted by pi's `_expandSkillCommand`.
+lib/snapshot-lines.ts                 Indexes the file lines that read and edit results in a transcript showed, by file path and snapshot tag, so an edit's preview can show the lines it touches.
 lib/source-format.ts                  Lazily loads Prettier and per-language parser plugins to produce display-only formatted text for supported source file types.
+lib/source-scan.ts                    Finds the line breaks of JavaScript, JSON and Python source that fall outside strings, comments and template literals, and splits live source there for highlighting and formatting.
 lib/stacked-dialog.ts                 Escape and focus for dialogs that can open above another one, such as the trust dialog opened from Settings › MCP.
 lib/startup-preferences.ts            Persists browser-chosen model and thinking level as the saved startup defaults, shared with the terminal's `/model` setting.
 lib/stream-block-times.ts             When each block of a streaming reply first appeared.
@@ -331,6 +333,7 @@ lib/streaming-message.ts              Reduces streaming assistant message events
 lib/streaming-presentation.ts         Paces the growing final content block of a streaming assistant message so text reveals gradually while completed blocks and replacements remain authoritative.
 lib/subagent-extension.ts             Defines the typed details shape for subagent control tool calls, which the message view uses to recognize and render their cards.
 lib/subagents.ts                      Reads the `pi-web:subagent` metadata that earlier omp-frond builds persisted in session files, so those sessions keep their parent link and status.
+lib/syntax-lines.ts                   Tokenizes source text with Prism into one token list per line, and compares token lists by content so unchanged lines can skip rendering.
 lib/tab-session.ts                    Per-tab "open session" memory.
 lib/task-tool-display.ts              Parses omp task-tool results and async delivery reports into display cards, attaching deferred results to the transcript entries that spawned them.
 lib/terminal-client.ts                Browser side of /api/terminal (create, input, SSE).
@@ -471,6 +474,7 @@ hooks/useDragDrop.ts               Shared drag/drop state.
 hooks/useEnterSendMode.ts          A React hook and shared store that persist the Enter-to-send preference, letting chat inputs choose between plain Enter or Ctrl+Enter.
 hooks/useFilesPlacement.ts         React hook and store that persist the desktop sidebar's file browser placement, below sessions or in a tab, across browser tabs.
 hooks/useFontPreferences.ts        React hook and store that persist UI and mono font family and weight choices to localStorage and sync them to CSS variables.
+hooks/useFormattedEvalCode.ts      A React hook that formats an eval cell one finished piece at a time, so code that is still streaming keeps the layout of what has already arrived.
 hooks/useGroupDrag.ts              Pointer-driven hook that lets users drag project group headers to reorder groups in the session tree, with long-press activation for touch and pen input.
 hooks/useHeaderControls.ts         Creates persisted, cross-component visibility toggles for the header's theme and language switches, read via React hooks.
 hooks/useI18n.tsx                  Provides React context for the UI locale, including persisted language selection, browser-language detection, and translation lookup.
@@ -491,6 +495,7 @@ hooks/useSessionUiState.ts         React hook that syncs sidebar session pin, ar
 hooks/useSharedSessionDraft.ts     A React hook that keeps a saved session's composer draft synchronized across devices by polling for remote updates and returning a save trigger.
 hooks/useShowCostWithUsage.ts      A React hook and persisted setter that let users keep cash cost visible alongside subscription usage.
 hooks/useSidebarMotion.ts          Provides the timed phase state and the derived fold and archive-view visibility rules for the sidebar's files-section and archive-view animations.
+hooks/useSnapshotLines.ts          Provides the transcript's file-line lookup to tool cards, so a streaming edit can show the lines it replaces.
 hooks/useStreamingSelector.ts      Provides React hooks that subscribe components to slices of the streaming chat store and pace the reveal of streamed reply text.
 hooks/useStreamingStats.ts         Estimates a streaming reply's token count from its blocks and smooths its tokens-per-second rate while it streams.
 hooks/useTerminalTheme.ts          Terminal's own dark/light choice (localStorage).

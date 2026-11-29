@@ -1,39 +1,19 @@
 /** Tokenizes split-view diff hunks into syntax-highlighted old and new source fragments, and gates highlighting by total patch size. */
 
-import { refractor } from "refractor/core";
-import type { RootContent } from "hast";
+import { highlightLines, type SyntaxToken } from "./syntax-lines";
 import type { SplitDiffCell, SplitDiffFile } from "./patch";
 
-export interface DiffToken {
-  text: string;
-  className: string;
-}
+export type DiffToken = SyntaxToken;
 
 /** Tokenize each contiguous hunk as a complete old and new source fragment. */
 export function highlightDiffFile(file: SplitDiffFile, language: string): WeakMap<SplitDiffCell, DiffToken[]> {
   const result = new WeakMap<SplitDiffCell, DiffToken[]>();
-  if (!refractor.registered(language)) return result;
-
   let left: SplitDiffCell[] = [];
   let right: SplitDiffCell[] = [];
   const highlightSide = (cells: SplitDiffCell[]) => {
     if (!cells.length) return;
-    const lines: DiffToken[][] = [[]];
-    const visit = (node: RootContent, classes: string) => {
-      if (node.type === "text") {
-        const parts = node.value.split("\n");
-        parts.forEach((text, index) => {
-          if (index) lines.push([]);
-          if (text) lines[lines.length - 1].push({ text, className: classes });
-        });
-      } else if (node.type === "element") {
-        const own = node.properties.className?.join(" ");
-        const nested = own ? (classes ? `${classes} ${own}` : own) : classes;
-        node.children.forEach((child) => visit(child, nested));
-      }
-    };
-    refractor.highlight(cells.map((cell) => cell.text).join("\n"), language).children.forEach((node) => visit(node, ""));
-    cells.forEach((cell, index) => result.set(cell, lines[index] ?? []));
+    const lines = highlightLines(cells.map((cell) => cell.text).join("\n"), language);
+    if (lines) cells.forEach((cell, index) => result.set(cell, lines[index] ?? []));
   };
   const flush = () => {
     highlightSide(left);
@@ -45,8 +25,8 @@ export function highlightDiffFile(file: SplitDiffFile, language: string): WeakMa
     if (row.type === "gap" || (row.type === "hunk" && row.text.startsWith("@@"))) {
       flush();
     } else if (row.type === "line") {
-      if (row.left.type !== "empty") left.push(row.left);
-      if (row.right.type !== "empty") right.push(row.right);
+      if (row.left.type !== "empty" && !row.left.unloaded) left.push(row.left);
+      if (row.right.type !== "empty" && !row.right.unloaded) right.push(row.right);
     }
   }
   flush();

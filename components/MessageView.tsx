@@ -8,7 +8,6 @@ import Firecrawl from "@lobehub/icons/es/Firecrawl";
 import Jina from "@lobehub/icons/es/Jina";
 import compactStringify from "json-stringify-pretty-compact";
 import ReactMarkdown from "react-markdown";
-import SyntaxHighlighter from "react-syntax-highlighter/dist/esm/prism-light";
 import { parseStreamingJson } from "@oh-my-pi/pi-utils/json-parse";
 import { MarkdownBody } from "./MarkdownBody";
 import { ImagePreview } from "./ImagePreview";
@@ -22,9 +21,11 @@ import { usePrismLanguages } from "@/hooks/usePrismLanguages";
 import { fileLanguage } from "@/lib/file-language";
 import { markdownRemarkPlugins } from "@/lib/markdown";
 import { readToolPreview, type ReadToolPreview } from "@/lib/read-tool-display";
-import { formatEvalJavaScript, formatEvalPython } from "@/lib/eval-code-format";
+import { javascriptChunkFormatter, pythonChunkFormatter } from "@/lib/eval-code-format";
 import { useToolDisplayPreference } from "@/hooks/useToolDisplayPreference";
 import { usePythonFormatSettings } from "@/hooks/usePythonFormat";
+import { useFormattedEvalCode } from "@/hooks/useFormattedEvalCode";
+import { useSnapshotLines } from "@/hooks/useSnapshotLines";
 import type { TokenDisplayMode } from "@/hooks/useTokenDisplay";
 import { TokenFlow, TokenFlowHandoff } from "./TokenFlow";
 import { TranscriptBlock } from "./TranscriptBlock";
@@ -36,6 +37,8 @@ import { useDisplaySettings } from "@/hooks/useDisplaySettings";
 import { formatTurnDuration } from "@/lib/turn-duration";
 import { diffGapLabel, parseUnifiedPatch, type SplitDiffCell, type SplitDiffFile, type SplitDiffGap } from "@/lib/patch";
 import { canHighlightDiff, highlightDiffFile, MAX_STREAMING_HIGHLIGHT_CHARS, type DiffToken } from "@/lib/diff-syntax";
+import { highlightChunked, sameTokens, type SyntaxToken } from "@/lib/syntax-lines";
+import { sourceFamily } from "@/lib/source-scan";
 import { applyPatchPreviewToFiles, applyPatchResultHasFailures, extractApplyPatchPaths, extractEditInputPaths, getApplyPatchInputText, parseApplyPatchInput, parseNumberedDiff, previewEditInput } from "@/lib/apply-patch";
 import { isApplyPatchToolName, isBashToolName, isEditToolName, isWriteToolName } from "@/lib/tool-names";
 import { normalizeCustomPanelLines, parseAnsiLine, stripAnsi } from "@/lib/ansi";
@@ -77,24 +80,32 @@ const thinkingContentCache = new Map<string, Promise<string>>();
 // log dumps) freezes the browser main thread.
 const MAX_MARKDOWN_CHARS = 100_000;
 
-// Callers opt live text into Prism only while it is small enough to re-tokenize.
+// Lines render through a memo that compares tokens by content, so text that streams in re-tokenizes
+// but only renders the lines that changed. Live text is highlighted only while it is small enough to re-tokenize per frame.
+const SyntaxLine = memo(function SyntaxLine({ tokens, newline }: { tokens: SyntaxToken[]; newline: boolean }) {
+  return <>
+    {tokens.map((token, index) => token.className ? <span key={index} className={token.className}>{token.text}</span> : token.text)}
+    {newline ? "\n" : null}
+  </>;
+}, (previous, next) => previous.newline === next.newline && sameTokens(previous.tokens, next.tokens));
+
 const ToolSyntax = memo(function ToolSyntax({ text, language, streaming = false, inline = false }: {
   text: string;
   language?: string | null;
   streaming?: boolean;
   inline?: boolean;
 }) {
-  const enabled = !streaming && !!language && language !== "text" && text.length <= MAX_MARKDOWN_CHARS;
+  // Source in a language whose strings and comments can be found highlights in cached chunks, so only live text in the others is capped.
+  const limit = streaming && !(language && sourceFamily(language)) ? MAX_STREAMING_HIGHLIGHT_CHARS : MAX_MARKDOWN_CHARS;
+  const enabled = !!language && language !== "text" && text.length <= limit;
   const ready = usePrismLanguages(enabled);
-  if (!enabled || !ready) return <>{text}</>;
-  return <SyntaxHighlighter
-    className="omp-syntax"
-    language={language}
-    useInlineStyles={false}
-    PreTag="span"
-    CodeTag="span"
-    codeTagProps={{ className: `language-${language}`, style: { whiteSpace: inline ? "inherit" : "pre-wrap" } }}
-  >{text}</SyntaxHighlighter>;
+  const lines = useMemo(() => enabled && ready ? highlightChunked(text, language) : null, [enabled, ready, text, language]);
+  if (!lines) return <>{text}</>;
+  return <span className="omp-syntax">
+    <span className={`language-${language}`} style={{ whiteSpace: inline ? "inherit" : "pre-wrap" }}>
+      {lines.map((tokens, index) => <SyntaxLine key={index} tokens={tokens} newline={index < lines.length - 1} />)}
+    </span>
+  </span>;
 });
 
 function jsonLanguage(text: string): string | null {
@@ -1409,7 +1420,8 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
   const patchInput = isEditTool || isPatchTool ? getApplyPatchInputText(fileArgs) : "";
   const resultDiff = result && !result.isError ? getResultDiff(result) : null;
   const patchFiles = useMemo(() => isPatchTool ? getApplyPatchFiles(patchInput, result) : null, [isPatchTool, patchInput, result]);
-  const editFiles = useMemo(() => isEditTool && !result ? previewEditInput(fileArgs, patchInput) : null, [isEditTool, result, fileArgs, patchInput]);
+  const snapshotLines = useSnapshotLines();
+  const editFiles = useMemo(() => isEditTool && !result ? previewEditInput(fileArgs, patchInput, snapshotLines) : null, [isEditTool, result, fileArgs, patchInput, snapshotLines]);
   const previewFiles = patchFiles ?? editFiles;
   const showsSplitDiff = useWideDiffLayout() && Boolean(previewFiles
     || (resultDiff && resultDiff.text.length <= MAX_MARKDOWN_CHARS && (parseUnifiedPatch(resultDiff.text) ?? parseNumberedDiff(resultDiff.text))));
@@ -1543,7 +1555,7 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
       )}
       {expanded && inputView.fileContent !== undefined && <WrittenToolCode text={inputView.fileContent} args={fileArgs} streaming={isStreamingInput} />}
       {expanded && isStreamingInput && patchInput && !previewFiles && <PatchTextView text={patchInput} />}
-      {expanded && inputView.evalCode && <EvalToolCode {...inputView.evalCode} cwd={cwd} />}
+      {expanded && inputView.evalCode && <EvalToolCode {...inputView.evalCode} cwd={cwd} streaming={isStreamingInput} />}
 
       {/* ── Expanded: the calls a codemode script made ── */}
       {expanded && codemode && (
@@ -2443,7 +2455,19 @@ function SplitDiffHeader({ title, side }: { title: string; side: "left" | "right
   );
 }
 
-function SplitDiffCellView({ cell, side, tokens }: { cell: SplitDiffCell; side: "left" | "right"; tokens?: DiffToken[] }) {
+// A new patch snapshot (each streamed chunk, the result's diff, the highlighted tokens) rebuilds every cell object,
+// so cells compare by what they show and the lines already on screen are not rendered again.
+function sameDiffCellProps(
+  previous: { cell: SplitDiffCell; side: string; tokens?: DiffToken[] },
+  next: { cell: SplitDiffCell; side: string; tokens?: DiffToken[] },
+) {
+  const { cell: a, tokens: aTokens } = previous;
+  const { cell: b, tokens: bTokens } = next;
+  if (previous.side !== next.side || a.type !== b.type || a.lineNo !== b.lineNo || a.text !== b.text || a.unloaded !== b.unloaded) return false;
+  return sameTokens(aTokens, bTokens);
+}
+
+const SplitDiffCellView = memo(function SplitDiffCellView({ cell, side, tokens }: { cell: SplitDiffCell; side: "left" | "right"; tokens?: DiffToken[] }) {
   const bg =
     cell.type === "added"
       ? "rgba(34,197,94,0.12)"
@@ -2498,15 +2522,16 @@ function SplitDiffCellView({ cell, side, tokens }: { cell: SplitDiffCell; side: 
           minWidth: 0,
           padding: "0 10px 0 0",
           color: cell.type === "empty" ? "var(--text-dim)" : "var(--text)",
+          ...(cell.unloaded && { opacity: 0.4, fontStyle: "italic" }),
           whiteSpace: "pre-wrap",
           overflowWrap: "anywhere",
         }}
       >
-        {tokens && cell.text ? tokens.map((token, index) => token.className ? <span key={index} className={token.className}>{token.text}</span> : token.text) : cell.text || "\u00a0"}
+        {cell.unloaded ? "<not loaded>" : tokens && cell.text ? tokens.map((token, index) => token.className ? <span key={index} className={token.className}>{token.text}</span> : token.text) : cell.text || "\u00a0"}
       </span>
     </div>
   );
-}
+}, sameDiffCellProps);
 
 function PatchTextView({ text }: { text: string }) {
   const lines = text.split(/\r?\n/);
@@ -3248,33 +3273,27 @@ function describeToolInput(tool: string, args: Record<string, unknown>, t: (key:
 
 function WrittenToolCode({ text, args, streaming }: { text: string; args: Record<string, unknown>; streaming?: boolean }) {
   if (text.length > MAX_MARKDOWN_CHARS) return <OversizedText>{text}</OversizedText>;
-  return <pre className="tool-source-code"><ToolSyntax text={text} language={toolFileLanguage(args)}
-    streaming={streaming && text.length > MAX_STREAMING_HIGHLIGHT_CHARS} /></pre>;
+  return <pre className="tool-source-code"><ToolSyntax text={text} language={toolFileLanguage(args)} streaming={streaming} /></pre>;
 }
 
-function EvalToolCode({ text, language, cwd }: NonNullable<ToolInputView["evalCode"]> & { cwd?: string }) {
+function EvalToolCode({ text, language, cwd, streaming }: NonNullable<ToolInputView["evalCode"]> & { cwd?: string; streaming?: boolean }) {
   const [raw, setRaw] = useState(false);
-  const [formatted, setFormatted] = useState<{ source: string; text: string }>();
   const pythonFormat = usePythonFormatSettings();
-  // JavaScript is always formatted; Python only when the user opted in and a formatter answers.
-  const formatEnabled = language === "js" || pythonFormat.enabled;
-  useEffect(() => {
-    if (!formatEnabled || text.length > MAX_MARKDOWN_CHARS) return;
-    let active = true;
-    const formatting = language === "js"
-      ? formatEvalJavaScript(text)
-      : formatEvalPython(text, { cwd, formatter: pythonFormat.formatter });
-    void formatting.then((result) => {
-      if (active) setFormatted({ source: text, text: result });
-    });
-    return () => { active = false; };
-  }, [text, language, cwd, formatEnabled, pythonFormat.formatter]);
+  const oversized = text.length > MAX_MARKDOWN_CHARS;
+  const javascript = language === "js";
+  // Each finished statement (JavaScript) or logical line (Python) is formatted as it streams. JavaScript is always
+  // formatted; Python only when the user opted in and a formatter answers.
+  const formatter = useMemo(
+    () => javascript ? javascriptChunkFormatter : pythonChunkFormatter({ cwd, formatter: pythonFormat.formatter }),
+    [javascript, cwd, pythonFormat.formatter],
+  );
+  const formatted = useFormattedEvalCode(text, Boolean(streaming), !oversized && (javascript || pythonFormat.enabled), formatter);
 
-  if (text.length > MAX_MARKDOWN_CHARS) return <OversizedText>{text}</OversizedText>;
-  const preview = formatEnabled && formatted?.source === text && formatted.text !== text ? formatted.text : null;
+  if (oversized) return <OversizedText>{text}</OversizedText>;
+  const preview = formatted !== text ? formatted : null;
   return <pre className="tool-source-code">
     {preview !== null && <RawToolToggle raw={raw} toggle={() => setRaw(!raw)} />}
-    <ToolSyntax text={raw ? text : preview ?? text} language={language === "js" ? "javascript" : "python"} />
+    <ToolSyntax text={raw ? text : preview ?? text} language={javascript ? "javascript" : "python"} streaming={streaming} />
   </pre>;
 }
 

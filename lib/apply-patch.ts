@@ -29,6 +29,7 @@
  */
 
 import type { SplitDiffCell, SplitDiffFile, SplitDiffRow } from "./patch";
+import type { SnapshotLines } from "./snapshot-lines";
 
 export interface ApplyPatchPreviewFile {
   filePath?: string;
@@ -94,7 +95,9 @@ interface RowSink {
   context(text: string, lineNo: number | null): void;
   removed(text: string, lineNo: number | null): void;
   added(text: string, lineNo: number | null): void;
-  gap(): void;
+  /** A context line whose text is not known. */
+  unloaded(lineNo: number): void;
+  gap(count?: number): void;
   finish(): void;
 }
 
@@ -134,10 +137,15 @@ function createRowSink(): RowSink {
     added(text, lineNo) {
       pendingAdded.push({ lineNo, text, type: "added" });
     },
-    gap() {
+    unloaded(lineNo) {
+      flushChanges();
+      const cell: SplitDiffCell = { lineNo, text: "", type: "context", unloaded: true };
+      rows.push({ type: "line", left: cell, right: { ...cell } });
+    },
+    gap(count) {
       flushChanges();
       // Only between lines: never before the first one or twice in a row.
-      if (rows.length > 0 && rows[rows.length - 1].type !== "gap") rows.push({ type: "gap", count: null });
+      if (rows.length > 0 && rows[rows.length - 1].type !== "gap") rows.push({ type: "gap", count: count ?? null });
     },
     finish() {
       flushChanges();
@@ -165,28 +173,13 @@ function fileLines(text: string): string[] {
   return lines;
 }
 
-/** Preview supplied changes without inventing original content or line numbers. */
-export function previewEditInput(args: Record<string, unknown>, patch: string): SplitDiffFile[] | null {
+/** Preview supplied changes. A line-anchored edit shows the lines it replaces and their surroundings as far as `snapshotLines` knows them. */
+export function previewEditInput(args: Record<string, unknown>, patch: string, snapshotLines?: SnapshotLines): SplitDiffFile[] | null {
   if (patch) {
     const v4a = parseApplyPatchInput(patch);
     if (v4a) return v4a;
-    const files: SplitDiffFile[] = [];
-    let sink: RowSink | null = null;
-    for (const line of fileLines(patch)) {
-      const header = /^\[(.+)#[\da-f]{4}\]$/i.exec(line);
-      if (header) {
-        sink?.finish();
-        sink = createRowSink();
-        files.push({ newPath: header[1], rows: sink.rows });
-      } else if (line.startsWith("+")) {
-        sink?.added(line.slice(1), null);
-      } else {
-        sink?.gap();
-      }
-    }
-    sink?.finish();
-    const visible = files.filter((file) => file.rows.length > 0);
-    if (visible.length) return visible;
+    const anchored = previewAnchoredEdit(patch, snapshotLines);
+    if (anchored) return anchored;
   }
 
   const path = typeof args.path === "string" ? args.path : typeof args.file_path === "string" ? args.file_path : undefined;
@@ -208,6 +201,100 @@ export function previewEditInput(args: Record<string, unknown>, patch: string): 
   }
   sink.finish();
   return sink.rows.length ? [{ oldPath: path, newPath: path, rows: sink.rows }] : null;
+}
+
+// ── Line-anchored edit input (`[path#TAG]` sections of `PUT 5.=9:` / `CUT 5.=9` operations) ──
+
+/** Unchanged lines shown on each side of a changed range. */
+const ANCHORED_CONTEXT_LINES = 3;
+const ANCHORED_SECTION = /^\[(.+)#([\da-f]{4})\]$/i;
+
+interface AnchoredOp {
+  /** The operation lands after this line of the snapshot; null when its place cannot be read from its header. */
+  after: number | null;
+  /** First and last snapshot line it replaces or deletes. */
+  removed: [number, number] | null;
+  body: string[];
+}
+
+function parseAnchoredOp(line: string): Omit<AnchoredOp, "body"> | null {
+  const replace = /^PUT (\d+)\.=(\d+):$/.exec(line) ?? /^CUT (\d+)\.=(\d+)(?: @\S+)?$/.exec(line);
+  if (replace) {
+    const start = Number(replace[1]);
+    return { after: start - 1, removed: [start, Math.max(start, Number(replace[2]))] };
+  }
+  const before = /^PUT <(\d+):$/.exec(line);
+  if (before) return { after: Number(before[1]) - 1, removed: null };
+  const insertAfter = /^PUT >(\d+):$/.exec(line);
+  if (insertAfter) return { after: Number(insertAfter[1]), removed: null };
+  // A block (`N*`) or register paste: where it lands depends on the file's structure.
+  return /^(?:PUT|CUT) /.test(line) ? { after: null, removed: null } : null;
+}
+
+function anchoredRows(ops: AnchoredOp[], lines: ReadonlyMap<number, string> | undefined): SplitDiffRow[] {
+  const sink = createRowSink();
+  const placed = ops.filter((op) => op.after !== null).sort((a, b) => a.after! - b.after!);
+  const showLine = (lineNo: number) => {
+    const text = lines?.get(lineNo);
+    if (text === undefined) sink.unloaded(lineNo);
+    else sink.context(text, lineNo);
+  };
+  const firstLine = (op: AnchoredOp) => op.removed?.[0] ?? op.after! + 1;
+  // The last snapshot line shown so far.
+  let shown = 0;
+  placed.forEach((op, index) => {
+    const first = firstLine(op);
+    const from = Math.max(shown + 1, first - ANCHORED_CONTEXT_LINES);
+    if (shown > 0 && from > shown + 1) sink.gap(from - shown - 1);
+    for (let lineNo = from; lineNo < first; lineNo++) showLine(lineNo);
+    if (op.removed) for (let lineNo = op.removed[0]; lineNo <= op.removed[1]; lineNo++) sink.removed(lines?.get(lineNo) ?? "", lineNo);
+    for (const text of op.body) sink.added(text, null);
+    shown = Math.max(shown, op.removed ? op.removed[1] : first - 1);
+    const next = placed[index + 1];
+    const end = Math.min(shown + ANCHORED_CONTEXT_LINES, next ? firstLine(next) - 1 : Infinity);
+    for (let lineNo = shown + 1; lineNo <= end; lineNo++) showLine(lineNo);
+    shown = Math.max(shown, end);
+  });
+  const unplaced = ops.filter((op) => op.after === null && op.body.length > 0);
+  if (unplaced.length) sink.gap();
+  for (const op of unplaced) for (const text of op.body) sink.added(text, null);
+  sink.finish();
+  return sink.rows;
+}
+
+/**
+ * The sections of a line-anchored edit, each as the lines it replaces (red, empty where the snapshot is unknown),
+ * what replaces them (green) and three unchanged lines around them. Context the browser never saw is marked unloaded,
+ * so the space is kept for it. Null when `patch` has no `[path#TAG]` section.
+ */
+function previewAnchoredEdit(patch: string, snapshotLines?: SnapshotLines): SplitDiffFile[] | null {
+  const sections: { path: string; tag: string; ops: AnchoredOp[] }[] = [];
+  let op: AnchoredOp | null = null;
+  const lines = patch.split(/\r?\n/);
+  lines.forEach((line, index) => {
+    const header = ANCHORED_SECTION.exec(line);
+    const section = sections.at(-1);
+    if (header) {
+      sections.push({ path: header[1], tag: header[2], ops: [] });
+      op = null;
+    } else if (!section) {
+      return;
+    } else if (line.startsWith("+")) {
+      op?.body.push(line.slice(1));
+    } else if (index < lines.length - 1) {
+      // The last line may still be arriving: `CUT 5.=7` could become `CUT 5.=70`.
+      const parsed = parseAnchoredOp(line.trim());
+      if (parsed) {
+        op = { ...parsed, body: [] };
+        section.ops.push(op);
+      }
+    }
+  });
+  if (!sections.length) return null;
+  const files = sections
+    .map(({ path, tag, ops }) => ({ newPath: path, rows: anchoredRows(ops, snapshotLines?.(path, tag)) }))
+    .filter((file) => file.rows.length > 0);
+  return files.length ? files : null;
 }
 
 // ── Source 1: V4A patch document (tool call input) ───────────────────────────

@@ -1541,7 +1541,7 @@ test("one column names a deleted file's section by its old path", () => {
   assert.ok(!html.includes("/dev/null"));
 });
 
-test("highlights complete tool code and JSON, leaving streaming, unknown, and oversized text plain", async (t) => {
+test("highlights tool code and JSON, including streaming text within the live limit, leaving unknown and oversized text plain", async (t) => {
   const { loadPrismLanguages } = await jiti.import("@/lib/prism-languages");
   await loadPrismLanguages();
   const renderTool = (id, toolName, input, output, rawInput, details) => {
@@ -1612,7 +1612,9 @@ test("highlights complete tool code and JSON, leaving streaming, unknown, and ov
   assert.ok(textOf(output).includes(json));
   assert.doesNotMatch(renderTool("invalid-json", "other", { x: 1 }, '{"ok":'), /omp-syntax/);
   assert.doesNotMatch(renderTool("unknown-file", "write", { path: "x.unknown", content: "const x = 1;" }), /omp-syntax/);
-  assert.doesNotMatch(renderTool("streaming", "eval", {}, undefined, '{"code":"const x'), /omp-syntax/);
+  assert.match(renderTool("streaming", "eval", {}, undefined, '{"code":"const x'), /omp-syntax/);
+  assert.match(renderTool("streaming-large", "eval", {}, undefined, `{"code":"${"x".repeat(16_001)}`), /omp-syntax/);
+  assert.doesNotMatch(renderTool("streaming-large-rust", "write", {}, undefined, `{"path":"x.rs","content":"${"x".repeat(16_001)}`), /omp-syntax/);
   assert.doesNotMatch(renderTool("oversized-code", "eval", { language: "js", code: "x".repeat(100_001) }), /omp-syntax/);
   assert.match(renderTool("bash-highlight", "bash", { command: "echo $HOME" }), /omp-syntax/);
 });
