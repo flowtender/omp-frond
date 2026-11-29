@@ -3,6 +3,7 @@
 import { stat } from "fs/promises";
 import { resolve } from "path";
 import type { Api, Model } from "@oh-my-pi/pi-ai";
+import { modelKind } from "@oh-my-pi/pi-catalog/types";
 import type { Settings } from "@oh-my-pi/pi-coding-agent";
 import {
   clearEnabledModels,
@@ -36,6 +37,8 @@ interface RequestContext {
   cwd: string;
   agentDir: string;
   models: readonly Model<Api>[];
+  /** Available non-chat runners: patterns naming them are kept out of the chat scope, not stale. */
+  runnerModels: readonly Model<Api>[];
   /** The process-wide instance; global writes go through it. */
   rootSettings: Settings;
   modelError?: string;
@@ -48,6 +51,7 @@ async function loadContext(cwd: string): Promise<RequestContext> {
     cwd,
     agentDir,
     models: modelRegistry.getAvailable(),
+    runnerModels: modelRegistry.getAvailable("all").filter((model) => modelKind(model) !== "chat"),
     rootSettings: settings,
     ...(modelError ? { modelError } : {}),
   };
@@ -58,7 +62,7 @@ async function buildView(context: RequestContext): Promise<EnabledModelsView> {
   // taken before it would still describe the old value.
   const settings = await getSettingsForCwd(context.cwd);
   const { patterns, path, readOnlyReason } = readEnabledModelsSettings(settings);
-  const input = await buildEnabledModelsInput(patterns, context.models, { settings });
+  const input = await buildEnabledModelsInput(patterns, context.models, { settings, runnerModels: context.runnerModels });
   const providerNames = new Map(
     [...oauthProvidersByCatalogId()].map(([providerId, login]) => [providerId, login.name]),
   );
@@ -163,7 +167,7 @@ async function resyncAfterModelsConfigSave(
   const { renames, modelRenames, fullyEnabled } = options;
   const original = input.patterns;
   const reresolve = (patterns: string[] | undefined) =>
-    buildEnabledModelsInput(patterns, context.models, { settings, withProviderGlobs: true });
+    buildEnabledModelsInput(patterns, context.models, { settings, withProviderGlobs: true, runnerModels: context.runnerModels });
   // Model references first: they still carry the old provider id, which the
   // provider rewrite below would otherwise have replaced already.
   const renamed = renameProviderPatterns(renameModelPatterns(original, modelRenames), renames);
@@ -227,7 +231,11 @@ export async function PUT(req: Request) {
       );
     }
 
-    const input = await buildEnabledModelsInput(patterns, context.models, { settings, withProviderGlobs: true });
+    const input = await buildEnabledModelsInput(patterns, context.models, {
+      settings,
+      withProviderGlobs: true,
+      runnerModels: context.runnerModels,
+    });
     let edit: EnabledModelsEdit;
     // Models the user switched: they have been looked at, so they stop being new.
     let switchedRefs: string[] = [];

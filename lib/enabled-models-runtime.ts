@@ -47,13 +47,20 @@ export async function resolvePatternMatches(
   patterns: readonly string[],
   models: readonly Model<Api>[],
   settings?: Settings,
+  runnerModels: readonly Model<Api>[] = [],
 ): Promise<PatternResolution[]> {
   const snapshotRegistry = { getAvailable: () => [...models] };
+  const runnerRegistry = { getAvailable: () => [...runnerModels] };
   const resolutions: PatternResolution[] = [];
   for (const pattern of patterns) {
     let scopedModels: ScopedModel[] = [];
+    let namesRunner = false;
     try {
       scopedModels = await resolveModelScope([pattern], snapshotRegistry, undefined, settings);
+      // omp keeps a pattern naming a non-chat runner out of the chat scope without calling it a typo.
+      if (scopedModels.length === 0 && runnerModels.length > 0) {
+        namesRunner = (await resolveModelScope([pattern], runnerRegistry, undefined, settings)).length > 0;
+      }
     } catch {
       // A malformed entry still belongs to the user's config; treat it as
       // matching nothing so it is preserved verbatim.
@@ -64,6 +71,7 @@ export async function resolvePatternMatches(
       pattern,
       matched: scopedModels.map((scoped) => modelRef(scoped.model)),
       ...(pin ? { pin } : {}),
+      ...(namesRunner ? { namesRunner } : {}),
     });
   }
   return resolutions;
@@ -109,12 +117,12 @@ export async function resolveProviderGlobs(
 export async function buildEnabledModelsInput(
   patterns: string[] | undefined,
   models: readonly Model<Api>[],
-  options: { settings?: Settings; withProviderGlobs?: boolean } = {},
+  options: { settings?: Settings; withProviderGlobs?: boolean; runnerModels?: readonly Model<Api>[] } = {},
 ): Promise<EnabledModelsInput> {
   return {
     patterns,
     availableRefs: models.map(modelRef),
-    resolutions: await resolvePatternMatches(patterns ?? [], models, options.settings),
+    resolutions: await resolvePatternMatches(patterns ?? [], models, options.settings, options.runnerModels),
     // Only an edit needs them; the read-only view never writes a pattern.
     ...(options.withProviderGlobs ? { providerGlobs: await resolveProviderGlobs(models) } : {}),
   };

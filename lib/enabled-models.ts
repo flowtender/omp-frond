@@ -34,6 +34,8 @@ export interface PatternResolution {
   matched: string[];
   /** Thinking level pinned by a `:level` suffix, when the pattern carries one. */
   pin?: string;
+  /** The pattern names an available non-chat runner (judge, search, image…): out of the chat scope on purpose, so not stale. */
+  namesRunner?: boolean;
 }
 
 export interface EnabledModelsInput {
@@ -466,7 +468,7 @@ export function constrainProviderEntries(input: EnabledModelsInput): EnabledMode
  * here left no way to remove them but editing config.yml.
  */
 export function pruneStaleEnabledModels(input: EnabledModelsInput): EnabledModelsEdit {
-  const kept = toEntries(input.resolutions).filter((entry) => entry.matched.length > 0);
+  const kept = toEntries(input.resolutions).filter((entry, index) => entry.matched.length > 0 || input.resolutions[index]?.namesRunner);
   if (kept.length === input.resolutions.length) {
     return { ok: true, patterns: input.patterns, changed: false };
   }
