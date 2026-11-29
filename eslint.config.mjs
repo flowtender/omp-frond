@@ -3,7 +3,8 @@ import typescript from "eslint-config-next/typescript";
 
 const eslintConfig = [
   // demo/ is a separate Next.js project with its own lint config.
-  { ignores: ["demo/**"] },
+  // .next-* are the alternate dist dirs (OMP_FROND_DIST_DIR); eslint-config-next only ignores .next/.
+  { ignores: ["demo/**", ".next*/**", "out/**", "build/**"] },
   ...coreWebVitals,
   ...typescript,
   {
