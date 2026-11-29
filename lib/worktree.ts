@@ -6,7 +6,7 @@ import { basename, dirname, join, resolve } from "path";
 import { promisify } from "util";
 import { allowFileRoot } from "./allowed-roots";
 import { isPathWithinRoots } from "./path-security";
-import { projectGitEnvironment } from "./child-environment";
+import { projectGitEnvironment } from "../bin/child-environment";
 import { samePath, toNativePath } from "./paths";
 import { isWorkerWorkspacePath, workerWorkspaceRoots } from "./worker-workspace";
 

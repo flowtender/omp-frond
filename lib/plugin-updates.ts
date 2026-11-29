@@ -8,7 +8,7 @@ import { getAgentDir } from "@oh-my-pi/pi-utils";
 import { gt, maxSatisfying, rcompare, valid, validRange } from "semver";
 import { resolveAgentDir } from "@/bin/web-auth-store";
 import type { PluginScope, PluginUpdateResult } from "@/lib/api-types";
-import { sanitizeProjectCommandEnvironment } from "./child-environment";
+import { sanitizeProjectCommandEnvironment } from "../bin/child-environment";
 import { listConfiguredPackages, type ConfiguredPluginPackage } from "./plugin-package-settings";
 import { nodeCliInvocation } from "./node-cli";
 import { parseNpmSource } from "./npm-source";

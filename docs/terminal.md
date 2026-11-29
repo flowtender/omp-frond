@@ -60,6 +60,15 @@ On Debian/Ubuntu, install `python3` and `build-essential` first. This forces a
 source build instead of reusing a missing or incompatible prebuilt binary.
 Restart omp-frond after repair.
 
+## Environment
+
+The shell inherits the worker's environment
+
+- without `PORT`, `NODE_ENV`, `NEXT_*` and `OMP_FROND_PASSWORD`
+- plus `TERM=xterm-256color`, `COLORTERM=truecolor`, and `LANG=C.UTF-8` when the host sets no locale.
+
+The sanitizing is `sanitizeProjectCommandEnvironment()` in `bin/child-environment.js`; see [ADR 0001](adr/0001-isolate-project-command-environments.md).
+
 ## Verification
 
 Run `bun run test lib/terminal-manager.test.mjs` for PTY lifecycle, leases, and

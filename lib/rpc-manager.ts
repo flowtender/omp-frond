@@ -48,7 +48,6 @@ import {
   validateSessionToolSelection,
 } from "./session-tool-selection";
 import { bindProjectOpening, getChatProjectPolicy, RpcProjectTrustError } from "./project-trust";
-import { createProjectCommandBashOperations } from "./project-command-env";
 import { hasActiveSessionLivenessProvider } from "./session-liveness";
 import { isNestedToolExecutionEvent } from "./agent-event-wire";
 import { resolveSessionSystemPrompts } from "./session-system-prompt";
@@ -137,7 +136,6 @@ type ExtensionCommandContextActionsLike = {
 /** Host settings surface omp-frond reads; SDK builds and test doubles vary, so every member is optional. */
 type HostSettingsLike = {
   setProjectTrusted?: (trusted: boolean) => void;
-  getShellPath?: () => string | undefined;
 };
 
 /** Session manager variants: doubles and non-omp hosts may persist no entries. */
@@ -1912,21 +1910,9 @@ export class AgentSessionWrapper {
         ) {
           throw new Error("Cannot run a shell command while the session is busy");
         }
-        // SDK builds and test doubles differ on the settings manager; each read is optional.
-        const settingsManager = this.inner.settingsManager as HostSettingsLike | undefined;
-        const execution = this.inner.executeBash(
-          command.command as string,
-          undefined,
-          {
-            excludeFromContext: command.excludeFromContext as boolean | undefined,
-            // Project trust is an omp-frond browser concern; the SDK runs commands
-            // through a host-supplied sandbox, which omp-frond implements as a
-            // per-command PATH overlay in front of the agent-bin directory.
-            operations: createProjectCommandBashOperations({
-              shellPath: settingsManager?.getShellPath?.(),
-            }),
-          },
-        );
+        const execution = this.inner.executeBash(command.command as string, undefined, {
+          excludeFromContext: command.excludeFromContext as boolean | undefined,
+        });
         notifyRunningChange();
         try {
           const result = await execution;

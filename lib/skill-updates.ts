@@ -5,7 +5,7 @@ import { mkdtemp, rm } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
 import { promisify } from "util";
-import { projectGitEnvironment } from "./child-environment";
+import { projectGitEnvironment } from "../bin/child-environment";
 import type {
   SkillInstallInfo,
   SkillUpdateResult,

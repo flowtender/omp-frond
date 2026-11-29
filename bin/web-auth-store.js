@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * Credential store for omp-frond's password lock.
+ * Stores and verifies omp-frond's password lock credential as a `scrypt` digest.
  *
  * The password protects a server that can run a high-privilege agent, so it is
  * never written to disk in a recoverable form: the file keeps a `scrypt` digest

@@ -89,7 +89,7 @@ Search `docs/reference/file-map.md` for the feature, route or noun you need (`gr
 
 ### File headers
 
-Every `.ts` and `.tsx` file under `app/`, `worker/`, `lib/`, `components/` and `hooks/` (tests excepted) opens with a `/** … */` comment above its imports and after any `"use client"`. Its first sentence:
+Every `.ts`, `.tsx` and `.js` file under `app/`, `worker/`, `bin/`, `lib/`, `components/` and `hooks/` (tests and `.d.ts` excepted) opens with a `/** … */` comment above its imports and after any `"use client"` or `"use strict"`. Its first sentence:
 
 - says what the file holds or does, in at most 20 words, with a specific verb (not "handles", "manages" or "utilities");
 - omits the file name, history, line and issue numbers, and, for routes, the HTTP methods (the map reads them from the exports).
@@ -101,7 +101,7 @@ Caveats and design reasons follow in later sentences or sit beside the code they
 1. A change that alters documented behavior updates that document in the same change. Search `architecture.md` and `docs/reference/` for the routes, files and symbols you touched.
 2. A decision with trade-offs gets an ADR (follow the `architecture-decisions` skill), and `architecture.md` changes to the new target in the same change. Rationale, rejected options and dates stay out of `architecture.md` and `docs/reference/`.
 3. `architecture.md` and `docs/reference/` name files and symbols, never line or issue numbers. Debugging steps and rejected attempts go in commit messages.
-4. Delete a note no one has checked against the code; if it needs re-investigating, open a GitHub issue.
+4. Delete a note no one has checked against the code; if it needs re-investigating, ask the user, or open a GitHub issue.
 5. Each sentence names who acted, the concrete action, what it acted on and where, with specific verbs and evidence cited by location.
 6. Link every file under `docs/` from `docs/README.md` and every ADR from `docs/adr/README.md`.
 

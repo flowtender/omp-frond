@@ -10,14 +10,15 @@ const SECTIONS = [
   { title: "Web server routes (`app/api/`)", roots: ["app/api"], routes: true },
   { title: "Worker routes (`worker/api/`)", roots: ["worker/api"], routes: true },
   { title: "Worker (`worker/`)", roots: ["worker"], skip: ["worker/api"] },
+  { title: "Launcher (`bin/`)", roots: ["bin"] },
   { title: "`lib/`", roots: ["lib"] },
   { title: "`components/`", roots: ["components"] },
   { title: "`hooks/`", roots: ["hooks"] },
   { title: "Other app files", roots: ["app"], skip: ["app/api"] },
 ];
-const SOURCE_FILE = /\.(ts|tsx)$/;
+const SOURCE_FILE = /\.(ts|tsx|js)$/;
 const NOT_DESCRIBED = /\.(test|d)\.tsx?$/;
-const DIRECTIVE_LINE = /^(#!|["']use (client|server)["'];?\s*$)/;
+const DIRECTIVE_LINE = /^(#!|["']use (client|server|strict)["'];?\s*$)/;
 const TOOLING_COMMENT = /^(\/\/|\/\*)\s*(eslint|@ts-|prettier|biome|istanbul|c8|<reference)/;
 const MAX_LENGTH = 220;
 

@@ -2,7 +2,7 @@
 
 import { spawn } from "child_process";
 import { isIP } from "net";
-import { sanitizeProjectCommandEnvironment } from "./child-environment";
+import { sanitizeProjectCommandEnvironment } from "../bin/child-environment";
 
 const FILE_MANAGER_BY_PLATFORM = new Map<string, string>([
   ["win32", "explorer.exe"],

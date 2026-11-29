@@ -58,6 +58,8 @@ async function startWorker(root, workerId, children, { withForm = false, restric
   }
 
   const token = randomBytes(32).toString("hex");
+  const tokenFile = join(home, "worker-token");
+  await writeFile(tokenFile, token, { mode: 0o600 });
   const env = {
     PATH: process.env.PATH,
     SystemRoot: process.env.SystemRoot,
@@ -66,7 +68,7 @@ async function startWorker(root, workerId, children, { withForm = false, restric
     PI_OFFLINE: "1",
     PI_CODING_AGENT_DIR: agentDir,
     OMP_FROND_WORKER_ID: workerId,
-    OMP_FROND_WORKER_TOKEN: token,
+    OMP_FROND_WORKER_TOKEN_FILE: tokenFile,
     ...(restricted ? { OMP_FROND_WORKER_WORKSPACE: cwd } : {}),
   };
   const child = spawn(process.execPath, ["--no-env-file", entry], {

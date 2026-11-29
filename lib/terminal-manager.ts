@@ -4,6 +4,7 @@ import { randomUUID } from "crypto";
 import { homedir } from "os";
 import type { IPty, spawn as spawnNodePty } from "node-pty";
 import { samePath } from "./paths";
+import { sanitizeProjectCommandEnvironment } from "../bin/child-environment";
 
 export type TerminalEvent =
   | { type: "output"; data: string; offset: number; reset?: boolean }
@@ -47,10 +48,8 @@ function registry(): Map<string, TerminalRecord> {
 
 function shellEnvironment(): Record<string, string> {
   const env: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    // The browser login password guards this server, not the shells it starts.
-    const comparableKey = process.platform === "win32" ? key.toUpperCase() : key;
-    if (value !== undefined && comparableKey !== "OMP_FROND_PASSWORD") env[key] = value;
+  for (const [key, value] of Object.entries(sanitizeProjectCommandEnvironment(process.env, process.platform))) {
+    if (value !== undefined) env[key] = value;
   }
   env.TERM = "xterm-256color";
   env.COLORTERM = "truecolor";

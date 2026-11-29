@@ -7,7 +7,7 @@ import { tmpdir } from "os";
 import { basename, dirname, join } from "path";
 import { promisify } from "util";
 import { fileURLToPath, pathToFileURL } from "url";
-import { sanitizeProjectCommandEnvironment } from "@/lib/child-environment";
+import { sanitizeProjectCommandEnvironment } from "@/bin/child-environment";
 import { isApiRequestAllowed } from "@/lib/request-security";
 import { getRpcSession, getFinalRpcSessionId } from "@/lib/rpc-manager";
 import { resolveSessionPath } from "@/lib/session-reader";

@@ -9,7 +9,7 @@
 //   missing-symbol   a current doc names a globalThis.__symbol that no source file mentions
 //   missing-script   a current doc names `bun run <script>` and package.json has no such script
 //   volatile-ref     a current doc cites a line number or an issue number
-//   missing-header   a source file under app/, worker/, lib/, components/ or hooks/ opens with code instead of a header comment
+//   missing-header   a source file under app/, worker/, bin/, lib/, components/ or hooks/ opens with code instead of a header comment
 //   stale-file-map   docs/reference/file-map.md differs from what `bun run docs:map` generates
 //
 // "Current docs" are AGENTS.md, architecture.md, CONTEXT.md and docs/reference/.

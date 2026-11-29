@@ -3,7 +3,7 @@
 import { execFile } from "child_process";
 import { promisify } from "util";
 import { nodeCliInvocation } from "./node-cli";
-import { sanitizeProjectCommandEnvironment } from "./child-environment";
+import { sanitizeProjectCommandEnvironment } from "../bin/child-environment";
 
 const execFileAsync = promisify(execFile);
 

@@ -1,5 +1,7 @@
 "use strict";
 
+/** Parses the launcher's command line and environment into port, hostname, password and TLS options, and holds the help text. */
+
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { parseArgs } = require("util");
 

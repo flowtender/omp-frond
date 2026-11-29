@@ -33,7 +33,9 @@ services:
       OMP_FROND_WORKER_BIND_HOST: 0.0.0.0
       OMP_FROND_WORKER_ID: restricted
       OMP_FROND_WORKER_PORT: "26317"
-      OMP_FROND_WORKER_TOKEN: ${OMP_FROND_WORKER_TOKEN:?set a generated 32-byte lowercase hex control token}
+      OMP_FROND_WORKER_TOKEN_FILE: /run/secrets/worker_token
+    secrets:
+      - worker_token
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -44,6 +46,10 @@ services:
       - ${OMP_FROND_WORKSPACE:?choose a single workspace directory}:/workspace
     networks:
       - control
+
+secrets:
+  worker_token:
+    environment: OMP_FROND_WORKER_TOKEN
 
 networks:
   control:

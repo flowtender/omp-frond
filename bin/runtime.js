@@ -1,5 +1,7 @@
 "use strict";
 
+/** Checks Node and Bun versions, locates the Bun executable, and exempts loopback addresses from proxies. */
+
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { existsSync } = require("fs");
 // eslint-disable-next-line @typescript-eslint/no-require-imports

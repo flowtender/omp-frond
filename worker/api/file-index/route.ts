@@ -10,7 +10,7 @@ import {
   isFilePathAllowed,
   isWindowsAbsolutePath,
 } from "@/lib/file-access";
-import { projectGitEnvironment } from "@/lib/child-environment";
+import { projectGitEnvironment } from "@/bin/child-environment";
 import { buildEntriesFromFiles, filterFileEntries, type FileIndexEntry } from "@/lib/file-fuzzy";
 import { isApiRequestAllowed } from "@/lib/request-security";
 import { isHiddenOutsideGit } from "@/lib/file-tree-visibility";

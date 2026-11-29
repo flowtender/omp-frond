@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import test from "node:test";
 import { createJiti } from "jiti";
 
-const { sanitizeProjectCommandEnvironment, projectGitEnvironment } = await createJiti(import.meta.url).import("./child-environment.ts");
+const { sanitizeProjectCommandEnvironment, projectGitEnvironment } = await createJiti(import.meta.url).import("./child-environment.js");
 
 test("project children remove host variables without losing Git and npm controls", () => {
   const base = { PATH: "/bin", GIT_CONFIG_GLOBAL: "/tmp/gitconfig", npm_config_registry: "https://registry.example.invalid", OMP_FROND_PASSWORD: "sentinel", PORT: "1234", NODE_ENV: "production", NEXT_RUNTIME: "nodejs", LC_ALL: "fr_FR" };

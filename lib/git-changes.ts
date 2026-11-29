@@ -5,7 +5,7 @@ import fs from "fs";
 import path from "path";
 import { promisify } from "util";
 import { TEXT_PREVIEW_MAX_BYTES } from "./file-types";
-import { projectGitEnvironment } from "./child-environment";
+import { projectGitEnvironment } from "../bin/child-environment";
 import type {
   GitFileDiffResponse,
   GitFileStatus,

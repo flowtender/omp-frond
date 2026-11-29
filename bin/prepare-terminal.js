@@ -1,5 +1,5 @@
-// node-pty 1.1.0 ships macOS spawn-helper binaries without executable bits.
-// Remove this workaround once the upstream package preserves those modes.
+/** Sets the executable bits on node-pty's macOS spawn-helper binaries at install time. */
+// node-pty 1.1.0 ships them without those bits; remove this once the upstream package preserves the modes.
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { chmodSync, statSync } = require("node:fs");
 const { dirname, join } = require("node:path");

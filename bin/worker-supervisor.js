@@ -1,12 +1,17 @@
 "use strict";
 
+/** Starts, restarts and stops the local SDK worker and the web server, and serves the loopback control API the web server uses. */
+
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { spawn } = require("node:child_process");
 const { randomBytes, timingSafeEqual } = require("node:crypto");
 const { createServer } = require("node:http");
 const { once } = require("node:events");
+const { mkdtemp, rm, writeFile } = require("node:fs/promises");
+const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { createInterface } = require("node:readline");
+const { sanitizeProjectCommandEnvironment } = require("./child-environment");
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const WORKER_STOP_MS = 7_000;
@@ -54,14 +59,18 @@ function isExternalWorker(env) {
  * new ones.
  */
 async function spawnLocalWorker(bunPath, cwd, env, { port = 0, token = randomBytes(32).toString("hex") } = {}) {
+  // The worker reads the token from a file: omp's bash shell inherits the worker's OS environment, so a token in it would reach every agent command.
+  const tokenDirectory = await mkdtemp(join(tmpdir(), "omp-frond-worker-"));
+  const tokenFile = join(tokenDirectory, "token");
+  await writeFile(tokenFile, token, { mode: 0o600 });
   const workerEnv = {
-    ...env,
+    ...sanitizeProjectCommandEnvironment(env),
     OMP_FROND_LOCAL_WORKER: "1",
     OMP_FROND_WORKER_ID: LOCAL_WORKER_ID,
     OMP_FROND_WORKER_PORT: String(port),
-    OMP_FROND_WORKER_TOKEN: token,
+    OMP_FROND_WORKER_TOKEN_FILE: tokenFile,
   };
-  for (const key of ["OMP_FROND_PASSWORD", "OMP_FROND_AUTH_FILE", "OMP_FROND_TLS_CERT", "OMP_FROND_TLS_KEY"]) {
+  for (const key of ["OMP_FROND_AUTH_FILE", "OMP_FROND_TLS_CERT", "OMP_FROND_TLS_KEY"]) {
     delete workerEnv[key];
   }
   const child = spawn(bunPath, ["--no-env-file", join(cwd, "worker", "main.ts")], {
@@ -95,6 +104,7 @@ async function spawnLocalWorker(bunPath, cwd, env, { port = 0, token = randomByt
     throw error;
   } finally {
     clearTimeout(deadline);
+    await rm(tokenDirectory, { recursive: true, force: true });
   }
 }
 

@@ -1,5 +1,7 @@
 "use strict";
 
+/** Runs `next` under the worker supervisor; `next dev` first waits for the previous SDK worker to release its agent-home lock. */
+
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { statSync } = require("node:fs");
 const { join } = require("node:path");

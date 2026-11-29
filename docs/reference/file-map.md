@@ -100,6 +100,21 @@ worker/models.ts    Builds the model list, default selection, and thinking level
 worker/protocol.ts  Defines the shared constants and models-result type that the SDK worker and its clients use to exchange control messages.
 ```
 
+## Launcher (`bin/`)
+
+```
+bin/child-environment.js  Removes the host's own configuration variables from environments that processes started for a project inherit.
+bin/next-with-worker.js   Runs `next` under the worker supervisor; `next dev` first waits for the previous SDK worker to release its agent-home lock.
+bin/omp-frond-options.js  Parses the launcher's command line and environment into port, hostname, password and TLS options, and holds the help text.
+bin/omp-frond.js          Launches omp-frond: checks the runtime versions, handles the web password, then supervises the SDK worker and `next start`.
+bin/password-prompt.js    Terminal password entry for `omp-frond --authenticated` and `--reset-password`.
+bin/prepare-terminal.js   Sets the executable bits on node-pty's macOS spawn-helper binaries at install time.
+bin/runtime.js            Checks Node and Bun versions, locates the Bun executable, and exempts loopback addresses from proxies.
+bin/tls-forwarder.js      Terminates HTTPS on the public listener and forwards requests and upgrades to a loopback-only `next start`.
+bin/web-auth-store.js     Stores and verifies omp-frond's password lock credential as a `scrypt` digest.
+bin/worker-supervisor.js  Starts, restarts and stops the local SDK worker and the web server, and serves the loopback control API the web server uses.
+```
+
 ## `lib/`
 
 ```
@@ -124,7 +139,6 @@ lib/chat-only.ts                      Defines resource loader options that disab
 lib/chat-phase-label.ts               Produces the status line shown during an agent turn, choosing a translated label from the current phase and tool activity, with compaction taking precedence.
 lib/chat-scroll-position.ts           Defines the scroll-position types for a chat view and finds the entry at the viewport top to anchor restoration.
 lib/chat-transcript.ts                Builds the chat transcript rows for an agent conversation by partitioning messages into visible items and folding runs of tool calls, model requests, and results between user-facing text.
-lib/child-environment.ts              Environment inherited by processes that run in a project.
 lib/clipboard.ts                      Copies a string to the system clipboard, falling back to a hidden textarea where the async Clipboard API is unavailable.
 lib/codemode-view.ts                  Display helpers for pi's `codemode` tool, whose calls carry a JavaScript script and whose results list the tool calls the script made.
 lib/compact-modes.ts                  omp's one-off compaction modes (`session/compact-modes.ts` in the SDK), kept here because the browser cannot bundle the SDK.
@@ -239,7 +253,6 @@ lib/plugin-updates.ts                 Checks configured plugin packages for newe
 lib/popup-placement.ts                Computes whether a popup opens above or below its anchor and caps its height to the space available there.
 lib/powershell-settings.ts            Stores and resolves the Windows PowerShell tool toggle in pi's global settings, swapping the bash and powershell shell tools in the default tool list.
 lib/prism-languages.ts                react-syntax-highlighter's `Prism` build imports refractor/all, which registers every Prism language (about 300) when its module is evaluated: ~650 ms of the first render at 4x CPU throttling on every page load, code on…
-lib/project-command-env.ts            Sanitized bash operations for commands a project runs on the operator's behalf (`!` commands and the model's bash tool).
 lib/project-groups.ts                 Groups session metadata by workspace key to derive recent project lists and per-project running and unread counts for the sidebar.
 lib/project-identity.ts               Builds a normalized, comparison-only key for project paths, case-folded on Windows so equal projects group together.
 lib/project-mcp-listing.ts            Builds a read-only preview of project MCP server configurations, masking secrets and flagging unreadable or unsafe config files for the code map.

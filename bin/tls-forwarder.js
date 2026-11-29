@@ -1,5 +1,7 @@
 "use strict";
 
+/** Terminates HTTPS on the public listener and forwards requests and upgrades to a loopback-only `next start`. */
+
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const fs = require("fs");
 // eslint-disable-next-line @typescript-eslint/no-require-imports

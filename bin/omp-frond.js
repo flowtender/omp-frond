@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 "use strict";
 
+/** Launches omp-frond: checks the runtime versions, handles the web password, then supervises the SDK worker and `next start`. */
+
 const {
   getMissingBunMessage,
   getUnsupportedBunVersionMessage,

@@ -1,6 +1,7 @@
 /** Starts a token-authenticated Bun HTTP server for the frond SDK worker, guarding its agent home with a lockfile. */
 
 import { timingSafeEqual } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { getAgentDir } from "@oh-my-pi/pi-coding-agent";
@@ -10,14 +11,19 @@ import { workerWorkspaceRoot } from "@/lib/worker-workspace";
 import { handleWorkerApi } from "./api";
 import { WORKER_CONTROL_HOST, WORKER_ID_HEADER } from "./protocol";
 
-const { OMP_FROND_WORKER_ID: workerId, OMP_FROND_WORKER_TOKEN: token,
+const { OMP_FROND_WORKER_ID: workerId, OMP_FROND_WORKER_TOKEN_FILE: tokenFile,
   OMP_FROND_WORKER_PORT: configuredPort = "0", PI_CODING_AGENT_DIR: agentDir } = process.env;
 
 if (!workerId || !/^[\w-]{1,64}$/.test(workerId)) {
   throw new Error("OMP_FROND_WORKER_ID must be a stable identifier (letters, digits, _ or -).");
 }
-if (!token || !/^[0-9a-f]{64}$/.test(token)) {
-  throw new Error("OMP_FROND_WORKER_TOKEN must be a 32-byte lowercase hex secret.");
+if (!tokenFile || !isAbsolute(tokenFile)) {
+  throw new Error("OMP_FROND_WORKER_TOKEN_FILE must name an absolute file holding the control token.");
+}
+// A file, not an environment variable: omp's bash shell inherits the OS environment, so a token there reaches every agent command.
+const token = readFileSync(tokenFile, "utf8").trim();
+if (!/^[0-9a-f]{64}$/.test(token)) {
+  throw new Error("The worker token file must hold a 32-byte lowercase hex secret.");
 }
 if (process.env.OMP_FROND_LOCAL_WORKER !== "1" && (!agentDir || !isAbsolute(agentDir))) {
   throw new Error("PI_CODING_AGENT_DIR must name an explicit absolute agent directory.");
@@ -32,7 +38,6 @@ if (!/^\d+$/.test(configuredPort) || port > 65535) {
 }
 
 const expectedAuthorization = Buffer.from(`Bearer ${token}`);
-delete process.env.OMP_FROND_WORKER_TOKEN;
 
 const sessionHome = getAgentDir();
 await mkdir(sessionHome, { recursive: true });

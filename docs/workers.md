@@ -20,7 +20,7 @@ The local worker uses the SDK's normal agent home so the OMP CLI can still brows
 
 ## External worker
 
-A worker supplied through `OMP_FROND_WORKER_*` is supervised by the operator, not by the launcher: the launcher neither starts nor restarts it, and leaves it running on exit. To run one, start `bun worker/main.ts` with an absolute `PI_CODING_AGENT_DIR`, `OMP_FROND_WORKER_ID`, and a 32-byte lowercase hex `OMP_FROND_WORKER_TOKEN`. Pass the same worker ID and token and the bound `OMP_FROND_WORKER_PORT` to the web launcher. The control port is never a browser endpoint.
+A worker supplied through `OMP_FROND_WORKER_*` is supervised by the operator, not by the launcher: the launcher neither starts nor restarts it, and leaves it running on exit. To run one, start `bun worker/main.ts` with an absolute `PI_CODING_AGENT_DIR`, `OMP_FROND_WORKER_ID`, and `OMP_FROND_WORKER_TOKEN_FILE`, the absolute path of a file holding a 32-byte lowercase hex token. The worker takes the token from a file because omp's bash shell inherits the worker's environment, so a token in an environment variable would reach every agent command. Give the web launcher the same worker ID and the bound `OMP_FROND_WORKER_PORT`, and the token itself as `OMP_FROND_WORKER_TOKEN`. The control port is never a browser endpoint.
 
 ## Build notes
 

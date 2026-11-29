@@ -48,8 +48,9 @@ docker compose -f docker-compose.restricted.yml up --build
 ```
 
 The worker runs unprivileged with a read-only image filesystem. It can write to
-the chosen workspace and its own named home volume. It receives neither the
-host's agent home nor the web service's password or provider environment. Add
+the chosen workspace and its own named home volume. It receives the control
+token as a Docker secret file, not an environment variable. It does not receive
+the host's agent home or the web service's password or provider environment. Add
 provider credentials to the worker explicitly and configure egress separately
 if the chosen provider needs it. Project trust is still required for executable
 project resources; it does not grant additional mounts or network access.
