@@ -9,7 +9,7 @@ const { createRoot } = await jiti.import("react-dom/client");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 const { ChatTranscript } = await jiti.import("./ChatTranscript.tsx");
 const { ProcessDetailsGroup } = await jiti.import("./ProcessDetailsGroup.tsx");
-const { StreamingReply } = await jiti.import("./StreamingReply.tsx");
+const { StreamingTranscript } = await jiti.import("./StreamingTranscript.tsx");
 const { buildChatTranscript } = await jiti.import("@/lib/chat-transcript");
 const { setExpansionPreference } = await jiti.import("@/lib/expansion-preference");
 const { createStreamingStore } = await jiti.import("@/lib/streaming-message");
@@ -62,7 +62,7 @@ function renderTranscript(messages, { processPreference, onlyPinnedRows, cacheMi
       messages, entryIds: messages.map((_, idx) => `entry-${idx}`), messageKeys: messages.map((_, idx) => `message-${idx}`),
       toolResultsMap: new Map(), modelNames: {}, messageCwd: "/project", sessionId: "fixture",
       sessionBusy: false, isStreaming: false, isCompacting: false, loading: false, restoringScroll: false,
-      visibleReplyStarts: { current: new Set() }, visibleCount: 100, hasEarlierMessages: false, earlierTurnCount: 0,
+      visibleCount: 100, hasEarlierMessages: false, earlierTurnCount: 0,
       hideCost: false, tokenDisplay: "text", noticeVisibility,
       ...overrides,
     }));
@@ -353,9 +353,15 @@ test("mounts the entire split reply for a search hit outside the viewport", () =
 test("renders one model row while awaiting the first assistant snapshot", () => {
   withTranscriptDom(({ host, render }) => {
     const store = createStreamingStore();
-    const renderReply = (waitingForModel) => render(createElement(StreamingReply, {
-      store, onCommit: () => {}, toolResults: new Map(),
-      model: { provider: "test", modelId: "pending-model" }, modelNames: {}, tokenDisplay: "flow", waitingForModel,
+    const noticeVisibility = { cache_miss: false, model_usage: false, model_change: false, thinking_level_change: false, service_tier_change: false };
+    const renderReply = (waitingForModel) => render(createElement(StreamingTranscript, {
+      store, onCommit: () => {}, displayOptions: {}, waitingForModel,
+      model: { provider: "test", modelId: "pending-model" },
+      transcript: buildChatTranscript([], {}, noticeVisibility), messages: [], entryIds: [], messageKeys: [],
+      toolResultsMap: new Map(), modelNames: {}, messageCwd: "/project", sessionId: "fixture",
+      sessionBusy: false, isStreaming: false, isCompacting: false, loading: false, restoringScroll: false,
+      visibleCount: 100, hasEarlierMessages: false, earlierTurnCount: 0,
+      hideCost: false, tokenDisplay: "flow", showTokenFlow: true, noticeVisibility,
     }));
     renderReply(false);
     assert.equal(host.innerHTML, "");
@@ -366,5 +372,34 @@ test("renders one model row while awaiting the first assistant snapshot", () => 
     assert.match(host.innerHTML, /Token display: test\/serving-model/);
     assert.match(host.textContent, /first chunk/);
     assert.equal(host.querySelectorAll("[data-token-flow]").length, 1);
+  });
+});
+
+test("keeps the reply's DOM when the streamed message commits", () => {
+  withTranscriptDom(({ host, render }) => {
+    const store = createStreamingStore();
+    const noticeVisibility = { cache_miss: false, model_usage: false, model_change: false, thinking_level_change: false, service_tier_change: false };
+    const streamed = reply("final words", { timestamp: 1234 });
+    const renderTranscript = (messages) => render(createElement(StreamingTranscript, {
+      store, onCommit: () => {}, displayOptions: {}, waitingForModel: false,
+      model: null,
+      transcript: buildChatTranscript(messages, {}, noticeVisibility), messages, entryIds: [],
+      messageKeys: messages.map((_, index) => `live::${index}`),
+      toolResultsMap: new Map(), modelNames: {}, messageCwd: "/project", sessionId: "fixture",
+      sessionBusy: false, isStreaming: false, isCompacting: false, loading: false, restoringScroll: false,
+      visibleCount: 100, hasEarlierMessages: false, earlierTurnCount: 0,
+      hideCost: false, tokenDisplay: "flow", showTokenFlow: true, noticeVisibility,
+    }));
+    renderTranscript([]);
+    act(() => store.dispatch({ type: "snapshot", message: streamed }));
+    const card = host.querySelector(".chat-reply-card");
+    assert.ok(card);
+    // message_end appends the reply and ends the stream in one render.
+    act(() => {
+      renderTranscript([streamed]);
+      store.dispatch({ type: "end" });
+    });
+    assert.equal(host.querySelector(".chat-reply-card"), card);
+    assert.equal(host.querySelectorAll(".chat-reply-card").length, 1);
   });
 });

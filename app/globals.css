@@ -842,7 +842,17 @@ pre, code {
 
 .transcript-message { margin-bottom: 16px; }
 .transcript-process { margin-bottom: 14px; }
-.transcript-flow-layout :is(.transcript-message, .transcript-process) { margin-bottom: 8px; }
+.transcript-flow-layout .transcript-message { margin-bottom: 8px; }
+.transcript-flow-layout .transcript-process { margin-bottom: 0; }
+.transcript-reply-footer { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+/* In the token-flow layout the footer floats under its card, so it adds no length between the wires. */
+.transcript-flow-layout .chat-reply-card > .transcript-reply-footer {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 2px;
+  z-index: 1;
+}
 .chat-reply-card {
   border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
   border-radius: 7px;

@@ -5,7 +5,7 @@
 import { registerAbortHandler } from "@/hooks/useKeyboardShortcuts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { AgentMessage, AssistantMessage, BackgroundJob, BashExecutionMessage, BlockingExtensionUiRequest, ExtensionUiRequest, SessionInfo, SessionTreeNode, SubagentSnapshot, ToolResultMessage } from "@/lib/types";
+import type { AgentMessage, BackgroundJob, BashExecutionMessage, BlockingExtensionUiRequest, ExtensionUiRequest, SessionInfo, SessionTreeNode, SubagentSnapshot, ToolResultMessage } from "@/lib/types";
 import { normalizeCustomPanelLines } from "@/lib/ansi";
 import { splitNoticeText } from "@/lib/notice-text";
 import { EXTENSION_DIALOG_BASE_WIDTH, fitExtensionDialogWidth } from "@/lib/extension-dialog-fit";
@@ -17,8 +17,7 @@ import { attachDeferredTaskResults } from "@/lib/task-tool-display";
 import { buildQuotedSelection } from "@/lib/quoted-selection";
 import { dropMentionText, splitDroppedItems, uploadFiles, type DroppedItem } from "@/lib/file-upload-client";
 import { MessageView } from "./MessageView";
-import { ChatTranscript } from "./ChatTranscript";
-import { StreamingReply } from "./StreamingReply";
+import { StreamingTranscript } from "./StreamingTranscript";
 import { MarkdownBody } from "./MarkdownBody";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import { ExtensionStatusBar } from "./ExtensionStatusBar";
@@ -286,12 +285,9 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   // The truncation notice offers omp's configured compaction method, not a menu of them.
   const compactWithConfiguredMethod = useCallback(() => { void handleCompact(); }, [handleCompact]);
   // Only whether a reply is streaming and has content yet: the chunks themselves
-  // re-render StreamingReply alone.
+  // re-render StreamingTranscript alone.
   const isStreaming = useStreamingSelector(streamingStore, selectIsStreaming);
   const hasStreamingContent = useStreamingSelector(streamingStore, selectHasStreamingContent);
-  const visibleReplyStartsRef = useRef(new Set<number>());
-  const [presentingReply, setPresentingReply] = useState<number | undefined>();
-  const getStreamingMessage = useCallback(() => streamingStore.getState().streamingMessage, [streamingStore]);
   const sessionBusy = agentRunning || bashRunning;
   // omp's render-affecting settings (hideThinkingBlock, display.cacheMissMarker).
   // Synced here once for the whole transcript; MessageView reads the shared store directly.
@@ -302,12 +298,10 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     [cacheMissMarker, sessionEventNotices],
   );
   const displayOptions = useMemo<DisplayOptions>(() => ({ hideThinking: hideThinkingBlock }), [hideThinkingBlock]);
-  const transcript = useMemo(() => {
-    const retainedIndex = presentingReply === undefined ? -1 : messages.findLastIndex(
-      (message) => message.role === "assistant" && message.timestamp === presentingReply,
-    );
-    return buildChatTranscript(retainedIndex < 0 ? messages : messages.slice(0, retainedIndex), displayOptions, noticeVisibility);
-  }, [messages, displayOptions, noticeVisibility, presentingReply]);
+  const transcript = useMemo(
+    () => buildChatTranscript(messages, displayOptions, noticeVisibility),
+    [messages, displayOptions, noticeVisibility],
+  );
   // While this session's run is under way its chime may come with the phone
   // locked, where a suspended context cannot start again (#1157).
   useEffect(() => {
@@ -998,19 +992,6 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     }
   }, [promptAnchorActive, autoFollowPaused, pendingScrollRestore, agentRunning, bashRunning, scrollToBottom]);
   useLayoutEffect(updatePromptAnchor, [isStreaming, hasStreamingContent, updatePromptAnchor]);
-  const onStreamingCommit = useCallback((message: AssistantMessage | null) => {
-    const visible = visibleReplyStartsRef.current;
-    const timestamp = message?.timestamp;
-    setPresentingReply(timestamp);
-    if (message && timestamp !== undefined && !visible.has(timestamp)
-      && message.content.some((block) => block.type === "image" || (block.type === "text" && /\S/.test(block.text)))) {
-      const oldest = visible.values().next().value;
-      if (visible.size >= 64 && oldest !== undefined) visible.delete(oldest);
-      visible.add(timestamp);
-    }
-    updatePromptAnchor();
-  }, [updatePromptAnchor]);
-
   const availableThinkingLevels = displayModelValue
     ? (modelThinkingLevels[`${displayModelValue.provider}:${displayModelValue.modelId}`] ?? null)
     : null;
@@ -1176,13 +1157,15 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
         >
           <div style={{ minWidth: 0, padding: `0 ${CHAT_COLUMN_PADDING}px` }}>
             <div ref={messageContentRef} className={showTokenFlow ? "transcript-flow-layout" : undefined} onPointerUp={captureQuotedSelection} style={{ width: "100%", minWidth: 0, maxWidth: "var(--chat-content-max-width, 820px)", margin: "0 auto" }}>
-            <ChatTranscript
+            <StreamingTranscript
+              store={streamingStore} onCommit={updatePromptAnchor} displayOptions={displayOptions}
+              waitingForModel={waitingForModel || (showTokenFlow && isStreaming)} model={displayModelValue}
               transcript={transcript} messages={messages} entryIds={entryIds} messageKeys={messageKeys}
               toolResultsMap={toolResultsMap} modelNames={modelNames} messageCwd={messageCwd}
               sessionId={session?.id ?? sessionIdRef.current ?? undefined}
               tokenDisplay={tokenDisplay} showTokenFlow={showTokenFlow} noticeVisibility={noticeVisibility} hideCost={hideCost}
               loading={loading} restoringScroll={Boolean(pendingScrollRestore)} sessionBusy={sessionBusy} isStreaming={isStreaming}
-              visibleReplyStarts={visibleReplyStartsRef} latestPromptRef={lastUserMsgRef}
+              latestPromptRef={lastUserMsgRef}
               searchEntryId={pendingSearchScroll?.entryId} searchBlock={searchBlock} restoreEntryId={pendingScrollRestore?.anchorEntryId}
               editEntryId={editEntryId} forkingEntryId={forkingEntryId}
               onFork={bashRunning || isNew ? undefined : handleFork}
@@ -1192,7 +1175,6 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
               visibleCount={visibleCount} hasEarlierMessages={hasEarlierMessages} earlierTurnCount={earlierTurnCount}
               earlierSentinelRef={setSentinel}
             />
-            <StreamingReply store={streamingStore} onCommit={onStreamingCommit} toolResults={toolResultsMap} modelNames={modelNames} cwd={messageCwd} onOpenFile={onOpenFile} onOpenSubagent={onOpenSubagent} tokenDisplay={tokenDisplay} waitingForModel={waitingForModel || (showTokenFlow && isStreaming)} model={displayModelValue} />
 
             {agentRunning && !hasStreamingContent && (agentPhase || isCompacting) && (
               <div className="break-words py-2 text-[13px] text-text-muted">

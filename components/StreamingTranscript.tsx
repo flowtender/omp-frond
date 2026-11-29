@@ -1,0 +1,60 @@
+/** Appends the reply still streaming to the chat transcript as its last message, so it renders through the same rows and keys as when it commits. */
+
+import { useLayoutEffect, useMemo, type ComponentProps } from "react";
+import { useI18n } from "@/hooks/useI18n";
+import { usePacedStreamingMessage } from "@/hooks/useStreamingSelector";
+import { buildChatTranscript } from "@/lib/chat-transcript";
+import type { DisplayOptions } from "@/lib/message-display";
+import { messageRenderKeys } from "@/lib/message-keys";
+import { noteStreamedBlocks } from "@/lib/stream-block-times";
+import type { StreamingStore } from "@/lib/streaming-message";
+import type { AssistantMessage } from "@/lib/types";
+import { ChatTranscript } from "./ChatTranscript";
+
+const NO_ALIASES: ReadonlyMap<string, string> = new Map();
+
+type TranscriptProps = Omit<ComponentProps<typeof ChatTranscript>, "streamingIndex">;
+
+/**
+ * A chunk re-renders the transcript through here and nowhere above it. The streaming message takes the place the
+ * committed one will take, so its key is the same before and after `message_end` and React keeps its DOM:
+ * sparks, fades and entrances run through the commit.
+ */
+export function StreamingTranscript({ store, onCommit, waitingForModel, model, displayOptions, ...props }: TranscriptProps & {
+  store: StreamingStore;
+  /** Runs after each visible update is in the DOM. */
+  onCommit: () => void;
+  waitingForModel: boolean;
+  model: { provider: string; modelId: string } | null;
+  displayOptions: DisplayOptions;
+}) {
+  const { messages, transcript, entryIds, messageKeys, noticeVisibility, tokenDisplay } = props;
+  const { t } = useI18n();
+  const message = usePacedStreamingMessage(store);
+  useLayoutEffect(onCommit, [message, onCommit, waitingForModel]);
+  const waitingMessage = useMemo<AssistantMessage>(() => ({
+    role: "assistant",
+    content: [],
+    provider: model?.provider ?? "",
+    model: model?.modelId ?? t("chat.waitingModel"),
+  }), [model, t]);
+
+  const last = messages.at(-1);
+  const alreadyCommitted = message !== null && last?.role === "assistant" && last.timestamp === message.timestamp;
+  const streaming = alreadyCommitted ? null : message;
+  const visible = waitingForModel || (streaming !== null && (streaming.content.length > 0 || tokenDisplay === "flow"));
+  const liveMessage = visible ? streaming ?? waitingMessage : null;
+  noteStreamedBlocks(liveMessage?.timestamp, liveMessage?.content.length ?? 0);
+
+  const live = useMemo(() => {
+    if (!liveMessage) return { messages, transcript, messageKeys };
+    const withLive = [...messages, liveMessage];
+    return {
+      messages: withLive,
+      transcript: buildChatTranscript(withLive, displayOptions, noticeVisibility),
+      messageKeys: [...messageKeys, messageRenderKeys(entryIds, withLive.length, NO_ALIASES).at(-1)!],
+    };
+  }, [liveMessage, messages, transcript, messageKeys, entryIds, displayOptions, noticeVisibility]);
+
+  return <ChatTranscript {...props} {...live} streamingIndex={liveMessage ? messages.length : undefined} />;
+}

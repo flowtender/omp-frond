@@ -31,6 +31,7 @@ Each conversation belongs to one worker, and a worker hosts any number of conver
 
 - `app/page.tsx` renders `components/AppShell.tsx`, which owns layout, URL state and tabs. Chat is `components/ChatWindow.tsx` and `components/ChatInput.tsx`, driven by `hooks/useAgentSession.ts`, which owns messages, the SSE connection, reconciliation and fork/branch navigation.
 - The sidebar (`components/SessionSidebar.tsx`, `lib/session-tree.ts`) lists sessions by project; worktrees of one repository group under the repository (`lib/worktree.ts`).
+- The reply that is streaming renders through the same transcript rows as a committed one: `components/StreamingTranscript.tsx` appends it to the messages at the index it will take, so its React keys do not change when it commits ([ADR 0007](docs/adr/0007-render-the-streaming-reply-through-the-transcript.md)).
 - Per-browser preferences live in `localStorage` through `hooks/createLocalSettingsStore.ts`. Per-session composer drafts are shared across devices through `lib/session-draft-store.ts`.
 - UI text comes from `lib/i18n/` ([i18n](docs/i18n.md)).
 
@@ -74,3 +75,4 @@ Per-file purposes are in the [file map](docs/reference/file-map.md).
 - [Project command environments](docs/adr/0001-isolate-project-command-environments.md)
 - [Enabled-model switches](docs/adr/0002-edit-enabled-models-with-minimal-pattern-edits.md)
 - [Gating project code before the agent starts](docs/adr/0005-gate-project-code-before-agent-start.md)
+- [Streaming reply rendering](docs/adr/0007-render-the-streaming-reply-through-the-transcript.md)

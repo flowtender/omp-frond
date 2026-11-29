@@ -324,6 +324,7 @@ lib/slash-display.ts                  Display-only restoration for the exact env
 lib/source-format.ts                  Lazily loads Prettier and per-language parser plugins to produce display-only formatted text for supported source file types.
 lib/stacked-dialog.ts                 Escape and focus for dialogs that can open above another one, such as the trust dialog opened from Settings › MCP.
 lib/startup-preferences.ts            Persists browser-chosen model and thinking level as the saved startup defaults, shared with the terminal's `/model` setting.
+lib/stream-block-times.ts             When each block of a streaming reply first appeared.
 lib/stream-token-rate.ts              Where a streaming reply's tokens-per-second measurement starts: when its first tokens showed, and how many there were.
 lib/streaming-message.ts              Reduces streaming assistant message events into live partial-reply state, plus an external store for React subscriptions.
 lib/streaming-presentation.ts         Paces the growing final content block of a streaming assistant message so text reveals gradually while completed blocks and replacements remain authoritative.
@@ -395,6 +396,7 @@ components/ModelPresetSwitcher.tsx     Composer chip that shows the active model
 components/ModelRoleRows.tsx           Per-role model picker + thinking strip, shared by roles and preset drafts.
 components/ModelRolesConfig.tsx        Settings › Model roles: current roles + presets list (draft, Apply; Activate per row).
 components/ModelSelector.tsx           A React dropdown component that lets users pick, reselect, clear, or set a default AI model from a provider-grouped, optionally filterable list.
+components/ModelTokenFlow.tsx          Draws a request's model row of the token flow, with live token estimate, rate and wire spark while its reply streams.
 components/ModelsConfig.tsx            Modal for providers/auth (opened from sidebar bottom).
 components/NewSessionContextBar.tsx    The bar in the new-session page header where a fresh composer picks its project, worktree and worker, each pick restarting the composer in that folder.
 components/OAuthPastePanel.tsx         A React panel that shows OAuth sign-in paste instructions and a box for the redirected address or code, with Enter and button submission rules.
@@ -425,7 +427,7 @@ components/SidebarMenu.tsx             A portaled popup menu component for the s
 components/SidebarToast.tsx            A React component rendering the session sidebar's auto-dismissing one-line toast with optional Undo and View actions, pausing its countdown on hover or focus.
 components/SkillsConfig.tsx            Modal for loaded/search/installable skills.
 components/SparkOutline.tsx            Renders an animated SVG border spark for chat cards: evenly spaced sparks run down both sides between the wires; the model icon's spark orbits.
-components/StreamingReply.tsx          Renders the in-progress assistant reply during streaming, reporting each committed update back to the chat and showing a placeholder while waiting on the model.
+components/StreamingTranscript.tsx     Appends the reply still streaming to the chat transcript as its last message, so it renders through the same rows and keys as when it commits.
 components/SubagentPanel.tsx           Renders the detail view for a single subagent, showing its live transcript, status, and progress metrics with a back-navigation control.
 components/SubagentViewer.tsx          Read-only right-panel viewer that polls a subagent's session context every two seconds, paging older entries on demand.
 components/SystemPromptPanel.tsx       Renders a scrollable panel that displays a system prompt, or a loading, empty, or prompt-to-load placeholder message.
@@ -482,7 +484,6 @@ hooks/useProviderUsage.ts          A React hook that polls the server each minut
 hooks/usePythonFormat.ts           A React hook module that stores the user's Python formatting preference in local storage, syncs it across browser tabs, and reports which formatters the server has installed.
 hooks/useResizablePanel.ts         A React hook that makes a panel resizable by pointer drag or keyboard, clamping its width to window limits and persisting the user's choice in local storage.
 hooks/useScrollbarVisibility.ts    React hook that shows a scrollable element's scrollbar on hover or scroll and hides it after a short delay.
-hooks/useSequencedReply.ts         A React hook that keeps the final streamed assistant reply visible until its fade-in animations finish.
 hooks/useSessionEventNotices.ts    Which session-event lines the chat draws (localStorage).
 hooks/useSessionReload.ts          Settings panels' session reload, asking first while the chat's cache is warm.
 hooks/useSessionUiState.ts         React hook that syncs sidebar session pin, archive, and order state with the server, applying writes optimistically and queueing them in order.
@@ -490,6 +491,7 @@ hooks/useSharedSessionDraft.ts     A React hook that keeps a saved session's com
 hooks/useShowCostWithUsage.ts      A React hook and persisted setter that let users keep cash cost visible alongside subscription usage.
 hooks/useSidebarMotion.ts          Provides the timed phase state and the derived fold and archive-view visibility rules for the sidebar's files-section and archive-view animations.
 hooks/useStreamingSelector.ts      Provides React hooks that subscribe components to slices of the streaming chat store and pace the reveal of streamed reply text.
+hooks/useStreamingStats.ts         Estimates a streaming reply's token count from its blocks and smooths its tokens-per-second rate while it streams.
 hooks/useTerminalTheme.ts          Terminal's own dark/light choice (localStorage).
 hooks/useTheme.ts                  Theme state.
 hooks/useTokenDisplay.ts           React hook that persists and subscribes to the user's token display mode (flow, text, or off) via localStorage.

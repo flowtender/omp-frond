@@ -26,11 +26,11 @@ const {
   ThinkingText,
   formatToolDuration,
   getModelDisplayName,
-  getTokenEstimateText,
   getToolCallInputText,
   getToolPreview,
   replaceUserMessageText,
 } = await jiti.import("./MessageView.tsx");
+const { getTokenEstimateText } = await jiti.import("@/hooks/useStreamingStats");
 
 function renderMessage(message, props = {}) {
   return renderToStaticMarkup(

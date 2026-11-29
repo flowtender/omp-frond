@@ -52,7 +52,8 @@ import { mcpToolLabel, type McpToolLabel } from "@/lib/mcp-tool-display";
 import { inlineToolResult, inlineToolTarget, ranToolNames, shellToolDispatches, type ToolDispatch } from "@/lib/inline-tool-display";
 import { breakShellOperators } from "@/lib/shell-pipeline";
 import { asyncResultCards, taskToolCards, type TaskResultCard } from "@/lib/task-tool-display";
-import { smoothStreamRate, streamRateKey, streamRateStart, streamTokensPerSecond, type StreamRateStart } from "@/lib/stream-token-rate";
+import { useStreamingStats } from "@/hooks/useStreamingStats";
+import { streamedBlockSeconds } from "@/lib/stream-block-times";
 import type { AssistantTranscriptPart } from "@/lib/chat-transcript";
 import type {
   AgentMessage,
@@ -68,57 +69,6 @@ import type {
   ToolCallContent,
   ThinkingContent,
 } from "@/lib/types";
-
-// CJK chars ~1 token each (GLM/DeepSeek/GPT-o200k); other chars ~4 chars/token.
-const CJK_PATTERN = /[\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\u{20000}-\u{2fa1f}\uac00-\ud7af]/u;
-function estimateTokens(text: string): number {
-  let cjk = 0;
-  let rest = 0;
-  for (const ch of text) {
-    if (CJK_PATTERN.test(ch)) cjk++;
-    else rest++;
-  }
-  return cjk + rest / 4;
-}
-
-interface TokenEstimateCacheEntry {
-  text: string;
-  tokens: number;
-}
-
-export function getTokenEstimateText(block: AssistantContentBlock): string | null {
-  if (block.type === "text") return block.text;
-  if (block.type === "thinking") return block.thinking;
-  if (block.type === "toolCall") return block.rawInput ?? JSON.stringify(block.input ?? {}) ?? "";
-  return null;
-}
-
-function isHighSurrogate(codeUnit: number): boolean {
-  return codeUnit >= 0xd800 && codeUnit <= 0xdbff;
-}
-
-function isLowSurrogate(codeUnit: number): boolean {
-  return codeUnit >= 0xdc00 && codeUnit <= 0xdfff;
-}
-
-function estimateUpdatedTokens(previous: TokenEstimateCacheEntry | undefined, text: string): number {
-  if (!previous || !text.startsWith(previous.text)) return estimateTokens(text);
-
-  let baseTokens = previous.tokens;
-  let suffixStart = previous.text.length;
-  // A streamed delta can complete a surrogate pair that was counted as two
-  // non-CJK code points in the previous update.
-  if (
-    suffixStart > 0
-    && suffixStart < text.length
-    && isHighSurrogate(previous.text.charCodeAt(suffixStart - 1))
-    && isLowSurrogate(text.charCodeAt(suffixStart))
-  ) {
-    baseTokens -= 1 / 4;
-    suffixStart--;
-  }
-  return baseTokens + estimateTokens(text.slice(suffixStart));
-}
 
 const MAX_THINKING_CACHE_ENTRIES = 100;
 const thinkingContentCache = new Map<string, Promise<string>>();
@@ -277,7 +227,6 @@ function loadThinkingContent(sessionId: string, entryId: string, blockIndex: num
 interface Props {
   message: AgentMessage;
   isStreaming?: boolean;
-  live?: boolean;
   toolArrival?: boolean;
   arrivalSpark?: boolean;
   toolResults?: Map<string, ToolResultMessage>;
@@ -386,12 +335,25 @@ function haveSameRelevantToolResults(
   return true;
 }
 
-export const MessageView = memo(function MessageView({ message, isStreaming, live, arrivalSpark, toolArrival, toolResults, modelNames, cwd, onOpenFile, onOpenSubagent, entryId, searchBlock, onFork, forking, onEditContent, onCancelEdit, isEditing, showTimestamp, prevTimestamp, sessionId, writtenFiles, turnDurationMs, onCompact, isCompacting, compactError, hideCost, tokenDisplay = "text", transcriptPart, pairedToolCalls, hideTokenCounts }: Props) {
+/** The transcript builder makes a new part object on every build, so parts compare by value. */
+function sameTranscriptPart(a: AssistantTranscriptPart | undefined, b: AssistantTranscriptPart | undefined): boolean {
+  return a === b || (a !== undefined && b !== undefined
+    && a.kind === b.kind && a.start === b.start && a.end === b.end && a.metadata === b.metadata);
+}
+
+function sameSet(a: ReadonlySet<string> | undefined, b: ReadonlySet<string> | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.size !== b.size) return false;
+  for (const value of a) if (!b.has(value)) return false;
+  return true;
+}
+
+export const MessageView = memo(function MessageView({ message, isStreaming, arrivalSpark, toolArrival, toolResults, modelNames, cwd, onOpenFile, onOpenSubagent, entryId, searchBlock, onFork, forking, onEditContent, onCancelEdit, isEditing, showTimestamp, prevTimestamp, sessionId, writtenFiles, turnDurationMs, onCompact, isCompacting, compactError, hideCost, tokenDisplay = "text", transcriptPart, pairedToolCalls, hideTokenCounts }: Props) {
   if (message.role === "user") {
     return <UserMessageView message={message as UserMessage} live={arrivalSpark} cwd={cwd} onOpenFile={onOpenFile} entryId={entryId} onFork={onFork} forking={forking} onEditContent={onEditContent} onCancelEdit={onCancelEdit} isEditing={isEditing} />;
   }
   if (message.role === "assistant") {
-    return <AssistantMessageView message={message as AssistantMessage} isStreaming={isStreaming} live={live} arrivalSpark={arrivalSpark} toolArrival={toolArrival} toolResults={toolResults} modelNames={modelNames} cwd={cwd} onOpenFile={onOpenFile} onOpenSubagent={onOpenSubagent} showTimestamp={showTimestamp} prevTimestamp={prevTimestamp} sessionId={sessionId} entryId={entryId} searchBlock={searchBlock} writtenFiles={writtenFiles} turnDurationMs={turnDurationMs} onCompact={onCompact} isCompacting={isCompacting} compactError={compactError} hideCost={hideCost} tokenDisplay={tokenDisplay} transcriptPart={transcriptPart} pairedToolCalls={pairedToolCalls} hideTokenCounts={hideTokenCounts} />;
+    return <AssistantMessageView message={message as AssistantMessage} isStreaming={isStreaming} arrivalSpark={arrivalSpark} toolArrival={toolArrival} toolResults={toolResults} modelNames={modelNames} cwd={cwd} onOpenFile={onOpenFile} onOpenSubagent={onOpenSubagent} showTimestamp={showTimestamp} prevTimestamp={prevTimestamp} sessionId={sessionId} entryId={entryId} searchBlock={searchBlock} writtenFiles={writtenFiles} turnDurationMs={turnDurationMs} onCompact={onCompact} isCompacting={isCompacting} compactError={compactError} hideCost={hideCost} tokenDisplay={tokenDisplay} transcriptPart={transcriptPart} pairedToolCalls={pairedToolCalls} hideTokenCounts={hideTokenCounts} />;
   }
   if (message.role === "toolResult") {
     // Rendered inline under its toolCall — skip standalone rendering if paired
@@ -410,7 +372,6 @@ export const MessageView = memo(function MessageView({ message, isStreaming, liv
 }, (prev, next) => {
   return prev.message === next.message
     && prev.isStreaming === next.isStreaming
-    && prev.live === next.live
     && prev.arrivalSpark === next.arrivalSpark
     && prev.toolArrival === next.toolArrival
     && haveSameRelevantToolResults(prev.message, prev.toolResults, next.toolResults)
@@ -435,8 +396,8 @@ export const MessageView = memo(function MessageView({ message, isStreaming, liv
     && prev.compactError === next.compactError
     && prev.hideCost === next.hideCost
     && prev.tokenDisplay === next.tokenDisplay
-    && prev.transcriptPart === next.transcriptPart
-    && prev.pairedToolCalls === next.pairedToolCalls
+    && sameTranscriptPart(prev.transcriptPart, next.transcriptPart)
+    && sameSet(prev.pairedToolCalls, next.pairedToolCalls)
     && prev.hideTokenCounts === next.hideTokenCounts;
 });
 
@@ -761,7 +722,6 @@ function UserMessageView({ message, live, cwd, onOpenFile, entryId, onFork, fork
 function AssistantMessageView({
   message,
   isStreaming,
-  live,
   arrivalSpark,
   toolArrival,
   toolResults,
@@ -787,7 +747,6 @@ function AssistantMessageView({
 }: {
   message: AssistantMessage;
   isStreaming?: boolean;
-  live?: boolean;
   arrivalSpark?: boolean;
   toolArrival?: boolean;
   toolResults?: Map<string, ToolResultMessage>;
@@ -831,34 +790,7 @@ function AssistantMessageView({
   const unansweredTruncation = truncated && !hasAssistantAnswer(message);
   const [hovered, setHovered] = useState(false);
   const [copied, setCopied] = useState(false);
-  const rateKey = streamRateKey(message);
-  const [tps, setTps] = useState<number | null>(null);
-  const blockItemsRef = useRef(blockItems);
-  blockItemsRef.current = blockItems;
-  const tokenEstimateCacheRef = useRef<Map<number, TokenEstimateCacheEntry>>(new Map());
-  const estimatedTokens = useMemo(() => {
-    if (!isStreaming) {
-      tokenEstimateCacheRef.current = new Map();
-      return 0;
-    }
-    const nextCache = new Map<number, TokenEstimateCacheEntry>();
-    let total = 0;
-    for (const { block, originalIndex } of blockItems) {
-      const text = getTokenEstimateText(block);
-      if (text === null) continue;
-      const tokens = estimateUpdatedTokens(tokenEstimateCacheRef.current.get(originalIndex), text);
-      nextCache.set(originalIndex, { text, tokens });
-      total += tokens;
-    }
-    tokenEstimateCacheRef.current = nextCache;
-    return total;
-  }, [blockItems, isStreaming]);
-  const estimatedTokensRef = useRef(estimatedTokens);
-  estimatedTokensRef.current = estimatedTokens;
-
-  // Streaming-based timing for thinking blocks
-  const blockStartTimesRef = useRef<Map<number, number>>(new Map());
-  const [streamingDurations, setStreamingDurations] = useState<Map<number, number>>(new Map());
+  const { estimatedTokens, tps } = useStreamingStats(message, Boolean(isStreaming));
 
   // Thinking duration of a completed message: the whole response's generation time, which pi
   // records since 1.1 (`durationMs`, from the request's start). Older messages only have
@@ -901,71 +833,13 @@ function AssistantMessageView({
     });
   };
 
-  useEffect(() => {
-    if (!isStreaming) {
-      // Finalise any un-finished thinking block durations on stream end
-      const now = new Date().getTime();
-      setStreamingDurations((prev: Map<number, number>) => {
-        const next = new Map(prev);
-        for (const [idx, start] of blockStartTimesRef.current) {
-          if (!next.has(idx)) next.set(idx, Math.round((now - start) / 1000));
-        }
-        return next;
-      });
-      setTps(null);
-      return;
-    }
-    let start: StreamRateStart | null = null;
-    let smoothedRate: number | null = null;
-    let rateAt = 0;
-    setTps(null);
-    const tick = () => {
-      const items = blockItemsRef.current;
-      const now = Date.now();
-
-      // Record start time for each block the first time we see it
-      items.forEach(({ originalIndex }) => {
-        if (!blockStartTimesRef.current.has(originalIndex)) blockStartTimesRef.current.set(originalIndex, now);
-      });
-
-      // When a non-last block has a successor already started, finalise its duration
-      setStreamingDurations((prev: Map<number, number>) => {
-        let changed = false;
-        const next = new Map(prev);
-        for (let i = 0; i < items.length - 1; i++) {
-          const originalIndex = items[i].originalIndex;
-          const nextOriginalIndex = items[i + 1].originalIndex;
-          if (!next.has(originalIndex) && blockStartTimesRef.current.has(originalIndex)) {
-            const start = blockStartTimesRef.current.get(originalIndex)!;
-            const nextStart = blockStartTimesRef.current.get(nextOriginalIndex) ?? now;
-            next.set(originalIndex, Math.round((nextStart - start) / 1000));
-            changed = true;
-          }
-        }
-        return changed ? next : prev;
-      });
-
-      const tokens = estimatedTokensRef.current;
-      if (tokens === 0) return;
-      start ??= streamRateStart(rateKey, tokens, now);
-      const rate = streamTokensPerSecond(start, tokens, now);
-      if (rate !== null) {
-        smoothedRate = smoothStreamRate(smoothedRate, rate, now - rateAt);
-        rateAt = now;
-        setTps(Math.round(smoothedRate * 10) / 10);
-      }
-    };
-    const id = setInterval(tick, 300);
-    return () => clearInterval(id);
-  }, [isStreaming, rateKey]);
 
   const showFlow = !transcriptPart && tokenDisplay === "flow" && (isStreaming || Boolean(message.usage));
   const modelName = message.provider ? getModelDisplayName(message.provider, message.model, modelNames) : message.model;
-  const hasLiveOutput = live && blocks.some((block) => block.type !== "text" || block.text.trim());
   const flow = showFlow ? (
     <TokenFlow usage={isStreaming ? undefined : message.usage} provider={message.provider} model={message.model} modelName={modelName}
       estimatedOutput={isStreaming && estimatedTokens > 0 ? Math.round(estimatedTokens) : undefined} tokensPerSecond={isStreaming ? tps : undefined}
-      time={time} live={live ? (hasLiveOutput ? "output" : "waiting") : undefined} />
+      time={time} />
   ) : null;
   const isCallPart = transcriptPart?.kind === "call";
   const toolBlocks = tokenDisplay === "flow" && !isStreaming && (!transcriptPart || isCallPart)
@@ -976,19 +850,71 @@ function AssistantMessageView({
   if (blocks.length === 0 && !isStreaming && !providerError && !truncated && !transcriptPart?.metadata) return flow ?? null;
   const usageText = !isStreaming && message.usage && (!transcriptPart || transcriptPart.metadata)
     ? formatUsage(message.usage, hideCost, tokenDisplay === "text" && !hideTokenCounts) : "";
-  const lastBlock = blockItems.at(-1);
+  const replyFooter = (
+      <div className="transcript-reply-footer">
+        {(usageText || turnDurationMs !== undefined) && !isStreaming && (
+          <div style={{ fontSize: 11, color: "var(--text-dim)" }}>
+            {[
+              usageText,
+              turnDurationMs !== undefined ? t("chat.turnDuration", { time: formatTurnDuration(turnDurationMs) }) : null,
+            ].filter(Boolean).join(" \u00b7 ")}
+          </div>
+        )}
+        <div className="transcript-reply-actions">
+        {writtenFiles && writtenFiles.length > 0 && <TurnWrittenFiles files={writtenFiles} onOpenFile={onOpenFile} />}
+        {textContent && !isStreaming && (
+          <button
+            onClick={copyContent}
+             title={t("i18n.copyMessage")}
+            style={{
+              display: "flex", alignItems: "center", gap: 4,
+              padding: "3px 8px", height: 22,
+              background: "none", border: "none",
+              borderRadius: 5,
+              color: copied ? "var(--accent)" : "var(--text-dim)",
+              cursor: "pointer",
+              fontSize: 11, fontWeight: 400,
+              whiteSpace: "nowrap",
+              opacity: hovered ? 1 : 0.5,
+              transition: "opacity 0.12s, color 0.12s",
+            }}
+            onMouseEnter={(e) => { if (!copied) e.currentTarget.style.color = "var(--accent)"; }}
+            onMouseLeave={(e) => { if (!copied) e.currentTarget.style.color = "var(--text-dim)"; }}
+          >
+            {copied ? (
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            ) : (
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+            )}
+             {copied ? t("i18n.copied") : t("i18n.copy")}
+          </button>
+        )}
+        {showTimestamp && time && !isStreaming && !hasToolHandoff && tokenDisplay !== "flow" && (
+          <span style={{ fontSize: 10, color: "var(--text-dim)", marginLeft: "auto" }}>{time}</span>
+        )}
+        </div>
+      </div>
+  );
+  const footerBlockIndex = blockItems.findLast(({ block }) => block.type === "text" && block.text.trim())?.originalIndex;
+  const footerHasContent = !isStreaming && Boolean(usageText || turnDurationMs !== undefined || time && showTimestamp && !hasToolHandoff && tokenDisplay !== "flow") || Boolean(writtenFiles?.length);
   const renderBlock = ({ block, originalIndex }: typeof blockItems[number]) => {
     if (block.type !== "toolCall") return <BlockView key={originalIndex} block={block} searchTarget={block === searchBlock} isStreaming={isStreaming}
       outputSpark={isStreaming || arrivalSpark}
-      thinkingSpark={isStreaming && originalIndex === lastBlock?.originalIndex}
-      streamingDuration={streamingDurations.get(originalIndex) ?? (block.type === "thinking" ? thinkingDurationFromFile : undefined)}
+      thinkingSpark={isStreaming && originalIndex === message.content.length - 1}
+      streamingDuration={streamedBlockSeconds(message.timestamp, originalIndex) ?? (block.type === "thinking" ? thinkingDurationFromFile : undefined)}
+      footer={originalIndex === footerBlockIndex && !isStreaming ? replyFooter : undefined}
       cwd={cwd} onOpenFile={onOpenFile} sessionId={sessionId} entryId={entryId} blockIndex={originalIndex} />;
     if (isCallPart && pairedToolCalls?.has(block.toolCallId)) return null;
-    return <TranscriptBlock key={originalIndex} data-transcript-port={isCallPart || !transcriptPart ? "input" : undefined}><BlockView block={block} toolResults={toolResults} toolArrival={toolArrival || live} toolCallDurations={toolCallDurations} cwd={cwd} onOpenSubagent={onOpenSubagent} blockIndex={originalIndex} /></TranscriptBlock>;
+    return <TranscriptBlock key={originalIndex} data-transcript-port={isCallPart || !transcriptPart ? "input" : undefined}><BlockView block={block} toolResults={toolResults} toolArrival={toolArrival} toolCallDurations={toolCallDurations} cwd={cwd} onOpenSubagent={onOpenSubagent} blockIndex={originalIndex} /></TranscriptBlock>;
   };
 
   const outputBlocks = (
-    <div className="flex flex-col gap-2" data-transcript-port={!live && isStreaming && blockItems.length > 0 ? "output" : undefined}>
+    <div className="flex flex-col gap-2">
       {/* Keep block state when a reconciled message gets a saved entry id (#1184). */}
       {blockItems.map((item) => hasToolHandoff && item.block.type === "toolCall" ? null : renderBlock(item))}
     </div>
@@ -1045,12 +971,7 @@ function AssistantMessageView({
         })()}
       </div>}
 
-      {live ? (
-        <TranscriptGrowth arrival entranceKey={message.timestamp === undefined ? undefined : `reply:${sessionId}:${message.timestamp}`}
-          data-transcript-port={hasLiveOutput ? "output" : undefined}>
-          {outputBlocks}
-        </TranscriptGrowth>
-      ) : outputBlocks}
+      {outputBlocks}
 
       {providerError && (
         <TranscriptBlock kind="response"
@@ -1134,57 +1055,7 @@ function AssistantMessageView({
         </>
       )}
 
-      <div className="transcript-reply-footer" style={{
-        display: "flex", alignItems: "center", gap: 8, marginTop: 4,
-      }}>
-        {(usageText || turnDurationMs !== undefined) && !isStreaming && (
-          <div style={{ fontSize: 11, color: "var(--text-dim)" }}>
-            {[
-              usageText,
-              turnDurationMs !== undefined ? t("chat.turnDuration", { time: formatTurnDuration(turnDurationMs) }) : null,
-            ].filter(Boolean).join(" \u00b7 ")}
-          </div>
-        )}
-        <div className="transcript-reply-actions">
-        {writtenFiles && writtenFiles.length > 0 && <TurnWrittenFiles files={writtenFiles} onOpenFile={onOpenFile} />}
-        {textContent && !isStreaming && (
-          <button
-            onClick={copyContent}
-             title={t("i18n.copyMessage")}
-            style={{
-              display: "flex", alignItems: "center", gap: 4,
-              padding: "3px 8px", height: 22,
-              background: "none", border: "none",
-              borderRadius: 5,
-              color: copied ? "var(--accent)" : "var(--text-dim)",
-              cursor: "pointer",
-              fontSize: 11, fontWeight: 400,
-              whiteSpace: "nowrap",
-              opacity: hovered ? 1 : 0,
-              pointerEvents: hovered ? "auto" : "none",
-              transition: "opacity 0.12s, color 0.12s",
-            }}
-            onMouseEnter={(e) => { if (!copied) e.currentTarget.style.color = "var(--accent)"; }}
-            onMouseLeave={(e) => { if (!copied) e.currentTarget.style.color = "var(--text-dim)"; }}
-          >
-            {copied ? (
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-            ) : (
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-              </svg>
-            )}
-             {copied ? t("i18n.copied") : t("i18n.copy")}
-          </button>
-        )}
-        {showTimestamp && time && !isStreaming && !hasToolHandoff && tokenDisplay !== "flow" && (
-          <span style={{ fontSize: 10, color: "var(--text-dim)", marginLeft: "auto" }}>{time}</span>
-        )}
-        </div>
-      </div>
+      {footerBlockIndex === undefined && footerHasContent && replyFooter}
     </div>
   );
 }
@@ -1215,6 +1086,8 @@ interface BlockViewProps {
   outputSpark?: boolean;
   // text and image
   searchTarget?: boolean;
+  /** The reply's copy, files and time row, rendered at the foot of the card. */
+  footer?: ReactNode;
   onOpenFile?: (filePath: string, page?: number) => void;
   // thinking
   thinkingSpark?: boolean;
@@ -1237,24 +1110,25 @@ function BlockView(props: BlockViewProps) {
   return null;
 }
 
-/** The card around a reply: a spark and, once the message is final, the wire that leaves it. */
-function ReplyCard({ isStreaming, outputSpark, searchTarget, messageText, children }: Pick<BlockViewProps, "isStreaming" | "outputSpark" | "searchTarget"> & { messageText?: boolean; children: ReactNode }) {
-  return <TranscriptBlock kind="response" className="chat-reply-card" data-transcript-port={isStreaming ? undefined : "output"} data-message-text={messageText || undefined} data-search-target={searchTarget || undefined}>
+/** The card around a reply: a spark and the wire that leaves it. */
+function ReplyCard({ outputSpark, searchTarget, messageText, children }: Pick<BlockViewProps, "outputSpark" | "searchTarget"> & { messageText?: boolean; children: ReactNode }) {
+  return <TranscriptBlock kind="response" className="chat-reply-card" data-transcript-port="output" data-message-text={messageText || undefined} data-search-target={searchTarget || undefined}>
     {children}
     <CardSpark kind="reply" active={outputSpark} />
   </TranscriptBlock>;
 }
 
-function TextReply({ block, isStreaming, outputSpark, searchTarget, cwd, onOpenFile }: BlockViewProps & { block: TextContent }) {
-  return <ReplyCard isStreaming={isStreaming} outputSpark={outputSpark} searchTarget={searchTarget} messageText>
+function TextReply({ block, isStreaming, outputSpark, searchTarget, footer, cwd, onOpenFile }: BlockViewProps & { block: TextContent }) {
+  return <ReplyCard outputSpark={outputSpark} searchTarget={searchTarget} messageText>
     <TextBlock block={block} isStreaming={isStreaming} cwd={cwd} onOpenFile={onOpenFile} />
+    {footer}
   </ReplyCard>;
 }
 
-function ImageReply({ block, isStreaming, outputSpark, searchTarget }: BlockViewProps & { block: Extract<AssistantContentBlock, { type: "image" }> }) {
+function ImageReply({ block, outputSpark, searchTarget }: BlockViewProps & { block: Extract<AssistantContentBlock, { type: "image" }> }) {
   const src = imageSource(block);
   if (!src) return null;
-  return <ReplyCard isStreaming={isStreaming} outputSpark={outputSpark} searchTarget={searchTarget}>
+  return <ReplyCard outputSpark={outputSpark} searchTarget={searchTarget}>
     <ImagePreview src={src} style={{ maxWidth: "100%" }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt="" loading="lazy" style={{ display: "block", maxWidth: "100%", maxHeight: 520, objectFit: "contain", borderRadius: 6 }} />
@@ -1262,8 +1136,8 @@ function ImageReply({ block, isStreaming, outputSpark, searchTarget }: BlockView
   </ReplyCard>;
 }
 
-function ThinkingCard({ block, isStreaming, outputSpark, thinkingSpark, streamingDuration, sessionId, entryId, blockIndex }: BlockViewProps & { block: Extract<AssistantContentBlock, { type: "thinking" }> }) {
-  return <TranscriptBlock kind="response" className="chat-thinking-card" data-transcript-port={isStreaming ? undefined : "output"}>
+function ThinkingCard({ block, outputSpark, thinkingSpark, streamingDuration, sessionId, entryId, blockIndex }: BlockViewProps & { block: Extract<AssistantContentBlock, { type: "thinking" }> }) {
+  return <TranscriptBlock kind="response" className="chat-thinking-card" data-transcript-port="output">
     <ThinkingBlock block={block} duration={streamingDuration} sessionId={sessionId} entryId={entryId} blockIndex={blockIndex} />
     <CardSpark kind="thought" active={outputSpark} repeat={thinkingSpark} />
   </TranscriptBlock>;

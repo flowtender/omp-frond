@@ -1,6 +1,6 @@
 /** Renders the chat message transcript in React, combining message rows, tool results, token flow, notices, and scroll-anchor behavior for the session view. */
 
-import type { ReactNode, Ref, RefObject } from "react";
+import type { ReactNode, Ref } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { TokenDisplayMode } from "@/hooks/useTokenDisplay";
 import { getVisibleRenderWindow } from "@/lib/chat-lazy-load";
@@ -11,9 +11,10 @@ import { summarizeCacheMisses, visibleTranscriptNotices, type TranscriptNoticeVi
 import { getTurnDurationMs } from "@/lib/turn-duration";
 import { extractTurnWrittenFiles, type WrittenFile } from "@/lib/turn-written-files";
 import type { AgentMessage, AssistantContentBlock, AssistantMessage, ToolResultMessage, UserMessage } from "@/lib/types";
-import { formatTime, formatUsage, getModelDisplayName, handoffTimeOf, MessageView, TranscriptToolResult } from "./MessageView";
+import { formatUsage, handoffTimeOf, MessageView, TranscriptToolResult } from "./MessageView";
 import { ProcessDetailsGroup } from "./ProcessDetailsGroup";
-import { TokenFlow, TokenFlowHandoff } from "./TokenFlow";
+import { TokenFlowHandoff } from "./TokenFlow";
+import { ModelTokenFlow } from "./ModelTokenFlow";
 import { TranscriptGrowth } from "./TranscriptGrowth";
 import { TranscriptNoticeLines } from "./TranscriptNotices";
 import { TranscriptViewportRow } from "./TranscriptViewportRow";
@@ -35,7 +36,8 @@ interface Props {
   restoringScroll: boolean;
   sessionBusy: boolean;
   isStreaming: boolean;
-  visibleReplyStarts: RefObject<ReadonlySet<number>>;
+  /** Index in `messages` of the reply still streaming, whose rows draw live. */
+  streamingIndex?: number;
   latestPromptRef?: Ref<HTMLDivElement>;
   searchEntryId?: string;
   searchBlock?: AssistantContentBlock;
@@ -59,7 +61,7 @@ interface Props {
 export function ChatTranscript({
   transcript, messages, entryIds, messageKeys, toolResultsMap, modelNames, messageCwd, sessionId,
   tokenDisplay, showTokenFlow, noticeVisibility, hideCost, loading, restoringScroll, sessionBusy, isStreaming,
-  visibleReplyStarts, latestPromptRef, searchEntryId, searchBlock, restoreEntryId, editEntryId, forkingEntryId,
+  streamingIndex, latestPromptRef, searchEntryId, searchBlock, restoreEntryId, editEntryId, forkingEntryId,
   onFork, onEditContent, onCancelEdit, onOpenFile, onOpenSubagent, onCompact, isCompacting, compactError,
   visibleCount, hasEarlierMessages, earlierTurnCount, earlierSentinelRef,
 }: Props) {
@@ -87,13 +89,11 @@ export function ChatTranscript({
     const key = itemKey(item);
     const part = item.kind === "assistant" ? item.part : undefined;
     const arriving = !loading && !restoringScroll && idx >= lastUserIdx && !entryIds[idx];
-    const wasStreamed = msg.role === "assistant" && msg.timestamp !== undefined && visibleReplyStarts.current.has(msg.timestamp);
     if (item.kind === "model" && msg.role === "assistant") {
       if (!showTokenFlow) return tokenDisplay === "text" && foldedRequests.has(idx) && msg.usage
         ? <div key={key} className="transcript-message text-xs text-text-dim">{formatUsage(msg.usage, true, true)}</div>
         : null;
-      return <TokenFlow key={key} usage={msg.usage} provider={msg.provider} model={msg.model}
-        modelName={getModelDisplayName(msg.provider, msg.model, modelNames)} time={formatTime(msg.timestamp)} />;
+      return <ModelTokenFlow key={key} message={msg} modelNames={modelNames} streaming={idx === streamingIndex} />;
     }
     if (item.kind === "user-handoff" && msg.role === "assistant") {
       if (!showTokenFlow || ((sessionBusy || isStreaming) && idx === messages.length - 1)) return null;
@@ -111,6 +111,7 @@ export function ChatTranscript({
       <MessageView
         key={`view-${key}`}
         message={msg}
+        isStreaming={idx === streamingIndex}
         toolResults={toolResultsMap}
         modelNames={modelNames}
         cwd={messageCwd}
@@ -118,7 +119,7 @@ export function ChatTranscript({
         onOpenSubagent={onOpenSubagent}
         entryId={entryIds[idx]}
         arrivalSpark={arriving && (msg.role === "user" || part?.kind === "chat")}
-        toolArrival={part?.kind === "call" && arriving && !wasStreamed}
+        toolArrival={part?.kind === "call" && arriving}
         searchBlock={entryIds[idx] === searchEntryId ? searchBlock : undefined}
         onFork={onFork}
         forking={forkingEntryId === entryIds[idx]}
@@ -150,8 +151,8 @@ export function ChatTranscript({
         data-chat-scroll-anchor={entryIds[idx] && (isMessageGroupAnchor(msg) || part?.kind === "chat") ? "" : undefined}
         ref={item.kind === "user" && idx === lastUserIdx ? latestPromptRef : undefined}>
         {canReveal ? (
-          <TranscriptGrowth arrival={arriving && !wasStreamed} entranceKey={`${sessionId}:${key}`}
-            data-chat-arrival={arriving && !wasStreamed ? part?.kind === "status" ? "attention" : item.kind : undefined}>
+          <TranscriptGrowth arrival={arriving} entranceKey={`${sessionId}:${key}`}
+            data-chat-arrival={arriving ? part?.kind === "status" ? "attention" : item.kind : undefined}>
             {view}
             {noticeLines}
           </TranscriptGrowth>
