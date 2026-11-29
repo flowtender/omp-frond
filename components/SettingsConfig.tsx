@@ -1,16 +1,15 @@
 "use client";
 
-/** A React settings panel component that lets users edit OMP configuration across UI, model, role, skill, plugin, MCP, and access sections, with per-project overrides for tool settings. */
+/** A React settings panel component that lets users edit OMP configuration across UI, model, role, skill, plugin, MCP, and access sections, with a global or current-project scope for omp settings and model roles. */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { shortenPath } from "@/lib/display-path";
 import { ModelsConfig } from "./ModelsConfig";
 import { ModelRolesConfig } from "./ModelRolesConfig";
 import { NewModelsBadge, useEnabledModels } from "./EnabledModelsSection";
 import { SkillsConfig } from "./SkillsConfig";
 import { PluginsConfig } from "./PluginsConfig";
 import { AccessConfig } from "./AccessConfig";
-import { SettingsScopePicker } from "./SettingsScopePicker";
+import { SettingsScopeToggle } from "./SettingsScopeToggle";
 import { UiSettings } from "./UiSettings";
 import { SearchableSelect } from "./SearchableSelect";
 import { PlugGlyph } from "./PlugGlyph";
@@ -21,25 +20,21 @@ import { useMobileCloseRequest } from "@/hooks/useMobileCloseRequest";
 import type { RuntimeSessionBinding } from "@/lib/agent-client";
 import { useSessionReload } from "@/hooks/useSessionReload";
 import type { ProjectTrustStatus } from "@/lib/api-types";
-import type { ProjectChoice } from "@/lib/new-session-context";
 import { focusModalPanel, listenForPanelEscape } from "@/lib/stacked-dialog";
 import type {
   McpConfigResponse,
   McpScopeConfig,
   McpServerConfig,
   McpServerEntry,
-  ProjectOverridesResponse,
   SettingsField,
   SettingsResponse,
+  SettingsScope,
   SettingsValue,
   WebThemePalette,
 } from "@/lib/settings-api";
 import styles from "./SettingsConfig.module.css";
 
 type SettingsSection = "ui" | "models" | "roles" | "themes" | "skills" | "plugins" | "mcp" | "access" | `settings:${string}`;
-
-/** OMP settings tabs that can be edited for one project as well as globally. */
-const PROJECT_SCOPED_TABS: Record<string, true> = { tools: true };
 
 interface SettingsConfigProps {
   cwd?: string | null;
@@ -49,8 +44,6 @@ interface SettingsConfigProps {
   onRuntimeIdentity?: RuntimeSessionBinding["onIdentity"];
   initialSection?: SettingsSection;
   projectTrust?: ProjectTrustStatus | null;
-  /** The projects the new-chat picker lists: what a project-scoped tab can be edited for. */
-  projects: readonly ProjectChoice[];
   quoteSelectionEnabled: boolean;
   onQuoteSelectionChange: (enabled: boolean) => void;
   onClose: () => void;
@@ -158,6 +151,51 @@ function ProviderLimitsSetting({ field, busy, onSave }: { field: SettingsField; 
   );
 }
 
+function NumberSetting({ field, busy, onSave }: { field: SettingsField; busy: boolean; onSave: (value: SettingsValue) => void }) {
+  const persisted = typeof field.value === "number" ? String(field.value) : "";
+  const [value, setValue] = useState(persisted);
+  useEffect(() => { setValue(persisted); }, [field.path, persisted]);
+  const commit = () => {
+    const parsed = Number(value);
+    if (value.trim() === "" || !Number.isFinite(parsed)) { setValue(persisted); return; }
+    if (String(parsed) !== persisted) onSave(parsed);
+  };
+  return (
+    <input
+      className={styles.textInput}
+      type="number"
+      value={value}
+      disabled={busy}
+      placeholder={typeof field.defaultValue === "number" ? String(field.defaultValue) : undefined}
+      onChange={(event) => setValue(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
+    />
+  );
+}
+
+/** One entry per line, so entries such as regex patterns may contain commas. */
+function ListSetting({ field, busy, onSave }: { field: SettingsField; busy: boolean; onSave: (value: SettingsValue) => void }) {
+  const entries = Array.isArray(field.value) ? field.value : [];
+  const persisted = entries.join("\n");
+  const [value, setValue] = useState(persisted);
+  useEffect(() => { setValue(persisted); }, [field.path, persisted]);
+  return (
+    <textarea
+      className={styles.jsonEditor}
+      style={{ minHeight: 72 }}
+      value={value}
+      disabled={busy}
+      onChange={(event) => setValue(event.target.value)}
+      onBlur={() => {
+        const next = value.split("\n").map((line) => line.trim()).filter(Boolean);
+        if (next.join("\n") !== persisted) onSave(next);
+        else setValue(persisted);
+      }}
+    />
+  );
+}
+
 function MultiSelectSetting({ field, busy, onSave }: { field: SettingsField; busy: boolean; onSave: (value: SettingsValue) => void }) {
   const selected = Array.isArray(field.value) ? field.value : [];
   const toggle = (value: string) => onSave(selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value]);
@@ -189,29 +227,34 @@ function SettingControl({ field, busy, onSave }: { field: SettingsField; busy: b
     return <SearchableSelect value={String(field.value ?? "")} disabled={busy} ariaLabel={field.label} options={(field.options ?? []).map((option) => ({ value: option.value, label: option.label, description: option.description }))} onChange={(value) => onSave(typeof field.value === "number" || typeof field.defaultValue === "number" ? Number(value) : value)} />;
   }
   if (field.type === "multiselect") return <MultiSelectSetting field={field} busy={busy} onSave={onSave} />;
+  if (field.type === "list") return <ListSetting field={field} busy={busy} onSave={onSave} />;
+  if (field.type === "number") return <NumberSetting field={field} busy={busy} onSave={onSave} />;
   if (field.type === "providerLimits") return <ProviderLimitsSetting field={field} busy={busy} onSave={onSave} />;
   return <TextSetting field={field} busy={busy} onSave={onSave} />;
 }
 
-function SettingRow({ field, busy, error, onSave, onUseGlobal }: {
+function SettingRow({ field, busy, error, onSave, usingGlobal, onUseGlobal }: {
   field: SettingsField;
   busy: boolean;
   error?: string;
   onSave: (value: SettingsValue) => void;
+  /** Shown while editing a project: the project's config does not set this field, so the global value applies. */
+  usingGlobal?: boolean;
   /** Given for a field the edited project's own config sets. */
   onUseGlobal?: () => void;
 }) {
   return (
     <div className={styles.settingRow} data-overridden={onUseGlobal !== undefined}>
       <div>
-        <div className={styles.settingLabel}>
-          {field.label}
-          {onUseGlobal && <><span className={styles.projectTag}>project</span><button type="button" className={styles.useGlobal} disabled={busy} onClick={onUseGlobal}>use global</button></>}
-        </div>
+        <div className={styles.settingLabel}>{field.label}</div>
         <div className={styles.settingDescription}>{field.description}</div>
         {error && <div className={styles.error}>{error}</div>}
       </div>
-      <div className={styles.settingControl}><SettingControl field={field} busy={busy} onSave={onSave} /></div>
+      <div className={styles.settingControl}>
+        {usingGlobal && <span className={styles.globalBadge}>using global</span>}
+        {onUseGlobal && <><span className={styles.projectBadge}>project</span><button type="button" className={styles.useGlobalBadge} disabled={busy} onClick={onUseGlobal}>use global</button></>}
+        <SettingControl field={field} busy={busy} onSave={onSave} />
+      </div>
     </div>
   );
 }
@@ -250,7 +293,7 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, initialSection = "ui", projectTrust, projects, quoteSelectionEnabled, onQuoteSelectionChange, onClose, onModelsChanged, onReloaded }: SettingsConfigProps) {
+export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, initialSection = "ui", projectTrust, quoteSelectionEnabled, onQuoteSelectionChange, onClose, onModelsChanged, onReloaded }: SettingsConfigProps) {
   const { t } = useI18n();
   const [selectedSection, setSection] = useState<SettingsSection>(initialSection);
   const section = !cwd && CORE_SECTIONS.some((item) => item.id === selectedSection && item.requiresCwd) ? "ui" : selectedSection;
@@ -274,14 +317,13 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
   const { theme, toggleTheme } = useTheme();
   const activeTab = section.startsWith("settings:") ? section.slice("settings:".length) : null;
   const searching = query.trim().length > 0;
-  const projectScoped = activeTab !== null && PROJECT_SCOPED_TABS[activeTab] === true && !searching;
-  // The project a project-scoped tab edits; null edits the global settings.
-  const [scopeProject, setScopeProject] = useState<ProjectChoice | null>(null);
-  const scopedRoot = projectScoped ? scopeProject?.root ?? null : null;
+  // Roles and the omp settings pages follow the scope toggle; every other page has one config of its own.
+  const scopeAware = searching || activeTab !== null || section === "roles";
+  const [scope, setScope] = useState<SettingsScope>("global");
+  const scopedRoot = scopeAware && scope === "project" ? cwd ?? null : null;
   const scopedRootRef = useRef(scopedRoot);
   scopedRootRef.current = scopedRoot;
   const [projectSettings, setProjectSettings] = useState<SettingsResponse | null>(null);
-  const [projectOverrides, setProjectOverrides] = useState<ProjectOverridesResponse["projects"]>({});
   const [resettingProject, setResettingProject] = useState(false);
 
   const loadSettings = useCallback(async () => {
@@ -297,20 +339,6 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
   }, [cwd]);
 
   useEffect(() => { void loadSettings(); }, [loadSettings]);
-
-  const projectRoots = useMemo(() => projects.map(({ root }) => root), [projects]);
-  const loadProjectOverrides = useCallback(async () => {
-    if (!activeTab || PROJECT_SCOPED_TABS[activeTab] !== true || projectRoots.length === 0) return;
-    const query = new URLSearchParams({ tab: activeTab });
-    for (const root of projectRoots) query.append("project", root);
-    try {
-      const response = await fetch(`/api/settings/project-overrides?${query}`, { cache: "no-store" });
-      if (response.ok) setProjectOverrides((await response.json() as ProjectOverridesResponse).projects);
-    } catch {
-      // The markers are a hint: the page still edits without them.
-    }
-  }, [activeTab, projectRoots]);
-  useEffect(() => { void loadProjectOverrides(); }, [loadProjectOverrides]);
 
   const loadProjectSettings = useCallback(async (root: string) => {
     try {
@@ -341,7 +369,6 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
       const update = (current: SettingsResponse | null) => current ? { ...current, fields: current.fields.map((item) => item.path === field.path ? { ...item, value: result.value ?? value, configured: true, ...(project ? { projectOverride: true } : {}) } : item) } : current;
       if (project) {
         setProjectSettings(update);
-        void loadProjectOverrides();
         setNeedsReload(true);
         return;
       }
@@ -361,14 +388,14 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
     } finally {
       markSaving(field.path, false);
     }
-  }, [cwd, loadSettings, loadProjectOverrides, markSaving, scopedRoot]);
+  }, [cwd, loadSettings, markSaving, scopedRoot]);
 
   /** Removes `query`'s settings (one `path`, or a whole `tab`) from the edited project's config. */
   const restoreGlobalValues = useCallback(async (project: string, query: Record<string, string>) => {
     await sendSettingsRequest(`/api/settings?${new URLSearchParams({ project, ...query })}`, { method: "DELETE" });
     setNeedsReload(true);
-    await Promise.all([loadProjectSettings(project), loadProjectOverrides()]);
-  }, [loadProjectSettings, loadProjectOverrides]);
+    await loadProjectSettings(project);
+  }, [loadProjectSettings]);
 
   const restoreGlobalSetting = useCallback(async (field: SettingsField) => {
     if (!scopedRoot) return;
@@ -440,7 +467,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
     return [...new Set(orderedGroups)].map((group) => {
       const groupFields = fields.filter((field) => (field.group ?? "General") === group);
       if (!groupFields.length) return null;
-      return <section className={styles.group} key={group}><h3 className={styles.groupTitle}>{group}</h3>{groupFields.map((field) => <SettingRow key={field.path} field={field} busy={saving.has(field.path)} error={saveErrors[field.path]} onSave={(value) => void saveSetting(field, value)} onUseGlobal={scopedRoot && field.projectOverride ? () => void restoreGlobalSetting(field) : undefined} />)}</section>;
+      return <section className={styles.group} key={group}><h3 className={styles.groupTitle}>{group}</h3>{groupFields.map((field) => <SettingRow key={field.path} field={field} busy={saving.has(field.path)} error={saveErrors[field.path]} onSave={(value) => void saveSetting(field, value)} usingGlobal={scopedRoot !== null && !field.projectOverride} onUseGlobal={scopedRoot && field.projectOverride ? () => void restoreGlobalSetting(field) : undefined} />)}</section>;
     });
   };
 
@@ -464,7 +491,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
   const renderGenericSettings = () => {
     if (loading) return <div className={styles.empty}>Loading omp settings…</div>;
     if (loadError || !settings) return <div className={styles.empty}>{loadError ?? "Settings unavailable"}</div>;
-    const projectOverrideCount = scopedRoot ? projectOverrides[scopedRoot]?.length ?? 0 : 0;
+    const overrideCount = scopedRoot && !searching ? (projectSettings?.fields.filter((field) => field.tab === activeTab && field.projectOverride).length ?? 0) : 0;
     return (
       <div className={styles.scrollContent}>
         <header className={styles.contentHeader}>
@@ -473,18 +500,13 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
             {searching
               ? "Matching canonical /settings entries across every category."
               : scopedRoot
-                ? <>Settings for sessions in this project. A change is saved to <code>.omp/config.yml</code> in the project and wins over the global value there.</>
+                ? <>Settings for sessions in this project. Settings without a project value use the global one. A change is saved to <code>.omp/config.yml</code> in the project and wins over the global value there.</>
                 : "Canonical omp /settings values. Changes are saved immediately to the shared agent configuration."}
           </p>
-          {projectScoped && (
-            <div className={styles.scopeBar}>
-              <SettingsScopePicker projects={projects} value={scopeProject} overrides={projectOverrides} onChange={setScopeProject} />
-              {projectOverrideCount > 0 && (
-                <button type="button" className={styles.scopeReset} disabled={resettingProject} onClick={() => void resetProjectToGlobal()}>
-                  {resettingProject ? "Resetting…" : "Reset to global"}
-                </button>
-              )}
-            </div>
+          {overrideCount > 0 && (
+            <button type="button" className={styles.scopeReset} style={{ marginTop: 14 }} disabled={resettingProject} onClick={() => void resetProjectToGlobal()}>
+              {resettingProject ? "Resetting…" : "Reset page to global"}
+            </button>
           )}
           {needsReload && sessionId && (
             <div className={styles.reloadNotice}>
@@ -512,7 +534,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
     <div className={styles.backdrop} onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
       <div ref={dialogRef} className={styles.window} role="dialog" aria-modal="true" aria-label={t("settings.title")} tabIndex={-1}>
         <aside className={styles.sidebar}>
-          <div className={styles.brand}><div className={styles.eyebrow}>omp /settings</div><h1 className={styles.title}>{t("settings.title")}</h1><code className={styles.context} title={cwd ?? "Global configuration"}>{cwd ? shortenPath(cwd) : "Global configuration"}</code></div>
+          <div className={styles.brand}><div className={styles.eyebrow}>omp /settings</div><h1 className={styles.title}>{t("settings.title")}</h1><div className={styles.scopeSidebar}><SettingsScopeToggle scope={scope} cwd={cwd ?? null} disabled={!scopeAware} onChange={setScope} /></div></div>
           <div className={styles.searchWrap}><svg className={styles.searchIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input className={styles.search} value={query} placeholder="Search /settings" onChange={(event) => setQuery(event.target.value)} /></div>
           <nav className={styles.nav}>
             <div className={styles.navLabel}>Configuration</div>
@@ -526,6 +548,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
           <div className={styles.closeRail}><button type="button" className={styles.closeButton} onClick={close} aria-label={t("i18n.close")}><span>{t("i18n.close")}</span><span aria-hidden="true">×</span></button></div>
         </aside>
         <main className={styles.content}>
+          <div className={styles.scopeTop}><SettingsScopeToggle scope={scope} cwd={cwd ?? null} disabled={!scopeAware} onChange={setScope} /></div>
           {sessionReload.dialog}
           {cwd && visitedProjectSections.has("skills") && (
             <div className={styles.sectionHost} hidden={searching || section !== "skills"}>
@@ -541,7 +564,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
             : projectSectionVisible ? null
             : section === "ui" ? <UiSettings sessionId={sessionId} runtimeId={runtimeId} openingId={openingId} onRuntimeIdentity={onRuntimeIdentity} onReloaded={onReloaded} quoteSelectionEnabled={quoteSelectionEnabled} onQuoteSelectionChange={onQuoteSelectionChange} />
             : section === "models" ? <ModelsConfig embedded onClose={close} onModelsChanged={onModelsChanged} enabledModels={enabledModels} />
-            : section === "roles" ? <ModelRolesConfig cwd={cwd ?? null} session={runtimeId ?? sessionId} openingId={openingId} onClose={close} onRolesChanged={rolesChanged} />
+            : section === "roles" ? <ModelRolesConfig cwd={cwd ?? null} scope={scopedRoot ? "project" : "global"} session={runtimeId ?? sessionId} openingId={openingId} onClose={close} onRolesChanged={rolesChanged} />
             : section === "themes" ? renderThemeSection()
             : section === "mcp" ? <McpSettings cwd={cwd} sessionId={sessionId} runtimeId={runtimeId} openingId={openingId} onRuntimeIdentity={onRuntimeIdentity} onReloaded={onReloaded} />
             : section === "access" ? <AccessConfig />

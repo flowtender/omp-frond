@@ -4,8 +4,10 @@ How omp-frond exposes omp's tool settings and extension surfaces to the browser.
 
 ## Tool settings and tool pins
 There are no tool presets. Settings › OMP settings › Tools edits omp's own
-Tools tab globally or for one project (`.omp/config.yml`, which wins in that
-project). Tool names can still be passed at session
+Tools tab. Like every omp settings page and Model roles, it follows the
+Global / This project toggle in the settings sidebar (at the top of the page on
+narrow screens): global writes `<agent dir>/config.yml`, project writes
+`<cwd>/.omp/config.yml`, which wins in that project. Tool names can still be passed at session
 creation (`POST /api/agent/new` → `toolNames[]`) or with `set_tools`; the
 browser sends neither. When tools are fully disabled (`toolNames = []`),
 `rpc-manager.ts` passes `toolNames: []` with `restrictToolNames: true` and runs

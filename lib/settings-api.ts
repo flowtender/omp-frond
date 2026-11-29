@@ -1,5 +1,8 @@
 /** Defines the TypeScript types for the settings and MCP server configuration API, shared by the web client and server. */
 
+/** Which config a settings page edits: the global one, or the current project's own `.omp/config.yml`. */
+export type SettingsScope = "global" | "project";
+
 export type SettingsValue = boolean | string | number | string[] | Record<string, number> | null;
 
 export interface SettingsOption {
@@ -14,6 +17,8 @@ export type SettingsFieldType =
   | "text"
   | "secret"
   | "multiselect"
+  | "list"
+  | "number"
   | "providerLimits";
 
 export interface SettingsField {
@@ -64,11 +69,6 @@ export interface SettingsResponse {
   fields: SettingsField[];
   availableThemes: Array<{ name: string; colorScheme: "dark" | "light" }>;
   theme: WebThemeConfig;
-}
-
-/** `GET /api/settings/project-overrides`: per project root, the settings on the tab it sets itself. */
-export interface ProjectOverridesResponse {
-  projects: Record<string, string[]>;
 }
 
 export type McpTransport = "stdio" | "http" | "sse";

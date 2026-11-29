@@ -36,7 +36,6 @@ import {
   ConfigFooterStatus,
   ConfigListAction,
   ConfigPanelShell,
-  ConfigSaveTarget,
   ConfigScopeTag,
   ConfigSidebar,
   ConfigSidebarGroupLabel,
@@ -51,10 +50,7 @@ type Selection = { type: "current" } | { type: "preset"; name: string } | { type
 
 type Translate = (key: string, params?: TranslationParams) => string;
 
-const SCOPE_PATHS: Record<ModelRoleScope, string> = {
-  global: "~/.omp/agent/config.yml",
-  project: ".omp/config.yml",
-};
+const GLOBAL_CONFIG_PATH = "~/.omp/agent/config.yml";
 
 /** Sidebar order of the layers a preset can come from. */
 const PRESET_SOURCES: readonly ModelPresetView["source"][] = ["global", "project", "overlay", "runtime"];
@@ -71,35 +67,6 @@ function jsonRequest(method: string, body: unknown): RequestInit {
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-/** The scope switch with its label shown, since it governs a different write in each place. */
-function RoleScopeTarget({ label, scope, projectAvailable, stacked = false, onChange }: {
-  label: string;
-  scope: ModelRoleScope;
-  /** Without a project only the global config can be written. */
-  projectAvailable: boolean;
-  /** Label above the switch, for the narrow sidebar. */
-  stacked?: boolean;
-  onChange: (scope: ModelRoleScope) => void;
-}) {
-  const { t } = useI18n();
-  return (
-    <div style={{ display: "flex", flexDirection: stacked ? "column" : "row", alignItems: stacked ? "stretch" : "baseline", gap: stacked ? 4 : 8 }}>
-      <span style={{ fontSize: 11, color: "var(--text-muted)", whiteSpace: "nowrap" }}>{label}</span>
-      <ConfigSaveTarget
-        value={scope}
-        label={label}
-        path={SCOPE_PATHS[scope]}
-        disabledReason={t("roles.projectNeedsCwd")}
-        options={[
-          { value: "global", label: t("roles.scopeGlobal") },
-          { value: "project", label: t("roles.scopeProject"), disabled: !projectAvailable },
-        ]}
-        onChange={onChange}
-      />
-    </div>
-  );
 }
 
 /** What omp runs a built-in role for; custom roles have no description. */
@@ -167,14 +134,14 @@ function liveRoleSelector(role: ModelRoleAssignment | undefined): string {
  * The roles omp's settings decide right now, edited in place: each pick is
  * written at once, to the layer the scope switch names.
  */
-function CurrentRolesPane({ cwd, roles, candidates, onRolesSaved }: {
+function CurrentRolesPane({ cwd, scope, roles, candidates, onRolesSaved }: {
   cwd: string | null;
+  scope: ModelRoleScope;
   roles: ModelRoleAssignment[];
   candidates: Record<string, ModelRoleCandidate[]>;
   onRolesSaved: (roles: ModelRoleAssignment[]) => void;
 }) {
   const { t } = useI18n();
-  const [scope, setScope] = useState<ModelRoleScope>("global");
   const [pendingRole, setPendingRole] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -218,7 +185,6 @@ function CurrentRolesPane({ cwd, roles, candidates, onRolesSaved }: {
           {t("roles.description")}
         </div>
       </div>
-      <RoleScopeTarget label={t("roles.scope")} scope={scope} projectAvailable={cwd !== null} onChange={setScope} />
       {error && <div role="alert" style={{ fontSize: 12, color: "var(--danger)" }}>{error}</div>}
       <ModelRoleRows rows={rows} candidates={candidates} pendingRole={pendingRole} onAssign={(role, selector) => void assign(role, selector)} />
     </ConfigDetailStack>
@@ -442,7 +408,7 @@ function NewPresetPane({ cwd, onCreated }: { cwd: string | null; onCreated: (nam
       <div>
         <ConfigDetailTitle>{t("presets.new")}</ConfigDetailTitle>
         <div style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.5, marginTop: 4 }}>
-          {t("presets.newDescription", { path: SCOPE_PATHS.global })}
+          {t("presets.newDescription", { path: GLOBAL_CONFIG_PATH })}
         </div>
       </div>
       <ConfigField label={t("presets.name")}>
@@ -472,8 +438,10 @@ function NewPresetPane({ cwd, onCreated }: { cwd: string | null; onCreated: (nam
  * (`modelPresets`), listed like the Models tab lists providers. Without a
  * project only the global config is read and written.
  */
-export function ModelRolesConfig({ cwd, session, openingId, onClose, onRolesChanged }: {
+export function ModelRolesConfig({ cwd, scope, session, openingId, onClose, onRolesChanged }: {
   cwd: string | null;
+  /** The config roles and activated presets are written to; `project` needs a `cwd`. */
+  scope: ModelRoleScope;
   /** The open chat (its runtime id while it has one), switched when a preset is activated. */
   session: string | null;
   openingId?: string;
@@ -487,7 +455,6 @@ export function ModelRolesConfig({ cwd, session, openingId, onClose, onRolesChan
   const [presets, setPresets] = useState<ModelPresetView[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [activateScope, setActivateScope] = useState<ModelRoleScope>("global");
   const [selection, setSelection] = useState<Selection>({ type: "current" });
   /** The preset whose draft has unsaved edits; its Activate waits for Apply. */
   const [dirtyPreset, setDirtyPreset] = useState<string | null>(null);
@@ -539,7 +506,7 @@ export function ModelRolesConfig({ cwd, session, openingId, onClose, onRolesChan
     setActivating(name);
     setActivation(null);
     try {
-      const request = { cwd: cwd ?? undefined, name, scope: activateScope, session: session ?? undefined };
+      const request = { cwd: cwd ?? undefined, name, scope, session: session ?? undefined };
       const activated = await activateModelPresetAskingCacheLoss(request, openingId, cacheLoss.ask, {
         confirmLabel: t("presets.switchChat"),
         alternateLabel: t("presets.newChatsOnly"),
@@ -561,7 +528,7 @@ export function ModelRolesConfig({ cwd, session, openingId, onClose, onRolesChan
     : undefined;
   const presetGroups = PRESET_SOURCES
     .map((source) => ({ source, presets: presets.filter((preset) => preset.source === source) }))
-    .filter((group) => group.presets.length > 0);
+    .filter((group) => group.presets.length > 0 || group.source === "global" || group.source === "project");
 
   const detail = (() => {
     if (loading) return null;
@@ -593,7 +560,7 @@ export function ModelRolesConfig({ cwd, session, openingId, onClose, onRolesChan
         />
       );
     }
-    return <CurrentRolesPane cwd={cwd} roles={roles} candidates={candidates} onRolesSaved={rolesSaved} />;
+    return <CurrentRolesPane cwd={cwd} scope={scope} roles={roles} candidates={candidates} onRolesSaved={rolesSaved} />;
   })();
 
   return (
@@ -602,65 +569,54 @@ export function ModelRolesConfig({ cwd, session, openingId, onClose, onRolesChan
       <ConfigSplitView>
         <ConfigSidebar>
           <ConfigSidebarList>
-            <ConfigSidebarItem
-              active={selection.type === "current" || (selection.type === "preset" && !selectedPreset)}
-              onClick={() => setSelection({ type: "current" })}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ color: "var(--text-muted)", flexShrink: 0 }}>
-                <line x1="4" y1="7" x2="20" y2="7" /><circle cx="9" cy="7" r="2.2" />
-                <line x1="4" y1="17" x2="20" y2="17" /><circle cx="15" cy="17" r="2.2" />
-              </svg>
-              <ConfigSidebarText className="is-grow">{t("roles.current")}</ConfigSidebarText>
-            </ConfigSidebarItem>
             <div className="config-sidebar-group">
-              <ConfigSidebarGroupLabel>{t("roles.presets")}</ConfigSidebarGroupLabel>
-              <div style={{ padding: "2px 8px 8px" }}>
-                <RoleScopeTarget
-                  label={t("presets.activateInto")}
-                  scope={activateScope}
-                  projectAvailable={cwd !== null}
-                  stacked
-                  onChange={setActivateScope}
-                />
-              </div>
-              {loading ? (
-                <div className="config-sidebar-message">{t("i18n.loading")}</div>
-              ) : loadError ? (
-                <div className="config-sidebar-message is-error">{loadError}</div>
-              ) : presetGroups.length === 0 ? (
-                <div className="config-sidebar-message is-empty">{t("roles.noPresets")}</div>
-              ) : presetGroups.map((group, index) => (
-                <div key={group.source}>
-                  {index > 0 && <div style={{ margin: "4px 8px", borderTop: "1px solid var(--border)" }} />}
-                  <ConfigSidebarGroupLabel>{t(`presets.group.${group.source}`)}</ConfigSidebarGroupLabel>
-                  {group.presets.map((preset) => {
-                    const canActivate = activating === null && !preset.active && !preset.invalid && dirtyPreset !== preset.name;
-                    return (
-                      <div key={preset.name} style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                        <ConfigSidebarItem
-                          active={selection.type === "preset" && selection.name === preset.name}
-                          title={preset.active ? `${preset.name} · ${t("presets.active")}` : preset.name}
-                          style={{ flex: 1 }}
-                          onClick={() => setSelection({ type: "preset", name: preset.name })}
-                        >
-                          <ConfigStatusDot active={preset.active} />
-                          <ConfigSidebarText className="is-grow">{preset.name}</ConfigSidebarText>
-                        </ConfigSidebarItem>
-                        <ConfigButton
-                          size="small"
-                          variant={canActivate ? "primary" : "secondary"}
-                          disabled={!canActivate}
-                          aria-label={t("presets.activateNamed", { name: preset.name })}
-                          onClick={() => void activate(preset.name)}
-                        >
-                          {activating === preset.name ? t("presets.activating") : t("presets.activate")}
-                        </ConfigButton>
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
+              <ConfigSidebarGroupLabel>{t("roles.currentSettings")}</ConfigSidebarGroupLabel>
+              <ConfigSidebarItem
+                active={selection.type === "current" || (selection.type === "preset" && !selectedPreset)}
+                onClick={() => setSelection({ type: "current" })}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ color: "var(--text-muted)", flexShrink: 0 }}>
+                  <line x1="4" y1="7" x2="20" y2="7" /><circle cx="9" cy="7" r="2.2" />
+                  <line x1="4" y1="17" x2="20" y2="17" /><circle cx="15" cy="17" r="2.2" />
+                </svg>
+                <ConfigSidebarText className="is-grow">{t("roles.current")}</ConfigSidebarText>
+              </ConfigSidebarItem>
             </div>
+            {loading ? (
+              <div className="config-sidebar-message">{t("i18n.loading")}</div>
+            ) : loadError ? (
+              <div className="config-sidebar-message is-error">{loadError}</div>
+            ) : presetGroups.map((group) => (
+              <div className="config-sidebar-group" key={group.source}>
+                <ConfigSidebarGroupLabel>{t(`presets.group.${group.source}`)}</ConfigSidebarGroupLabel>
+                {group.presets.length === 0 && <div className="config-sidebar-message is-empty">{t("roles.noPresets")}</div>}
+                {group.presets.map((preset) => {
+                  const canActivate = activating === null && !preset.active && !preset.invalid && dirtyPreset !== preset.name;
+                  return (
+                    <div key={preset.name} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                      <ConfigSidebarItem
+                        active={selection.type === "preset" && selection.name === preset.name}
+                        title={preset.active ? `${preset.name} · ${t("presets.active")}` : preset.name}
+                        style={{ flex: 1 }}
+                        onClick={() => setSelection({ type: "preset", name: preset.name })}
+                      >
+                        <ConfigStatusDot active={preset.active} />
+                        <ConfigSidebarText className="is-grow">{preset.name}</ConfigSidebarText>
+                      </ConfigSidebarItem>
+                      <ConfigButton
+                        size="small"
+                        variant={canActivate ? "primary" : "secondary"}
+                        disabled={!canActivate}
+                        aria-label={t("presets.activateNamed", { name: preset.name })}
+                        onClick={() => void activate(preset.name)}
+                      >
+                        {activating === preset.name ? t("presets.activating") : t("presets.activate")}
+                      </ConfigButton>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
           </ConfigSidebarList>
           <ConfigListAction active={selection.type === "new"} onClick={() => setSelection({ type: "new" })}>
             {t("roles.savePreset")}

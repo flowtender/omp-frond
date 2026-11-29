@@ -66,8 +66,8 @@ function fieldTypeFor(path: SettingPath): SettingsFieldType | null {
   if (schemaType === "boolean") return "boolean";
   if (schemaType === "enum") return "select";
   if (schemaType === "string") return isCredential(path) ? "secret" : ui.options ? "select" : "text";
-  if (schemaType === "number") return ui.options ? "select" : null;
-  if (schemaType === "array") return ui.options ? "multiselect" : null;
+  if (schemaType === "number") return ui.options ? "select" : "number";
+  if (schemaType === "array") return ui.options ? "multiselect" : "list";
   if (schemaType === "record") return path === "providers.maxInFlightRequests" ? "providerLimits" : "text";
   return null;
 }
@@ -114,7 +114,7 @@ function validateSettingValue(path: SettingPath, value: unknown): SettingsValue 
   if (schemaType === "array") {
     if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) throw new Error("Expected a string list");
     const allowed = Array.isArray(ui.options) ? new Set(ui.options.map((option) => option.value)) : null;
-    if (!allowed || value.some((item) => !allowed.has(item))) throw new Error("Invalid list option");
+    if (ui.options && (!allowed || value.some((item) => !allowed.has(item)))) throw new Error("Invalid list option");
     return [...new Set(value)] as string[];
   }
   if (schemaType === "record" && path === "providers.maxInFlightRequests") {

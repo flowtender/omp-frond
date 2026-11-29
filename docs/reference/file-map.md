@@ -75,7 +75,6 @@ worker/api/sessions/route.ts                                           GET List 
 worker/api/sessions/search/route.ts                                    GET Serves a GET endpoint that searches session transcripts by query string, reading from the sidebar's cached session catalog.
 worker/api/sessions/stats/route.ts                                     POST Answers batched POST requests with usage totals for each requested session, reusing cached summaries until new entries arrive.
 worker/api/sessions/ui-state/route.ts                                  GET/POST Serves the sidebar's pins, archive, project order and project names, reading and updating them for the session list UI.
-worker/api/settings/project-overrides/route.ts                         GET Which settings each project's own config sets on a tab.
 worker/api/settings/route.ts                                           GET/PATCH/DELETE Omp settings (?cwd= or ?project=) | DELETE a project's own value.
 worker/api/skills/check/route.ts                                       POST POST endpoint that checks installed skills in a working directory for available updates, with request validation and path access control.
 worker/api/skills/content/route.ts                                     GET Serves Markdown contents of loaded skills, and their linked documents, to the Skills panel after access and path checks.
@@ -415,8 +414,8 @@ components/SelectorRow.tsx             A menu row component that selects on clic
 components/SessionSearch.tsx           A React sidebar component that runs debounced full-text searches over sessions and renders the matching results as selectable rows.
 components/SessionSidebar.tsx          Session tree + FileExplorer.
 components/SessionTree.tsx             A virtualized sidebar tree component that renders session families grouped by project, pinned sessions, and footer links, keeping only scroll position, viewport size, focus, and drag state locally while all other state …
-components/SettingsConfig.tsx          A React settings panel component that lets users edit OMP configuration across UI, model, role, skill, plugin, MCP, and access sections, with per-project overrides for tool settings.
-components/SettingsScopePicker.tsx     "Edit for": global or one project, on project-scoped settings tabs.
+components/SettingsConfig.tsx          A React settings panel component that lets users edit OMP configuration across UI, model, role, skill, plugin, MCP, and access sections, with a global or current-project scope for omp settings and model roles.
+components/SettingsScopeToggle.tsx     Switches a settings page between the global config and the current project's own, and names the directory each one writes to.
 components/SettingsUi.tsx              A set of React components that build the shell, sidebar, detail pane, and scope controls for a settings dialog or embedded configuration panel.
 components/SidebarIcons.tsx            Exports the session sidebar's stroke icons, drawn on a 24-unit grid in `currentColor`, for rows, group headers, menus and the files tab.
 components/SidebarMenu.tsx             A portaled popup menu component for the session sidebar that renders as a desktop dropdown or a phone bottom sheet, with item lists, an optional filter field, and keyboard shortcuts.
