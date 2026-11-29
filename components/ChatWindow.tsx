@@ -718,6 +718,34 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     // catches up, so an instantaneous position probe misreads "attached".
     setVisibleCount((current) => getNextWindowCount(current, transcript.rows.length, !autoFollowPaused));
   }, [transcript.rows.length, autoFollowPaused]);
+  // The effect above stores the window one render late; a commit that adds rows would hide the oldest row for that
+  // render, so the render derives the same size from the rows it has.
+  const windowCount = getNextWindowCount(visibleCount, transcript.rows.length, !autoFollowPaused);
+
+  // TEMP scroll-jump logger: set localStorage["omp-frond:scroll-debug"] = "1", reload, reproduce. Remove once the jump is found.
+  const scrollDebugRef = useRef({ windowCount: 0, rows: 0, running: false });
+  scrollDebugRef.current = { windowCount, rows: transcript.rows.length, running: agentRunning };
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container || localStorage.getItem("omp-frond:scroll-debug") !== "1") return;
+    let top = container.scrollTop;
+    let height = container.scrollHeight;
+    const onScroll = () => {
+      const next = { top: container.scrollTop, height: container.scrollHeight };
+      if (Math.abs(next.top - top) > container.clientHeight / 2 || next.height < height - container.clientHeight / 2) {
+        console.warn("[scroll-debug]", {
+          topFrom: Math.round(top), topTo: Math.round(next.top), heightFrom: height, heightTo: next.height,
+          clientHeight: container.clientHeight, ...scrollDebugRef.current,
+          gapRows: container.querySelectorAll("[data-transcript-gap]").length,
+          rowShells: container.querySelectorAll(".transcript-viewport-row").length,
+        });
+      }
+      top = next.top;
+      height = next.height;
+    };
+    container.addEventListener("scroll", onScroll, { passive: true });
+    return () => container.removeEventListener("scroll", onScroll);
+  }, [loading, scrollContainerRef, session?.id]);
 
   // After visibleCount increases (more messages prepended), restore the
   // scroll position so the viewport doesn't jump.
@@ -1172,7 +1200,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
               onEditContent={sessionBusy ? undefined : handleEditContent} onCancelEdit={cancelEdit}
               onOpenFile={onOpenFile} onOpenSubagent={onOpenSubagent}
               onCompact={compactWithConfiguredMethod} isCompacting={isCompacting} compactError={compactError}
-              visibleCount={visibleCount} hasEarlierMessages={hasEarlierMessages} earlierTurnCount={earlierTurnCount}
+              visibleCount={windowCount} hasEarlierMessages={hasEarlierMessages} earlierTurnCount={earlierTurnCount}
               earlierSentinelRef={setSentinel}
             />
 

@@ -274,6 +274,7 @@ lib/quoted-selection.ts               Builds a Markdown block quote from selecte
 lib/read-tool-display.ts              Builds a preview of a read tool's output, extracting URL envelope metadata or markdown and row-prefix formatting for display.
 lib/regular-file.ts                   Reads the text of a regular file without blocking on FIFOs or devices, enforcing an optional size limit for synchronous server reads.
 lib/request-security.ts               Validates incoming API requests by checking Host headers, Origin and Fetch Metadata to block cross-site and DNS-rebinding attacks.
+lib/row-height-cache.ts               Remembers the last measured height of each transcript row by render key, so a row that unmounts or scrolls away gets its real height back as a placeholder.
 lib/rpc-manager.ts                    AgentSessionWrapper + registry + startRpcSession.
 lib/scroll-follow.ts                  Glides a scroll container toward its bottom with a critically damped spring, so streamed content arrives as motion instead of a snap.
 lib/search-tree.ts                    Converts flat search-result file paths into a sorted, deduplicated directory tree for displaying results.

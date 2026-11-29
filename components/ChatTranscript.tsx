@@ -161,7 +161,8 @@ export function ChatTranscript({
     );
   };
 
-  const rendered: { key: string; pinned?: boolean; render: () => ReactNode }[] = [];
+  const rendered: { key: string; pinned?: boolean; live: boolean; absorbedKeys?: string[]; render: () => ReactNode }[] = [];
+  const liveFrom = streamingIndex ?? Infinity;
   let writtenStart = 0;
   let durationAnchor: number | undefined;
   let durationOnFold = false;
@@ -180,6 +181,7 @@ export function ChatTranscript({
       rendered.push({
         key: itemKey(row),
         pinned: pinMessage(row.index),
+        live: row.index >= liveFrom,
         render: () => {
           if (!completed) return renderItem(row);
           const blocks: AssistantContentBlock[] = [];
@@ -209,6 +211,8 @@ export function ChatTranscript({
     rendered.push({
       key: `fold-${row.after ? itemKey(row.after) : itemKey(row.items[0])}`,
       pinned: reveal,
+      live: row.items.some((item) => item.index >= liveFrom),
+      absorbedKeys: row.items.map(itemKey),
       render: () => {
         let messageCount = 0;
         let toolCallCount = 0;
@@ -250,7 +254,9 @@ export function ChatTranscript({
       },
     });
   }
-  const { startIndex } = getVisibleRenderWindow(rendered.length, visibleCount);
+  // The window covers the committed rows; the streaming reply's rows extend its end, so they never push the oldest row out.
+  const liveCount = rendered.reduce((count, row) => count + Number(row.live), 0);
+  const { startIndex } = getVisibleRenderWindow(rendered.length - liveCount, visibleCount);
   const hasMore = startIndex > 0 || hasEarlierMessages;
   return (
     <>
@@ -259,8 +265,8 @@ export function ChatTranscript({
           {t("chat.loadEarlier", { count: earlierTurnCount })}
         </div>
       )}
-      {rendered.slice(startIndex).map(({ key, pinned, render }, index) => (
-        <TranscriptViewportRow key={key} pinned={pinned || index + startIndex >= rendered.length - 2} render={render} />
+      {rendered.slice(startIndex).map(({ key, pinned, absorbedKeys, render }, index) => (
+        <TranscriptViewportRow key={key} cacheKey={key} absorbedKeys={absorbedKeys} pinned={pinned || index + startIndex >= rendered.length - 2} render={render} />
       ))}
     </>
   );

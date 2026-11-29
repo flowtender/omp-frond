@@ -31,6 +31,11 @@ export interface ScrollFollower {
   follow(container: HTMLElement): void;
   /** Stop gliding and leave the container where it is. */
   cancel(): void;
+  /**
+   * The next follow() lands on the bottom at once, then the glide resumes. Meant for a session's first open,
+   * where content settling after the first scroll must not glide; the request lapses after the first paint.
+   */
+  snapNextFollow(): void;
 }
 
 export function createScrollFollower(): ScrollFollower {
@@ -39,6 +44,8 @@ export function createScrollFollower(): ScrollFollower {
   let lastTime = 0;
   let lastWritten = 0;
   let state: SpringState = { position: 0, velocity: 0 };
+  let snapNext = false;
+  let snapExpiry = 0;
 
   const bottom = (element: HTMLElement) => Math.max(0, element.scrollHeight - element.clientHeight);
 
@@ -67,7 +74,8 @@ export function createScrollFollower(): ScrollFollower {
     follow(next) {
       const animated = next.closest("[data-chat-animations]") !== null
         && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (!animated) {
+      if (!animated || snapNext) {
+        snapNext = false;
         this.cancel();
         next.scrollTop = bottom(next);
         return;
@@ -85,6 +93,14 @@ export function createScrollFollower(): ScrollFollower {
     cancel() {
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
+    },
+    snapNextFollow() {
+      snapNext = true;
+      cancelAnimationFrame(snapExpiry);
+      // Two frames: the observers that report the opening layout run before the first paint.
+      snapExpiry = requestAnimationFrame(() => {
+        snapExpiry = requestAnimationFrame(() => { snapNext = false; });
+      });
     },
   };
 }
