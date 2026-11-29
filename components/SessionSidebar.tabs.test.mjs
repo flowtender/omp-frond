@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import test, { after } from "node:test";
-import { fileURLToPath } from "node:url";
 import { createJiti } from "jiti";
 
 // The tabs layout's markup (the desktop setting's other choice; phones),
@@ -14,7 +13,6 @@ import { createJiti } from "jiti";
 // never stand in for the sidebar's import. The copy needs a process of its
 // own: SessionSidebar.test.mjs has already loaded the sidebar with the real
 // hook, and jiti shares Node's module cache.
-const fixturePath = fileURLToPath(new URL("./__fixtures__/files-placement-tab.mjs", import.meta.url));
 const generatedPath = new URL("./SessionSidebar.tabs-fixture.generated.tsx", import.meta.url);
 const sidebarSource = await readFile(new URL("./SessionSidebar.tsx", import.meta.url), "utf8");
 const rewritten = sidebarSource.replace(

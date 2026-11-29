@@ -86,7 +86,7 @@ function ProseChildren({ children }: { children: ReactNode }) {
 }
 
 function proseTag(tag: string) {
-  return function ProseElement({ node: _node, children, ...props }: { children?: ReactNode } & ExtraProps) {
+  return function ProseElement({ children, ...props }: { children?: ReactNode } & ExtraProps) {
     return createElement(tag, props, <ProseChildren>{children}</ProseChildren>);
   };
 }

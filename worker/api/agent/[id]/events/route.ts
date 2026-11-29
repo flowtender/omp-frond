@@ -68,13 +68,12 @@ export async function GET(
     start(controller) {
       const encoder = new TextEncoder();
       let closed = false;
-      let unsubscribe: (() => void) | undefined;
-      let heartbeat: ReturnType<typeof setInterval> | undefined;
+      const live: { unsubscribe?: () => void; heartbeat?: ReturnType<typeof setInterval> } = {};
       const cleanup = (closeController: boolean) => {
         if (closed) return;
         closed = true;
-        clearInterval(heartbeat);
-        unsubscribe?.();
+        clearInterval(live.heartbeat);
+        live.unsubscribe?.();
         req.signal.removeEventListener("abort", onAbort);
         if (closeController) controller.close();
       };
@@ -106,17 +105,17 @@ export async function GET(
         composer: readLiveComposer(session.inner),
       });
 
-      unsubscribe = session.onEvent((event) => {
+      live.unsubscribe = session.onEvent((event) => {
         const clientEvent = toClientEvent(event);
         if (clientEvent) encode(clientEvent);
       });
       if (closed) {
-        unsubscribe();
+        live.unsubscribe();
         return;
       }
 
       // Heartbeat every 30s to prevent server/proxy timeout (Next.js default ~120-150s)
-      heartbeat = setInterval(() => {
+      live.heartbeat = setInterval(() => {
         try {
           controller.enqueue(encoder.encode(":\n\n"));
         } catch {

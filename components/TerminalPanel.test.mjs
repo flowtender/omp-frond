@@ -157,9 +157,9 @@ test("TerminalPanel forwards fresh startup replies but not restored or reconnect
     const renders = [];
     const container = { offsetWidth: 100, offsetHeight: 100 };
     let firstRef = true;
-    let terminal;
     class FakeTerminal {
-      constructor(options) { this.options = options; this.cols = 80; this.rows = 24; terminal = this; }
+      static last;
+      constructor(options) { this.options = options; this.cols = 80; this.rows = 24; FakeTerminal.last = this; }
       loadAddon() {}
       open() {}
       attachCustomKeyEventHandler() {}
@@ -218,7 +218,7 @@ test("TerminalPanel forwards fresh startup replies but not restored or reconnect
     exports.TerminalPanel({ tab: { id: restored ? "restored" : "fresh", cwd: "/tmp", restored }, active: true });
     const cleanup = effects[0]();
     await setImmediate();
-    return { stream: streams[0], renders, terminal, cleanup };
+    return { stream: streams[0], renders, terminal: FakeTerminal.last, cleanup };
   }
 
   const fresh = await mount(false);

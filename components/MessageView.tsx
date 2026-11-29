@@ -31,7 +31,7 @@ import { TranscriptBlock } from "./TranscriptBlock";
 import { TranscriptGrowth } from "./TranscriptGrowth";
 import type { TranslationParams } from "@/lib/i18n/types";
 import { parseCompactionSummary } from "@/lib/compaction-summary";
-import { getAssistantErrorMessage, getThinkingPreview, hasAssistantAnswer, isAssistantTruncated, isEmptyThinkingBlock, isHiddenAssistantBlock, splitThinkingPieces } from "@/lib/message-display";
+import { getAssistantErrorMessage, getThinkingPreview, hasAssistantAnswer, isAssistantTruncated, isHiddenAssistantBlock, splitThinkingPieces } from "@/lib/message-display";
 import { useDisplaySettings } from "@/hooks/useDisplaySettings";
 import { formatTurnDuration } from "@/lib/turn-duration";
 import { diffGapLabel, parseUnifiedPatch, type SplitDiffCell, type SplitDiffFile, type SplitDiffGap } from "@/lib/patch";
@@ -57,7 +57,6 @@ import { streamedBlockSeconds } from "@/lib/stream-block-times";
 import type { AssistantTranscriptPart } from "@/lib/chat-transcript";
 import type {
   AgentMessage,
-  AgentUsage,
   UserMessage,
   AssistantMessage,
   CustomMessage,

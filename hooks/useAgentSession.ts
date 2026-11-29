@@ -558,7 +558,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const [modelRoles, setModelRoles] = useState<ModelRoleAssignment[]>([]);
   const [newSessionModel, setNewSessionModel] = useState<SelectedModel | null>(null);
   const [newSessionDefaultModel, setNewSessionDefaultModel] = useState<SelectedModel | null>(null);
-  const [newSessionDefaultThinkingLevel, setNewSessionDefaultThinkingLevel] = useState<ConcreteThinkingLevel | null>(null);
   // The level saved as `defaultThinkingLevel`, starred in the reasoning menu.
   const [savedDefaultThinkingLevel, setSavedDefaultThinkingLevel] = useState<ConcreteThinkingLevel | null>(null);
   const [thinkingLevel, setThinkingLevel] = useState<ThinkingLevelOption>("auto");
@@ -610,15 +609,17 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const contextRequestRef = useRef(0);
   const mountedRef = useRef(false);
   const identityDraftKeyRef = useRef<string | undefined>(undefined);
+  const sessionId = session?.id;
+  const sessionRuntimeId = session?.runtimeId;
   useLayoutEffect(() => {
     mountedRef.current = true;
-    if (session) {
-      sessionIdRef.current = session.id;
-      runtimeIdRef.current = session.runtimeId ?? null;
+    if (sessionId) {
+      sessionIdRef.current = sessionId;
+      runtimeIdRef.current = sessionRuntimeId ?? null;
     }
-    identityDraftKeyRef.current = session?.id ?? newSessionDraftKey ?? (newSessionCwd ? `new:${newSessionCwd}` : undefined);
+    identityDraftKeyRef.current = sessionId ?? newSessionDraftKey ?? (newSessionCwd ? `new:${newSessionCwd}` : undefined);
     return () => { mountedRef.current = false; };
-  }, [session?.id, session?.runtimeId, newSessionCwd]);
+  }, [sessionId, sessionRuntimeId, newSessionDraftKey, newSessionCwd]);
 
   // Carried from the previous fresh session (a project switch): preselect the same
   // model and thinking level so the next composer starts where the last one was.
@@ -912,7 +913,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     } finally {
       if (ownsHistory() && (showLoading || messagesLoaded)) setLoading(false);
     }
-  }, [applyComposer, followSessionIdentity, followRuntimeState, onSessionForked]);
+  }, [applyComposer, followSessionIdentity, followRuntimeState]);
 
   const loadContext = useCallback(async (
     sid: string,
@@ -1077,7 +1078,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       ) {
         setThinkingLevel(result.configuredThinkingLevel ?? result.thinkingLevel);
         setEffectiveThinkingLevel(result.thinkingLevel);
-        if (!selectedThinkingLevel) setNewSessionDefaultThinkingLevel(asConcreteThinkingLevel(result.thinkingLevel));
       }
       return realId;
     })();
@@ -1147,14 +1147,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     slashCommandsRef.current = commands;
     setSlashCommands(commands);
   }, []);
-
-  // The session's tools changed (set_tools may have rebuilt it as Chat only): forget the
-  // list and the request under way, so the next reader asks the session as it is now.
-  const clearSlashCommands = useCallback(() => {
-    slashCommandsGenerationRef.current += 1;
-    slashCommandsLoadRef.current = null;
-    replaceSlashCommands([]);
-  }, [replaceSlashCommands]);
 
   // Null when get_commands failed, which an empty list (a Chat-only session's) must not be mistaken for.
   const requestSlashCommands = useCallback((): Promise<SlashCommandInfo[] | null> => {
@@ -1495,7 +1487,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     setRetryInfo(null);
     dispatch({ type: "end" });
     return wasRunning;
-  }, []);
+  }, [dispatch]);
 
   const notifyPromptStage = useCallback((runId: number, aborted = false) => {
     if (!mountedRef.current || notifiedPromptRunIdRef.current === runId) return false;
@@ -2270,7 +2262,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         setExtensionDialog((current) => current?.id === event.id ? null : current);
         break;
     }
-  }, [addNotice, applyComposer, cancelEventStreamGrace, handleExtensionUiRequest, isNew, loadSession, loadSettledPrompt, notifyPromptStage, onAgentEnd, followSessionIdentity, followRuntimeState, refreshContextUsage, scheduleEventStreamClose, settleUiStage]);
+  }, [addNotice, applyComposer, cancelEventStreamGrace, dispatch, handleExtensionUiRequest, isNew, loadSession, loadSettledPrompt, notifyPromptStage, onAgentEnd, onToolEnd, followSessionIdentity, followRuntimeState, refreshContextUsage, scheduleEventStreamClose, settleUiStage]);
   handleAgentEventRef.current = handleAgentEvent;
 
   const handleSend = useCallback(async (message: string, images?: AttachedImage[]) => {
@@ -2783,9 +2775,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       const startModel = kept ? picked : displayDefaultModel && { provider: displayDefaultModel.provider, modelId: displayDefaultModel.id };
       const pinned = startModel && d.thinkingLevelPins?.[`${startModel.provider}/${startModel.modelId}`];
       if (thinkingLevelOverrideRef.current === null) {
-        setNewSessionDefaultThinkingLevel(
-          asConcreteThinkingLevel(pinned) ?? defaultThinkingLevelRef.current,
-        );
         // A fresh composer mirrors the selector for a brand-new session: the
         // pin (or the resolved settings default) is what the first prompt
         // would actually run with.
