@@ -25,7 +25,7 @@ interface ProseClock {
 interface ProseBatch {
   start: number;
   end: number;
-  glyphs: string[];
+  words: string[];
 }
 
 const ProseFade = memo(function ProseFade({ batch, duration, clock, settle }: {
@@ -45,12 +45,12 @@ const ProseFade = memo(function ProseFade({ batch, duration, clock, settle }: {
     }
     element.style.setProperty("--prose-fade-spread", `${Math.min(duration, Math.max(0, clock.elapsed))}ms`);
   }, [clock, duration]);
-  const last = batch.glyphs.length - 1;
+  const last = batch.words.length - 1;
   return <span ref={attach} style={{ "--prose-fade-duration": `${duration}ms` } as CSSProperties}>
-    {batch.glyphs.map((glyph, index) => (
-      <span key={index} className="streaming-prose-glyph"
+    {batch.words.map((word, index) => (
+      <span key={index} className="streaming-prose-word"
         onAnimationEnd={index === last ? () => settle(batch.end) : undefined}
-        style={{ "--prose-fade-offset": last === 0 ? 0 : index / last - 1 } as CSSProperties}>{glyph}</span>
+        style={{ "--prose-fade-offset": last === 0 ? 0 : index / last - 1 } as CSSProperties}>{word}</span>
     ))}
   </span>;
 });
@@ -68,7 +68,7 @@ function FadingProse({ text, duration, clock }: { text: string; duration: number
     setBatches(append ? [...batches, {
       start: previous.length,
       end: text.length,
-      glyphs: graphemes ? Array.from(graphemes.segment(suffix), ({ segment }) => segment) : Array.from(suffix),
+      words: suffix.match(/\S+\s*|\s+/g) ?? [suffix],
     }] : []);
   }
   if (!batches.length) return text;

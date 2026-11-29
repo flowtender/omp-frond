@@ -28,7 +28,7 @@ function foldEntry(fromX: number, startY: number, centerX: number, bracketTop: n
   const cornerY = bracketTop - direction * bend;
   return `M${fromX} ${startY} V${cornerY - direction * bend} q0 ${direction * bend} ${turn * bend} ${direction * bend} H${centerX - turn * bend} q${turn * bend} 0 ${turn * bend} ${direction * bend} V${bracketTop}`;
 }
-const portRails = {
+export const portRails = {
   model: { entry: 0.75, exit: 0.25, box: false },
   fold: { entry: 0.75, exit: 0.5, box: false },
   process: { entry: 0.75, exit: 0.75, box: false },
@@ -95,6 +95,16 @@ function drawRow(row: Row) {
     arrowPath: target?.port === "output" ? arrow(toX, endY) : undefined } as const;
 }
 
+/** The element's box without the slide of any entrance running on it or an ancestor, so wires land where the content settles. */
+function layoutRect(element: Element): DOMRect {
+  const rect = element.getBoundingClientRect();
+  let shift = 0;
+  for (let entering = element.closest("[data-entrance]"); entering; entering = entering.parentElement?.closest("[data-entrance]") ?? null) {
+    shift += new DOMMatrix(getComputedStyle(entering).transform).m42;
+  }
+  return shift === 0 ? rect : new DOMRect(rect.x, rect.y - shift, rect.width, rect.height);
+}
+
 function updatePath(path: Element | null | undefined, drawing?: string) {
   if (!path) return;
   const previous = path.getAttribute("d");
@@ -159,19 +169,19 @@ export function useTokenFlowConnections(
         const block = portRails[port].box;
         const box = block && !element.hasAttribute("data-transcript-block")
           ? element.querySelector("[data-transcript-block]") ?? element : element;
-        const bounds = box.getBoundingClientRect();
+        const bounds = layoutRect(box);
         const fold = element.closest("[data-fold-moving] > [data-fold-details]");
         if (fold) {
           let clip = foldClips.get(fold);
           if (!clip) {
-            clip = { bottom: fold.getBoundingClientRect().bottom,
+            clip = { bottom: layoutRect(fold).bottom,
               hidden: getComputedStyle(fold.firstElementChild ?? fold).visibility === "hidden" };
             foldClips.set(fold, clip);
           }
           if (clip.hidden || bounds.bottom > clip.bottom + 0.5) continue;
         }
         if (bounds.height <= 0) continue;
-        const edge: Edge = { bounds, rail: box === element ? bounds : element.getBoundingClientRect(), port, block };
+        const edge: Edge = { bounds, rail: box === element ? bounds : layoutRect(element), port, block };
         if (previousRow && !(previousRow.port === "handoff" && port === "output")) previousRow.target = edge;
         if (block) {
           previousRow = undefined;
@@ -179,9 +189,10 @@ export function useTokenFlowConnections(
         } else {
           const row: Row = { ...edge, element, source: previous?.block ? previous : undefined };
           if (port === "fold") {
-            row.foldBody = element.querySelector(".token-flow-fold-body")?.getBoundingClientRect();
-            row.foldSlot = element.querySelector(".token-flow-fold-toggle-slot")?.getBoundingClientRect();
-            row.foldExit = element.querySelector(".token-flow-fold-toggle-slot-bottom")?.getBoundingClientRect();
+            const rectOf = (selector: string) => { const part = element.querySelector(selector); return part ? layoutRect(part) : undefined; };
+            row.foldBody = rectOf(".token-flow-fold-body");
+            row.foldSlot = rectOf(".token-flow-fold-toggle-slot");
+            row.foldExit = rectOf(".token-flow-fold-toggle-slot-bottom");
           }
           rows.push(row);
           previous = previousRow = row;
@@ -228,7 +239,7 @@ export function useTokenFlowConnections(
         scrollFrame = 0;
         const handoff = composerHandoff;
         if (layoutFrame || !handoff) return;
-        const drawing = measureComposerPath(handoff.row.getBoundingClientRect());
+        const drawing = measureComposerPath(layoutRect(handoff.row));
         updatePath(handoff.path, drawing === undefined ? handoff.fallback : handoff.base);
         updatePath(composerPath, drawing);
       });

@@ -424,7 +424,7 @@ components/SidebarIcons.tsx            Exports the session sidebar's stroke icon
 components/SidebarMenu.tsx             A portaled popup menu component for the session sidebar that renders as a desktop dropdown or a phone bottom sheet, with item lists, an optional filter field, and keyboard shortcuts.
 components/SidebarToast.tsx            A React component rendering the session sidebar's auto-dismissing one-line toast with optional Undo and View actions, pausing its countdown on hover or focus.
 components/SkillsConfig.tsx            Modal for loaded/search/installable skills.
-components/SparkOutline.tsx            Renders an animated SVG border spark for chat cards: two sparks run down both sides between the wires; the model icon's spark orbits.
+components/SparkOutline.tsx            Renders an animated SVG border spark for chat cards: evenly spaced sparks run down both sides between the wires; the model icon's spark orbits.
 components/StreamingReply.tsx          Renders the in-progress assistant reply during streaming, reporting each committed update back to the chat and showing a placeholder while waiting on the model.
 components/SubagentPanel.tsx           Renders the detail view for a single subagent, showing its live transcript, status, and progress metrics with a back-navigation control.
 components/SubagentViewer.tsx          Read-only right-panel viewer that polls a subagent's session context every two seconds, paging older entries on demand.

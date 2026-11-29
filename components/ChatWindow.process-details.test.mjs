@@ -26,7 +26,11 @@ function withTranscriptDom(run, { processPreference = "automatic", onlyPinnedRow
     observe() {}
     unobserve() {}
   } : undefined;
-  const globals = { window, document, navigator: window.navigator, Element: window.Element, Event: window.Event, IntersectionObserver, IS_REACT_ACT_ENVIRONMENT: true };
+  const ResizeObserver = class {
+    observe() {}
+    disconnect() {}
+  };
+  const globals = { window, document, navigator: window.navigator, Element: window.Element, Event: window.Event, IntersectionObserver, ResizeObserver, IS_REACT_ACT_ENVIRONMENT: true };
   const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
   for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const host = document.createElement("div");

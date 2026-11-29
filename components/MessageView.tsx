@@ -1196,7 +1196,6 @@ const PLAYED_SPARK_LIMIT = 512;
 function CardSpark({ kind, active, repeat, sparkKey }: { kind: "user" | "tool" | "reply" | "thought"; active?: boolean; repeat?: boolean; sparkKey?: string }) {
   const playable = Boolean(repeat) || !sparkKey || !playedSparks.has(sparkKey);
   const [started, setStarted] = useState(Boolean(active) && playable);
-  const [lap, setLap] = useState(0);
   if (active && playable && !started) setStarted(true);
   useEffect(() => {
     if (!started || !sparkKey) return;
@@ -1205,7 +1204,7 @@ function CardSpark({ kind, active, repeat, sparkKey }: { kind: "user" | "tool" |
     if (playedSparks.size > PLAYED_SPARK_LIMIT && oldest !== undefined) playedSparks.delete(oldest);
   }, [started, sparkKey]);
   if (!started) return null;
-  return <SparkOutline variant={kind} lap={lap} onAnimationEnd={repeat ? () => setLap((n) => n + 1) : undefined} />;
+  return <SparkOutline variant={kind} repeat={repeat} />;
 }
 
 interface BlockViewProps {

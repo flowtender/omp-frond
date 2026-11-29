@@ -886,8 +886,8 @@ pre, code {
   stroke-dasharray: 12 88;
   opacity: 0;
 }
-/* Wire to wire: two sparks leave where the top wire meets the card and arrive together where the bottom wire leaves it.
-   Both take the same time, so the longer side runs faster. */
+/* Wire to wire: each border path carries several sparks launched from the top wire one after another (--run-delay),
+   every one running the whole path at the same speed. */
 .chat-card-spark path {
   stroke-dasharray: 14 var(--run-length);
   opacity: 0;
@@ -1212,19 +1212,23 @@ pre, code {
     animation: chat-card-orbit calc(1.9 * var(--chat-animation-duration)) linear;
   }
   :where([data-chat-animations]) .chat-card-spark path {
-    animation: chat-card-run calc(1.2 * var(--chat-animation-duration)) ease-in-out both;
+    animation: chat-card-run calc(var(--chat-animation-duration) * var(--run-speed)) linear;
+    animation-delay: calc(var(--chat-animation-duration) * var(--run-delay));
+  }
+  :where([data-chat-animations]) .chat-card-spark[data-spark-repeat] path {
+    animation-iteration-count: infinite;
   }
   :where([data-chat-animations]) .token-flow-model-spark rect {
     animation-iteration-count: infinite;
   }
   /* A card waits to be scrolled into view, or for earlier tool cards to enter, before its sparks and edge flash start. */
-  :is([data-tool-entrance-queued], [data-chat-unseen]) .chat-card-spark {
+  :is([data-entrance="unseen"], [data-entrance="queued"]) .chat-card-spark {
     visibility: hidden;
   }
-  [data-chat-unseen], [data-chat-unseen] *, [data-chat-unseen]::after, [data-chat-unseen] *::after {
-    animation-play-state: paused;
-  }
-  [data-tool-entrance-queued] .chat-card-spark :is(rect, path) {
+  :is([data-entrance="unseen"], [data-entrance="queued"]),
+  :is([data-entrance="unseen"], [data-entrance="queued"]) *,
+  :is([data-entrance="unseen"], [data-entrance="queued"])::after,
+  :is([data-entrance="unseen"], [data-entrance="queued"]) *::after {
     animation-play-state: paused;
   }
   :where([data-chat-animations]) [data-flow-live]:not([data-flow-input-drawn]) > .token-flow-model {
@@ -3613,7 +3617,7 @@ html[data-theme="dark"] .chat-input-controls {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .streaming-prose-glyph {
+  .streaming-prose-word {
     animation-name: streaming-prose-fade;
     animation-duration: var(--prose-fade-duration);
     animation-delay: calc(var(--prose-fade-spread, 0ms) * var(--prose-fade-offset));

@@ -7,14 +7,14 @@ import { createAnimationQueue, type AnimationQueue } from "@/lib/animation-queue
 const TOOL_ENTRANCE_MAX_MS = 300;
 /** Pause after one tool output starts entering before the next may start. */
 const TOOL_STAGGER_MS = 120;
-const ENTRANCE_OFFSET_PX = 12;
-// Cubic Bézier with a steep start: about half the opacity and travel arrive in the first tenth
-// of the duration, and the remainder tapers out slowly.
-const ENTRANCE_EASING = "cubic-bezier(.16, 1, .3, 1)";
+const ENTRANCE_OFFSET_PX = 18;
+const ENTRANCE_OVERSHOOT_PX = 3;
+// A cast-in: the block snaps up past its resting place in the first 40% of the duration, then eases back down onto it.
 // Only opacity and transform animate: the block takes its full height at once,
 // so layout and the scroll follower never chase a growing height.
-const ENTRANCE_FRAMES = [
-  { opacity: 0, transform: `translateY(${ENTRANCE_OFFSET_PX}px)` },
+const ENTRANCE_FRAMES: Keyframe[] = [
+  { opacity: 0, transform: `translateY(${ENTRANCE_OFFSET_PX}px)`, easing: "cubic-bezier(.1, .9, .2, 1)" },
+  { opacity: 1, transform: `translateY(${-ENTRANCE_OVERSHOOT_PX}px)`, offset: 0.4, easing: "ease-in-out" },
   { opacity: 1, transform: "translateY(0)" },
 ];
 const toolArrivals = new WeakMap<Element, AnimationQueue>();
@@ -57,34 +57,37 @@ export function TranscriptGrowth({ arrival, toolArrival, entranceKey, className,
     const animation = outer.animate(ENTRANCE_FRAMES, {
       duration: queued.current ? Math.min(duration, TOOL_ENTRANCE_MAX_MS) : duration,
       fill: "backwards",
-      easing: ENTRANCE_EASING,
     });
     animation.onfinish = () => {
       pending.current = false;
-      outer.removeAttribute("data-tool-entrance-queued");
+      outer.removeAttribute("data-entrance");
     };
     // Hold the first frame until the block is on screen and, for tool outputs, until earlier ones have started entering.
+    // data-entrance is "unseen", then "queued" (tool outputs only), then "playing", and absent once the entrance is over.
     animation.pause();
     animation.currentTime = 0;
-    outer.setAttribute("data-chat-unseen", "");
-    if (chat) outer.setAttribute("data-tool-entrance-queued", "");
+    outer.setAttribute("data-entrance", "unseen");
     let queue: AnimationQueue | undefined;
     if (chat) {
       queue = toolArrivals.get(chat) ?? createAnimationQueue();
       toolArrivals.set(chat, queue);
     }
     let cancelled = false;
+    const play = () => {
+      outer.setAttribute("data-entrance", "playing");
+      animation.play();
+    };
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       observer.disconnect();
-      outer.removeAttribute("data-chat-unseen");
       if (!queue) {
-        animation.play();
+        play();
         return;
       }
+      outer.setAttribute("data-entrance", "queued");
       queue.enqueue(() => {
         if (cancelled) return;
-        animation.play();
+        play();
         const { promise, resolve } = Promise.withResolvers<void>();
         setTimeout(resolve, TOOL_STAGGER_MS);
         return promise;
@@ -94,8 +97,7 @@ export function TranscriptGrowth({ arrival, toolArrival, entranceKey, className,
     return () => {
       cancelled = true;
       observer.disconnect();
-      outer.removeAttribute("data-chat-unseen");
-      outer.removeAttribute("data-tool-entrance-queued");
+      outer.removeAttribute("data-entrance");
       animation.onfinish = null;
       animation.cancel();
     };
