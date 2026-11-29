@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync, unlinkSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { createJiti } from "jiti";
 
-const routeSource = await readFile(new URL("./route.ts", import.meta.url), "utf8");
 const jiti = createJiti(import.meta.url, {
   alias: { "@": process.cwd() },
   interopDefault: true,
@@ -183,6 +182,13 @@ test("a source deleted behind its cached path is not found, forgotten and droppe
   assert.ok(getSessionListVersion() > versionBefore, "the next list load drops its row");
 });
 
-test("the route refuses cross-origin requests itself", () => {
-  assert.match(routeSource, /if \(!isApiRequestAllowed\(req\)\) return refusal\(403, "request-denied"/);
+test("the route refuses cross-origin requests itself and forks nothing", async (t) => {
+  const source = await scratchSession(t);
+  const sessionsBefore = (await listAllSessions({ force: true })).length;
+  for (const extra of [{ Origin: "https://evil.example" }, { "Sec-Fetch-Site": "cross-site" }, { host: "evil.example" }]) {
+    const response = await post(source.id, { ...JSON_HEADERS, ...extra });
+    assert.equal(response.status, 403, JSON.stringify(extra));
+    assert.equal((await response.json()).code, "request-denied");
+  }
+  assert.equal((await listAllSessions({ force: true })).length, sessionsBefore);
 });

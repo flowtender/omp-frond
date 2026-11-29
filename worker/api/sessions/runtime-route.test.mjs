@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
-import { Settings } from "@oh-my-pi/pi-coding-agent";
+import { SessionManager, Settings } from "@oh-my-pi/pi-coding-agent";
+import { refreshDirsFromEnv } from "@oh-my-pi/pi-utils";
 import { createJiti } from "jiti";
 
-const listRoute = await readFile(new URL("./route.ts", import.meta.url), "utf8");
-const detailRoute = await readFile(new URL("./[id]/route.ts", import.meta.url), "utf8");
-const contextRoute = await readFile(new URL("./[id]/context/route.ts", import.meta.url), "utf8");
-const stateRoute = await readFile(new URL("./[id]/state/route.ts", import.meta.url), "utf8");
 const jiti = createJiti(import.meta.url, {
   alias: { "@": process.cwd() },
   interopDefault: true,
@@ -17,31 +16,87 @@ const { GET: getSessionDetail } = await jiti.import("./[id]/route.ts");
 const { GET: getSessionContext } = await jiti.import("./[id]/context/route.ts");
 const { GET: getSessionState } = await jiti.import("./[id]/state/route.ts");
 const { GET: getAgentState } = await jiti.import("../agent/[id]/route.ts");
+const { GET: getSessionList } = await jiti.import("./route.ts");
+const { invalidateSessionListCache } = await jiti.import("../../../lib/session-reader.ts");
 
-test("session listing merges live registry snapshots and honors force refresh", () => {
-  assert.match(listRoute, /searchParams\.get\("force"\) === "1"/);
-  assert.match(listRoute, /listAllSessions\(\{ force \}\)/);
-  assert.match(listRoute, /attachSessionProjectInfo\(getRpcSessionInfos\(\)\)/);
-  assert.match(listRoute, /mergeSessionLists\(persistedSessions, runtimeSessions\)/);
-  assert.match(listRoute, /"Cache-Control": "no-store"/);
-});
+/** A scratch agent dir holding one saved session, so the list route scans files it owns. */
+async function scratchAgentDir(t) {
+  const dir = await mkdtemp(join(tmpdir(), "omp-frond-session-list-route-"));
+  const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
+  const previousHome = process.env.HOME;
+  const previousRegistry = globalThis.__ompSessions;
+  process.env.PI_CODING_AGENT_DIR = dir;
+  process.env.HOME = join(dir, "home");
+  refreshDirsFromEnv();
+  invalidateSessionListCache();
+  t.after(async () => {
+    globalThis.__ompSessions = previousRegistry;
+    if (previousAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
+    else process.env.PI_CODING_AGENT_DIR = previousAgentDir;
+    if (previousHome === undefined) delete process.env.HOME;
+    else process.env.HOME = previousHome;
+    refreshDirsFromEnv();
+    invalidateSessionListCache();
+    await rm(dir, { recursive: true, force: true });
+  });
+  return dir;
+}
 
-test("session reads use the live SessionManager before requiring a JSONL path", () => {
-  for (const source of [detailRoute, contextRoute]) {
-    const liveLookup = source.indexOf("getRpcSession(id)");
-    const pathLookup = source.indexOf("resolveSessionPath(");
-    assert.ok(liveLookup >= 0);
-    assert.ok(pathLookup > liveLookup);
-    assert.match(source, /liveRpc\?\.inner\.sessionManager \?\? (?:await )?SessionManager\.open/);
-  }
-});
+async function saveSession(dir, name, text) {
+  const manager = SessionManager.create(join(dir, name), join(dir, "sessions", name));
+  manager.appendMessage({ role: "user", content: text, timestamp: Date.now() });
+  manager.appendMessage({ role: "assistant", content: [{ type: "text", text: "ok" }], timestamp: Date.now() });
+  await manager.flush();
+  return manager.getSessionId();
+}
 
-test("live agent state is available before the session file is persisted", () => {
-  const liveLookup = stateRoute.indexOf("getRpcSession(id)");
-  const pathLookup = stateRoute.indexOf("resolveSessionPath(id)");
-  assert.ok(liveLookup >= 0);
-  assert.ok(pathLookup > liveLookup);
-  assert.match(stateRoute, /if \(rpc\?\.isAlive\(\)\)/);
+const listSessions = async (query = "") => {
+  const response = await getSessionList(new Request(`http://localhost/api/sessions${query}`));
+  return { response, body: await response.json() };
+};
+
+test("the session list merges saved sessions with running ones, is never cached by the browser, and rescans on force", async (t) => {
+  const dir = await scratchAgentDir(t);
+  const savedId = await saveSession(dir, "first", "saved on disk");
+  const liveEntry = {
+    type: "message",
+    id: "u1",
+    parentId: null,
+    timestamp: "2026-08-12T01:02:03.000Z",
+    message: { role: "user", content: "still running" },
+  };
+  const liveId = "live-list-test";
+  globalThis.__ompSessions = new Map([[liveId, {
+    isAlive: () => true,
+    isRunning: () => true,
+    sessionId: liveId,
+    runtimeId: "runtime:live-list",
+    sessionFile: join(dir, "not-written.jsonl"),
+    cwd: dir,
+    inner: {
+      settings: Settings.isolated(),
+      model: undefined,
+      sessionManager: {
+        getHeader: () => ({ type: "session", id: liveId, cwd: dir, timestamp: liveEntry.timestamp }),
+        getEntries: () => [liveEntry],
+        getSessionFile: () => join(dir, "not-written.jsonl"),
+        getSessionName: () => undefined,
+      },
+    },
+  }]]);
+
+  const first = await listSessions();
+  assert.equal(first.response.status, 200);
+  assert.equal(first.response.headers.get("Cache-Control"), "no-store");
+  assert.deepEqual(first.body.sessions.map((session) => session.id).sort(), [liveId, savedId].sort());
+  assert.equal(first.body.sessions.find((session) => session.id === liveId).transient, true);
+  assert.deepEqual(first.body.runningSessionIds, [liveId]);
+
+  const laterId = await saveSession(dir, "second", "saved while the list was cached");
+  const cached = await listSessions();
+  assert.equal(cached.body.sessions.some((session) => session.id === laterId), false, "a plain read serves the cached scan");
+  const forced = await listSessions("?force=1");
+  assert.equal(forced.body.sessions.some((session) => session.id === laterId), true);
 });
 
 test("live detail and state routes work without a persisted JSONL file", async (t) => {
