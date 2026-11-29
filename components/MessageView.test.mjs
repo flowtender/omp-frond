@@ -411,7 +411,7 @@ test("renders subagents as standard tool calls with only an extra side-panel but
     onOpenSubagent() {},
   });
 
-  assert.match(html, /border:1px solid rgba\(34,197,94,0\.25\)/);
+  assert.match(html, /border:1px solid color-mix\(in oklch, var\(--tool-ink\) 25%, transparent\)/);
   assert.match(html, />Agent</);
   assert.match(html, />Explore</);
   assert.match(html, /aria-label="View sub-agent work in side panel"/);
@@ -681,7 +681,7 @@ test("renders shell blocks as themed terminal content", (t) => {
     ),
   );
 
-  assert.match(html, /class="shell-output-preview"/);
+  assert.match(html, /class="shell-tool-commands"/);
   assert.match(textOf(html), /git status/);
   assert.match(html, /--short/);
   assert.match(html, /Output/);
@@ -735,13 +735,13 @@ test("a single help card discloses help output, never the bash command", () => {
     { toolResults: new Map([["help", { role: "toolResult", content: [{ type: "text", text: "List language servers" }], details: { toolCommands: [{ tool: "lsp", mode: "help", exitCode: 0 }] } }]]) },
   );
   assert.doesNotMatch(render(), /--help|List language servers/);
-  setToolCallExpanded("help:cmd:0", true);
+  setToolCallExpanded("help", true);
   try {
     const html = render();
     assert.match(html, /aria-expanded="true"[^>]*>.*List language servers/);
     assert.doesNotMatch(html, /--help/);
   } finally {
-    setToolCallExpanded("help:cmd:0", false);
+    setToolCallExpanded("help", false);
   }
 });
 
@@ -790,9 +790,8 @@ test("glob moves its search scope and flags into the header for direct and mount
   const args = { path: "src", pattern: "**/*.ts", hidden: false, gitignore: false, limit: 12 };
   for (const mounted of [false, true]) {
     const id = mounted ? "mounted-glob-badges" : "direct-glob-badges";
-    const expandedId = mounted ? `${id}:cmd:0` : id;
-    setToolCallExpanded(expandedId, true);
-    t.after(() => setToolCallExpanded(expandedId, false));
+    setToolCallExpanded(id, true);
+    t.after(() => setToolCallExpanded(id, false));
     const html = renderMessage({ role: "assistant", content: [{
       type: "toolCall", toolCallId: id, toolName: mounted ? "bash" : "glob",
       input: mounted ? { command: "glob" } : args,
@@ -1498,10 +1497,11 @@ test("one column names a file section by the file's own path, not by Before and 
 test("the layout follows the double-wide setting and the viewport, taken once for both the patch input and the patch result", () => {
   const source = readFileSync(new URL("./MessageView.tsx", import.meta.url), "utf8");
 
-  // Both the applied-patch card and a result's patch render through SplitFilesView,
-  // so the streaming card and the finished one never differ.
+  // The streamed edit and a result's diff share one ToolDiff, which renders through
+  // the only SplitFilesView, so the streaming card and the finished one never differ.
   assert.match(source, /const layout: PatchDiffLayout = useWideDiffLayout\(\) \? "split" : "stacked";/);
-  assert.equal(countIn(source, "<SplitFilesView"), 2);
+  assert.equal(countIn(source, "<SplitFilesView"), 1);
+  assert.equal(countIn(source, "<ToolDiff"), 1);
 });
 
 test("one column numbers a removed line by the old file and every other line by the new one", () => {
@@ -1592,7 +1592,8 @@ test("highlights complete tool code and JSON, leaving streaming, unknown, and ov
   assert.match(grep, /data-state="off"[^>]*aria-label="Ignore case\."><svg/);
   assert.match(grep, /data-state="on"[^>]*aria-label="Respect gitignore rules \(default\)\."><svg/);
   assert.match(grep, /class="tool-card-badge" title="Start on the first page; skip no matching files\."/);
-  assert.match(grep, /class="tool-path-list">src\ntest\n!vendor<\/span>/);
+  assert.match(grep, /padding-left:2ch">src<\/span><span[^>]*>test<\/span><span[^>]*>!vendor<\/span>/);
+  assert.doesNotMatch(grep, /tool-path-list/);
   assert.doesNotMatch(grep, />(?:pattern|case|gitignore|skip)<\/td>/);
   const offset = renderTool("grep-offset", "grep", { pattern: "foo", gitignore: false, skip: 20 });
   assert.match(offset, /data-state="on"[^>]*aria-label="Skip the first 20 matching files\."><svg.*<\/svg>20<\/span>/);
@@ -1675,8 +1676,8 @@ test("highlights mounted eval and read without losing ANSI console output", asyn
   const { loadPrismLanguages } = await jiti.import("@/lib/prism-languages");
   await loadPrismLanguages();
   const renderMounted = (id, tool, args, output, inner, command = tool) => {
-    setToolCallExpanded(`${id}:cmd:0`, true);
-    t.after(() => setToolCallExpanded(`${id}:cmd:0`, false));
+    setToolCallExpanded(id, true);
+    t.after(() => setToolCallExpanded(id, false));
     return renderMessage({ role: "assistant", content: [{ type: "toolCall", toolCallId: id, toolName: "bash", input: { command } }] }, {
       toolResults: new Map([[id, { role: "toolResult", durationMs: 2200, content: [{ type: "text", text: output }],
         details: { wallTimeMs: 1, toolCommands: [{ tool, mode: "execute", exitCode: 0, args, inner }] } }]]),

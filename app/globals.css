@@ -169,6 +169,9 @@ html, body {
   font-weight: var(--font-ui-weight);
   font-size: 14px;
   overscroll-behavior: none;
+  /* Without this, mobile browsers inflate text in wide blocks (expanded diffs) and keep it inflated after they collapse. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
@@ -856,6 +859,8 @@ pre, code {
   max-width: none;
   margin-left: calc((100% - var(--wide-diff-width)) / 2);
 }
+/* "No maximum height" setting: every capped scroller inside a tool card grows with its content. */
+.chat-tool-card[data-unlimited-height] :not(img, svg, svg *) { max-height: none !important; }
 .chat-card-spark {
   display: none;
   position: absolute;
@@ -869,12 +874,22 @@ pre, code {
   stroke-width: 2;
   stroke-linecap: round;
 }
-.chat-card-spark[data-card-spark="input"] { stroke: var(--warning); }
+/* One colour per kind of card, mixed from the theme so it follows light and dark without borrowing the warning or danger meanings. */
+.chat-tool-card, .shell-output-preview { --tool-ink: color-mix(in oklch, var(--accent) 55%, var(--success)); }
+.chat-card-spark[data-card-spark="thought"] { stroke: var(--warning); }
+.chat-card-spark[data-card-spark="tool"] { stroke: var(--tool-ink); }
+.chat-card-spark[data-card-spark="user"] { stroke: color-mix(in oklch, var(--warning) 50%, var(--success)); }
 .chat-card-spark rect {
   width: calc(100% - 2px);
   height: calc(100% - 2px);
   rx: 5px;
   stroke-dasharray: 12 88;
+  opacity: 0;
+}
+/* Wire to wire: two sparks leave where the top wire meets the card and arrive together where the bottom wire leaves it.
+   Both take the same time, so the longer side runs faster. */
+.chat-card-spark path {
+  stroke-dasharray: 14 var(--run-length);
   opacity: 0;
 }
 .token-flow-model-spark { filter: drop-shadow(0 0 3px var(--accent)); }
@@ -1196,13 +1211,20 @@ pre, code {
   :where([data-chat-animations]) .chat-card-spark rect {
     animation: chat-card-orbit calc(1.9 * var(--chat-animation-duration)) linear;
   }
+  :where([data-chat-animations]) .chat-card-spark path {
+    animation: chat-card-run calc(1.2 * var(--chat-animation-duration)) ease-in-out both;
+  }
   :where([data-chat-animations]) .token-flow-model-spark rect {
     animation-iteration-count: infinite;
   }
-  [data-tool-entrance-queued] .chat-card-spark {
+  /* A card waits to be scrolled into view, or for earlier tool cards to enter, before its sparks and edge flash start. */
+  :is([data-tool-entrance-queued], [data-chat-unseen]) .chat-card-spark {
     visibility: hidden;
   }
-  [data-tool-entrance-queued] .chat-card-spark rect {
+  [data-chat-unseen], [data-chat-unseen] *, [data-chat-unseen]::after, [data-chat-unseen] *::after {
+    animation-play-state: paused;
+  }
+  [data-tool-entrance-queued] .chat-card-spark :is(rect, path) {
     animation-play-state: paused;
   }
   :where([data-chat-animations]) [data-flow-live]:not([data-flow-input-drawn]) > .token-flow-model {
@@ -1256,6 +1278,11 @@ pre, code {
 @keyframes chat-card-orbit {
   from { opacity: 1; stroke-dashoffset: 0; }
   to { opacity: 1; stroke-dashoffset: -100; }
+}
+
+@keyframes chat-card-run {
+  from { opacity: 1; stroke-dashoffset: 14; }
+  to { opacity: 1; stroke-dashoffset: var(--run-end); }
 }
 
 @keyframes chat-wire-draw {

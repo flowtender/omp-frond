@@ -63,31 +63,38 @@ export function TranscriptGrowth({ arrival, toolArrival, entranceKey, className,
       pending.current = false;
       outer.removeAttribute("data-tool-entrance-queued");
     };
-    if (!chat) {
-      return () => {
-        animation.onfinish = null;
-        animation.cancel();
-      };
-    }
-    // Hold the first frame until earlier tool outputs have started entering.
+    // Hold the first frame until the block is on screen and, for tool outputs, until earlier ones have started entering.
     animation.pause();
     animation.currentTime = 0;
-    outer.setAttribute("data-tool-entrance-queued", "");
-    let queue = toolArrivals.get(chat);
-    if (!queue) {
-      queue = createAnimationQueue();
+    outer.setAttribute("data-chat-unseen", "");
+    if (chat) outer.setAttribute("data-tool-entrance-queued", "");
+    let queue: AnimationQueue | undefined;
+    if (chat) {
+      queue = toolArrivals.get(chat) ?? createAnimationQueue();
       toolArrivals.set(chat, queue);
     }
     let cancelled = false;
-    queue.enqueue(() => {
-      if (cancelled) return;
-      animation.play();
-      const { promise, resolve } = Promise.withResolvers<void>();
-      setTimeout(resolve, TOOL_STAGGER_MS);
-      return promise;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      outer.removeAttribute("data-chat-unseen");
+      if (!queue) {
+        animation.play();
+        return;
+      }
+      queue.enqueue(() => {
+        if (cancelled) return;
+        animation.play();
+        const { promise, resolve } = Promise.withResolvers<void>();
+        setTimeout(resolve, TOOL_STAGGER_MS);
+        return promise;
+      });
     });
+    observer.observe(outer);
     return () => {
       cancelled = true;
+      observer.disconnect();
+      outer.removeAttribute("data-chat-unseen");
       outer.removeAttribute("data-tool-entrance-queued");
       animation.onfinish = null;
       animation.cancel();

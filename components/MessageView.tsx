@@ -50,6 +50,7 @@ import { CodemodeCallList } from "./CodemodeToolView";
 import { toolFieldsOfInput, type ToolField } from "@/lib/tool-fields";
 import { mcpToolLabel, type McpToolLabel } from "@/lib/mcp-tool-display";
 import { inlineToolResult, inlineToolTarget, ranToolNames, shellToolDispatches, type ToolDispatch } from "@/lib/inline-tool-display";
+import { breakShellOperators } from "@/lib/shell-pipeline";
 import { asyncResultCards, taskToolCards, type TaskResultCard } from "@/lib/task-tool-display";
 import { smoothStreamRate, streamRateKey, streamRateStart, streamTokensPerSecond, type StreamRateStart } from "@/lib/stream-token-rate";
 import type { AssistantTranscriptPart } from "@/lib/chat-transcript";
@@ -550,7 +551,7 @@ function UserMessageView({ message, live, cwd, onOpenFile, entryId, onFork, fork
             overflowY: "auto",
           }}
         >
-          <CardSpark kind="input" active={live} />
+          <CardSpark kind="user" active={live} />
           {commandText ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
               {imageBlocksNode}
@@ -1192,7 +1193,7 @@ function AssistantMessageView({
 const playedSparks = new Set<string>();
 const PLAYED_SPARK_LIMIT = 512;
 
-function CardSpark({ kind, active, repeat, sparkKey }: { kind: "input" | "output"; active?: boolean; repeat?: boolean; sparkKey?: string }) {
+function CardSpark({ kind, active, repeat, sparkKey }: { kind: "user" | "tool" | "reply" | "thought"; active?: boolean; repeat?: boolean; sparkKey?: string }) {
   const playable = Boolean(repeat) || !sparkKey || !playedSparks.has(sparkKey);
   const [started, setStarted] = useState(Boolean(active) && playable);
   const [lap, setLap] = useState(0);
@@ -1204,46 +1205,78 @@ function CardSpark({ kind, active, repeat, sparkKey }: { kind: "input" | "output
     if (playedSparks.size > PLAYED_SPARK_LIMIT && oldest !== undefined) playedSparks.delete(oldest);
   }, [started, sparkKey]);
   if (!started) return null;
-  return <SparkOutline variant={kind} lap={lap} onAnimationEnd={repeat ? () => setLap(lap + 1) : undefined} />;
+  return <SparkOutline variant={kind} lap={lap} onAnimationEnd={repeat ? () => setLap((n) => n + 1) : undefined} />;
 }
 
-function BlockView({ block, searchTarget, toolResults, isStreaming, outputSpark, thinkingSpark, toolArrival, streamingDuration, toolCallDurations, cwd, onOpenFile, onOpenSubagent, sessionId, entryId, blockIndex }: { block: AssistantContentBlock; searchTarget?: boolean; toolResults?: Map<string, ToolResultMessage>; isStreaming?: boolean; outputSpark?: boolean; thinkingSpark?: boolean; toolArrival?: boolean; streamingDuration?: number; toolCallDurations?: Map<string, number>; cwd?: string; onOpenFile?: (filePath: string, page?: number) => void; onOpenSubagent?: (sessionId: string, label: string) => void; sessionId?: string; entryId?: string; blockIndex: number }) {
-  if (block.type === "text") {
-    if (!block.text.trim()) return null;
-    return <TranscriptBlock kind="response" className="chat-reply-card" data-transcript-port={isStreaming ? undefined : "output"} data-message-text data-search-target={searchTarget || undefined}>
-      <TextBlock block={block} isStreaming={isStreaming} cwd={cwd} onOpenFile={onOpenFile} />
-      <CardSpark kind="output" active={outputSpark} />
-    </TranscriptBlock>;
-  }
-  if (block.type === "thinking") {
-    return <TranscriptBlock kind="response" className="chat-thinking-card" data-transcript-port={isStreaming ? undefined : "output"}>
-      <ThinkingBlock block={block} duration={streamingDuration} sessionId={sessionId} entryId={entryId} blockIndex={blockIndex} />
-      <CardSpark kind="output" active={outputSpark} repeat={thinkingSpark} />
-    </TranscriptBlock>;
-  }
-  if (block.type === "toolCall") {
-    const tc = block as ToolCallContent;
-    const snapshot = toolResults?.get(tc.toolCallId);
-    const liveTiming = snapshot?.liveTiming;
-    const result = snapshot && liveTiming && liveTiming.endedAt === undefined && !snapshot.details && snapshot.content.length === 0
-      ? undefined : snapshot;
-    const duration = toolCallDurations?.get(tc.toolCallId);
-    return <ToolCallBlock block={tc} result={result} duration={duration} liveTiming={liveTiming} toolArrival={toolArrival} cwd={cwd} onOpenSubagent={onOpenSubagent} />;
-  }
-  if (block.type === "image") {
-    const src = imageSource(block);
-    if (!src) return null;
-    return (
-      <TranscriptBlock kind="response" className="chat-reply-card" data-transcript-port={isStreaming ? undefined : "output"} data-search-target={searchTarget || undefined}>
-        <ImagePreview src={src} style={{ maxWidth: "100%" }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} alt="" loading="lazy" style={{ display: "block", maxWidth: "100%", maxHeight: 520, objectFit: "contain", borderRadius: 6 }} />
-        </ImagePreview>
-        <CardSpark kind="output" active={outputSpark} />
-      </TranscriptBlock>
-    );
-  }
+interface BlockViewProps {
+  block: AssistantContentBlock;
+  blockIndex: number;
+  cwd?: string;
+  isStreaming?: boolean;
+  outputSpark?: boolean;
+  // text and image
+  searchTarget?: boolean;
+  onOpenFile?: (filePath: string, page?: number) => void;
+  // thinking
+  thinkingSpark?: boolean;
+  streamingDuration?: number;
+  sessionId?: string;
+  entryId?: string;
+  // tool calls
+  toolResults?: Map<string, ToolResultMessage>;
+  toolCallDurations?: Map<string, number>;
+  toolArrival?: boolean;
+  onOpenSubagent?: (sessionId: string, label: string) => void;
+}
+
+function BlockView(props: BlockViewProps) {
+  const { block } = props;
+  if (block.type === "text") return block.text.trim() ? <TextReply {...props} block={block} /> : null;
+  if (block.type === "thinking") return <ThinkingCard {...props} block={block} />;
+  if (block.type === "toolCall") return <ToolCallItem {...props} block={block as ToolCallContent} />;
+  if (block.type === "image") return <ImageReply {...props} block={block} />;
   return null;
+}
+
+/** The card around a reply: a spark and, once the message is final, the wire that leaves it. */
+function ReplyCard({ isStreaming, outputSpark, searchTarget, messageText, children }: Pick<BlockViewProps, "isStreaming" | "outputSpark" | "searchTarget"> & { messageText?: boolean; children: ReactNode }) {
+  return <TranscriptBlock kind="response" className="chat-reply-card" data-transcript-port={isStreaming ? undefined : "output"} data-message-text={messageText || undefined} data-search-target={searchTarget || undefined}>
+    {children}
+    <CardSpark kind="reply" active={outputSpark} />
+  </TranscriptBlock>;
+}
+
+function TextReply({ block, isStreaming, outputSpark, searchTarget, cwd, onOpenFile }: BlockViewProps & { block: TextContent }) {
+  return <ReplyCard isStreaming={isStreaming} outputSpark={outputSpark} searchTarget={searchTarget} messageText>
+    <TextBlock block={block} isStreaming={isStreaming} cwd={cwd} onOpenFile={onOpenFile} />
+  </ReplyCard>;
+}
+
+function ImageReply({ block, isStreaming, outputSpark, searchTarget }: BlockViewProps & { block: Extract<AssistantContentBlock, { type: "image" }> }) {
+  const src = imageSource(block);
+  if (!src) return null;
+  return <ReplyCard isStreaming={isStreaming} outputSpark={outputSpark} searchTarget={searchTarget}>
+    <ImagePreview src={src} style={{ maxWidth: "100%" }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt="" loading="lazy" style={{ display: "block", maxWidth: "100%", maxHeight: 520, objectFit: "contain", borderRadius: 6 }} />
+    </ImagePreview>
+  </ReplyCard>;
+}
+
+function ThinkingCard({ block, isStreaming, outputSpark, thinkingSpark, streamingDuration, sessionId, entryId, blockIndex }: BlockViewProps & { block: Extract<AssistantContentBlock, { type: "thinking" }> }) {
+  return <TranscriptBlock kind="response" className="chat-thinking-card" data-transcript-port={isStreaming ? undefined : "output"}>
+    <ThinkingBlock block={block} duration={streamingDuration} sessionId={sessionId} entryId={entryId} blockIndex={blockIndex} />
+    <CardSpark kind="thought" active={outputSpark} repeat={thinkingSpark} />
+  </TranscriptBlock>;
+}
+
+function ToolCallItem({ block, toolResults, toolCallDurations, toolArrival, cwd, onOpenSubagent }: BlockViewProps & { block: ToolCallContent }) {
+  const snapshot = toolResults?.get(block.toolCallId);
+  const liveTiming = snapshot?.liveTiming;
+  // A snapshot that only carries the open timer is a call still waiting for output.
+  const result = snapshot && liveTiming && liveTiming.endedAt === undefined && !snapshot.details && snapshot.content.length === 0
+    ? undefined : snapshot;
+  return <ToolCallBlock block={block} result={result} duration={toolCallDurations?.get(block.toolCallId)} liveTiming={liveTiming} toolArrival={toolArrival} cwd={cwd} onOpenSubagent={onOpenSubagent} />;
 }
 
 function TextBlock({ block, isStreaming, cwd, onOpenFile }: { block: TextContent; isStreaming?: boolean; cwd?: string; onOpenFile?: (filePath: string, page?: number) => void }) {
@@ -1548,36 +1581,24 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
   const isTodoTool = normalizedToolName === "todo" || normalizedToolName.endsWith(".todo") || normalizedToolName.endsWith("_todo");
   const todoPhases = isTodoTool && !isStreamingInput ? getTodoPreviewPhases(block, result) : null;
 
-  if (isBashTool && !isStreamingInput) {
-    const dispatches = shellToolDispatches(result?.details);
-    if (dispatches.length > 0) {
-      return <MountedToolCards
-        callId={block.toolCallId}
-        cwd={cwd}
-        dispatches={dispatches}
-        result={result}
-        command={typeof block.input.command === "string" ? block.input.command : ""}
-        output={resultText ?? ""}
-        isError={isError}
-        hasFinalTiming={isRecord(result?.details) && typeof result.details.wallTimeMs === "number"}
-        duration={recordedDurationMs(result?.durationMs) ?? (isRecord(result?.details) ? recordedDurationMs(result.details.wallTimeMs) : undefined) ?? duration}
-        liveTiming={liveTiming}
-        spark={spark}
-      />;
-    }
-    return (
-      <ConsoleOutputPreview
-        callId={block.toolCallId}
-        command={isRecord(block.input) && typeof block.input.command === "string" ? block.input.command : ""}
-        output={resultText ?? ""}
-        pending={!result || (liveTiming !== undefined && liveTiming.endedAt === undefined)}
-        spark={spark}
-        isError={isError}
-        duration={duration}
-        liveTiming={liveTiming}
-        local={normalizedToolName.includes("(local)")}
-      />
-    );
+  if (isBashTool) {
+    return <MountedToolCards
+      callId={block.toolCallId}
+      toolName={block.toolName}
+      cwd={cwd}
+      dispatches={shellToolDispatches(result?.details)}
+      result={result}
+      command={isRecord(block.input) && typeof block.input.command === "string" ? block.input.command : ""}
+      output={resultText ?? ""}
+      isError={isError}
+      pending={!result || running}
+      rawInput={block.rawInput}
+      local={normalizedToolName.includes("(local)")}
+      hasFinalTiming={isRecord(result?.details) && typeof result.details.wallTimeMs === "number"}
+      duration={duration ?? (isRecord(result?.details) ? recordedDurationMs(result.details.wallTimeMs) : undefined)}
+      liveTiming={liveTiming}
+      spark={spark}
+    />;
   }
 
   if (todoPhases) {
@@ -1589,6 +1610,7 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
   const inlineTarget = /^(?:memory_edit|retain|reflect|mcp__.*)$/.test(block.toolName)
     ? inlineToolTarget(block.toolName, block.input) : "";
 
+  const diffText = !previewFiles && result && !codemodeRunning ? resultDiff?.text : undefined;
   return (
     <ToolCard
       callId={block.toolCallId}
@@ -1603,6 +1625,7 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
         ? fileTarget || t("chat.generatingToolInput")
         : (readTarget ?? (patchLabel || (codemode ? codemodeScriptPreview(codemode.code) : inputView.target ?? (inlineTarget || getStructuredToolPreview(block, todoPhases)))))}
       targetLanguage={inputView.targetLanguage}
+      targetTail={inputView.targetTail}
       facts={inlineResult}
       metadata={readPreviews && readPreview && <ReadHeaderMetadata preview={readPreview} target={readTarget} />}
       labelBadge={inputView.labelBadge}
@@ -1632,31 +1655,18 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
             style={{
               padding: "6px 10px 8px",
               background: "var(--bg-subtle)",
-              borderTop: isError ? "1px solid rgba(248,113,113,0.25)" : "1px solid rgba(34,197,94,0.2)",
+              borderTop: isError ? "1px solid rgba(248,113,113,0.25)" : "1px solid color-mix(in oklch, var(--tool-ink) 20%, transparent)",
             }}
           >
             <ToolFieldRows fields={toolFields} tool={block.toolName} args={block.input} />
           </div>
         ) : (
-          <pre
-            style={{
-              margin: 0,
-              padding: "8px 10px",
-              color: "var(--text-muted)",
-              fontSize: "calc(12px + var(--chat-font-size-offset, 0px))",
-              lineHeight: 1.5,
-              overflow: "auto",
-              background: "var(--bg-subtle)",
-              borderTop: isError ? "1px solid rgba(248,113,113,0.25)" : "1px solid rgba(34,197,94,0.2)",
-              whiteSpace: "pre-wrap",
-              wordBreak: "break-all",
-            }}
-          >
-            <ToolSyntax text={codemode ? codemode.code.replace(/\r/g, "").trimEnd()
-              : getToolCallInputText(block, compactJson, visibleArgs)}
-              language={codemode ? "javascript" : "json"}
-              streaming={isStreamingInput} />
-          </pre>
+          <ToolInputPre
+            isError={isError}
+            text={codemode ? codemode.code.replace(/\r/g, "").trimEnd() : getToolCallInputText(block, compactJson, visibleArgs)}
+            language={codemode ? "javascript" : "json"}
+            streaming={isStreamingInput}
+          />
         )
       )}
       {expanded && inputView.fileContent !== undefined && <WrittenToolCode text={inputView.fileContent} args={fileArgs} streaming={isStreamingInput} />}
@@ -1671,11 +1681,14 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
       {/* ── Result images — always visible, independent of the collapsed details ── */}
       {resultImages.length > 0 && <ResultImages images={resultImages} isError={isError} />}
 
-      {/* ── Expanded: supplied patch or edit prefix ── */}
-      {expanded && previewFiles && (
-        <div style={{ borderTop: "1px solid rgba(34,197,94,0.15)", background: "var(--bg)" }}>
-          <SplitFilesView files={previewFiles} streaming={isStreamingInput} />
-        </div>
+      {/* ── Expanded: the edit as supplied, then the diff the result reports; one block, so the DOM survives the result ── */}
+      {expanded && (previewFiles || diffText !== undefined) && (
+        <ToolDiff
+          files={previewFiles ?? undefined}
+          patchText={diffText}
+          targetPath={typeof block.input.path === "string" ? block.input.path : typeof block.input.file_path === "string" ? block.input.file_path : undefined}
+          streaming={isStreamingInput}
+        />
       )}
 
       {/* ── Paired result — only shown when expanded ── */}
@@ -1686,21 +1699,13 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
           isError={isError}
         />
       )}
-      {expanded && result && !patchFiles && !codemodeRunning && (
-        resultDiff ? (
-          <PairedDiffResult
-            diff={resultDiff}
-            targetPath={typeof block.input.path === "string" ? block.input.path : typeof block.input.file_path === "string" ? block.input.file_path : undefined}
-            streaming={isStreamingInput}
-          />
-        ) : (!resultIsEmpty || resultImages.length === 0) && (
-          <TaskResultOutput callId={block.toolCallId} tool={block.toolName} result={result} output={resultText ?? ""}>
-            <PairedResult text={resultText ?? ""} isEmpty={resultIsEmpty} isError={isError}
-              writeAcknowledgment={isWriteToolName(block.toolName)}
-              preview={readPreview} ansi={toolNameIs(block.toolName, "lsp")}
-              language={!isError && !isStreamingInput ? toolOutputLanguage(block.toolName, block.input, readPreview?.text ?? resultText ?? "", result.details) : null} />
-          </TaskResultOutput>
-        )
+      {expanded && result && !patchFiles && !codemodeRunning && !resultDiff && (!resultIsEmpty || resultImages.length === 0) && (
+        <TaskResultOutput callId={block.toolCallId} tool={block.toolName} result={result} output={resultText ?? ""}>
+          <PairedResult text={resultText ?? ""} isEmpty={resultIsEmpty} isError={isError}
+            writeAcknowledgment={isWriteToolName(block.toolName)}
+            preview={readPreview} ansi={toolNameIs(block.toolName, "lsp")}
+            language={!isError && !isStreamingInput ? toolOutputLanguage(block.toolName, block.input, readPreview?.text ?? resultText ?? "", result.details) : null} />
+        </TaskResultOutput>
       )}
       </>}
     </ToolCard>
@@ -1801,7 +1806,7 @@ function formatToolTime(duration: number | undefined, timeout: number | null | u
   return `${duration === undefined ? "—" : (duration / 1000).toFixed(1)}/${timeout === null ? "-" : timeout === 0 ? "∞" : `${timeout}s`}`;
 }
 
-function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isError, target, targetLanguage, facts, metadata, labelBadge, badge, timeout, duration, liveTiming, count = 0, action, children, spark, repeatSpark, wide = false }: {
+function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isError, target, targetLanguage, targetTail, facts, metadata, labelBadge, badge, timeout, duration, liveTiming, count = 0, action, children, spark, repeatSpark, wide = false }: {
   callId: string;
   toolName: string;
   label?: string;
@@ -1810,6 +1815,8 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
   hasFailure?: boolean;
   target?: string;
   targetLanguage?: string;
+  /** Lines shown under the target, indented, such as a search's paths. */
+  targetTail?: string[];
   facts?: string;
   metadata?: ReactNode;
   labelBadge?: ReactNode;
@@ -1827,15 +1834,16 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
 }) {
   const { t } = useI18n();
   const [expanded, setExpanded] = useToolExpanded(callId, hasFailure);
+  const unlimitedHeight = useToolDisplayPreference("unlimitedHeight");
   return (
-    <div className={wide && expanded ? "chat-tool-card chat-tool-card-wide" : "chat-tool-card"} style={{
+    <div className={wide && expanded ? "chat-tool-card chat-tool-card-wide" : "chat-tool-card"} data-unlimited-height={unlimitedHeight || undefined} style={{
       borderRadius: 7,
       overflow: "hidden",
       fontSize: 12,
-      border: isError ? "1px solid rgba(248,113,113,0.45)" : "1px solid rgba(34,197,94,0.25)",
-      background: isError ? "rgba(248,113,113,0.05)" : "rgba(34,197,94,0.04)",
+      border: isError ? "1px solid rgba(248,113,113,0.45)" : "1px solid color-mix(in oklch, var(--tool-ink) 25%, transparent)",
+      background: isError ? "rgba(248,113,113,0.05)" : "color-mix(in oklch, var(--tool-ink) 4%, transparent)",
     }}>
-      <CardSpark kind="input" active={spark} repeat={repeatSpark} sparkKey={callId} />
+      <CardSpark kind="tool" active={spark} repeat={repeatSpark} sparkKey={callId} />
       <div className="chat-tool-header" style={{ display: "flex", alignItems: "stretch", minWidth: 0 }}>
         <button
           type="button"
@@ -1850,13 +1858,19 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
           <ToolBlockIcon toolName={toolName} mcpLabel={mcpLabel} isError={isError} />
           <span
             title={mcpLabel ? toolName : undefined}
-            style={{ color: isError ? "#f87171" : TOOL_SUCCESS_LABEL_COLOR, fontFamily: "var(--font-mono)", fontWeight: 600, fontSize: 11, overflowWrap: "anywhere" }}
+            style={{ color: isError ? "#f87171" : "var(--tool-ink)", fontFamily: "var(--font-mono)", fontWeight: 600, fontSize: 11, overflowWrap: "anywhere" }}
           >
             {mcpLabel ? <><span style={{ fontWeight: 500, opacity: 0.75 }}>{mcpLabel.server}/</span>{mcpLabel.tool}</> : label ?? toolName}
           </span>
           {labelBadge}
-          <span title={target} style={{ color: "var(--text-dim)", fontFamily: "var(--font-mono)", fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, minWidth: 0 }}>
+          <span title={target} style={{
+            color: "var(--text-dim)", fontFamily: "var(--font-mono)", fontSize: 11, flex: 1, minWidth: 0,
+            ...(target?.includes("\n") || targetTail?.length
+              ? { whiteSpace: "pre-wrap", overflowWrap: "anywhere" }
+              : { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }),
+          }}>
             {targetLanguage && target ? <ToolSyntax text={target} language={targetLanguage} inline /> : target}
+            {targetTail?.map((line) => <span key={line} style={{ display: "block", paddingLeft: "2ch" }}>{line}</span>)}
           </span>
           {facts && <span className="inline-tool-facts" title={facts}>{facts}</span>}
           {metadata}
@@ -2131,7 +2145,7 @@ function ConsoleOutputPreview({
 
   return (
     <div className={`shell-output-preview${isError ? " is-error" : ""}`}>
-      <CardSpark kind="input" active={spark ?? pending} repeat={pending} sparkKey={callId} />
+      <CardSpark kind="tool" active={spark ?? pending} repeat={pending} sparkKey={callId} />
       <button type="button" className="shell-command-line chat-tool-header" aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
         style={{ width: "100%", border: 0, background: "none", textAlign: "left", cursor: "pointer" }}>
@@ -2209,13 +2223,40 @@ function ShellOutput({ output, pending = false, isError, showLabel = true, langu
   );
 }
 
-function MountedToolCards({ callId, dispatches, result, command, output, isError, hasFinalTiming, duration, liveTiming, cwd, spark }: {
+function ToolInputPre({ isError, text, language, streaming }: { isError: boolean; text: string; language: string; streaming: boolean }) {
+  return (
+    <pre
+      style={{
+        margin: 0,
+        padding: "8px 10px",
+        color: "var(--text-muted)",
+        fontSize: "calc(12px + var(--chat-font-size-offset, 0px))",
+        lineHeight: 1.5,
+        overflow: "auto",
+        background: "var(--bg-subtle)",
+        borderTop: isError ? "1px solid rgba(248,113,113,0.25)" : "1px solid color-mix(in oklch, var(--tool-ink) 20%, transparent)",
+        whiteSpace: "pre-wrap",
+        wordBreak: "break-all",
+      }}
+    >
+      <ToolSyntax text={text} language={language} streaming={streaming} />
+    </pre>
+  );
+}
+
+function MountedToolCards({ callId, toolName, dispatches, result, command, output, isError, pending, rawInput, local, hasFinalTiming, duration, liveTiming, cwd, spark }: {
   callId: string;
+  toolName: string;
+  /** Empty until the shell reports which tools it ran; the card for the command itself stands in. */
   dispatches: readonly ToolDispatch[];
   result?: ToolResultMessage;
   command: string;
   output: string;
   isError: boolean;
+  pending: boolean;
+  /** The arguments as they stream in, shown until the call is complete. */
+  rawInput?: string;
+  local: boolean;
   hasFinalTiming: boolean;
   duration?: number;
   liveTiming?: ToolResultMessage["liveTiming"];
@@ -2224,12 +2265,35 @@ function MountedToolCards({ callId, dispatches, result, command, output, isError
 }) {
   const { t } = useI18n();
   const readPreviews = useToolDisplayPreference("readPreviews");
-  const single = dispatches.length === 1;
+  const single = dispatches.length <= 1;
   const running = liveTiming !== undefined && liveTiming.endedAt === undefined;
   return (
     <div className="shell-tool-commands">
-      {dispatches.map(({ tool, mode, args, inner, exitCode }, index) => {
+      {(dispatches.length > 0 ? dispatches : [null]).map((dispatch, index) => {
         const dispatchId = `${callId}:cmd:${index}`;
+        if (!dispatch) {
+          return (
+            <ToolCard
+              key={dispatchId}
+              callId={callId}
+              toolName={toolName}
+              spark={spark}
+              repeatSpark={pending}
+              target={breakShellOperators(command) || (rawInput !== undefined ? t("chat.generatingToolInput") : "")}
+              targetLanguage="bash"
+              badge={local && <span className="shell-local-label">local</span>}
+              isError={isError}
+              duration={duration}
+              liveTiming={liveTiming}
+            >
+              {(expanded) => expanded && <>
+                {rawInput !== undefined && <ToolInputPre isError={isError} text={rawInput} language="json" streaming />}
+                <ShellOutput output={output} pending={pending} isError={isError} />
+              </>}
+            </ToolCard>
+          );
+        }
+        const { tool, mode, args, inner, exitCode } = dispatch;
         const failed = (hasFinalTiming || isError) && exitCode !== 0;
         const inputView = mode === "execute" && args ? describeToolInput(tool, args, t) : null;
         const read = mode === "execute" && toolNameIs(tool, "read");
@@ -2252,13 +2316,14 @@ function MountedToolCards({ callId, dispatches, result, command, output, isError
         return (
           <ToolCard
             key={dispatchId}
-            callId={dispatchId}
+            callId={single ? callId : dispatchId}
             toolName={tool}
             spark={spark}
             repeatSpark={running}
             mcpLabel={mcpToolLabel(tool, inner)}
             target={target}
             targetLanguage={inputView?.targetLanguage}
+            targetTail={inputView?.targetTail}
             metadata={readPreviews && preview && <ReadHeaderMetadata preview={preview} target={target} />}
             labelBadge={inputView?.labelBadge}
             badge={inputView?.badge}
@@ -2319,28 +2384,26 @@ interface ResultDiff {
   text: string;
 }
 
-function PairedDiffResult({ diff, targetPath, streaming }: {
-  diff: ResultDiff;
+/** One diff block per tool call, showing the edit as it streams and then the diff its result reports. A single component keeps its DOM when the result arrives. */
+function ToolDiff({ files: provided, patchText, targetPath, streaming }: {
+  files?: SplitDiffFile[];
+  patchText?: string;
   targetPath?: string;
   streaming?: boolean;
 }) {
-  if (diff.text.length > MAX_MARKDOWN_CHARS) return <OversizedText>{diff.text}</OversizedText>;
+  const oversized = patchText !== undefined && patchText.length > MAX_MARKDOWN_CHARS;
+  const parsed = useMemo(
+    () => provided || patchText === undefined || oversized ? null : parseUnifiedPatch(patchText) ?? parseNumberedDiff(patchText),
+    [provided, patchText, oversized],
+  );
+  const files = provided ?? parsed;
   return (
-    <div
-      style={{
-        borderTop: "1px solid rgba(34,197,94,0.15)",
-        background: "var(--bg)",
-      }}
-    >
-      <SplitPatchView text={diff.text} targetPath={targetPath} streaming={streaming} />
+    <div style={{ borderTop: "1px solid color-mix(in oklch, var(--tool-ink) 15%, transparent)", background: "var(--bg)" }}>
+      {files ? <SplitFilesView files={files} targetPath={targetPath} streaming={streaming} />
+        : oversized ? <OversizedText>{patchText}</OversizedText>
+        : <PatchTextView text={patchText ?? ""} />}
     </div>
   );
-}
-
-function SplitPatchView({ text, targetPath, streaming }: { text: string; targetPath?: string; streaming?: boolean }) {
-  const files = useMemo(() => parseUnifiedPatch(text) ?? parseNumberedDiff(text), [text]);
-  if (!files) return <PatchTextView text={text} />;
-  return <SplitFilesView files={files} targetPath={targetPath} streaming={streaming} />;
 }
 
 /** Two code columns side by side, or one column of patch lines. */
@@ -2682,7 +2745,7 @@ function ResultImages({ images, isError }: { images: ImageContent[]; isError: bo
         flexWrap: "wrap",
         padding: "10px",
         background: "var(--bg)",
-        borderTop: `1px solid ${isError ? "rgba(248,113,113,0.3)" : "rgba(34,197,94,0.15)"}`,
+        borderTop: `1px solid ${isError ? "rgba(248,113,113,0.3)" : "color-mix(in oklch, var(--tool-ink) 15%, transparent)"}`,
       }}
     >
       {images.map((image, index) => {
@@ -2753,7 +2816,7 @@ function PairedResult({ text, isEmpty, isError, language, preview, writeAcknowle
   return (
     <div
       style={{
-        borderTop: `1px solid ${isError ? "rgba(248,113,113,0.3)" : "rgba(34,197,94,0.15)"}`,
+        borderTop: `1px solid ${isError ? "rgba(248,113,113,0.3)" : "color-mix(in oklch, var(--tool-ink) 15%, transparent)"}`,
         background: isError ? "rgba(248,113,113,0.04)" : "var(--bg-subtle)",
       }}
     >
@@ -3129,6 +3192,7 @@ interface ToolInputView {
   args: Record<string, unknown>;
   target?: string;
   targetLanguage?: string;
+  targetTail?: string[];
   fileContent?: string;
   evalCode?: { text: string; language: "js" | "py" };
   labelBadge?: ReactNode;
@@ -3219,6 +3283,7 @@ function describeToolInput(tool: string, args: Record<string, unknown>, t: (key:
 
   if (kind === "grep") {
     view.target = headerText("pattern");
+    if (view.target) view.targetTail = headerText("path")?.split(";").map((path) => path.trim()).filter(Boolean);
     view.targetLanguage = "regex";
     const caseBadge = flagBadge("case", true);
     const gitignoreBadge = flagBadge("gitignore", true);
