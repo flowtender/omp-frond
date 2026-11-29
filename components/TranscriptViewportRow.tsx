@@ -1,7 +1,9 @@
 /** A React component that virtualizes chat transcript rows by unmounting off-screen content while preserving their height, keeping rows mounted when pinned, focused, or expanded by the reader. */
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { getRowHeight, setRowHeight } from "@/lib/row-height-cache";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  getRowHeight, getRowHeightsGeneration, layoutAccepts, readFontSize, requestRowHeightSettle, setRowHeight, subscribeRowHeights,
+} from "@/lib/row-height-cache";
 
 const ROW_OVERSCAN_PX = 700;
 const ROW_OVERSCAN = `${ROW_OVERSCAN_PX}px 0px`;
@@ -31,11 +33,15 @@ function observeRow(root: Element, row: Element, update: ObserveRow) {
 
 // Every mounted row reports its height into the cache as it changes, so a row that replaces
 // several (a fold swallowing the rows before a steering message) can start at their combined height.
+// Heights measured while the column is between layouts are not stored; the cache settles on the new layout instead.
 const heightKeys = new WeakMap<Element, string>();
 const heightObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((entries) => {
+  const fontSize = readFontSize();
   for (const { target, contentRect } of entries) {
     const key = heightKeys.get(target);
-    if (key && !target.hasAttribute("data-transcript-gap")) setRowHeight(key, contentRect.height);
+    if (!key || target.hasAttribute("data-transcript-gap")) continue;
+    if (layoutAccepts({ width: Math.round(contentRect.width), fontSize })) setRowHeight(key, contentRect.height);
+    else requestRowHeightSettle();
   }
 });
 
@@ -58,7 +64,8 @@ export function TranscriptViewportRow({ pinned, cacheKey, absorbedKeys, render }
   render: () => ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [{ near, height }, setWindow] = useState(() => ({ near: false, height: startingHeight(cacheKey, absorbedKeys) }));
+  const [near, setNear] = useState(false);
+  const generation = useSyncExternalStore(subscribeRowHeights, getRowHeightsGeneration, () => 0);
   const [focused, setFocused] = useState(false);
   const [unfoldedByReader, setUnfoldedByReader] = useState(false);
   const keepMounted = pinned || focused || unfoldedByReader;
@@ -69,7 +76,7 @@ export function TranscriptViewportRow({ pinned, cacheKey, absorbedKeys, render }
     const root = row?.closest("[data-chat-transcript-scroll]");
     if (keepMounted || !row || !root || typeof IntersectionObserver === "undefined") {
       // Keep the content until the observer gets a fresh position after a jump.
-      setWindow((window) => window.near ? window : { ...window, near: true });
+      setNear(true);
       return;
     }
     // A row that appears in view mounts before the first paint instead of waiting for the observer's first report.
@@ -77,11 +84,8 @@ export function TranscriptViewportRow({ pinned, cacheKey, absorbedKeys, render }
     const rootRect = root.getBoundingClientRect();
     const inView = rootRect.height > 0
       && rowRect.bottom > rootRect.top - ROW_OVERSCAN_PX && rowRect.top < rootRect.bottom + ROW_OVERSCAN_PX;
-    if (inView) setWindow((window) => window.near ? window : { ...window, near: true });
-    return observeRow(root, row, (entry) => {
-      const near = entry.isIntersecting;
-      setWindow((window) => near === window.near ? window : { ...window, near });
-    });
+    if (inView) setNear(true);
+    return observeRow(root, row, (entry) => setNear(entry.isIntersecting));
   }, [keepMounted]);
 
   useLayoutEffect(() => {
@@ -95,8 +99,14 @@ export function TranscriptViewportRow({ pinned, cacheKey, absorbedKeys, render }
     };
   }, [cacheKey]);
 
+  // A new layout replaced the heights in memory; rows already on screen measure again into it.
+  useLayoutEffect(() => {
+    const row = ref.current;
+    if (generation && row && !row.hasAttribute("data-transcript-gap")) setRowHeight(cacheKey, row.getBoundingClientRect().height);
+  }, [generation, cacheKey]);
+
   // The placeholder takes the latest measured height whenever the row's content is about to unmount.
-  const placeholderHeight = mounted ? height : getRowHeight(cacheKey) ?? height;
+  const placeholderHeight = startingHeight(cacheKey, absorbedKeys);
 
   return (
     <div

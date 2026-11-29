@@ -1,7 +1,29 @@
-/** Remembers the last measured height of each transcript row by render key, so a row that unmounts or scrolls away gets its real height back as a placeholder. */
+/**
+ * Remembers the last measured height of each transcript row by render key, so a row that unmounts or scrolls away gets its real height back as a placeholder.
+ * Heights belong to the layout they were measured in (column width and font size) and are persisted per conversation, so reopening one at the same layout starts from real heights.
+ */
+
+import { pruneLayouts, sameLayout, type RowHeightLayout } from "./row-height-layouts";
+import { indexedDbRowHeightStore, type RowHeightStore } from "./row-height-store";
 
 const MAX_ROWS = 4000;
+const SETTLE_DELAY_MS = 250;
+const SAVE_DELAY_MS = 1000;
+
+type MeasuredLayout = Pick<RowHeightLayout, "width" | "fontSize">;
+
 const heights = new Map<string, number>();
+let store: RowHeightStore = indexedDbRowHeightStore;
+let bound: { sessionId: string; root: Element } | null = null;
+let layouts: RowHeightLayout[] = [];
+let active: RowHeightLayout | null = null;
+let activation = 0;
+let ready: Promise<void> = Promise.resolve();
+let generation = 0;
+let settleTimer: ReturnType<typeof setTimeout> | undefined;
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let dirty = false;
+const listeners = new Set<() => void>();
 
 export function getRowHeight(key: string): number | undefined {
   return heights.get(key);
@@ -13,4 +35,109 @@ export function setRowHeight(key: string, height: number) {
   heights.delete(key);
   heights.set(key, height);
   if (heights.size > MAX_ROWS) heights.delete(heights.keys().next().value!);
+  if (!active) return;
+  dirty = true;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => void saveRowHeights(), SAVE_DELAY_MS);
+}
+
+/** Replaces the in-memory test seam; production uses IndexedDB. */
+export function configureRowHeightStore(next: RowHeightStore) {
+  store = next;
+}
+
+/** Counts up whenever the heights in memory were replaced wholesale, so rows can re-read them. */
+export function getRowHeightsGeneration() {
+  return generation;
+}
+
+export function subscribeRowHeights(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+/** Resolves once the heights for the current layout are in memory. */
+export function rowHeightsReady() {
+  return ready;
+}
+
+export function measureLayout(root: Element): MeasuredLayout | null {
+  const row = root.querySelector(".transcript-viewport-row");
+  const width = row ? Math.round(row.getBoundingClientRect().width) : 0;
+  return width > 0 ? { width, fontSize: readFontSize() } : null;
+}
+
+export function readFontSize() {
+  if (typeof document === "undefined") return 14;
+  return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--chat-content-font-size")) || 14;
+}
+
+/** Whether a height measured at this layout belongs to the layout in memory; without a bound conversation everything does. */
+export function layoutAccepts(layout: MeasuredLayout) {
+  if (!bound) return true;
+  return Boolean(active && sameLayout(active, layout));
+}
+
+/** Points the cache at a conversation's transcript; its stored heights for the current layout load into memory. */
+export function bindRowHeights(sessionId: string | undefined, root: Element | null) {
+  if (bound && bound.sessionId === sessionId && bound.root === root) return;
+  const switching = bound?.sessionId !== sessionId;
+  if (switching) void saveRowHeights();
+  bound = sessionId && root ? { sessionId, root } : null;
+  if (switching) {
+    layouts = [];
+    active = null;
+    heights.clear();
+    notify();
+  }
+  void settleRowHeights();
+}
+
+/** Re-reads the layout after a resize or font change has stopped, once the heights reported meanwhile were discarded. */
+export function requestRowHeightSettle() {
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(() => void settleRowHeights(), SETTLE_DELAY_MS);
+}
+
+export function settleRowHeights(): Promise<void> {
+  const target = bound;
+  const layout = target && measureLayout(target.root);
+  if (!target || !layout) return ready;
+  if (active && sameLayout(active, layout)) return ready;
+  const mine = ++activation;
+  ready = (async () => {
+    await saveRowHeights();
+    const stored = layouts.length ? layouts : await store.load(target.sessionId);
+    if (mine !== activation) return;
+    layouts = stored;
+    active = layouts.find((candidate) => sameLayout(candidate, layout))
+      ?? { ...layout, heights: {}, lastUsed: Date.now() };
+    if (!layouts.includes(active)) layouts.push(active);
+    heights.clear();
+    for (const [key, height] of Object.entries(active.heights)) heights.set(key, height);
+    dirty = false;
+    notify();
+  })();
+  return ready;
+}
+
+async function saveRowHeights() {
+  clearTimeout(saveTimer);
+  if (!dirty || !active || !bound) return;
+  dirty = false;
+  active.heights = Object.fromEntries(heights);
+  active.lastUsed = Date.now();
+  layouts = pruneLayouts(layouts.filter((layout) => layout === active || Object.keys(layout.heights).length > 0), active, Date.now());
+  await store.save(bound.sessionId, layouts);
+}
+
+function notify() {
+  generation++;
+  for (const listener of listeners) listener();
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") void saveRowHeights();
+  });
 }

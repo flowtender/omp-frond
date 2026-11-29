@@ -30,6 +30,7 @@ import { carryMessageKeys, messageRenderKeys } from "@/lib/message-keys";
 import { userMessageKey } from "@/lib/prompt-recovery";
 import { isScrollAtTail, shouldShowScrollToLatest } from "@/lib/chat-lazy-load";
 import { createScrollFollower } from "@/lib/scroll-follow";
+import { useScrollDebug } from "./useScrollDebug";
 import { isNestedToolExecutionEvent } from "@/lib/agent-event-wire";
 import { getToolExecutionProgress } from "@/lib/tool-execution-progress";
 import { CODEMODE_TOOL_NAME, getCodemodeProgress } from "@/lib/codemode-view";
@@ -3437,6 +3438,18 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     observer.observe(container);
     return () => observer.disconnect();
   }, [messages.length, loading, tailFollower]);
+
+  useScrollDebug(scrollContainerRef, () => ({
+    following: stickToTailRef.current && completionScrollAllowedRef.current,
+    userIntent: Date.now() <= userScrollIntentUntilRef.current,
+    context: {
+      stickToTail: stickToTailRef.current,
+      completionScrollAllowed: completionScrollAllowedRef.current,
+      promptAnchorActive,
+      agentRunning,
+      bashRunning,
+    },
+  }));
 
   // Load the model list with bounded retries; loadModels exposes each failure.
   useEffect(() => {

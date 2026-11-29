@@ -186,6 +186,7 @@ lib/git-types.ts                      Defines TypeScript types for git file stat
 lib/global-settings-file.ts           Provides locked read and write access to the global settings.json for keys lacking SettingsManager setters, such as defaultTools.
 lib/goal-mode.ts                      Manages the /goal command for omp-frond, restoring goal mode state and driving continuation turns through GoalRuntime.
 lib/highlight-queue.ts                Prism tokenizes a code fence in the render that shows it: about 5-10 ms per 1,000 characters of TypeScript on a desktop (a 32 KB file takes 180 ms).
+lib/hold-scroll-target.ts             Keeps a scrolled-to element at a fixed offset from the top of its scroller while rows above it mount and change height, until the offset stops moving or the reader scrolls.
 lib/http-dispatcher.ts                Configures the global undici HTTP dispatcher and idle timeouts for the Web UI's outbound fetch calls, reading the user's configured timeout from global settings.
 lib/i18n/format.ts                    Formats interpolated i18n messages and locale-aware relative and short timestamps for the app's UI strings.
 lib/i18n/messages/en.ts               Defines the English locale package for omp-frond, supplying UI message strings keyed by identifier for the interface's translation lookup.
@@ -275,8 +276,11 @@ lib/read-tool-display.ts              Builds a preview of a read tool's output, 
 lib/regular-file.ts                   Reads the text of a regular file without blocking on FIFOs or devices, enforcing an optional size limit for synchronous server reads.
 lib/request-security.ts               Validates incoming API requests by checking Host headers, Origin and Fetch Metadata to block cross-site and DNS-rebinding attacks.
 lib/row-height-cache.ts               Remembers the last measured height of each transcript row by render key, so a row that unmounts or scrolls away gets its real height back as a placeholder.
+lib/row-height-layouts.ts             Decides which stored transcript layouts of one conversation to keep: expired ones go, then the emptiest, never the one in use.
+lib/row-height-store.ts               Persists each conversation's measured transcript layouts in the browser's IndexedDB; every operation quietly does nothing where IndexedDB is unavailable.
 lib/rpc-manager.ts                    AgentSessionWrapper + registry + startRpcSession.
 lib/scroll-follow.ts                  Glides a scroll container toward its bottom with a critically damped spring, so streamed content arrives as motion instead of a snap.
+lib/scroll-watch.ts                   Detects two scroll faults from a stream of container samples: the offset falling while follow is on, and follow staying off at the bottom.
 lib/search-tree.ts                    Converts flat search-result file paths into a sorted, deduplicated directory tree for displaying results.
 lib/seen-models.ts                    Models already shown, for the "new" tags (omp-frond-seen-models.json).
 lib/session-archive.ts                Stores the frontend-only registry of archived session ids, letting users hide or restore sessions without touching their files.
@@ -322,7 +326,7 @@ lib/skill-lock.ts                     Annotates discovered agent skills with ins
 lib/skill-updates.ts                  Checks installed skills against GitHub and skills.sh for newer versions, and builds the CLI arguments that install them.
 lib/skills-service.ts                 Loads the skills an omp session sees for a working directory, with install info, warnings, and per-skill model-invocation flags for the skills panel.
 lib/slash-display.ts                  Display-only restoration for the exact envelope emitted by pi's `_expandSkillCommand`.
-lib/snapshot-lines.ts                 Indexes the file lines that read and edit results in a transcript showed, by file path and snapshot tag, so an edit's preview can show the lines it touches.
+lib/snapshot-lines.ts                 Indexes the file lines that read, edit and write calls in a transcript showed, by file path and snapshot tag, so an edit's preview can show the lines it touches.
 lib/source-format.ts                  Lazily loads Prettier and per-language parser plugins to produce display-only formatted text for supported source file types.
 lib/source-scan.ts                    Finds the line breaks of JavaScript, JSON and Python source that fall outside strings, comments and template literals, and splits live source there for highlighting and formatting.
 lib/stacked-dialog.ts                 Escape and focus for dialogs that can open above another one, such as the trust dialog opened from Settings › MCP.
@@ -488,6 +492,7 @@ hooks/usePromptCacheIndicator.ts   Prompt-cache marker settings (localStorage).
 hooks/useProviderUsage.ts          A React hook that polls the server each minute for the subscription usage report of the active model's provider account.
 hooks/usePythonFormat.ts           A React hook module that stores the user's Python formatting preference in local storage, syncs it across browser tabs, and reports which formatters the server has installed.
 hooks/useResizablePanel.ts         A React hook that makes a panel resizable by pointer drag or keyboard, clamping its width to window limits and persisting the user's choice in local storage.
+hooks/useScrollDebug.ts            Logs scroll faults to the console, with the code that last wrote the scroll offset, when `localStorage["omp-frond:scroll-debug"]` is "1".
 hooks/useScrollbarVisibility.ts    React hook that shows a scrollable element's scrollbar on hover or scroll and hides it after a short delay.
 hooks/useSessionEventNotices.ts    Which session-event lines the chat draws (localStorage).
 hooks/useSessionReload.ts          Settings panels' session reload, asking first while the chat's cache is warm.

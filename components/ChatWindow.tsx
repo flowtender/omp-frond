@@ -48,6 +48,8 @@ import type { AppUpdateResponse } from "@/lib/api-types";
 import type { ToolEntry } from "@/lib/tool-presets";
 import type { OmpSettingsShortcut } from "@/lib/settings-navigation";
 import { findChatScrollAnchor, type ChatScrollPosition } from "@/lib/chat-scroll-position";
+import { bindRowHeights, rowHeightsReady } from "@/lib/row-height-cache";
+import { holdScrollTarget } from "@/lib/hold-scroll-target";
 import {
   CHAT_SCROLL_TAIL_TOLERANCE,
   captureScrollDistance,
@@ -490,6 +492,8 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   const pendingScrollRestoreRef = useRef(pendingScrollRestore);
   pendingScrollRestoreRef.current = pendingScrollRestore;
   const [pendingSearchScroll, setPendingSearchScroll] = useState<Props["searchTarget"]>(null);
+  const searchHoldRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => searchHoldRef.current?.(), []);
   const searchMessage = messages[entryIds.indexOf(pendingSearchScroll?.entryId ?? "")];
   const searchBlock = searchMessage?.role === "assistant"
     ? (pendingSearchScroll?.blockIndex === undefined
@@ -619,6 +623,11 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     }
   }, [entryIds, pendingScrollRestore, restoreAnchorReady, scrollToBottom, scrollToMessage, searchTarget, visibleCount]);
 
+  // Binds before the search effect below so a jump waits for this conversation's stored row heights.
+  useEffect(() => {
+    if (!loading) bindRowHeights(session?.id, scrollContainerRef.current);
+  }, [loading, session?.id, scrollContainerRef]);
+
   useEffect(() => {
     if (!searchTarget || loading) return;
     const controller = new AbortController();
@@ -634,6 +643,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
         loadingOlderRef.current = false;
         found = Boolean(context?.entryIds.includes(searchTarget.entryId));
       }
+      if (found) await rowHeightsReady();
       if (controller.signal.aborted) return;
       if (found) {
         prevScrollDistanceRef.current = null;
@@ -651,8 +661,12 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     if (!pendingSearchScroll || pendingSearchScroll !== searchTarget) return;
     const selector = `[data-entry-id="${CSS.escape(pendingSearchScroll.entryId)}"]`;
     const element = scrollContainerRef.current?.querySelector<HTMLElement>(searchMessage?.role === "user" ? selector : `${selector} [data-search-target]`);
+    searchHoldRef.current?.();
     if (element) {
-      scrollToMessage(element);
+      const offset = 16;
+      scrollToMessage(element, offset);
+      // Rows above the target mount and settle after the jump; keep the target at its offset until they have.
+      if (scrollContainerRef.current) searchHoldRef.current = holdScrollTarget(scrollContainerRef.current, element, offset);
       element.animate([
         { backgroundColor: "var(--bg-selected)" },
         { backgroundColor: "transparent" },
