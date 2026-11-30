@@ -1,9 +1,7 @@
 # Documentation for flowtender/omp-frond
 
 This repository is a fork of [KD-MM2/omp-web](https://github.com/KD-MM2/omp-web).
-It builds on the archived [ddallabenetta/omp-web](https://github.com/ddallabenetta/omp-web) and tracks the original [agegr/pi-web](https://github.com/agegr/pi-web). It embeds the
-Oh My Pi SDK from [can1357/oh-my-pi](https://github.com/can1357/oh-my-pi); it is not the original Pi Web application
-or proof of a new release of the upstream `omp-web` npm package.
+Frond builds on the OMP adaptation in [ddallabenetta/omp-web](https://github.com/ddallabenetta/omp-web) and the UI in [agegr/pi-web](https://github.com/agegr/pi-web). Frond tracks SDK releases from [can1357/oh-my-pi](https://github.com/can1357/oh-my-pi).
 
 ## Start here
 
@@ -44,7 +42,7 @@ Verified behavior of each area of the code. Each file names the files and symbol
 
 ## Maintenance
 
-- [Upstream streams, branch roles, SDK upgrades, and GitHub automation](upstream-maintenance.md)
+- [OMP SDK upgrades and compatibility checks](upstream-maintenance.md)
 - [Release ownership and deliberate publication](release.md)
 
 ## Architecture decisions
@@ -58,6 +56,4 @@ Decisions and their reasons are listed in the [ADR index](adr/README.md).
 - [Русский](README.ru.md)
 - [简体中文贡献指南](CONTRIBUTING.zh-CN.md)
 
-The English README and maintenance guide are the canonical fork instructions.
-Translated quickstarts must identify the same repository and Bun runtime;
-installing `@agegr/pi-web` is not an installation of this fork.
+The English README and SDK maintenance guide are the canonical fork instructions.

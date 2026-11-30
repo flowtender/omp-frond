@@ -18,11 +18,14 @@ jobs:
     name: Propose an SDK compatibility update
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      SDK_BASE: ${{ github.event.repository.default_branch }}
+      SDK_PACKAGES: pi-agent-core pi-ai pi-catalog pi-coding-agent pi-tui pi-utils
     steps:
-      - name: Check out integration
+      - name: Check out the default branch
         uses: actions/checkout@v4
         with:
-          ref: integration
+          ref: ${{ env.SDK_BASE }}
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -42,14 +45,17 @@ jobs:
             if (!/^\d+\.\d+\.\d+$/.test(version)) {
               throw new Error(`Unexpected stable release: ${release.tag_name}`);
             }
+            const base = process.env.SDK_BASE;
+            const branch = `automation/omp-${base}-${version}`;
             const { data: prs } = await github.rest.pulls.list({
               ...context.repo,
               state: "open",
-              base: "integration",
-              head: `${context.repo.owner}:automation/omp-${version}`,
+              base,
+              head: `${context.repo.owner}:${branch}`,
             });
             core.setOutput("version", version);
             core.setOutput("url", release.html_url);
+            core.setOutput("branch", branch);
             core.setOutput("existing", prs.length > 0 ? "true" : "false");
             if (prs.length) {
               core.notice(`Existing update: ${prs[0].html_url}; leaving its source adaptations untouched.`);
@@ -86,7 +92,8 @@ jobs:
           OMP_VERSION: ${{ steps.release.outputs.version }}
         run: |
           published=true
-          for package in pi-agent-core pi-ai pi-coding-agent pi-tui pi-utils; do
+          read -r -a packages <<< "$SDK_PACKAGES"
+          for package in "${packages[@]}"; do
             version="$(npm view "@oh-my-pi/${package}@${OMP_VERSION}" version --silent)" || version=""
             if [[ "$version" != "$OMP_VERSION" ]]; then
               published=false
@@ -103,7 +110,7 @@ jobs:
           bun - <<'JS'
           const fs = require("node:fs");
           const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
-          for (const name of ["pi-agent-core", "pi-ai", "pi-coding-agent", "pi-tui", "pi-utils"]) {
+          for (const name of process.env.SDK_PACKAGES.split(" ")) {
             const key = `@oh-my-pi/${name}`;
             if (!pkg.dependencies?.[key]) throw new Error(`Missing dependency ${key}`);
             pkg.dependencies[key] = process.env.OMP_VERSION;
@@ -125,15 +132,15 @@ jobs:
         run: |
           bun install --frozen-lockfile
           bun run typecheck
-          bun test
+          bun run test
 
       - name: Open a draft compatibility PR
         if: steps.npm.outputs.published == 'true'
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ github.token }}
-          base: integration
-          branch: automation/omp-${{ steps.release.outputs.version }}
+          base: ${{ env.SDK_BASE }}
+          branch: ${{ steps.release.outputs.branch }}
           draft: always-true
           add-paths: |
             package.json
@@ -141,7 +148,7 @@ jobs:
           commit-message: "chore: propose omp SDK ${{ steps.release.outputs.version }}"
           title: "sdk: review omp ${{ steps.release.outputs.version }} compatibility"
           body: |
-            Pins the SDK family to `${{ steps.release.outputs.version }}` on `integration`.
+            Pins the SDK family to `${{ steps.release.outputs.version }}` on `${{ env.SDK_BASE }}`.
 
             Upstream release: ${{ steps.release.outputs.url }}
             Lockfile refresh: **${{ steps.lock.outcome }}**
@@ -155,7 +162,6 @@ jobs:
             This stays a draft even when checks pass. There is no automatic merge,
             application version bump, release, or npm publishing.
 
-            This PR uses GitHub's built-in token. Approve any waiting CI workflows
-            in the PR banner; verification above also runs in this updater.
-            Subsequent human-pushed source adaptations trigger normal PR CI.
+            If GitHub shows an approval banner for PR CI, approve it after review.
+            The updater runs compatibility checks even when PR CI is disabled.
             Later updater runs leave this open PR untouched.

@@ -139,4 +139,4 @@ These settings are not yet confirmed; the first tag fails or misbehaves until ea
 - Desktop signing: the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` exist, and the public key in `src-tauri/tauri.conf.json` matches them.
 - Release ordering: the maintainer has confirmed that `gh release edit` replaces the title and body that `tauri-apps/tauri-action` writes (`omp-desktop v<version>`, "See the assets…").
 
-The daily SDK compatibility pull request and the upstream review issues are described in [upstream maintenance](upstream-maintenance.md#github-automation-first-time-setup); they never bump the version, tag or publish.
+The [SDK updater](upstream-maintenance.md) opens compatibility drafts against `trunk` without changing the frond version, tagging, or publishing.

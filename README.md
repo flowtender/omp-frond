@@ -16,7 +16,7 @@ The web view for [omp (oh-my-pi)](https://github.com/can1357/oh-my-pi). omp-fron
 
 It is not a separate agent: omp-frond runs omp's own SDK in-process, against the same `~/.omp/agent` directory, so a session started in the terminal continues in the browser and back again.
 
-This fork, `flowtender/omp-frond`, tracks two UI upstreams: [agegr/pi-web](https://github.com/agegr/pi-web) (the original UI) and [KD-MM2/omp-web](https://github.com/KD-MM2/omp-web) (an OMP fork with a newer pi-web integration). It also builds on the OMP adaptation in [ddallabenetta/omp-web](https://github.com/ddallabenetta/omp-web), which is archived and no longer tracked. The OMP SDK ([can1357/oh-my-pi](https://github.com/can1357/oh-my-pi)) is an exact pinned package dependency, not a branch to merge. Branch roles and update workflows are documented in [docs/upstream-maintenance.md](./docs/upstream-maintenance.md).
+Frond tracks releases of the [OMP SDK](https://github.com/can1357/oh-my-pi) as an exact pinned package dependency. See the [SDK maintenance guide](./docs/upstream-maintenance.md) for upgrades and compatibility checks.
 
 Expand a task or subagent tool call to see its result cards, with status, duration when available, and formatted output. Deferred completions are linked back to the task that started them; results collected by `wait` also appear in that tool's output.
 
@@ -43,45 +43,10 @@ bun run dev                      # development server at http://127.0.0.1:30141
 
 For a production run from this checkout, build first and then start: `bun run build` followed by `bun run start` (listens on `127.0.0.1:30141`; `bun run start:lan` binds `0.0.0.0`). Do not build while `bun run dev` is running in the same checkout, because both use `.next/`.
 
-### The upstream npm package
-
-The `omp-web` package on npm is published by upstream [ddallabenetta/omp-web](https://github.com/ddallabenetta/omp-web). It does not contain this fork’s changes. Use it only if you want the upstream distribution:
-
-```bash
-bunx omp-web@latest
-```
-
-On Windows, if `bunx` fails before startup with `EPERM: Operation not permitted (NtSetInformationFile())` while moving a package to the Bun cache, the failure is in Bun's Windows cache rename, not in omp-web. Update Bun and retry with a fresh cache:
-
-```powershell
-bun upgrade
-bun pm cache rm
-$env:BUN_INSTALL_CACHE_DIR = "$env:LOCALAPPDATA\omp-web-bun-cache"
-New-Item -ItemType Directory -Force $env:BUN_INSTALL_CACHE_DIR | Out-Null
-bunx omp-web@latest
-```
-
-If an antivirus or endpoint-security process still holds the extracted directory open, use npm for dependency installation; the `omp-web` launcher still starts the server through Bun:
-
-```powershell
-npm install -g omp-web@latest
-omp-web
-```
+### Runtime options
 
 If no model provider is configured yet, open the **Models** panel to sign in or add an API key.
-
-To install the upstream package globally:
-
-```bash
-bun add -g omp-web    # or: npm install -g omp-web
-omp-web
-```
-
-Then open [http://127.0.0.1:30141](http://127.0.0.1:30141). The CLI opens the browser automatically once the server is ready, and listens on `127.0.0.1` by default.
-
-The `omp-web` entrypoint itself runs under Node or Bun; it locates Bun and re-executes the server there. Point it at a specific build with `OMP_WEB_BUN=/path/to/bun`.
-
-**Options:**
+The `omp-frond` launcher runs under Node or Bun and starts the server under Bun. Set `OMP_FROND_BUN=/path/to/bun` to select a Bun binary.
 
 ```bash
 omp-frond --port 8080              # custom port
@@ -302,8 +267,6 @@ For a local production preview, set `OMP_FROND_DIST_DIR=.next-production` in
 previous preview before rebuilding, and keep `.next-production/` between
 builds so webpack can reuse its cache. Development still uses `.next/dev`.
 
-For the fork's remotes, upstream sync, submission routing, and SDK upgrades, see the canonical guide: [docs/upstream-maintenance.md](./docs/upstream-maintenance.md).
-
 ## Desktop (Tauri)
 
 `src-tauri/` is a Tauri v2 shell that runs this same app as a desktop
@@ -347,7 +310,7 @@ To enable that, configure two repository secrets — `TAURI_SIGNING_PRIVATE_KEY`
 macOS builds are unsigned: the first launch needs right-click → Open (Gatekeeper),
 subsequent auto-updates are written by the app itself.
 
-Before starting on a feature, read [Contributing](./CONTRIBUTING.md) to choose the repository that should receive it and for the pull request checklist. Maintenance of the upstream streams is documented in [docs/upstream-maintenance.md](./docs/upstream-maintenance.md).
+Before starting on a feature, read [Contributing](./CONTRIBUTING.md) for the pull request checklist.
 
 Contributor guides: [Internationalization](./docs/i18n.md) and [Release process](./docs/release.md).
 

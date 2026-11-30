@@ -4,7 +4,7 @@
 
 [oh-my-pi（omp）](https://github.com/can1357/oh-my-pi) コーディングエージェントのブラウザー UI です。omp-frond は `omp` CLI がすでに書き込んでいるセッションを読み込み、会話の閲覧、リアルタイムのチャット、モデルロール、Provider 設定、スキル管理、プロジェクトファイルのプレビューをブラウザーで提供します。
 
-このリポジトリ `flowtender/omp-frond` は omp-web のフォークです。UI は [pi-web](https://github.com/agegr/pi-web)（作者 [@agegr](https://github.com/agegr)）に由来し、[ddallabenetta/omp-web](https://github.com/ddallabenetta/omp-web) と [KD-MM2/omp-web](https://github.com/KD-MM2/omp-web) の OMP 適応を取り込んでいます。OMP SDK（[can1357/oh-my-pi](https://github.com/can1357/oh-my-pi)）は正確なバージョンに固定された依存関係です。ブランチ構成と更新手順は英語のガイド [docs/upstream-maintenance.md](./upstream-maintenance.md) を参照してください。
+このリポジトリ `flowtender/omp-frond` は omp-web のフォークです。UI は [pi-web](https://github.com/agegr/pi-web)（作者 [@agegr](https://github.com/agegr)）に由来し、[ddallabenetta/omp-web](https://github.com/ddallabenetta/omp-web) と [KD-MM2/omp-web](https://github.com/KD-MM2/omp-web) の OMP 適応を取り込んでいます。Frond が追跡するのは [OMP SDK](https://github.com/can1357/oh-my-pi) のリリースのみで、依存バージョンは固定しています。アップグレードと互換性チェックは英語の [SDK メンテナンスガイド](./upstream-maintenance.md) を参照してください。
 
 ## クイックスタート
 
@@ -23,24 +23,7 @@ bun run dev                      # 開発サーバー：http://127.0.0.1:30141
 
 同じチェックアウトで本番版を実行する場合は、先にビルドしてから起動します：`bun run build` の後に `bun run start`（`127.0.0.1:30141` で待ち受け。`bun run start:lan` は `0.0.0.0` にバインドします）。同じチェックアウトで `bun run dev` を実行中にビルドしないでください。どちらも `.next/` を使用します。
 
-### 上流の npm パッケージ
-
-npm の `omp-web` パッケージは上流の [ddallabenetta/omp-web](https://github.com/ddallabenetta/omp-web) から公開されており、その `package.json` もそのリポジトリを指しています。このフォークが npm に公開されていることを示すものではなく、このフォークの変更も含みません。上流のディストリビューションを使いたい場合にのみ利用してください：
-
-```bash
-bunx omp-web@latest
-```
-
-グローバルにインストールする場合：
-
-```bash
-bun add -g omp-web    # または：npm install -g omp-web
-omp-web
-```
-
 サーバーの準備が整うと、CLI は自動的にブラウザーを開こうとします。開かない場合は [http://127.0.0.1:30141](http://127.0.0.1:30141) にアクセスしてください。CLI はデフォルトで `127.0.0.1` のみをリッスンします。モデル Provider が未設定の場合は、**Models** パネルを開いてログインするか API Key を追加してください。`omp-frond` のエントリポイントは Node または Bun で動作し、Bun を見つけてその中でサーバーを再実行します。特定の Bun を使う場合は `OMP_FROND_BUN=/path/to/bun` を設定します。
-
-Windows で `bunx` が起動前に `EPERM: Operation not permitted (NtSetInformationFile())` で失敗する場合、原因は omp-frond ではなく Bun の Windows キャッシュの名前変更です。Bun を更新し、キャッシュを消去してから再試行してください。
 
 ## 主なオプション
 
@@ -127,7 +110,7 @@ bun run test
 
 通常の開発中は `bun run build` や `next build` を実行しないでください。`.next/` に書き込まれ、開発サーバーに影響するおそれがあります。ビルドはリリース作業の際にのみ行ってください。
 
-新機能に取りかかる前に、[Contributing](../CONTRIBUTING.md) で変更の提出先と PR 前のチェック項目を確認してください。リモート、上流の同期、提出の流れ、SDK のアップグレードについては、英語の正式ガイド [docs/upstream-maintenance.md](./upstream-maintenance.md) を参照してください。
+新機能に取りかかる前に、[Contributing](../CONTRIBUTING.md) で PR 前のチェック項目を確認してください。
 
 ## ライセンス
 

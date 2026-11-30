@@ -4,7 +4,7 @@
 
 Браузерный интерфейс для [oh-my-pi (omp)](https://github.com/can1357/oh-my-pi) — агента для программирования. omp-frond читает сессии, которые уже записывает CLI `omp`, и предоставляет в браузере просмотр сессий, чат в реальном времени, роли моделей, настройку провайдеров, управление навыками и предпросмотр файлов проекта.
 
-Этот репозиторий, `flowtender/omp-frond`, — форк omp-web. Интерфейс происходит от [pi-web](https://github.com/agegr/pi-web) (автор [@agegr](https://github.com/agegr)) и включает OMP-адаптации из [ddallabenetta/omp-web](https://github.com/ddallabenetta/omp-web) и [KD-MM2/omp-web](https://github.com/KD-MM2/omp-web). SDK OMP ([can1357/oh-my-pi](https://github.com/can1357/oh-my-pi)) подключён как зафиксированная точная версия пакета. Ветки и порядок обновлений описаны на английском: [docs/upstream-maintenance.md](./upstream-maintenance.md).
+Этот репозиторий, `flowtender/omp-frond`, — форк omp-web. Интерфейс происходит от [pi-web](https://github.com/agegr/pi-web) (автор [@agegr](https://github.com/agegr)) и включает OMP-адаптации из [ddallabenetta/omp-web](https://github.com/ddallabenetta/omp-web) и [KD-MM2/omp-web](https://github.com/KD-MM2/omp-web). Frond отслеживает только релизы [OMP SDK](https://github.com/can1357/oh-my-pi) и фиксирует точную версию пакетов. Порядок обновления и проверки совместимости описан в [руководстве по SDK](./upstream-maintenance.md) на английском.
 
 ## Быстрый старт
 
@@ -23,24 +23,7 @@ bun run dev                      # сервер разработки: http://127
 
 Для продакшен-запуска из этой копии сначала выполните сборку, затем старт: `bun run build`, затем `bun run start` (слушает `127.0.0.1:30141`; `bun run start:lan` привязывается к `0.0.0.0`). Не запускайте сборку, пока `bun run dev` работает в той же копии: обе команды используют `.next/`.
 
-### Пакет npm upstream
-
-Пакет `omp-web` на npm публикуется из upstream-репозитория [ddallabenetta/omp-web](https://github.com/ddallabenetta/omp-web), и его `package.json` указывает на него. Это не доказывает, что форк опубликован в npm, и пакет не содержит изменений этого форка. Используйте его, только если нужен upstream-дистрибутив:
-
-```bash
-bunx omp-web@latest
-```
-
-Глобальная установка:
-
-```bash
-bun add -g omp-web    # или: npm install -g omp-web
-omp-web
-```
-
-Когда сервер будет готов, CLI попытается открыть браузер; если этого не произошло, откройте [http://127.0.0.1:30141](http://127.0.0.1:30141). По умолчанию CLI слушает только `127.0.0.1`. Если провайдер модели ещё не настроен, откройте панель **Models**, войдите в учётную запись или добавьте API Key. Точка входа `omp-web` работает под Node или Bun, находит Bun и повторно запускает сервер в нём; чтобы указать конкретный Bun, задайте `OMP_FROND_BUN=/path/to/bun`.
-
-Если в Windows `bunx` падает до запуска с ошибкой `EPERM: Operation not permitted (NtSetInformationFile())` при переносе пакета в кэш Bun, проблема в переименовании кэша Bun, а не в omp-web. Обновите Bun и повторите с очищенным кэшем.
+Когда сервер будет готов, CLI попытается открыть браузер; если этого не произошло, откройте [http://127.0.0.1:30141](http://127.0.0.1:30141). По умолчанию CLI слушает только `127.0.0.1`. Если провайдер модели ещё не настроен, откройте панель **Models**, войдите в учётную запись или добавьте API Key. Точка входа `omp-frond` работает под Node или Bun, находит Bun и повторно запускает сервер в нём; чтобы указать конкретный Bun, задайте `OMP_FROND_BUN=/path/to/bun`.
 
 ## Основные параметры
 
@@ -127,7 +110,7 @@ bun run test
 
 Не запускайте `bun run build` или `next build` во время обычной разработки: они записывают данные в `.next/` и могут помешать серверу разработки. Сборку выполняйте только при подготовке релиза.
 
-Прежде чем браться за новую функцию, прочитайте [Contributing](../CONTRIBUTING.md): там описано, в какой репозиторий отправлять изменение и какие проверки выполнить перед pull request. Про remote-репозитории, синхронизацию с upstream, порядок отправки и обновление SDK см. [docs/upstream-maintenance.md](./upstream-maintenance.md).
+Прежде чем браться за новую функцию, прочитайте [Contributing](../CONTRIBUTING.md): там перечислены проверки перед pull request.
 
 ## Лицензия
 

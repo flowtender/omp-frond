@@ -4,7 +4,7 @@
 
 [oh-my-pi（omp）](https://github.com/can1357/oh-my-pi) 编码智能体的浏览器界面。omp-frond 读取 `omp` CLI 已经写入的会话，在浏览器中提供会话浏览、实时对话、模型角色、Provider 配置、技能管理和项目文件预览。
 
-本仓库 `flowtender/omp-frond` 是 omp-web 的 fork，界面源自 [pi-web](https://github.com/agegr/pi-web)（作者 [@agegr](https://github.com/agegr)），并包含 [ddallabenetta/omp-web](https://github.com/ddallabenetta/omp-web) 与 [KD-MM2/omp-web](https://github.com/KD-MM2/omp-web) 的 OMP 适配。OMP SDK（[can1357/oh-my-pi](https://github.com/can1357/oh-my-pi)）以精确版本号作为依赖锁定。分支结构和更新流程见英文文档 [docs/upstream-maintenance.md](./upstream-maintenance.md)。
+本仓库 `flowtender/omp-frond` 是 omp-web 的 fork，界面源自 [pi-web](https://github.com/agegr/pi-web)（作者 [@agegr](https://github.com/agegr)），并包含 [ddallabenetta/omp-web](https://github.com/ddallabenetta/omp-web) 与 [KD-MM2/omp-web](https://github.com/KD-MM2/omp-web) 的 OMP 适配。Frond 仅跟踪 [OMP SDK](https://github.com/can1357/oh-my-pi) 的发布版本，并锁定精确版本号。升级与兼容性检查见英文 [SDK 维护指南](./upstream-maintenance.md)。
 
 ## 快速开始
 
@@ -23,24 +23,7 @@ bun run dev                      # 开发服务器：http://127.0.0.1:30141
 
 如需从源码检出运行生产版本，先构建再启动：`bun run build`，然后 `bun run start`（监听 `127.0.0.1:30141`；`bun run start:lan` 绑定 `0.0.0.0`）。同一检出目录中 `bun run dev` 运行时不要构建，两者都使用 `.next/`。
 
-### 上游 npm 包
-
-npm 上的 `omp-web` 包由上游 [ddallabenetta/omp-web](https://github.com/ddallabenetta/omp-web) 发布，其 `package.json` 也指向该仓库。它不能证明本分支已发布到 npm，也不包含本分支的改动。只有想使用上游发行版时才需要：
-
-```bash
-bunx omp-web@latest
-```
-
-全局安装：
-
-```bash
-bun add -g omp-web    # 或：npm install -g omp-web
-omp-web
-```
-
 服务就绪后，CLI 会尝试自动打开浏览器；否则访问 [http://127.0.0.1:30141](http://127.0.0.1:30141)。CLI 默认只监听 `127.0.0.1`。如果尚未配置模型 Provider，请打开 **Models** 面板登录或添加 API Key。`omp-frond` 入口本身在 Node 或 Bun 下运行，并会找到 Bun 后在其中重新执行服务，可通过 `OMP_FROND_BUN=/path/to/bun` 指定 Bun 路径。
-
-Windows 上如果 `bunx` 在启动前因 `EPERM: Operation not permitted (NtSetInformationFile())` 失败，问题出在 Bun 的 Windows 缓存重命名环节，而不是 omp-frond。可以升级 Bun 后清空缓存重试。
 
 ## 常用选项
 
@@ -127,7 +110,7 @@ bun run test
 
 日常开发时不要运行 `bun run build` 或 `next build`，它们会写入 `.next/`，可能干扰开发服务器；构建只在发布流程中执行。
 
-开始做新功能之前，请先阅读[参与贡献](./CONTRIBUTING.zh-CN.md)，了解改动应提交到哪个仓库以及提交 PR 前的检查项。远程仓库、上游同步、提交流程和 SDK 升级的维护说明见英文主文档 [docs/upstream-maintenance.md](./upstream-maintenance.md)。
+开始做新功能之前，请先阅读[参与贡献](./CONTRIBUTING.zh-CN.md)，了解提交 PR 前的检查项。
 
 ## 许可证
 
