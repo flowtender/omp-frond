@@ -13,7 +13,7 @@ const { outputText } = ts.transpileModule(body, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
 });
 
-function harness({ cold = false, running = false, pendingExtensionUiIds = [] } = {}) {
+function harness({ cold = false, running = false, pendingExtensionUiIds = [], queuedExtensionUiCount = 0 } = {}) {
   const timers = new Map();
   const state = { subscriptions: 0, unsubscriptions: 0, listener: null };
   const session = {
@@ -22,6 +22,7 @@ function harness({ cold = false, running = false, pendingExtensionUiIds = [] } =
     isAlive: () => true,
     isRunning: () => running,
     pendingExtensionUiIds: () => [...pendingExtensionUiIds],
+    queuedExtensionUiCount: () => queuedExtensionUiCount,
     onEvent(listener) {
       state.subscriptions += 1;
       state.listener = listener;
@@ -92,7 +93,7 @@ for (const disconnect of ["abort", "cancel"]) {
 }
 
 test("connected tells a joining client the run state and the requests still open", async () => {
-  const h = harness({ running: true, pendingExtensionUiIds: ["ask-1"] });
+  const h = harness({ running: true, pendingExtensionUiIds: ["ask-1"], queuedExtensionUiCount: 2 });
   const reader = (await h.response).body.getReader();
   const text = new TextDecoder().decode((await reader.read()).value);
   assert.deepEqual(JSON.parse(text.slice("data: ".length)), {
@@ -101,6 +102,7 @@ test("connected tells a joining client the run state and the requests still open
     runtimeId: "runtime:a",
     isStreaming: true,
     pendingExtensionUiIds: ["ask-1"],
+    queuedExtensionUiCount: 2,
     composer: { source: "live" },
   });
   h.controller.abort();
@@ -113,6 +115,7 @@ test("connected reports an idle session with no open requests", async () => {
   const connected = JSON.parse(text.slice("data: ".length));
   assert.equal(connected.isStreaming, false);
   assert.deepEqual(connected.pendingExtensionUiIds, []);
+  assert.equal(connected.queuedExtensionUiCount, 0);
   h.controller.abort();
 });
 

@@ -22,6 +22,7 @@ import { MarkdownBody } from "./MarkdownBody";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import { ExtensionStatusBar } from "./ExtensionStatusBar";
 import { FormDialog } from "./FormDialog";
+import { ExtensionMoreHint } from "./ExtensionMoreHint";
 import { ToolReportDialog } from "./ToolReportDialog";
 import { usePromptCacheLossDialog } from "./PromptCacheLossDialog";
 import { AnsiText } from "./AnsiText";
@@ -250,7 +251,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     isCompacting, compactError, compactResult, displayModel: displayModelValue, modelSwitching, sessionStats,
     slashCommands, slashCommandsLoading, queuedMessages, subagents,
     backgroundJobs,
-    notices, extensionDialog, extensionCustomUi, extensionStatuses, extensionWidgets, respondToExtensionUi, sendExtensionCustomInput, setNoticePaused, addNotice,
+    notices, extensionDialog, queuedExtensionDialogs, extensionCustomUi, hiddenCustomViews, extensionStatuses, extensionWidgets, respondToExtensionUi, sendExtensionCustomInput, setNoticePaused, addNotice,
     isAutoModelSelection,
     isAutoThinkingSelection,
     defaultModel,
@@ -1167,10 +1168,10 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
       <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
         {toolsReport !== null && <ToolReportDialog markdown={toolsReport} onClose={() => setToolsReport(null)} />}
         {extensionDialog && extensionDialog.method !== "form" && (
-          <ExtensionDialog key={extensionDialog.id} request={extensionDialog} onRespond={respondToExtensionUi} />
+          <ExtensionDialog key={extensionDialog.id} request={extensionDialog} moreCount={queuedExtensionDialogs} onRespond={respondToExtensionUi} />
         )}
         {extensionCustomUi && (
-          <ExtensionCustomPanel key={extensionCustomUi.id} request={extensionCustomUi} onInput={sendExtensionCustomInput} />
+          <ExtensionCustomPanel key={extensionCustomUi.id} request={extensionCustomUi} moreCount={hiddenCustomViews} onInput={sendExtensionCustomInput} />
         )}
         {!isEmptyNew && <>
         <div
@@ -1372,7 +1373,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
           </div>
         </div>
         {extensionDialog?.method === "form" && (
-          <FormDialog key={extensionDialog.id} request={extensionDialog} onRespond={(response) => respondToExtensionUi(extensionDialog, response)} />
+          <FormDialog key={extensionDialog.id} request={extensionDialog} moreCount={queuedExtensionDialogs} onRespond={(response) => respondToExtensionUi(extensionDialog, response)} />
         )}
         {/* The composer stays mounted while a form takes its place: its draft survives. */}
         <div className="relative" hidden={extensionDialog?.method === "form"}>
@@ -1549,9 +1550,12 @@ function ExtensionSizeIcon({ expanded }: { expanded: boolean }) {
 
 function ExtensionDialog({
   request,
+  moreCount,
   onRespond,
 }: {
   request: Exclude<ExtensionDialogRequest, { method: "form" }>;
+  /** Blocking dialogs the server holds back until this one is answered. */
+  moreCount: number;
   onRespond: (request: ExtensionDialogRequest, response: { value: string } | { confirmed: boolean } | { cancelled: true }) => void;
 }) {
   const { t } = useI18n();
@@ -1870,6 +1874,7 @@ function ExtensionDialog({
           </div>
 
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 8, padding: "10px 16px", borderTop: "1px solid var(--border)", background: "var(--bg-panel)" }}>
+            <ExtensionMoreHint count={moreCount} style={{ marginRight: "auto" }} />
             <button
               type="button"
               onClick={() => onRespond(request, { cancelled: true })}
@@ -1977,6 +1982,7 @@ function ExtensionDialog({
               }}
             />
             <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 8, marginTop: 9 }}>
+              <ExtensionMoreHint count={moreCount} style={{ marginRight: "auto" }} />
               <button
                 type="button"
                 onClick={() => onRespond(request, {
@@ -2055,6 +2061,7 @@ function ExtensionDialog({
             </span>
           )}
           {countdown}
+          <ExtensionMoreHint count={moreCount} />
           <span style={{ fontSize: 12, color: "var(--text-muted)", flexShrink: 0 }}>
             {t("chat.extensionExpand")}
           </span>
@@ -2252,6 +2259,7 @@ function ExtensionDialog({
         </div>
 
         <div style={{ flexShrink: 0, display: "flex", justifyContent: "flex-end", gap: 8, padding: "10px 14px", borderTop: "1px solid var(--border)", background: "var(--bg-panel)" }}>
+          <ExtensionMoreHint count={moreCount} style={{ marginRight: "auto" }} />
           <button
             autoFocus={request.method === "confirm" || (request.method === "select" && request.options.length === 0)}
             onClick={() => onRespond(request, { cancelled: true })}
@@ -2306,9 +2314,12 @@ type ExtensionCustomRequest = Extract<ExtensionUiRequest, { method: "custom" }>;
 
 function ExtensionCustomPanel({
   request,
+  moreCount,
   onInput,
 }: {
   request: ExtensionCustomRequest;
+  /** Views open beneath this one. */
+  moreCount: number;
   onInput: (request: ExtensionCustomRequest, data: string) => void;
 }) {
   const { t } = useI18n();
@@ -2368,6 +2379,7 @@ function ExtensionCustomPanel({
               {summary}
             </span>
           )}
+          <ExtensionMoreHint count={moreCount} />
           <span style={{ fontSize: 12, color: "var(--text-muted)", flexShrink: 0 }}>
             {t("chat.extensionExpand")}
           </span>
@@ -2448,6 +2460,7 @@ function ExtensionCustomPanel({
         <div style={{ flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 12px", borderBottom: "1px solid var(--border)" }}>
            <div style={{ color: "var(--text)", fontSize: 13, fontWeight: 650 }}>{t("chat.extensionPanel")}</div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <ExtensionMoreHint count={moreCount} />
             <button
               type="button"
               onClick={() => setCollapsed(true)}

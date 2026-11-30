@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import { ExtensionMoreHint } from "./ExtensionMoreHint";
 import type { FormBlock, FormChoiceField, FormDialogForm, FormDialogState, FormField, FormSpan, FormTextField } from "@/lib/form-dialog-types";
 
 type FormRequest = {
@@ -123,9 +124,12 @@ function BlockView({ block, mediaPath, renderField }: { block: FormBlock; mediaP
 
 export function FormDialog({
   request,
+  moreCount = 0,
   onRespond,
 }: {
   request: FormRequest;
+  /** Blocking dialogs the server holds back until this one is answered. */
+  moreCount?: number;
   onRespond: (response: { value: string } | { cancelled: true }) => void;
 }) {
   const { t } = useI18n();
@@ -387,8 +391,13 @@ export function FormDialog({
         </div>
 
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 8, padding: "10px 16px", borderTop: "1px solid var(--border)", background: "var(--bg-panel)" }}>
-          {remainingSeconds !== null && (
-            <span style={{ marginRight: "auto", fontSize: 11, color: "var(--text-dim)" }}>{t("chat.extensionExpiresIn", { seconds: remainingSeconds })}</span>
+          {(remainingSeconds !== null || moreCount > 0) && (
+            <span style={{ marginRight: "auto", display: "flex", alignItems: "center", gap: 10 }}>
+              <ExtensionMoreHint count={moreCount} />
+              {remainingSeconds !== null && (
+                <span style={{ fontSize: 11, color: "var(--text-dim)" }}>{t("chat.extensionExpiresIn", { seconds: remainingSeconds })}</span>
+              )}
+            </span>
           )}
           <button type="button" onClick={() => onRespond({ cancelled: true })} style={buttonStyle}>{t("chat.cancel")}</button>
           <button

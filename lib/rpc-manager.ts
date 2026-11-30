@@ -472,6 +472,8 @@ export class AgentSessionWrapper {
   // Blocking dialogs show one at a time: whether one is on screen, and the requests waiting behind it in arrival order.
   private uiDialogActive = false;
   private uiDialogQueue: QueuedUiDialog[] = [];
+  /** The queue length clients last heard, so a settle that leaves it unchanged stays silent. */
+  private announcedQueuedUiDialogs = 0;
   private readonly exactSystemPrompt?: () => string;
   private readonly chatOnly: boolean = false;
   private readonly onAgentRunComplete?: (sessionId: string, sessionName: string | undefined) => void;
@@ -697,6 +699,11 @@ export class AgentSessionWrapper {
    */
   pendingExtensionUiIds(): string[] {
     return [...this.pendingUiRequests.keys()];
+  }
+
+  /** How many blocking dialogs wait behind the one on screen; a connecting client starts from this count. */
+  queuedExtensionUiCount(): number {
+    return this.uiDialogQueue.length;
   }
 
   bindToolUiContext(setter: (uiContext: ExtensionUiContextLike, hasUI: boolean) => void): void {
@@ -2592,6 +2599,7 @@ export class AgentSessionWrapper {
       if (!presented) {
         const index = this.uiDialogQueue.indexOf(entry);
         if (index >= 0) this.uiDialogQueue.splice(index, 1);
+        this.announceQueuedUiDialogs();
         return;
       }
       this.pendingUiRequests.delete(id);
@@ -2640,6 +2648,7 @@ export class AgentSessionWrapper {
     abortSignal.addEventListener("abort", onAbort, { once: true });
     if (this.uiDialogActive) {
       this.uiDialogQueue.push(entry);
+      this.announceQueuedUiDialogs();
     } else {
       this.uiDialogActive = true;
       if (!present()) this.startNextUiDialog();
@@ -2651,12 +2660,21 @@ export class AgentSessionWrapper {
   private startNextUiDialog(): void {
     for (;;) {
       const next = this.uiDialogQueue.shift();
+      this.announceQueuedUiDialogs();
       if (!next) {
         this.uiDialogActive = false;
         return;
       }
       if (next.present()) return;
     }
+  }
+
+  /** Tells clients how many blocking dialogs wait behind the shown one, when that number changed. */
+  private announceQueuedUiDialogs(): void {
+    const queued = this.uiDialogQueue.length;
+    if (queued === this.announcedQueuedUiDialogs) return;
+    this.announcedQueuedUiDialogs = queued;
+    this.emit({ type: "extension_ui_queue", queued });
   }
 
   private createExtensionUiContext(): ExtensionUiContextLike {

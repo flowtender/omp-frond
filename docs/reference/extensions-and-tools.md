@@ -94,3 +94,22 @@ so a second request would otherwise replace the first and never be answered.
 - A client that connects meanwhile replays only the dialog on screen (`pendingExtensionUiIds`,
   `pendingUiRequests`).
 - Non-blocking methods (`notify`, `setStatus`, `setWidget`, `ui.custom` views) skip the queue.
+
+### The "+N more" hint
+The browser cannot see the dialogs that wait, so the server reports how many there are.
+
+- `AgentSessionWrapper.announceQueuedUiDialogs` emits `extension_ui_queue` with `queued` (the
+  length of `uiDialogQueue`) whenever that length changes: a request starts waiting, the next one is
+  handed the slot, or a waiting one is aborted. Stop and dispose empty the queue and announce `0`.
+- `queuedExtensionUiCount()` gives the same number to the events route, which sends it as
+  `queuedExtensionUiCount` in the `connected` frame beside `pendingExtensionUiIds`. A reconnecting
+  client starts from that count and does not depend on events it missed. `session_changed` does
+  not carry it, and the hook leaves the count as it is.
+- `useAgentSession` keeps the count as `queuedExtensionDialogs`. `ChatWindow` passes it to
+  `ExtensionDialog` and `FormDialog`, whose footers show `+N more` through `ExtensionMoreHint`
+  when it is above zero.
+- `ctx.ui.custom()` views are not queued: each one is open, and the newest is the only one drawn
+  (`lib/custom-view-stack.ts`). `hiddenCustomViewCount` (the stack length minus one) feeds the same
+  hint in the custom view panel's header, and in its collapsed bar.
+- Each hint counts what is hidden behind its own surface: queued dialogs on the dialog, views
+  under the top one on the panel. The two are never added together.

@@ -95,13 +95,15 @@ export async function GET(
       // Read the run state and the open UI requests in the same synchronous step
       // as the subscription below, so the replay that follows matches this snapshot.
       // A client that was away uses pendingExtensionUiIds to drop requests that
-      // were answered on another device.
+      // were answered on another device, and queuedExtensionUiCount to show how
+      // many blocking dialogs wait behind the one the replay delivers.
       encode({
         type: "connected",
         sessionId: session.sessionId,
         runtimeId: session.runtimeId,
         isStreaming: session.isRunning(),
         pendingExtensionUiIds: session.pendingExtensionUiIds(),
+        queuedExtensionUiCount: session.queuedExtensionUiCount(),
         composer: readLiveComposer(session.inner),
       });
 

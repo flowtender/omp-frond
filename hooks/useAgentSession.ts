@@ -18,7 +18,7 @@ import type {
   UserMessage,
 } from "@/lib/types";
 import { isBlockingExtensionUiRequest } from "@/lib/browser-notifications";
-import { closeCustomView, pushCustomView, retainCustomViews, topCustomView } from "@/lib/custom-view-stack";
+import { closeCustomView, hiddenCustomViewCount, pushCustomView, retainCustomViews, topCustomView } from "@/lib/custom-view-stack";
 import { mergeSubagentSnapshots } from "@/lib/subagent-snapshots";
 import { compactCommand, splitCompactArgs, type CompactRequest } from "@/lib/compact-modes";
 import { normalizeStreamingToolCalls, normalizeToolCalls } from "@/lib/normalize";
@@ -579,6 +579,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   // Every open ctx.ui.custom() view, oldest first; the newest takes the screen and the input.
   const [extensionCustomUis, setExtensionCustomUis] = useState<ExtensionUiCustomRequest[]>([]);
   const extensionCustomUi = topCustomView(extensionCustomUis);
+  const hiddenCustomViews = hiddenCustomViewCount(extensionCustomUis);
+  // Blocking dialogs the server holds back behind the one in extensionDialog; the browser never receives them.
+  const [queuedExtensionDialogs, setQueuedExtensionDialogs] = useState(0);
   const [extensionStatuses, setExtensionStatuses] = useState<ExtensionStatusItem[]>([]);
   const [extensionWidgets, setExtensionWidgets] = useState<ExtensionWidgetItem[]>([]);
   const [queuedMessages, setQueuedMessages] = useState<QueuedMessages>({ steering: [], followUp: [] });
@@ -1865,6 +1868,10 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           setExtensionDialog((current) => current && !pending.has(current.id) ? null : current);
           setExtensionCustomUis((stack) => retainCustomViews(stack, pending));
         }
+        // The count the server held at this moment replaces whatever the last stream said.
+        if (typeof event.queuedExtensionUiCount === "number") {
+          setQueuedExtensionDialogs(Math.max(0, event.queuedExtensionUiCount));
+        }
         if (event.isStreaming === true) {
           // Connecting the stream is what resumes an idle-reaped session; a run
           // that survived the reap must look running again at once.
@@ -2249,6 +2256,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         break;
       case "extension_ui_closed":
         setExtensionDialog((current) => current?.id === event.id ? null : current);
+        break;
+      case "extension_ui_queue":
+        setQueuedExtensionDialogs(typeof event.queued === "number" ? Math.max(0, event.queued) : 0);
         break;
     }
   }, [addNotice, applyComposer, cancelEventStreamGrace, dispatch, handleExtensionUiRequest, isNew, loadSession, loadSettledPrompt, notifyPromptStage, onAgentEnd, onToolEnd, followSessionIdentity, followRuntimeState, refreshContextUsage, scheduleEventStreamClose, settleUiStage]);
@@ -3514,7 +3524,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     isCompacting, compactError, compactResult, currentModel, displayModel, modelSwitching, sessionStats, autoCompactionEnabled,
     slashCommands, slashCommandsLoading, queuedMessages, subagents,
     backgroundJobs,
-    notices: noticeState.visible, extensionDialog, extensionCustomUi, extensionStatuses, extensionWidgets, respondToExtensionUi, sendExtensionCustomInput,
+    notices: noticeState.visible, extensionDialog, queuedExtensionDialogs, extensionCustomUi, hiddenCustomViews, extensionStatuses, extensionWidgets, respondToExtensionUi, sendExtensionCustomInput,
     addNotice,
     setNoticePaused: setPausedNoticeId,
     isAutoModelSelection: isNew && newSessionModel === null,

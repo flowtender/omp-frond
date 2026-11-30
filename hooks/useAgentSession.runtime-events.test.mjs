@@ -65,7 +65,7 @@ function harness({ sessionId = "a", runtimeId = "runtime:r1", overrides = {} } =
   const requests = [];
   const replies = [];
   const timers = new Map();
-  const state = { stream: { isStreaming: false, streamingMessage: null }, ExtensionDialog: null, ExtensionCustomUis: [], ExtensionStatuses: [], ExtensionWidgets: [], Subagents: [], Messages: [], ActiveToolResults: new Map() };
+  const state = { stream: { isStreaming: false, streamingMessage: null }, ExtensionDialog: null, QueuedExtensionDialogs: 0, ExtensionCustomUis: [], ExtensionStatuses: [], ExtensionWidgets: [], Subagents: [], Messages: [], ActiveToolResults: new Map() };
   let nextTimer = 0;
   class FakeEventSource {
     static CONNECTING = 0;
@@ -179,7 +179,7 @@ function harness({ sessionId = "a", runtimeId = "runtime:r1", overrides = {} } =
     },
     ...overrides,
   };
-  for (const name of ["AgentRunning", "AgentPhase", "ExtensionDialog", "ExtensionCustomUis",
+  for (const name of ["AgentRunning", "AgentPhase", "ExtensionDialog", "QueuedExtensionDialogs", "ExtensionCustomUis",
     "ExtensionStatuses", "ExtensionWidgets", "CurrentModelOverride", "ContextUsage",
     "RetryInfo", "IsCompacting", "QueuedMessages", "Subagents", "GoalStatus", "SystemPrompt",
     "Loading", "Data", "ActiveLeafId", "Messages", "EntryIds", "Error", "PromptAnchorActive", "ActiveToolResults",
@@ -1165,4 +1165,33 @@ test("only blocking extension requests ask the shell for attention", () => {
   const confirm = { type: "extension_ui_request", id: "c", method: "confirm", title: "Run?", message: "Details" };
   h.handleAgentEvent(confirm);
   assert.deepEqual(h.effects.filter(([kind]) => kind === "attention"), [["attention", confirm]]);
+});
+
+test("the count of queued blocking dialogs follows the server's events and every connected frame", () => {
+  const h = harness();
+  assert.equal(h.state.QueuedExtensionDialogs, 0);
+  h.handleAgentEvent({ type: "extension_ui_queue", queued: 2 });
+  assert.equal(h.state.QueuedExtensionDialogs, 2);
+  h.handleAgentEvent({ type: "extension_ui_queue", queued: 1 });
+  assert.equal(h.state.QueuedExtensionDialogs, 1);
+  h.handleAgentEvent({ type: "extension_ui_queue", queued: 0 });
+  assert.equal(h.state.QueuedExtensionDialogs, 0);
+
+  // A reconnect starts from what the server holds now, in either direction.
+  h.handleAgentEvent({ type: "connected", sessionId: "a", runtimeId: "runtime:r1", pendingExtensionUiIds: [], queuedExtensionUiCount: 3 });
+  assert.equal(h.state.QueuedExtensionDialogs, 3);
+  h.handleAgentEvent({ type: "connected", sessionId: "a", runtimeId: "runtime:r1", pendingExtensionUiIds: [], queuedExtensionUiCount: 0 });
+  assert.equal(h.state.QueuedExtensionDialogs, 0);
+
+  // A malformed count never leaves a hint on screen.
+  h.handleAgentEvent({ type: "extension_ui_queue", queued: 2 });
+  h.handleAgentEvent({ type: "extension_ui_queue" });
+  assert.equal(h.state.QueuedExtensionDialogs, 0);
+});
+
+test("a session_changed frame leaves the queued dialog count alone", () => {
+  const h = harness();
+  h.handleAgentEvent({ type: "extension_ui_queue", queued: 2 });
+  h.handleAgentEvent({ type: "session_changed", sessionId: "a", runtimeId: "runtime:r1" });
+  assert.equal(h.state.QueuedExtensionDialogs, 2);
 });

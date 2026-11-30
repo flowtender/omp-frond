@@ -30,3 +30,8 @@ export function retainCustomViews<T extends { id: string }>(stack: T[], ids: Rea
 export function topCustomView<T>(stack: readonly T[]): T | null {
   return stack.at(-1) ?? null;
 }
+
+/** How many open views sit beneath the one that is shown. */
+export function hiddenCustomViewCount(stack: readonly unknown[]): number {
+  return Math.max(0, stack.length - 1);
+}

@@ -401,6 +401,7 @@ components/DelimitedTable.tsx          Renders a virtualized, scrollable table v
 components/DirectoryPicker.tsx         A React modal dialog that lets users browse server directories, navigate up or into folders, and create or select a directory.
 components/DismissButton.tsx           Close button for an inline error or result notice.
 components/EnabledModelsSection.tsx    Per-model enabledModels switches + controller hook + new-model badge.
+components/ExtensionMoreHint.tsx       Shows "+N more" beside an extension dialog or custom view when N others are open behind it, and nothing when none are.
 components/ExtensionSourcePane.tsx     Read-only source viewer for a standalone extension's files, with a file picker, syntax-highlight and Prettier formatting toggles.
 components/ExtensionStatusBar.tsx      React component and helpers that render extension status items as a shelf of text spans and clickable slash-command buttons, alongside any extension widgets.
 components/ExtensionWidgets.tsx        A React client component that renders extension widget triggers and an expandable panel, flagging widgets whose lines recently changed.
