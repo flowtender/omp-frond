@@ -42,7 +42,7 @@ function setup(fetchImpl) {
     MODELS_RETRY_DELAYS_MS: script(schedule.initializer.getText(source)).runInNewContext(),
     delay: async (ms) => { delays.push(ms); },
   };
-  for (const name of ["ModelError", "ModelNames", "ModelScopeWarnings", "ModelThinkingLevels", "ModelThinkingLevelMaps", "ModelRoles", "ModelList", "NewSessionDefaultModel", "NewSessionDefaultThinkingLevel", "SavedDefaultThinkingLevel", "NewSessionModel", "ThinkingLevel"]) {
+  for (const name of ["ModelError", "ModelNames", "ModelScopeWarnings", "ModelThinkingLevels", "ModelThinkingLevelMaps", "ModelRoles", "ModelList", "NewSessionDefaultModel", "SavedDefaultThinkingLevel", "NewSessionModel", "ThinkingLevel"]) {
     context[`set${name}`] = (value) => writes.push([name, value]);
   }
   context.loadModels = loadScript.runInNewContext(context);
@@ -78,7 +78,7 @@ test("model-load failures stay visible through bounded retries and clear on reco
   assert.deepEqual(recovered.writes.filter(([name]) => name === "ModelError"), [["ModelError", "Failed to fetch"], ["ModelError", null]]);
   assert.ok(recovered.writes.some(([name, value]) => name === "ModelList" && value[0].id === "test"));
   assert.ok(recovered.writes.some(([name, value]) => name === "NewSessionDefaultModel" && value.modelId === "test"));
-  assert.ok(recovered.writes.some(([name, value]) => name === "NewSessionDefaultThinkingLevel" && value === "high"));
+  assert.ok(recovered.writes.some(([name, value]) => name === "ThinkingLevel" && value === "high"));
 });
 
 test("cancelling model loads prevents state writes and further retries", async () => {
@@ -131,7 +131,7 @@ test("a picked model the folder offers keeps its pinned reasoning level; one it 
   await offered.run();
   assert.equal(offered.context.newSessionModelOverrideRef.current, fast);
   assert.ok(!offered.writes.some(([name]) => name === "NewSessionModel"));
-  assert.ok(offered.writes.some(([name, value]) => name === "NewSessionDefaultThinkingLevel" && value === "low"));
+  assert.ok(offered.writes.some(([name, value]) => name === "ThinkingLevel" && value === "low"));
 
   // A model another project scoped in that this one does not list.
   const missing = setup(async () => Response.json(catalog));
@@ -139,7 +139,7 @@ test("a picked model the folder offers keeps its pinned reasoning level; one it 
   await missing.run();
   assert.equal(missing.context.newSessionModelOverrideRef.current, null);
   assert.ok(missing.writes.some(([name, value]) => name === "NewSessionModel" && value === null));
-  assert.ok(missing.writes.some(([name, value]) => name === "NewSessionDefaultThinkingLevel" && value === "high"));
+  assert.ok(missing.writes.some(([name, value]) => name === "ThinkingLevel" && value === "high"));
 
   // A failed load answers 200 with no models (withSafeModelLoadFailure): nothing to compare with, the pick stays.
   const failed = setup(async () => Response.json({ models: {}, modelList: [], defaultModel: null, modelError: "Models could not be loaded" }));
