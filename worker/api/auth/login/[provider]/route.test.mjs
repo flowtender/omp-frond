@@ -79,6 +79,27 @@ test("a login that finishes after Disconnect cannot restore the credential", asy
   }
 });
 
+test("a login that stores its key after the settle wait expired removes it again", async () => {
+  const stub = await stubLogin();
+  try {
+    const stream = collectEvents(await GET(new Request(`http://localhost/api/auth/login/${provider}`), params));
+    await stub.started;
+
+    // Disconnect gives up waiting after 10 ms and removes the credential while the login is still running.
+    await removeProviderCredentials(provider, () => stub.authStorage.credentials.remove(provider), 10);
+    assert.deepEqual(stub.authStorage.credentials.list(provider), []);
+
+    stub.release();
+    await stream.done;
+
+    assert.deepEqual(stub.authStorage.credentials.list(provider), [], "the late key is removed by the revoked login");
+    assert.deepEqual(stream.events.map((event) => event.type), ["cancelled"]);
+  } finally {
+    stub.restore();
+    await stub.authStorage.credentials.remove(provider);
+  }
+});
+
 test("a login cannot start while Disconnect is removing the provider", async () => {
   const stub = await stubLogin();
   try {

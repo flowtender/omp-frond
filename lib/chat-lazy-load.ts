@@ -43,6 +43,15 @@ export function getVisibleRenderWindow(totalCount: number, visibleCount: number,
   return { startIndex, hasMore: startIndex > 0 };
 }
 
+/**
+ * Whether a scroll target that has no element is conclusively missing. A target whose entry is already loaded keeps
+ * its row mounted, so a miss is final; otherwise the render that carries it may not have committed yet. A transcript
+ * still loading cannot hold the entry, so it also counts as final.
+ */
+export function isScrollTargetMissFinal(entryIds: readonly string[], entryId: string, loading = false): boolean {
+  return loading || entryIds.includes(entryId);
+}
+
 export function getNextVisibleCount(currentVisibleCount: number, pageSize = VISIBLE_PAGE_SIZE): number {
   return currentVisibleCount + pageSize;
 }

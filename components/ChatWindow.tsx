@@ -57,6 +57,7 @@ import {
   getNextWindowCount,
   getPromptAnchorSpacerHeight,
   isScrollAtTail,
+  isScrollTargetMissFinal,
   LOAD_OLDER_PAGE_TAIL,
   RESTORE_ENTRY_BUDGET,
   restoreScrollTop,
@@ -619,7 +620,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     }
     // The page holding the anchor may have landed before the render that carries it. Once the entry is loaded, the
     // transcript keeps its row mounted, so a miss there is final; until then the restore waits for that render.
-    if (restoreAnchorReady && entryIds.includes(position.anchorEntryId)) {
+    if (restoreAnchorReady && isScrollTargetMissFinal(entryIds, position.anchorEntryId)) {
       scrollToBottom("instant");
       setPendingScrollRestore(null);
     }
@@ -669,7 +670,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     const element = scrollContainerRef.current?.querySelector<HTMLElement>(searchMessage?.role === "user" ? selector : `${selector} [data-search-target]`);
     // The hit was found in loaded history, but the render carrying it may not have committed yet; the transcript keeps
     // a loaded target's row mounted, so only a miss with the entry present is final.
-    if (!element && !entryIds.includes(pendingSearchScroll.entryId) && !loading) return;
+    if (!element && !isScrollTargetMissFinal(entryIds, pendingSearchScroll.entryId, loading)) return;
     searchHoldRef.current?.();
     if (element) {
       const offset = 16;
