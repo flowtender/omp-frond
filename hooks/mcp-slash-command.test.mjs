@@ -5,7 +5,7 @@ import ts from "typescript";
 import { bareMcpOpensSettings } from "../lib/mcp-command.ts";
 
 // A bare /mcp opens Settings › MCP when pi's built-in MCP extension owns it, or
-// when the session has no /mcp at all (ADR 0006, lib/mcp-command.ts). These tests
+// when the session has no /mcp at all (lib/mcp-command.ts). These tests
 // run the hook's own callbacks, taken from its source, against stubbed state.
 
 const read = async (path) => (await readFile(new URL(path, import.meta.url), "utf8")).replace(/\r\n/g, "\n");

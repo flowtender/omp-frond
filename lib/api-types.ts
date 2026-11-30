@@ -1,4 +1,4 @@
-/** Declares the TypeScript types shared between the omp-frond web UI and its API for MCP, codemode, skill, and project trust settings. */
+/** Declares the TypeScript types shared between the omp-frond web UI and its API for MCP, skill, and project trust settings. */
 
 // `McpExposure` / `McpImportNote` come from the SDK importer stack upstream; the
 // fork's MCP stack (pi-mcp-adapter) treats both as opaque pass-through values.
@@ -11,44 +11,9 @@ export interface McpImportNote {
   params?: Record<string, string | number>;
 }
 
-/** Code mode's one choice (ADR 0006): Automatic writes nothing, Always on adds `+codemode` to the global defaultTools. */
-export type McpCodemodePreference = "automatic" | "always";
-
-/** One settings layer's `codemode.inlineBudget`, as the codemode extension reads it. */
-export interface CodemodeInlineBudgetSetting {
-  /** The budget sessions use; absent when unset or ignored, which gives them pi's default. */
-  value?: number;
-  /** A value pi ignores (not a finite number of 0 or more), as shortened JSON. */
-  invalid?: string;
-}
-
-/**
- * pi's `codemode.mode`: how the codemode tool presents the other tools while
- * it is active. "on" (pi's default) keeps them declared; "only" hides the
- * active `direct` ones (built-in, extension and direct MCP tools) from the
- * model and lists them in the codemode description, so scripts call them.
- */
-export type CodemodeMode = "on" | "only";
-
-/** One settings layer's `codemode.mode`, as the codemode extension reads it. */
-export interface CodemodeModeSetting {
-  /** The mode sessions get: "only" when set to exactly that, else "on". */
-  value: CodemodeMode;
-  /** A value that is neither mode, which pi reads as "on", as shortened JSON. */
-  invalid?: string;
-}
-
 export interface ToolSettingsResponse {
   isWindows: boolean;
   powerShellEnabled: boolean;
-  // omp has no codemode; the fork's route answers with the shell switch only,
-  // so the upstream codemode fields stay absent.
-  /** "always" when the global defaultTools starts sessions with codemode active (ADR 0006). */
-  codemode?: McpCodemodePreference;
-  /** The global `codemode.mode`. */
-  codemodeMode?: CodemodeModeSetting;
-  /** The global `codemode.inlineBudget`. */
-  codemodeInlineBudget?: CodemodeInlineBudgetSetting;
 }
 
 export interface SkillSearchResult {
@@ -164,20 +129,8 @@ export interface FreshFolderTrustBreadth {
   path: string;
 }
 
-/**
- * Whether adding a project server may trust the folder in the same step: only
- * a fresh folder, and not too broad a one. `folder-not-fresh`: the SDK sees
- * nothing that needs trust, but an entry where it looks is a link to nothing
- * (`hasTrustRelevantEntries()`), which would need trust once its target
- * appears, so the step refuses the folder.
- */
-export type McpTrustFolderInfo =
-  | { allowed: true }
-  | { allowed: false; reason: "trust-too-broad"; breadth: FreshFolderTrustBreadth }
-  | { allowed: false; reason: "folder-not-fresh" };
-
 // ---------------------------------------------------------------------------
-// Settings › MCP (ADR 0006). Every refusal carries `{ error, reason }`: `error`
+// Settings › MCP. Every refusal carries `{ error, reason }`: `error`
 // is an English diagnostic, `reason` a code the panel translates.
 // ---------------------------------------------------------------------------
 
@@ -324,264 +277,10 @@ export interface McpServerInfo {
   override?: { keys: McpOverrideKey[] };
   /** A global entry the project's override changes while the project is trusted; the counterpart of `override`. */
   overriddenByProject?: boolean;
-  /**
-   * The last known connection state, from a test or an open session
-   * (`lib/mcp-status.ts`): only while it was recorded for this entry as the
-   * file holds it now (same `configKey`).
-   */
-  status?: McpServerStatus;
-}
-
-/** How a connection test ended (`POST /api/mcp/test`). */
-export type McpTestState = "connected" | "needs-auth" | "failed";
-
-/** One tool a tested server listed. */
-export interface McpTestTool {
-  name: string;
-  /** The first line of its description (or title), shortened. */
-  description?: string;
-  /** The server marks it read-only (`annotations.readOnlyHint`). */
-  readOnly: boolean;
-  /** How it reaches the model under the entry's `exposure` and `toolExposure`. */
-  exposure: McpExposure;
 }
 
 /**
- * What a connection test found. Literal env and header values, `!command`
- * texts, what they resolved to, and the secret parts of the command, the
- * arguments and the URL are masked in `error`, `stderr`, the tools'
- * descriptions and `serverInfo`.
- */
-export interface McpTestResult {
-  state: McpTestState;
-  /** Why it failed, as the SDK words it, without the stderr tail (`stderr`); at most 2,000 characters. */
-  error?: string;
-  /** The last 2,000 characters a stdio server wrote to stderr, when it did not connect. */
-  stderr?: string;
-  /** The server did not answer within the test's deadline, and omp-frond stopped the test. */
-  timedOut?: boolean;
-  /** Another test of a server that runs a shell command held the queue past the deadline, so this one never started. */
-  queueTimedOut?: boolean;
-  /** At most `MCP_TEST_MAX_TOOLS`, in the server's order; `toolCount` counts all of them. */
-  tools: McpTestTool[];
-  toolCount: number;
-  /** Present when the server offers resources, which pi lists only when a resource tool asks. */
-  resources?: true;
-  serverInfo?: { name: string; version: string; title?: string };
-  /** The folder a stdio server ran in. */
-  cwd?: string;
-  /** From connecting to the result, without any wait in the queue. */
-  durationMs: number;
-  /** How long it waited for other tests of servers that run a shell command, when it did. */
-  queuedMs?: number;
-  /** When it finished, in milliseconds since the epoch. */
-  testedAt: number;
-  /** The connection a Settings sign-in made right after it stored new tokens (`lib/mcp-sign-in.ts`), not a Test. */
-  afterSignIn?: true;
-}
-
-/**
- * What an open session's MCP host last saw of a server (`lib/mcp-host.ts`):
- * - `connecting`: the session opened a connection that has not finished;
- * - `connected`: its tools are registered in the session;
- * - `needs-auth`: the server asked for an OAuth sign-in;
- * - `failed`: the connection ended before the server was ready;
- * - `disconnected`: a connection that was ready dropped (a stdio server
- *   exited); the session connects again at the next call to one of its tools;
- * - `conflict`: another extension of the session registered an MCP server of
- *   that name first, so the session does not connect this entry;
- * - `not-trusted`: the project's `.pi/mcp.json` declares it, and the session
- *   did not read the file because no decision trusted the project.
- */
-export type McpSessionState =
-  | "connecting"
-  | "connected"
-  | "needs-auth"
-  | "failed"
-  | "disconnected"
-  | "conflict"
-  | "not-trusted";
-
-/**
- * A server's state as a session's MCP host recorded it. Sessions report what
- * they see as it happens, and the latest report wins, whichever session made
- * it: a global stdio server runs once per session, each in its own folder,
- * so `cwd` says which one this is. Masked like a test's messages.
- */
-export interface McpSessionStatus {
-  origin: "session";
-  state: McpSessionState;
-  sessionId: string;
-  /** The session's folder: a stdio server runs relative to it, and it is the MCP root the server is sent. */
-  cwd: string;
-  /** When the session saw it, in milliseconds since the epoch. */
-  updatedAt: number;
-  /** `failed`: why, as far as the transport says; at most 2,000 characters. */
-  error?: string;
-  /** `failed` / `disconnected`, stdio: the last 2,000 characters the server wrote to stderr. */
-  stderr?: string;
-  /** `conflict`: the extension whose server of that name the session kept. */
-  conflict?: string;
-  /**
-   * `connected`: when the session closed that connection itself (it went
-   * idle, ended, or reloaded), so the record says what it saw, not that it
-   * still holds one. A closed report reads like an untested entry's row.
-   */
-  closedAt?: number;
-}
-
-/** A server's last known connection state: the newest of a test (`origin: "test"`) and an open session's report. */
-export type McpServerStatus = ({ origin: "test" } & McpTestResult) | McpSessionStatus;
-
-/**
- * An open session whose MCP host hands no server to the SDK, because the
- * session's `/mcp` command comes from another extension than Pi's built-in
- * MCP extension (which may then connect them its own way). Only a session can
- * tell: it takes loading the extensions.
- */
-export interface McpHostInactiveInfo {
-  /** The extension the `/mcp` command comes from. */
-  owner: string;
-  /** The session's folder. */
-  cwd: string;
-  updatedAt: number;
-}
-
-/** `POST /api/mcp/test`: which entry was tested, as the file held it, and what the test found. */
-export interface McpTestResponse extends McpServerRef {
-  /** The `configKey` of the entry the test read; the result belongs to that entry only. */
-  configKey: string;
-  result: McpTestResult;
-}
-
-export type McpUnavailableReason = "operator-disabled" | "internals-unavailable" | "builtin-disabled";
-
-export type McpAvailability =
-  | { available: true }
-  | {
-      available: false;
-      reason: McpUnavailableReason;
-      error: string;
-      /** internals-unavailable: what failed to load. */
-      detail?: string;
-      /** builtin-disabled: the settings file whose `extensions` entry turns it off. */
-      settingsPath?: string;
-    };
-
-export type CodemodeSandboxStatus =
-  /** No normal session has started since the server did, so the self-test has not run. */
-  | { state: "not-checked" }
-  | { state: "available" }
-  | { state: "unavailable"; error: string };
-
-export interface McpCodemodeInfo {
-  /** Absent when the global settings file cannot be read; see `preferenceError`. */
-  preference?: McpCodemodePreference;
-  preferenceError?: string;
-  sandbox: CodemodeSandboxStatus;
-  /** `-builtin:codemode` (or a pattern matching it) in the global or a trusted project's `extensions`. */
-  builtinDisabled: boolean;
-  builtinSettingsPath?: string;
-  /**
-   * The global settings file, when its `extensions` alone turn Code mode off,
-   * whatever a project says. Always on writes the global `defaultTools`, which
-   * every project's sessions read, so it is weighed against this rather than
-   * `builtinDisabled`, which a trusted project's own list can change either way.
-   */
-  globalBuiltinSettingsPath?: string;
-  /**
-   * A trusted project whose `.pi/settings.json` `defaultTools` decides Code
-   * mode for its sessions whatever the global choice (a plain list, or a
-   * `+codemode` / `-codemode` modifier): `preference` is what its sessions get.
-   * Only read with a cwd whose project settings sessions load.
-   */
-  projectOverride?: McpCodemodeProjectOverride;
-  /**
-   * `codemode.mode`: whether active built-in and extension tools stay
-   * declared while Code mode is on, or are reached only from scripts. Absent
-   * when the global settings file cannot be read; see `modeError`.
-   */
-  mode?: McpCodemodeMode;
-  modeError?: string;
-  /**
-   * `codemode.inlineBudget`: the estimated tokens (characters / 4) the
-   * codemode tool's description may spend on tool declarations. Absent when
-   * the global settings file cannot be read; see `inlineBudgetError`.
-   */
-  inlineBudget?: McpCodemodeInlineBudget;
-  inlineBudgetError?: string;
-}
-
-export interface McpCodemodeMode extends CodemodeModeSetting {
-  /** The global settings file the mode is read from and saved to. */
-  settingsPath: string;
-  /**
-   * A trusted project whose `.pi/settings.json` sets the mode its sessions get
-   * whatever the global value: its `codemode.mode`, or a `codemode` that is
-   * not an object, which leaves them "on".
-   */
-  projectOverride?: CodemodeModeSetting & { settingsPath: string };
-}
-
-export interface McpCodemodeInlineBudget extends CodemodeInlineBudgetSetting {
-  /** The global settings file the value is read from and saved to. */
-  settingsPath: string;
-  /** pi's default, which sessions use while nothing usable is set. */
-  default: number;
-  /** The largest budget `PUT /api/tools/settings` saves. */
-  max: number;
-  /**
-   * A trusted project whose `.pi/settings.json` sets the budget its sessions
-   * get whatever the global value: its `codemode.inlineBudget`, or a
-   * `codemode` that is not an object, which leaves them the default.
-   */
-  projectOverride?: CodemodeInlineBudgetSetting & { settingsPath: string };
-}
-
-export interface McpCodemodeProjectOverride {
-  /** The project's `.pi/settings.json`. */
-  settingsPath: string;
-  /** "always" when its sessions start with `codemode` active, "automatic" when they start without it. */
-  preference: McpCodemodePreference;
-}
-
-export interface McpProjectInfo {
-  cwd: string;
-  /** Absent when `trust.json` cannot be read; the project then counts as untrusted. */
-  trust?: ProjectTrustStatus;
-  trustError?: string;
-  /**
-   * Present only for a fresh folder (no resources that need trust, no
-   * decision for it or an ancestor): adding a project server then trusts the
-   * folder in the same request, unless that would trust too much.
-   */
-  trustFolder?: McpTrustFolderInfo;
-}
-
-export interface McpResponse {
-  mcp: McpAvailability;
-  codemode: McpCodemodeInfo;
-  /**
-   * Present when `-builtin:tool-search` (or a pattern matching it), in the
-   * global or a trusted project's `extensions`, turns tool search off, so
-   * `deferred` tools are reached only from Code mode scripts.
-   */
-  toolSearchDisabled?: { settingsPath?: string };
-  /** The global file, then the project file when a cwd was given. */
-  files: McpConfigFileInfo[];
-  /** Global entries, then project entries, each in file order. */
-  servers: McpServerInfo[];
-  project?: McpProjectInfo;
-  /**
-   * An open session that connects none of these servers through omp-frond: the
-   * one in the panel's project when there is one, else the latest reported.
-   */
-  hostInactive?: McpHostInactiveInfo;
-}
-
-/**
- * Why a route refused a request: `/api/mcp`, `/api/mcp/test`,
- * `/api/mcp/sign-in`, `/api/mcp/sign-in/[flowId]`, `/api/project-trust` or
+ * Why a route refused a request: `/api/mcp`, `/api/project-trust` or
  * `/api/tools/settings`. Each code is described by its condition, not by the
  * route that added it first, since several routes share most of them; the
  * status a route answers with is noted where routes differ.
@@ -621,10 +320,6 @@ export type McpRefusalReason =
   | "web-password"
   /** The SDK's validator refuses the entry (`name`; `error` is the validator's message, which names fields, never values). */
   | "server-invalid"
-  /** The undo token is unknown, used, or past its 60 seconds. */
-  | "undo-unavailable"
-  /** Undo would put back a name the file defines again since the removal (`name`). */
-  | "undo-name-taken"
   /** The file already defines a server of that name (`name`; `path` when the writer found it under the lock; `suggestedName` on add). */
   | "name-taken"
   /** A project file that is a symbolic link to nothing (`path`). */
@@ -695,101 +390,6 @@ export interface McpErrorResponse {
    * nothing added. `reason` is the write's.
    */
   trustKept?: true;
-}
-
-/** What `POST /api/mcp` can do to a server of either file (ADR 0006: Add, a switch, Remove, Undo, and Sign out). */
-export type McpServerAction = "enable" | "disable" | "remove" | "undo" | "set-enabled" | "sign-out" | "add";
-
-export interface McpServerRef {
-  scope: McpScope;
-  name: string;
-}
-
-/**
- * The browser's handle on a removal it may undo: the token, never the entry,
- * which stays on the server and may hold literal secrets.
- */
-export interface McpUndoInfo extends McpServerRef {
-  token: string;
-  /** The configured path it was removed from. */
-  path: string;
-  /** How long the undo stays possible from when the response was sent, in milliseconds. */
-  expiresInMs: number;
-}
-
-/** One server of a bulk `set-enabled`: no `reason` means it now says what was asked. */
-export interface McpActionItemResult extends McpServerRef {
-  error?: string;
-  reason?: McpRefusalReason;
-}
-
-/** `POST /api/mcp`: the overview read after the change, as GET returns it, plus what the action adds. */
-export interface McpActionResponse extends McpResponse {
-  /** `remove`: how to undo it. */
-  undo?: McpUndoInfo;
-  /** `undo`: the server put back. */
-  restored?: McpServerRef;
-  /** `set-enabled`: one result per server asked for, in request order. */
-  results?: McpActionItemResult[];
-  /** `sign-out`: the server signed out of, and whether `mcp-auth.json` held anything for its URL. */
-  signedOut?: McpServerRef & { removed: boolean };
-  /** `add`: the server written, and the configured path of its file. */
-  added?: McpServerRef & { path: string };
-  /** `add` to a project: the folder's trust after the write (it requires trust once `.pi/mcp.json` exists), for the page's trust status. */
-  trust?: ProjectTrustStatus;
-  /** `add` with `trustFolder`: the folder was trusted in the same request. */
-  trustedFolder?: true;
-}
-
-/**
- * Where a Settings sign-in stands (`lib/mcp-sign-in.ts`), as `pi mcp login`
- * runs it:
- * - `connecting`: connecting once, to learn whether the server asks for a
- *   sign-in and with which challenge;
- * - `starting`: the SDK's sign-in runs (discovery, client registration) and
- *   has not produced a sign-in page yet;
- * - `authorize`: waiting for the browser, `authorizationUrl` to open; the
- *   loopback callback or a pasted redirected address finishes it;
- * - `finishing`: the code is being exchanged for tokens, then omp-frond
- *   connects again with them;
- * - `done`, `failed`, `cancelled`, `expired` (not finished within the SDK's
- *   5 minutes): ended.
- */
-export type McpSignInPhase = "connecting" | "starting" | "authorize" | "finishing" | "done" | "failed" | "cancelled" | "expired";
-
-/** Why a sign-in ended `failed`. */
-export type McpSignInFailure =
-  /** The first connection failed without asking for a sign-in, so there is nothing to sign in to; `result` says how. */
-  | "connect-failed"
-  /** Another test of a server that runs a shell command held the queue too long, so the sign-in never connected. */
-  | "queue-timed-out"
-  /** The SDK's sign-in failed (discovery, registration, the token exchange, a `!command` client secret); `error` says how. */
-  | "sign-in-failed"
-  | "internal";
-
-/** `/api/mcp/sign-in`: one sign-in, as the browser polls it. URLs aside, server text in it is masked like a test's. */
-export interface McpSignInFlowInfo extends McpServerRef {
-  flowId: string;
-  /** The `configKey` of the entry the sign-in read; another entry of the same URL joins it. */
-  configKey: string;
-  phase: McpSignInPhase;
-  /** `authorize`: the sign-in page to open. */
-  authorizationUrl?: string;
-  /** `authorize`: where the browser is sent back, omp-frond's loopback listener on the computer running it. */
-  redirectUrl?: string;
-  /** How long the sign-in still waits, in milliseconds; 0 once it ended. */
-  expiresInMs: number;
-  /** `done`: the first connection worked, so no sign-in was needed. */
-  alreadySignedIn?: true;
-  /** `done`: the SDK renewed the tokens with the stored refresh token, without the browser. */
-  refreshed?: true;
-  /** `done`: what connecting with the new tokens found, also recorded as the server's status; `connect-failed`: what the first connection found. */
-  result?: McpTestResult;
-  failure?: McpSignInFailure;
-  /** `failed`: the SDK's words, masked; at most 2,000 characters. */
-  error?: string;
-  /** In `POST /api/mcp/sign-in`'s answer only: the start joined this sign-in, already under way for the same URL. */
-  joined?: true;
 }
 
 /** Inert previews of executable project MCP sources found before trust. */

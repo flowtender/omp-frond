@@ -10,10 +10,8 @@
 // pi looks a command up by that exact name, so a bare `/mcp` then runs no
 // handler and reaches the model as text.
 //
-// The MCP host (`lib/mcp-host.ts`) stays inactive unless `/mcp` is the built-in
-// one, the read-only policy (`lib/mcp-read-only-policy.ts`) recognises the
-// built-in's tools by the path, and the composer opens Settings › MCP for a
-// bare `/mcp` (ADR 0006). This module has no imports, so the browser can load it.
+// The composer opens Settings › MCP for a bare `/mcp` when `/mcp` is the
+// built-in one or absent. This module has no imports, so the browser can load it.
 
 /** The `sourceInfo.path` of everything pi's built-in MCP extension registers. */
 export const MCP_EXTENSION_PATH = "builtin:mcp";

@@ -1,4 +1,4 @@
-// Secret classification and masking for MCP server entries (ADR 0006). The
+// Secret classification and masking for MCP server entries. The
 // Settings panel and the trust dialog show a server's command, arguments and
 // URL to a browser that may be on another machine, and a project's `mcp.json`
 // is whatever its repository committed. Env and header values are never sent

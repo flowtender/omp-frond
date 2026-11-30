@@ -1,13 +1,10 @@
-/** Derives the stable per-process HMAC key that identifies an `mcp.json` entry's content, shared by the MCP host and Settings › MCP. */
+/** Derives the stable per-process HMAC key that identifies an `mcp.json` entry's content, used by the project MCP listing. */
 
 import { createHmac, randomBytes } from "node:crypto";
 
 // How an `mcp.json` entry is identified across the modules that compare
-// entries: the MCP host (`lib/mcp-host.ts`) diffs what it registered against
-// the files, and Settings › MCP (`lib/mcp-config-read.ts`) lists entries with
-// the key their last known status (`lib/mcp-status.ts`) was recorded under.
-// The host writes those statuses too, and `mcp-config-read` already imports
-// the host's module chain, so both live here rather than in either of them.
+// entries: the project MCP listing (`lib/project-mcp-listing.ts`) tags each
+// entry with its key so a changed entry is told from an unchanged one.
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
