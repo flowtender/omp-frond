@@ -49,6 +49,17 @@ export function isSettingConfigured(settings: Settings, path: SettingPath): bool
   return lookup(path)?.isConfigured(settings) ?? false;
 }
 
+/**
+ * `value` as omp stores it: normalized by the setting's definition, then checked by its
+ * `assertWritable`, the same steps `Setting.set` takes. Throws when the setting rejects it.
+ */
+export function normalizeWritableValue(path: SettingPath, value: unknown): unknown {
+  const setting = requireSetting(path);
+  const normalized = setting.definition.normalize ? setting.definition.normalize(value) : value;
+  setting.assertWritable(normalized);
+  return normalized;
+}
+
 export function getSkillsSettings(settings: Settings): SkillsSettings {
   return cfgSkills.get(settings);
 }

@@ -17,6 +17,7 @@ import {
   findSetting,
   getSetting,
   isSettingConfigured,
+  normalizeWritableValue,
   setSetting,
   type SettingPath,
 } from "@/lib/omp-settings";
@@ -198,7 +199,7 @@ export async function PATCH(req: Request) {
     if (project) {
       // A project's config is a file in the repository: no credential goes there.
       if (isCredential(path)) throw new Error("Credentials can only be saved globally");
-      await writeProjectSetting(project, getSegments(path), value);
+      await writeProjectSetting(project, getSegments(path), normalizeWritableValue(path, value));
       await reloadProjectSettings(project);
       return Response.json({ success: true, value: serializableValue(getSetting(await getSettingsForCwd(project), path)) });
     }
