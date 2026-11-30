@@ -275,6 +275,7 @@ lib/prompt-cache.ts                   Prompt-cache status for the browser's `cac
 lib/prompt-recovery.ts                Builds stable keys identifying user messages by their text and image content, so prompts can be matched during recovery.
 lib/provider-listing-runtime.ts       Builds the provider listing inputs by merging model catalog, OAuth logins, and stored credentials into one flat list.
 lib/provider-listing.ts               Provider listing for the Models panel.
+lib/provider-login-sessions.ts        Tracks in-flight provider logins so a disconnect can cancel them and run only after they settle.
 lib/provider-usage-types.ts           Client-safe shape of GET /api/provider-usage: the subscription quota of the account behind the current session's model, as omp's status line shows it.
 lib/provider-usage.ts                 Reduces omp's cached usage reports to the 5h and 7d windows and saved resets for one provider, model and account.
 lib/push-client.ts                    Client-side Web Push subscription.
