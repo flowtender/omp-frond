@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getOmpRuntime } from "@/lib/omp-runtime";
+import { getSetting, setSetting } from "@/lib/omp-settings";
 import { GET, PATCH } from "./route.ts";
 
 async function fields() {
@@ -45,7 +47,14 @@ test("a free string list is saved and read back, and non-string entries are refu
   assert.deepEqual((await fields()).get("bash.allowedEnvVars").value, ["EDITOR", "PAGER"]);
 });
 
-test("rule-object lists have no editor and a string-list save is refused", async () => {
+test("rule-object lists have no editor and a string-list save leaves ordered prompt and deny rules intact", async () => {
+  const { settings } = await getOmpRuntime();
+  const rules = [{ pattern: "git push *", action: "prompt" }, { pattern: "rm -rf *", action: "deny" }];
+  setSetting(settings, "bash.patterns", rules);
+  await settings.flush();
+
   assert.equal((await fields()).has("bash.patterns"), false);
   assert.equal((await patch("bash.patterns", ["git *"])).status, 400);
+  assert.deepEqual(getSetting(settings, "bash.patterns"), rules);
+  assert.deepEqual(settings.getGlobalSettings().bash.patterns, rules);
 });
