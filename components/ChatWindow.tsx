@@ -1155,7 +1155,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
 
       <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
         {toolsReport !== null && <ToolReportDialog markdown={toolsReport} onClose={() => setToolsReport(null)} />}
-        {extensionDialog && (
+        {extensionDialog && extensionDialog.method !== "form" && (
           <ExtensionDialog key={extensionDialog.id} request={extensionDialog} onRespond={respondToExtensionUi} />
         )}
         {extensionCustomUi && (
@@ -1360,7 +1360,11 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
             <GoalBar goal={goalStatus} t={t} />
           </div>
         </div>
-        <div className="relative">
+        {extensionDialog?.method === "form" && (
+          <FormDialog key={extensionDialog.id} request={extensionDialog} onRespond={(response) => respondToExtensionUi(extensionDialog, response)} />
+        )}
+        {/* The composer stays mounted while a form takes its place: its draft survives. */}
+        <div className="relative" hidden={extensionDialog?.method === "form"}>
           {chatInputElement}
           {chatAnimations && composerHandoff > 0 && <span key={composerHandoff} className="chat-composer-handoff" aria-hidden="true"
             onAnimationEnd={() => setComposerHandoff((turn) => turn === composerHandoff ? 0 : turn)} />}
@@ -1577,7 +1581,7 @@ function ExtensionDialog({
   request,
   onRespond,
 }: {
-  request: ExtensionDialogRequest;
+  request: Exclude<ExtensionDialogRequest, { method: "form" }>;
   onRespond: (request: ExtensionDialogRequest, response: { value: string } | { confirmed: boolean } | { cancelled: true }) => void;
 }) {
   const { t } = useI18n();
@@ -1668,9 +1672,6 @@ function ExtensionDialog({
       onRespond(request, { value });
     }
   };
-  if (request.method === "form") {
-    return <FormDialog request={request} onRespond={(response) => onRespond(request, response)} />;
-  }
 
   if (request.method === "ask") {
     const canSubmit = request.questions.every((question) =>

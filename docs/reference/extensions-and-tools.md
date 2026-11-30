@@ -56,6 +56,18 @@ implements `formDialog` and `components/FormDialog.tsx` draws the form.
   browser submits its live values at the deadline (`timedOut`); the server's timer
   runs `FORM_TIMEOUT_GRACE_MS` later and submits the form's defaults if no browser
   answered.
+- `ChatWindow` mounts `FormDialog` in the composer's place instead of as a modal overlay and
+  hides `ChatInput` (kept mounted, so its draft survives) while a `form` request is open. The
+  transcript above stays scrollable.
+- In a radio or checkbox group's "Other" row, the radio or checkbox has to be selected for the
+  text to count. The box is disabled while it is not, text typed earlier is kept, and a red
+  notice says the text will not be sent. A radio answer deselects Other without clearing its text.
+- The ask tool's transcript frame titles the call with its first question (and the question
+  count) and, expanded, shows the form's own text (headings, paragraphs, lists) above each
+  question and the answer the model received (`lib/ask-display.ts` reads `details.answers`,
+  `details.notes` and `details.timedOut`; `components/AskAnswers.tsx` draws them). Password
+  answers are masked. A result without answers (cancelled, error) keeps the generic input and
+  result text.
 - `form` is a blocking request (`lib/extension-ui-queue.ts`), like `select` and
   `input`, so a parked form raises the attention notification.
 - The older `askDialog` / `method: "ask"` path stays for extensions that call

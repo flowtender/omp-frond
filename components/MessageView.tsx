@@ -52,6 +52,8 @@ import { CODEMODE_TOOL_NAME, codemodeCalls, codemodeScript, codemodeScriptPrevie
 import { CodemodeCallList } from "./CodemodeToolView";
 import { toolFieldsOfInput, type ToolField } from "@/lib/tool-fields";
 import { mcpToolLabel, type McpToolLabel } from "@/lib/mcp-tool-display";
+import { AskAnswers } from "./AskAnswers";
+import { askAnswersView } from "@/lib/ask-display";
 import { inlineToolResult, inlineToolTarget, ranToolNames, shellToolDispatches, type ToolDispatch } from "@/lib/inline-tool-display";
 import { breakShellOperators } from "@/lib/shell-pipeline";
 import { asyncResultCards, taskToolCards, type TaskResultCard } from "@/lib/task-tool-display";
@@ -1490,6 +1492,15 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
       {(expanded) => expanded && <TodoChecklistPreview phases={todoPhases} />}
     </ToolCard>;
   }
+  const askView = !isStreamingInput && toolNameIs(block.toolName, "ask") ? askAnswersView(result?.details, block.input) : null;
+  if (askView) {
+    const [first] = askView.rows;
+    const question = first.question.replace(/\s+/g, " ").trim();
+    const target = askView.rows.length > 1 ? `${question} · ${t("chat.askQuestionCount", { count: askView.rows.length })}` : question;
+    return <ToolCard callId={block.toolCallId} toolName={block.toolName} isError={isError} spark={spark} target={target}>
+      {(expanded) => expanded && <AskAnswers view={askView} />}
+    </ToolCard>;
+  }
   const inlineResult = inlineToolResult(block.toolName, result?.details, t);
   const inlineTarget = /^(?:memory_edit|retain|reflect|mcp__.*)$/.test(block.toolName)
     ? inlineToolTarget(block.toolName, block.input) : "";
@@ -1533,6 +1544,7 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
       {(expanded) => <>
       {/* ── Expanded: input args (only when no richer view exists); a codemode script in place of its JSON ── */}
       {expanded && !isEditTool && !patchFiles && !(isFileMutation && isStreamingInput)
+        && !(result === undefined && toolNameIs(block.toolName, "ask"))
         && (isStreamingInput || codemode || Object.keys(visibleArgs).length > 0) && (
         toolFields ? (
           <div

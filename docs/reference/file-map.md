@@ -127,6 +127,7 @@ lib/ansi.ts                           Parses ANSI escape sequences into styled t
 lib/api-types.ts                      Declares the TypeScript types shared between the omp-frond web UI and its API for MCP, codemode, skill, and project trust settings.
 lib/app-update.ts                     Compares stable semver strings and builds GitHub release URLs for pi-web app update checks.
 lib/apply-patch.ts                    Rendering support for Codex-style `apply_patch` tools (e.g.
+lib/ask-display.ts                    Reads an ask result's details into the questions and answers the model keeps in context, with password answers masked.
 lib/atomic-file.ts                    Writes files atomically via a temp file and rename, with an option to force owner-only permissions for credentials.
 lib/auth-throttle.ts                  Global exponential backoff for password authentication failures.
 lib/bash-output.ts                    Provides safe, size-limited reading of saved bash output log files, rejecting symlinks and paths outside the temp directory.
@@ -374,6 +375,7 @@ components/AccessConfig.tsx            Password lock panel inside the settings m
 components/AgentSessionPanel.tsx       A React panel that lists the root session and its subagents with status, usage stats, and controls to select sessions or open their viewer tabs.
 components/AnsiText.tsx                A React component that converts ANSI escape sequences into styled HTML via the ansi_up library for rendering terminal-style widget output in the browser.
 components/AppShell.tsx                Layout + URL state + tab management.
+components/AskAnswers.tsx              An ask call's questions over the answers the model received, in place of the form's HTML and the answers' JSON.
 components/AuthSessionGuard.tsx        A client component that polls the session endpoint and redirects expired users to the login page with a return path.
 components/BranchNavigator.tsx         In-session branch switcher.
 components/CacheGlyph.tsx              Database drum used for prompt-cache status and token counts.
@@ -394,7 +396,7 @@ components/FileExplorer.tsx            File tree inside sidebar.
 components/FileIcons.tsx               File icon helpers.
 components/FileViewer.tsx              File content in a tab.
 components/FontSettings.tsx            React component rendering the UI and mono font family name fields, each with a weight slider and reset button, for the Fonts & layout settings section.
-components/FormDialog.tsx              The ask tool's HTML form, drawn natively (ui.formDialog).
+components/FormDialog.tsx              The ask tool's HTML form, drawn natively (ui.formDialog) and docked in the composer's place so the conversation stays readable.
 components/FrontmatterCard.tsx         React component that renders a markdown file's frontmatter as a card, showing title, tags, and key-value rows with links for URLs.
 components/ImagePreview.tsx            A React component that wraps children in a button which opens a modal dialog showing the full-size image, with focus restoration and keyboard close.
 components/MarkdownBody.tsx            Markdown renderer.

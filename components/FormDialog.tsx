@@ -1,6 +1,6 @@
 "use client";
 
-/** The ask tool's HTML form, drawn natively (ui.formDialog). */
+/** The ask tool's HTML form, drawn natively (ui.formDialog) and docked in the composer's place so the conversation stays readable. */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
@@ -13,7 +13,8 @@ type FormRequest = {
   expiresAt?: number;
 };
 
-type ChoiceState = { checked: number[]; other: string };
+/** `other` keeps what the user typed even while its radio or checkbox is off; only a selected one is sent. */
+type ChoiceState = { checked: number[]; other: string; otherSelected: boolean };
 
 const controlStyle: CSSProperties = {
   width: "100%",
@@ -46,7 +47,7 @@ function initialChoices(fields: FormField[]): Record<string, ChoiceState> {
   return Object.fromEntries(
     fields.flatMap((field) =>
       field.kind === "choice"
-        ? [[field.name, { checked: field.options.flatMap((option, index) => (option.checked ? [index] : [])), other: "" }]]
+        ? [[field.name, { checked: field.options.flatMap((option, index) => (option.checked ? [index] : [])), other: "", otherSelected: false }]]
         : []),
   );
 }
@@ -141,7 +142,7 @@ export function FormDialog({
     choices: Object.fromEntries(
       Object.entries(choices).map(([name, choice]) => [
         name,
-        { checked: choice.checked, ...(choice.other.trim() ? { other: choice.other } : {}) },
+        { checked: choice.checked, ...(choice.otherSelected && choice.other.trim() ? { other: choice.other } : {}) },
       ]),
     ),
     texts,
@@ -169,7 +170,7 @@ export function FormDialog({
   const choiceWarning = (field: FormChoiceField): string | undefined => {
     if (!field.required || !left.has(field.name)) return undefined;
     const choice = choices[field.name];
-    const answered = (choice?.checked.some((index) => !field.options[index]?.disabled) ?? false) || (choice?.other.trim() ?? "") !== "";
+    const answered = (choice?.checked.some((index) => !field.options[index]?.disabled) ?? false) || (choice?.otherSelected === true && choice.other.trim() !== "");
     if (answered) return undefined;
     return isArrayChoice(field) ? t("chat.formChooseAtLeastOne") : t("chat.formRequired");
   };
@@ -204,13 +205,18 @@ export function FormDialog({
     if (field.multi) {
       setChoice(field, { checked: checked.includes(index) ? checked.filter((item) => item !== index) : [...checked, index] });
     } else {
-      // A radio answer replaces a typed "Other" one.
-      setChoice(field, { checked: [index], other: "" });
+      // A radio answer deselects Other but keeps the text typed there.
+      setChoice(field, { checked: [index], otherSelected: false });
     }
   };
 
+  const toggleOther = (field: FormChoiceField) => {
+    const selected = choices[field.name]?.otherSelected ?? false;
+    setChoice(field, field.multi ? { otherSelected: !selected } : { otherSelected: true, checked: [] });
+  };
+
   const renderChoice = (field: FormChoiceField, fieldIndex: number) => {
-    const state = choices[field.name] ?? { checked: [], other: "" };
+    const state = choices[field.name] ?? { checked: [], other: "", otherSelected: false };
     const label = field.label.length > 0 ? <label style={{ display: "block", marginBottom: 5, fontSize: 12, fontWeight: 600 }}><Spans spans={field.label} /></label> : null;
     if (field.select) {
       const placeholderShown = !field.multi && state.checked.length === 0;
@@ -255,14 +261,32 @@ export function FormDialog({
           </label>
         ))}
         {field.other && (
-          <input
-            type="text"
-            value={state.other}
-            onChange={(event) => setChoice(field, field.multi ? { other: event.target.value } : { other: event.target.value, checked: event.target.value.trim() ? [] : state.checked })}
-            placeholder={`${t("chat.formOther")}: ${t("chat.formOtherPlaceholder")}`}
-            aria-label={t("chat.formOther")}
-            style={controlStyle}
-          />
+          <>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, cursor: "pointer", flexShrink: 0 }}>
+                <input
+                  type={inputType}
+                  name={`${request.id}:${fieldIndex}`}
+                  checked={state.otherSelected}
+                  onChange={() => toggleOther(field)}
+                  style={{ accentColor: "var(--accent)" }}
+                />
+                <span>{t("chat.formOther")}</span>
+              </label>
+              <input
+                type="text"
+                value={state.other}
+                disabled={!state.otherSelected}
+                onChange={(event) => setChoice(field, { other: event.target.value })}
+                placeholder={t("chat.formOtherPlaceholder")}
+                aria-label={t("chat.formOther")}
+                style={{ ...controlStyle, flex: 1, minWidth: 0, opacity: state.otherSelected ? 1 : 0.55 }}
+              />
+            </div>
+            {!state.otherSelected && state.other.trim() !== "" && (
+              <div role="status" style={{ color: "var(--danger)", fontSize: 11 }}>{t("chat.formOtherNotSent")}</div>
+            )}
+          </>
         )}
       </div>
     );
@@ -312,36 +336,27 @@ export function FormDialog({
         if (event.key === "Escape") onRespond({ cancelled: true });
         else if ((event.metaKey || event.ctrlKey) && event.key === "Enter") formRef.current?.requestSubmit();
       }}
-      style={{
-        position: "absolute",
-        inset: 0,
-        zIndex: 90,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 16,
-        background: "color-mix(in srgb, #000 26%, transparent)",
-        backdropFilter: "blur(2px)",
-      }}
+      // Docked where the composer sits, so the conversation above stays readable and scrollable.
+      style={{ flexShrink: 0, minWidth: 0, padding: "0 16px 8px" }}
     >
       <form
         ref={formRef}
         role="dialog"
         className="chat-attention"
-        aria-modal="true"
         aria-label={t("chat.agentQuestion")}
         noValidate
         onSubmit={submit}
         style={{
           display: "flex",
           flexDirection: "column",
-          width: "min(720px, 100%)",
-          maxHeight: "min(780px, calc(100dvh - 32px))",
+          maxWidth: "var(--chat-content-max-width, 820px)",
+          margin: "0 auto",
+          maxHeight: "min(60dvh, 600px)",
           overflow: "hidden",
           border: "1px solid var(--border)",
           borderRadius: 10,
           background: "var(--bg)",
-          boxShadow: "0 24px 80px rgba(0,0,0,0.32)",
+          boxShadow: "0 8px 24px -12px rgba(15,23,42,0.18)",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderBottom: "1px solid var(--border)" }}>
