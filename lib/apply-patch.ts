@@ -92,11 +92,14 @@ export function getApplyPatchAppliedFiles(details: unknown): string[] | null {
 
 interface RowSink {
   rows: SplitDiffRow[];
-  context(text: string, lineNo: number | null): void;
+  /** `rightNo` defaults to `lineNo`; pass null where the new file's number is not known. */
+  context(text: string, lineNo: number | null, rightNo?: number | null): void;
   removed(text: string, lineNo: number | null): void;
   added(text: string, lineNo: number | null): void;
   /** A context line whose text is not known. */
-  unloaded(lineNo: number): void;
+  unloaded(lineNo: number, rightNo?: number | null): void;
+  /** `count` removed lines starting at `lineNo` whose text is not known, as one row. */
+  removedSpan(lineNo: number, count: number): void;
   gap(count?: number): void;
   finish(): void;
 }
@@ -123,12 +126,12 @@ function createRowSink(): RowSink {
 
   return {
     rows,
-    context(text, lineNo) {
+    context(text, lineNo, rightNo = lineNo) {
       flushChanges();
       rows.push({
         type: "line",
         left: { lineNo, text, type: "context" },
-        right: { lineNo, text, type: "context" },
+        right: { lineNo: rightNo, text, type: "context" },
       });
     },
     removed(text, lineNo) {
@@ -137,10 +140,13 @@ function createRowSink(): RowSink {
     added(text, lineNo) {
       pendingAdded.push({ lineNo, text, type: "added" });
     },
-    unloaded(lineNo) {
+    unloaded(lineNo, rightNo = lineNo) {
       flushChanges();
       const cell: SplitDiffCell = { lineNo, text: "", type: "context", unloaded: true };
-      rows.push({ type: "line", left: cell, right: { ...cell } });
+      rows.push({ type: "line", left: cell, right: { ...cell, lineNo: rightNo } });
+    },
+    removedSpan(lineNo, count) {
+      pendingRemoved.push({ lineNo, text: "", type: "removed", unloaded: true, span: count });
     },
     gap(count) {
       flushChanges();
@@ -207,6 +213,8 @@ export function previewEditInput(args: Record<string, unknown>, patch: string, s
 
 /** Unchanged lines shown on each side of a changed range. */
 const ANCHORED_CONTEXT_LINES = 3;
+/** Removed lines the snapshot never showed are kept as blank rows up to this many; a longer stretch is one row, so a claimed range cannot size the preview. */
+const UNVERIFIED_ROWS_MAX = 50;
 const ANCHORED_SECTION = /^\[(.+)#([\da-f]{4})\]$/i;
 
 interface AnchoredOp {
@@ -217,29 +225,79 @@ interface AnchoredOp {
   body: string[];
 }
 
-function parseAnchoredOp(line: string): Omit<AnchoredOp, "body"> | null {
+function lineNumber(digits: string): number | null {
+  const value = Number(digits);
+  return Number.isSafeInteger(value) ? value : null;
+}
+
+/** `"invalid"` for an operation whose line numbers cannot be real (zero, reversed or beyond safe integers); null for a line that is no operation. */
+function parseAnchoredOp(line: string): Omit<AnchoredOp, "body"> | "invalid" | null {
   const replace = /^PUT (\d+)\.=(\d+):$/.exec(line) ?? /^CUT (\d+)\.=(\d+)(?: @\S+)?$/.exec(line);
   if (replace) {
-    const start = Number(replace[1]);
-    return { after: start - 1, removed: [start, Math.max(start, Number(replace[2]))] };
+    const start = lineNumber(replace[1]);
+    const end = lineNumber(replace[2]);
+    return start === null || end === null || start < 1 || end < start ? "invalid" : { after: start - 1, removed: [start, end] };
   }
   const before = /^PUT <(\d+):$/.exec(line);
-  if (before) return { after: Number(before[1]) - 1, removed: null };
+  if (before) {
+    const target = lineNumber(before[1]);
+    return target === null || target < 1 ? "invalid" : { after: target - 1, removed: null };
+  }
   const insertAfter = /^PUT >(\d+):$/.exec(line);
-  if (insertAfter) return { after: Number(insertAfter[1]), removed: null };
+  if (insertAfter) {
+    const target = lineNumber(insertAfter[1]);
+    return target === null ? "invalid" : { after: target, removed: null };
+  }
   // A block (`N*`) or register paste: where it lands depends on the file's structure.
   return /^(?:PUT|CUT) /.test(line) ? { after: null, removed: null } : null;
+}
+
+/** Index of the first element of the ascending `sorted` that is at least `value`. */
+function lowerBound(sorted: readonly number[], value: number): number {
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (sorted[mid] < value) low = mid + 1;
+    else high = mid;
+  }
+  return low;
 }
 
 function anchoredRows(ops: AnchoredOp[], lines: ReadonlyMap<number, string> | undefined): SplitDiffRow[] {
   const sink = createRowSink();
   const placed = ops.filter((op) => op.after !== null).sort((a, b) => a.after! - b.after!);
-  const showLine = (lineNo: number) => {
-    const text = lines?.get(lineNo);
-    if (text === undefined) sink.unloaded(lineNo);
-    else sink.context(text, lineNo);
-  };
   const firstLine = (op: AnchoredOp) => op.removed?.[0] ?? op.after! + 1;
+  const lastLine = (op: AnchoredOp) => op.removed?.[1] ?? op.after!;
+  // Right-hand numbers are the left ones shifted by the lines earlier operations added or removed. That needs every
+  // operation's place and no two overlapping; otherwise the new file's numbering is not known.
+  const projectable = placed.length === ops.length && placed.every((op, index) => index === 0 || firstLine(op) > lastLine(placed[index - 1]));
+  const knownLines = lines ? [...lines.keys()].sort((a, b) => a - b) : [];
+  // Added lines so far minus removed ones: what to add to a snapshot line number to get its number in the edited file.
+  let shift = 0;
+  const showLine = (lineNo: number) => {
+    const rightNo = projectable ? lineNo + shift : null;
+    const text = lines?.get(lineNo);
+    if (text === undefined) sink.unloaded(lineNo, rightNo);
+    else sink.context(text, lineNo, rightNo);
+  };
+  // Walks the lines the snapshot knows and the stretches between them, never the claimed range itself.
+  const showRemoved = ([start, end]: [number, number]) => {
+    let lineNo = start;
+    let next = lowerBound(knownLines, start);
+    while (lineNo <= end) {
+      if (knownLines[next] === lineNo) {
+        sink.removed(lines!.get(lineNo)!, lineNo);
+        lineNo++;
+        next++;
+        continue;
+      }
+      const stop = Math.min(end, (knownLines[next] ?? Infinity) - 1);
+      if (stop - lineNo + 1 > UNVERIFIED_ROWS_MAX) sink.removedSpan(lineNo, stop - lineNo + 1);
+      else for (let unknown = lineNo; unknown <= stop; unknown++) sink.removed("", unknown);
+      lineNo = stop + 1;
+    }
+  };
   // The last snapshot line shown so far.
   let shown = 0;
   placed.forEach((op, index) => {
@@ -247,8 +305,9 @@ function anchoredRows(ops: AnchoredOp[], lines: ReadonlyMap<number, string> | un
     const from = Math.max(shown + 1, first - ANCHORED_CONTEXT_LINES);
     if (shown > 0 && from > shown + 1) sink.gap(from - shown - 1);
     for (let lineNo = from; lineNo < first; lineNo++) showLine(lineNo);
-    if (op.removed) for (let lineNo = op.removed[0]; lineNo <= op.removed[1]; lineNo++) sink.removed(lines?.get(lineNo) ?? "", lineNo);
-    for (const text of op.body) sink.added(text, null);
+    if (op.removed) showRemoved(op.removed);
+    op.body.forEach((text, offset) => sink.added(text, projectable ? first + shift + offset : null));
+    shift += op.body.length - (op.removed ? op.removed[1] - op.removed[0] + 1 : 0);
     shown = Math.max(shown, op.removed ? op.removed[1] : first - 1);
     const next = placed[index + 1];
     const end = Math.min(shown + ANCHORED_CONTEXT_LINES, next ? firstLine(next) - 1 : Infinity);
@@ -284,7 +343,9 @@ function previewAnchoredEdit(patch: string, snapshotLines?: SnapshotLines): Spli
     } else if (index < lines.length - 1) {
       // The last line may still be arriving: `CUT 5.=7` could become `CUT 5.=70`.
       const parsed = parseAnchoredOp(line.trim());
-      if (parsed) {
+      if (parsed === "invalid") {
+        op = null;
+      } else if (parsed) {
         op = { ...parsed, body: [] };
         section.ops.push(op);
       }

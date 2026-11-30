@@ -2486,7 +2486,7 @@ function sameDiffCellProps(
 ) {
   const { cell: a, tokens: aTokens } = previous;
   const { cell: b, tokens: bTokens } = next;
-  if (previous.side !== next.side || a.type !== b.type || a.lineNo !== b.lineNo || a.text !== b.text || a.unloaded !== b.unloaded) return false;
+  if (previous.side !== next.side || a.type !== b.type || a.lineNo !== b.lineNo || a.text !== b.text || a.unloaded !== b.unloaded || a.span !== b.span) return false;
   return sameTokens(aTokens, bTokens);
 }
 
@@ -2550,7 +2550,7 @@ const SplitDiffCellView = memo(function SplitDiffCellView({ cell, side, tokens }
           overflowWrap: "anywhere",
         }}
       >
-        {cell.unloaded ? "<not loaded>" : tokens && cell.text ? tokens.map((token, index) => token.className ? <span key={index} className={token.className}>{token.text}</span> : token.text) : cell.text || "\u00a0"}
+        {cell.unloaded ? (cell.span ? `<${cell.span} lines not loaded>` : "<not loaded>") : tokens && cell.text ? tokens.map((token, index) => token.className ? <span key={index} className={token.className}>{token.text}</span> : token.text) : cell.text || "\u00a0"}
       </span>
     </div>
   );

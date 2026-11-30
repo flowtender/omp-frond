@@ -21,8 +21,10 @@ function writtenContent(messages: readonly AgentMessage[]): Map<string, string> 
   return written;
 }
 
-/** A write's result shows only its tag; the model authored every line, so the call's content is the snapshot. */
-function contentLines(content: string): Map<number, string> {
+/** A write's result shows only its tag, and the tool may reformat or strip what it was given. Its call's content stands for the snapshot only when the result reports exactly that many bytes and no stripping. */
+function writtenLines(content: string, resultText: string): Map<number, string> | undefined {
+  const reported = /Successfully wrote (\d+) bytes/.exec(resultText);
+  if (!reported || Number(reported[1]) !== new TextEncoder().encode(content).length || /auto-stripped/.test(resultText)) return undefined;
   const rows = content.split(/\r?\n/);
   if (rows.at(-1) === "") rows.pop();
   return new Map(rows.map((row, index) => [index + 1, row]));
@@ -34,6 +36,7 @@ function indexSnapshots(messages: readonly AgentMessage[]): Map<string, Map<numb
   for (const message of messages) {
     if (message.role !== "toolResult") continue;
     const content = message.toolName === "write" ? written.get(message.toolCallId) : undefined;
+    const contentRows = content === undefined ? undefined : writtenLines(content, message.content.map((block) => block.type === "text" ? block.text : "").join("\n"));
     let lines: Map<number, string> | undefined;
     for (const block of message.content) {
       if (block.type !== "text") continue;
@@ -42,7 +45,7 @@ function indexSnapshots(messages: readonly AgentMessage[]): Map<string, Map<numb
         if (header) {
           const key = `${header[1]}#${header[2].toUpperCase()}`;
           lines = index.get(key) ?? new Map();
-          if (content !== undefined) for (const [lineNo, text] of contentLines(content)) lines.set(lineNo, text);
+          if (contentRows) for (const [lineNo, text] of contentRows) lines.set(lineNo, text);
           index.set(key, lines);
           continue;
         }

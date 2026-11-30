@@ -8,8 +8,10 @@ export interface SplitDiffCell {
   lineNo: number | null;
   text: string;
   type: SplitDiffCellType;
-  /** A context line the browser has never seen; `text` is empty. */
+  /** A line the browser has never seen; `text` is empty. */
   unloaded?: boolean;
+  /** On an unloaded removed cell: how many consecutive lines it stands for. */
+  span?: number;
 }
 
 export type SplitDiffRow =
