@@ -4,16 +4,17 @@ import { EXTENSION_SOURCE_MAX_BYTES } from "@/lib/extension-source";
 import { getAllowedFileRoots, isExistingFilePathAllowed } from "@/lib/file-access";
 import { readStandaloneExtensionSource } from "../route";
 
-// GET /api/plugins/source?cwd=&scope=&extension=&file=  -> { text }
-// Read-only: `file` names one entry of the extension's own file list (its
-// `relativePath`), never a path, so nothing outside that list can be read.
+// GET /api/plugins/source?cwd=&scope=&path=&file=  -> { text }
+// Read-only: `path` is the `path` of an inventory entry and is matched against the
+// discovered extensions, never opened. `file` names one entry of that extension's own
+// file list (its `relativePath`), so nothing outside that list can be read.
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const cwd = searchParams.get("cwd");
-  const extensionName = searchParams.get("extension");
+  const extensionPath = searchParams.get("path");
   const file = searchParams.get("file");
-  if (!cwd || !extensionName || !file) {
-    return Response.json({ error: "cwd, extension and file required" }, { status: 400 });
+  if (!cwd || !extensionPath || !file) {
+    return Response.json({ error: "cwd, path and file required" }, { status: 400 });
   }
   const scope = searchParams.get("scope") === "project" ? "project" : "global";
 
@@ -21,7 +22,7 @@ export async function GET(req: Request) {
     if (!isExistingFilePathAllowed(cwd, await getAllowedFileRoots())) {
       return Response.json({ error: "Access denied" }, { status: 403 });
     }
-    const source = await readStandaloneExtensionSource(cwd, scope, extensionName, file);
+    const source = await readStandaloneExtensionSource(cwd, scope, extensionPath, file);
     if (!source) return Response.json({ error: "Extension file not found" }, { status: 404 });
     const { text } = source;
     if (text === undefined) {

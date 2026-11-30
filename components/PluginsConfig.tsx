@@ -71,8 +71,8 @@ function packageKey(pkg: Pick<PluginPackageInfo, "source" | "scope">): string {
 type ExtensionListAction = "override-extensions" | "use-global-extensions";
 
 /** Distinct from `packageKey` by its prefix, so one `selected` state holds either. */
-function extensionKey(extension: Pick<PluginStandaloneExtensionInfo, "name" | "scope">): string {
-  return `extension\0${extension.scope}\0${extension.name}`;
+function extensionKey(extension: Pick<PluginStandaloneExtensionInfo, "path" | "scope">): string {
+  return `extension\0${extension.scope}\0${extension.path}`;
 }
 
 function firstResourceKey(data: PluginsResponse): string | null {
@@ -976,6 +976,7 @@ export function PluginsConfig({
                         })}
                         {group.extensions.map((extension) => {
                           const key = extensionKey(extension);
+                          const sameName = group.extensions.some((other) => other !== extension && other.name === extension.name);
                           return (
                             <ConfigSidebarItem
                               key={key}
@@ -993,7 +994,7 @@ export function PluginsConfig({
                                 color={statusColor(extension.enabled ? "loaded" : "disabled")}
                               />
                               <ConfigSidebarText className={`is-grow${extension.enabled ? "" : " is-muted"}`}>
-                                {extension.name}
+                                {sameName ? extension.relativePath : extension.name}
                               </ConfigSidebarText>
                             </ConfigSidebarItem>
                           );

@@ -368,11 +368,11 @@ function collectStandaloneExtensions(agentDir: string, cwd: string, projectLoade
   return [...byPath.values()];
 }
 
-export async function readStandaloneExtensionSource(cwd: string, scope: PluginScope, name: string, file: string) {
+export async function readStandaloneExtensionSource(cwd: string, scope: PluginScope, extensionPath: string, file: string) {
   if (scope === "project" && !(await getProjectTrustStatus(cwd, resolveAgentDir())).trusted) return undefined;
   const baseDir = scope === "global" ? getAgentDir() : cwd;
   for (const entry of standaloneExtensionEntries(baseDir, scope)) {
-    if (entry.name !== name) continue;
+    if (entry.path !== extensionPath) continue;
     const source = listExtensionFiles(entry.extensionsDir, entry.path);
     const listed = source?.files.find((item) => item.relativePath === file);
     return source && listed ? { text: readExtensionSource(source.root, listed.path) } : undefined;

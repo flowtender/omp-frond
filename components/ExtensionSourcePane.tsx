@@ -32,7 +32,7 @@ export function ExtensionSourcePane({ cwd, extension }: { cwd: string; extension
   useEffect(() => {
     if (!fileKey) return;
     let active = true;
-    const query = new URLSearchParams({ cwd, scope: extension.scope, extension: extension.name, file: fileKey });
+    const query = new URLSearchParams({ cwd, scope: extension.scope, path: extension.path, file: fileKey });
     fetch(`/api/plugins/source?${query}`)
       .then(async (res) => {
         const body = await res.json() as { text?: string; error?: string };
@@ -43,7 +43,7 @@ export function ExtensionSourcePane({ cwd, extension }: { cwd: string; extension
         if (active) setLoaded({ fileKey, error: error instanceof Error ? error.message : String(error) });
       });
     return () => { active = false; };
-  }, [cwd, extension.scope, extension.name, fileKey]);
+  }, [cwd, extension.scope, extension.path, fileKey]);
 
   useEffect(() => {
     if (!formatOn || text === null || !file) return;

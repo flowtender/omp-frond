@@ -299,8 +299,8 @@ test("the source route serves only files of a listed extension", async () => {
   await writeFile(join(folder, "package.json"), JSON.stringify({ omp: { extensions: ["index.ts"] } }));
   await writeFile(join(folder, "helper.ts"), "export const helper = 1;\n");
   await writeFile(join(root, "secret.txt"), "not an extension file");
-  const ask = (extension, file) => getSource(new Request(
-    `http://localhost/api/plugins/source?cwd=${encodeURIComponent(cwd)}&scope=global&extension=${extension}&file=${encodeURIComponent(file)}`,
+  const ask = (extensionPath, file) => getSource(new Request(
+    `http://localhost/api/plugins/source?cwd=${encodeURIComponent(cwd)}&scope=global&path=${encodeURIComponent(extensionPath)}&file=${encodeURIComponent(file)}`,
   ));
 
   const listing = await (await GET(new Request(`http://localhost/api/plugins?cwd=${encodeURIComponent(cwd)}`))).json();
@@ -309,10 +309,30 @@ test("the source route serves only files of a listed extension", async () => {
   assert.equal(multi.description, "Multi-file demo.");
   assert.deepEqual(multi.registrations.hooks, ["agent_end"]);
 
-  const helper = await ask("multi", "helper.ts");
+  const helper = await ask(multi.path, "helper.ts");
   assert.equal(helper.status, 200);
   assert.equal((await helper.json()).text, "export const helper = 1;\n");
-  assert.equal((await ask("multi", "../../secret.txt")).status, 404);
-  assert.equal((await ask("multi", "missing.ts")).status, 404);
-  assert.equal((await ask("nope", "index.ts")).status, 404);
+  assert.equal((await ask(multi.path, "../../secret.txt")).status, 404);
+  assert.equal((await ask(multi.path, "missing.ts")).status, 404);
+  assert.equal((await ask(join(root, "secret.txt"), "index.ts")).status, 404);
+  assert.equal((await ask("multi", "index.ts")).status, 404);
+});
+
+test("the source route tells apart two extensions with the same name", async () => {
+  const folder = join(agentDir, "extensions", "twin");
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(agentDir, "extensions", "twin.ts"), "export const which = \"file\";\n");
+  await writeFile(join(folder, "index.ts"), "export const which = \"folder\";\n");
+
+  const listing = await (await GET(new Request(`http://localhost/api/plugins?cwd=${encodeURIComponent(cwd)}`))).json();
+  const twins = listing.standaloneExtensions.filter((extension) => extension.name === "twin");
+  assert.equal(twins.length, 2);
+  const texts = [];
+  for (const twin of twins) {
+    const response = await getSource(new Request(
+      `http://localhost/api/plugins/source?cwd=${encodeURIComponent(cwd)}&scope=global&path=${encodeURIComponent(twin.path)}&file=${encodeURIComponent(twin.files[0].relativePath)}`,
+    ));
+    texts.push((await response.json()).text);
+  }
+  assert.deepEqual(texts.sort(), ["export const which = \"file\";\n", "export const which = \"folder\";\n"]);
 });
