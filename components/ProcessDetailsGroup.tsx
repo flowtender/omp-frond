@@ -106,7 +106,7 @@ export function ProcessDetailsGroup({ messageCount, requestCount = 0, toolCallCo
       inputRows: [...toolParts, failureText && <span style={{ color: TRANSCRIPT_NOTICE_WARNING_COLOR }}>{failureText}</span>, cacheMissText].filter(Boolean),
     };
     body = (
-      <div className="transcript-process transcript-flow-fold-group" data-fold-moving={bracketsMoving ? "" : undefined}>
+      <div className="transcript-process transcript-flow-fold-group" data-transcript-fold={collapsed ? "collapsed" : "expanded"} data-fold-moving={bracketsMoving ? "" : undefined}>
         <div ref={bracketRef} className="transcript-fold-brackets" aria-hidden="true" />
         {showDetails ? (
           <>
@@ -124,7 +124,7 @@ export function ProcessDetailsGroup({ messageCount, requestCount = 0, toolCallCo
     );
   } else {
     body = (
-      <div className="transcript-process">
+      <div className="transcript-process" data-transcript-fold={collapsed ? "collapsed" : "expanded"}>
         {toggle}
         {details}
         {showDetails && <button {...toggleProps} className="transcript-fold-toggle" aria-label={toggleProps.title}>{toggleIcon}</button>}

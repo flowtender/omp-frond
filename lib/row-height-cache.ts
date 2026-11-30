@@ -10,6 +10,8 @@ import { indexedDbRowHeightStore, type RowHeightStore, type RowHeightStoreUsage 
 const MAX_ROWS = 4000;
 const SETTLE_DELAY_MS = 250;
 const SAVE_DELAY_MS = 1000;
+/** The longest a row's content is expected to keep settling after it mounts; a later change came from the reader or a live update, not from deferred content. */
+export const MAX_SETTLE_AGE_MS = 5000;
 
 type MeasuredLayout = Pick<RowHeightLayout, "width" | "fontSize">;
 
@@ -56,10 +58,21 @@ export function setRowHeight(key: string, height: number) {
  * Stores a height the row's mounted content reported `age` ms after it mounted.
  * A row whose content has taken `n` ms to reach its final height before still shows unfinished content
  * earlier than that, so reports before `n` are ignored; a later report that changes the height moves `n` to its age.
+ * A change later than `MAX_SETTLE_AGE_MS` is not deferred content settling, so it only stores the height and drops `n`.
  */
 export function reportRowHeight(key: string, height: number, age: number) {
   if (age < getRowSettleAge(key)) return;
+  if (age > MAX_SETTLE_AGE_MS) return reportRowHeightAfterInteraction(key, height);
   if (Math.abs(height - (heights.get(key) ?? 0)) > 1) settleAges.set(key, age);
+  setRowHeight(key, height);
+}
+
+/**
+ * Stores a height that changed because the reader acted on the row (opening or closing a fold) or the row was updated live.
+ * The settle age described the state the row mounted in, so a changed height drops it instead of holding this height on the next mount.
+ */
+export function reportRowHeightAfterInteraction(key: string, height: number) {
+  if (Math.abs(height - (heights.get(key) ?? 0)) > 1) settleAges.delete(key);
   setRowHeight(key, height);
 }
 
@@ -139,7 +152,7 @@ export function settleRowHeights(): Promise<void> {
     heights.clear();
     settleAges.clear();
     for (const [key, height] of Object.entries(active.heights)) heights.set(key, height);
-    for (const [key, age] of Object.entries(active.settleAges ?? {})) settleAges.set(key, age);
+    for (const [key, age] of Object.entries(active.settleAges ?? {})) if (age <= MAX_SETTLE_AGE_MS) settleAges.set(key, age);
     dirty = false;
     notify();
   })();
