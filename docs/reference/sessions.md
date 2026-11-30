@@ -82,6 +82,7 @@ omp stores a tool call as `{ type: "toolCall", id, name, arguments }`; the brows
 - The hook adds a placeholder user message stamped with the browser's clock (`optimisticUserMessageRef`). The delivered `message_end` replaces exactly that placeholder, and if a history read already installed the delivered message, the event does not append it again.
 - When the POST fails ambiguously (the response is lost but the prompt may have landed), `pendingRecoveryRef` keeps the submission and the hook does not resend it. The next history read either confirms delivery or returns the text and images to the draft with a warning. `PROMPT_SETTLE_MAX_MS` (20 s) bounds a fast poll after a send; it is not a verdict, and completion is left to the stream and the regular reconcile.
 - The first send of a fresh composer outlives that composer: the async flow continues after the composer unmounts for the new session, skips the connection work bound to the unmount, and keeps the parked draft and recovery record.
+- [Composer draft sync](composer-draft-sync.md) describes how the browser stores, clears and restores unsent text and images.
 - `sessionHookMountedRef` gates async work after unmount. The effect that owns it sets it back to true at mount, because React Strict Mode runs the cleanup once and would otherwise leave every async result discarded.
 - Each context-usage read takes a request id (`contextUsageRequestIdRef`); a read applies only if no newer one was applied (`contextUsageAppliedIdRef`), so a slow answer cannot overwrite a newer one.
 

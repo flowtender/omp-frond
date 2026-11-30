@@ -32,6 +32,7 @@ Verified behavior of each area of the code. Each file names the files and symbol
 | File | Scope |
 | --- | --- |
 | [Sessions](reference/sessions.md) | Session lifecycle, transcripts, branching, the event stream |
+| [Composer draft sync](reference/composer-draft-sync.md) | Browser draft recovery and cross-device sync for a saved session |
 | [Models and credentials](reference/models-and-auth.md) | Shared omp runtime, model roles, `enabledModels`, provider credentials |
 | [Tools and extensions](reference/extensions-and-tools.md) | Tool settings, project trust, plugins, skills, the `ask` form |
 | [Server](reference/server.md) | Password access, file access, worktrees, HTTP proxying |
