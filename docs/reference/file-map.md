@@ -156,6 +156,8 @@ lib/enabled-models-runtime.ts         Omp SDK adapter for it: per-pattern resolu
 lib/enabled-models.ts                 Editing of the `enabledModels` setting for the Models panel.
 lib/entry-notices.ts                  Notices for model usage and model/thinking/service-tier changes, per message.
 lib/eval-code-format.ts               Formats JavaScript and Python notebook cells for display, using Prettier in the browser and a server endpoint for Python with a per-source cache.
+lib/eval-format.worker.ts             Web Worker that formats a whole JavaScript eval cell with Prettier, so a large cell never blocks the main thread.
+lib/eval-whole-format.ts              Formats a complete eval cell in one request, JavaScript in a Web Worker and Python on the server, and caches the answer for the cell's source and settings.
 lib/expansion-preference.ts           Persists per-kind expansion modes for thinking, tool, process, and compaction panels in browser storage and exposes them to React components.
 lib/extension-dialog-fit.ts           Width of an extension dialog before its content asks for more.
 lib/extension-node-view.ts            Pi-tui node views of extension widgets and `ctx.ui.custom`: offline `renderBlock` at 92 columns, repaint on signal change, raw browser keys routed to the focused node (terminal backend order: ancestor `onKey`, then the …
@@ -483,7 +485,7 @@ hooks/useDragDrop.ts               Shared drag/drop state.
 hooks/useEnterSendMode.ts          A React hook and shared store that persist the Enter-to-send preference, letting chat inputs choose between plain Enter or Ctrl+Enter.
 hooks/useFilesPlacement.ts         React hook and store that persist the desktop sidebar's file browser placement, below sessions or in a tab, across browser tabs.
 hooks/useFontPreferences.ts        React hook and store that persist UI and mono font family and weight choices to localStorage and sync them to CSS variables.
-hooks/useFormattedEvalCode.ts      A React hook that formats an eval cell one finished piece at a time, so code that is still streaming keeps the layout of what has already arrived.
+hooks/useFormattedEvalCode.ts      A React hook that formats an eval cell: finished pieces while it streams, then the whole cell once it is complete.
 hooks/useGroupDrag.ts              Pointer-driven hook that lets users drag project group headers to reorder groups in the session tree, with long-press activation for touch and pen input.
 hooks/useHeaderControls.ts         Creates persisted, cross-component visibility toggles for the header's theme and language switches, read via React hooks.
 hooks/useI18n.tsx                  Provides React context for the UI locale, including persisted language selection, browser-language detection, and translation lookup.

@@ -21,7 +21,6 @@ import { usePrismLanguages } from "@/hooks/usePrismLanguages";
 import { fileLanguage } from "@/lib/file-language";
 import { markdownRemarkPlugins } from "@/lib/markdown";
 import { readToolPreview, type ReadToolPreview } from "@/lib/read-tool-display";
-import { javascriptChunkFormatter, pythonChunkFormatter } from "@/lib/eval-code-format";
 import { useToolDisplayPreference } from "@/hooks/useToolDisplayPreference";
 import { usePythonFormatSettings } from "@/hooks/usePythonFormat";
 import { useFormattedEvalCode } from "@/hooks/useFormattedEvalCode";
@@ -3285,13 +3284,11 @@ function EvalToolCode({ text, language, cwd, streaming }: NonNullable<ToolInputV
   const pythonFormat = usePythonFormatSettings();
   const oversized = text.length > MAX_MARKDOWN_CHARS;
   const javascript = language === "js";
-  // Each finished statement (JavaScript) or logical line (Python) is formatted as it streams. JavaScript is always
-  // formatted; Python only when the user opted in and a formatter answers.
-  const formatter = useMemo(
-    () => javascript ? javascriptChunkFormatter : pythonChunkFormatter({ cwd, formatter: pythonFormat.formatter }),
-    [javascript, cwd, pythonFormat.formatter],
-  );
-  const formatted = useFormattedEvalCode(text, Boolean(streaming), !oversized && (javascript || pythonFormat.enabled), formatter);
+  // Finished statements (JavaScript) or logical lines (Python) are formatted as the cell streams, then the whole cell once
+  // it is complete. JavaScript is always formatted; Python only when the user opted in and a formatter answers.
+  const formatted = useFormattedEvalCode(text, javascript ? "js" : "python", Boolean(streaming), !oversized && (javascript || pythonFormat.enabled), {
+    cwd, formatter: pythonFormat.formatter,
+  });
 
   if (oversized) return <OversizedText>{text}</OversizedText>;
   const preview = formatted !== text ? formatted : null;

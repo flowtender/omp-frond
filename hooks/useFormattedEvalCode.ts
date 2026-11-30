@@ -1,30 +1,50 @@
 "use client";
 
-/** A React hook that formats an eval cell one finished piece at a time, so code that is still streaming keeps the layout of what has already arrived. */
+/** A React hook that formats an eval cell: finished pieces while it streams, then the whole cell once it is complete. */
 
-import { useEffect, useMemo, useReducer } from "react";
-import type { ChunkFormatter } from "@/lib/eval-code-format";
+import { useEffect, useMemo, useReducer, useRef } from "react";
+import { javascriptChunkFormatter, pythonChunkFormatter, type PythonFormatRequest } from "@/lib/eval-code-format";
+import { formatWholeEvalCode, peekWholeEvalCode, type EvalLanguage } from "@/lib/eval-whole-format";
 
 /**
- * The cell's source with each finished piece formatted. The piece being written stays as written until it finishes;
- * once `streaming` is over, the rest is formatted too. A piece the formatter rejects stays as written.
- * `formatter` must keep its identity between renders.
+ * The cell's source, formatted as far as answers have arrived. While `streaming`, each finished piece is formatted and
+ * the piece being written stays as written. Once the cell is complete it is formatted whole, off the main thread; until
+ * that answer arrives the cell keeps what it showed (the formatted pieces if it streamed, its raw source if it was
+ * already complete). Anything the formatter rejects stays as written.
  */
-export function useFormattedEvalCode(source: string, streaming: boolean, enabled: boolean, formatter: ChunkFormatter): string {
-  const { complete, tail } = useMemo(() => formatter.split(source), [formatter, source]);
-  const chunks = useMemo(() => streaming || !tail ? complete : [...complete, tail], [complete, tail, streaming]);
+export function useFormattedEvalCode(
+  source: string,
+  language: EvalLanguage,
+  streaming: boolean,
+  enabled: boolean,
+  { cwd, formatter: pythonFormatter }: PythonFormatRequest,
+): string {
+  const request = useMemo(() => ({ cwd, formatter: pythonFormatter }), [cwd, pythonFormatter]);
+  const chunker = useMemo(() => language === "js" ? javascriptChunkFormatter : pythonChunkFormatter(request), [language, request]);
+  const { complete, tail } = useMemo(() => chunker.split(source), [chunker, source]);
+  const streamed = useRef(streaming);
   const [, answered] = useReducer((count: number) => count + 1, 0);
 
   useEffect(() => {
+    if (streaming) streamed.current = true;
     if (!enabled) return;
     let active = true;
-    for (const chunk of chunks) {
-      if (formatter.peek(chunk) !== undefined) continue;
-      void formatter.format(chunk).then(() => { if (active) answered(); });
+    const done = () => { if (active) answered(); };
+    if (streaming) {
+      for (const chunk of complete) {
+        if (chunker.peek(chunk) === undefined) void chunker.format(chunk).then(done);
+      }
+    } else if (peekWholeEvalCode(source, language, request) === undefined) {
+      void formatWholeEvalCode(source, language, request).then(done);
     }
     return () => { active = false; };
-  }, [chunks, enabled, formatter]);
+  }, [source, language, request, chunker, complete, streaming, enabled]);
 
   if (!enabled) return source;
-  return chunks.map((chunk) => formatter.peek(chunk) ?? chunk).join("") + (streaming ? tail : "");
+  if (!streaming) {
+    const whole = peekWholeEvalCode(source, language, request);
+    if (whole !== undefined) return whole;
+    if (!streamed.current) return source;
+  }
+  return complete.map((chunk) => chunker.peek(chunk) ?? chunk).join("") + tail;
 }
