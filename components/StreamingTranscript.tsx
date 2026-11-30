@@ -51,7 +51,7 @@ export function StreamingTranscript({ store, onCommit, waitingForModel, model, d
     const withLive = [...messages, liveMessage];
     return {
       messages: withLive,
-      transcript: buildChatTranscript(withLive, displayOptions, noticeVisibility),
+      transcript: buildChatTranscript(withLive, displayOptions, noticeVisibility, messages.length),
       messageKeys: [...messageKeys, messageRenderKeys(entryIds, withLive.length, NO_ALIASES).at(-1)!],
     };
   }, [liveMessage, messages, transcript, messageKeys, entryIds, displayOptions, noticeVisibility]);

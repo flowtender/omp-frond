@@ -27,8 +27,8 @@ type TranscriptRow = TranscriptItem | {
   missingUsage: boolean;
 };
 
-/** Partition the recorded exchange first. The chat projection only decides what can fold. */
-export function buildChatTranscript(messages: readonly AgentMessage[], options: DisplayOptions, noticeVisibility: TranscriptNoticeVisibility) {
+/** Partition the recorded exchange first. The chat projection only decides what can fold. `liveIndex` names the model request still streaming; it stays out of folds. */
+export function buildChatTranscript(messages: readonly AgentMessage[], options: DisplayOptions, noticeVisibility: TranscriptNoticeVisibility, liveIndex?: number) {
   const items: TranscriptItem[] = [];
   let lastOutput: number | undefined;
   function handoff() {
@@ -104,10 +104,12 @@ export function buildChatTranscript(messages: readonly AgentMessage[], options: 
       && (gap.length === 1 || gap[0].kind !== gap[1].kind)) {
       for (const item of gap) rows.push(item);
     } else {
+      const live = gap.find((item) => item.kind === "model" && item.index === liveIndex);
+      const folded = live ? gap.filter((item) => item !== live) : gap;
       let requestCount = 0;
       let missingUsage = false;
       let usage: TokenTotals | undefined;
-      for (const item of gap) {
+      for (const item of folded) {
         if (item.kind !== "model") continue;
         const message = messages[item.index];
         if (message.role !== "assistant") continue;
@@ -120,7 +122,8 @@ export function buildChatTranscript(messages: readonly AgentMessage[], options: 
         usage.cacheRead += message.usage.cacheRead;
         usage.cacheWrite += message.usage.cacheWrite;
       }
-      rows.push({ kind: "fold", items: gap, after, before, requestCount, usage, missingUsage });
+      rows.push({ kind: "fold", items: folded, after, before, requestCount, usage, missingUsage });
+      if (live) rows.push(live);
     }
     gap = [];
   }
