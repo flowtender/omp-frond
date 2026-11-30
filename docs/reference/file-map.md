@@ -28,6 +28,7 @@ worker/api/agent/[id]/lease/route.ts                                   POST POST
 worker/api/agent/[id]/route.ts                                         POST/GET State | POST any command.
 worker/api/agent/new/route.ts                                          POST Starts a new agent session in a working directory and sends its first message.
 worker/api/agent/running/route.ts                                      GET Currently-running session ids + live prompt-cache statuses.
+worker/api/ask/answers/route.ts                                        POST Reads an ask call's form and result details into the questions and answers the transcript card shows.
 worker/api/auth/all-providers/route.ts                                 GET API-key provider list.
 worker/api/auth/api-key/[provider]/route.ts                            GET/POST/DELETE Provider API key status/storage.
 worker/api/auth/login/[provider]/route.ts                              POST/GET OAuth/device-code SSE | POST manual code.
@@ -127,7 +128,8 @@ lib/ansi.ts                           Parses ANSI escape sequences into styled t
 lib/api-types.ts                      Declares the TypeScript types shared between the omp-frond web UI and its API for MCP, codemode, skill, and project trust settings.
 lib/app-update.ts                     Compares stable semver strings and builds GitHub release URLs for pi-web app update checks.
 lib/apply-patch.ts                    Rendering support for Codex-style `apply_patch` tools (e.g.
-lib/ask-display.ts                    Reads an ask result's details into the questions and answers the model keeps in context, with password answers masked.
+lib/ask-answers.ts                    Builds an ask result's questions and answers from the SDK's parse of the form, with password and unidentified answers masked.
+lib/ask-display.ts                    The shape of an ask result's questions and answers, and the client's cached request for it; the server builds it in `ask-answers.ts`.
 lib/atomic-file.ts                    Writes files atomically via a temp file and rename, with an option to force owner-only permissions for credentials.
 lib/auth-throttle.ts                  Global exponential backoff for password authentication failures.
 lib/bash-output.ts                    Provides safe, size-limited reading of saved bash output log files, rejecting symlinks and paths outside the temp directory.
@@ -477,6 +479,7 @@ components/useTranscriptFold.ts        Animates the collapse and expand of trans
 ```
 hooks/createLocalSettingsStore.ts  Shared localStorage store behind those per-browser settings.
 hooks/useAgentSession.ts           Messages + streaming + SSE + fork/navigate/reconciliation logic.
+hooks/useAskAnswersView.ts         Gives a transcript card the questions and answers of a finished ask call, undefined until the server has read them or when it cannot.
 hooks/useAudio.ts                  Completion sound + browser AudioContext unlock.
 hooks/useChatAnimations.ts         Stores the user's chat animation toggle and duration in localStorage and exposes React hooks that return the effective animation length, zero when motion is off or reduced.
 hooks/useChatAppearance.ts         Provides a React hook that stores and applies chat content width and font size preferences, persisted to localStorage.

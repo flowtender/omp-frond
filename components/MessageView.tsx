@@ -52,7 +52,7 @@ import { CodemodeCallList } from "./CodemodeToolView";
 import { toolFieldsOfInput, type ToolField } from "@/lib/tool-fields";
 import { mcpToolLabel, type McpToolLabel } from "@/lib/mcp-tool-display";
 import { AskAnswers } from "./AskAnswers";
-import { askAnswersView } from "@/lib/ask-display";
+import { useAskAnswersView } from "@/hooks/useAskAnswersView";
 import { inlineToolResult, inlineToolTarget, ranToolNames, shellToolDispatches, type ToolDispatch } from "@/lib/inline-tool-display";
 import { breakShellOperators } from "@/lib/shell-pipeline";
 import { asyncResultCards, taskToolCards, type TaskResultCard } from "@/lib/task-tool-display";
@@ -1474,6 +1474,8 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
   const isTodoTool = normalizedToolName === "todo" || normalizedToolName.endsWith(".todo") || normalizedToolName.endsWith("_todo");
   const todoPhases = isTodoTool && !isStreamingInput ? getTodoPreviewPhases(block, result) : null;
 
+  const askView = useAskAnswersView(block.toolCallId, !isStreamingInput && toolNameIs(block.toolName, "ask") ? result?.details : undefined, block.input);
+
   if (isBashTool) {
     return <MountedToolCards
       callId={block.toolCallId}
@@ -1499,7 +1501,7 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
       {(expanded) => expanded && <TodoChecklistPreview phases={todoPhases} />}
     </ToolCard>;
   }
-  const askView = !isStreamingInput && toolNameIs(block.toolName, "ask") ? askAnswersView(result?.details, block.input) : null;
+
   if (askView) {
     const [first] = askView.rows;
     const question = first.question.replace(/\s+/g, " ").trim();

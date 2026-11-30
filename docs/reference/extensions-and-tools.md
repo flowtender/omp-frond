@@ -64,10 +64,14 @@ implements `formDialog` and `components/FormDialog.tsx` draws the form.
   notice says the text will not be sent. A radio answer deselects Other without clearing its text.
 - The ask tool's transcript frame titles the call with its first question (and the question
   count) and, expanded, shows the form's own text (headings, paragraphs, lists) above each
-  question and the answer the model received (`lib/ask-display.ts` reads `details.answers`,
-  `details.notes` and `details.timedOut`; `components/AskAnswers.tsx` draws them). Password
-  answers are masked. A result without answers (cancelled, error) keeps the generic input and
-  result text.
+  question, its fieldset legend when it has one, and the answer the model received. The
+  browser posts `{ details, html }` to `POST /api/ask/answers`; `lib/ask-answers.ts` builds the
+  view from the SDK's `parseHtmlForm` (`details.answers`, `details.notes`, `details.timedOut`)
+  and `hooks/useAskAnswersView.ts` caches it per tool call in `lib/ask-display.ts` for the page's
+  lifetime. `components/AskAnswers.tsx` draws it. Password answers, and answers whose name no
+  form field carries, are masked. Images the result carries show under the frame. A result
+  without answers (cancelled, error) keeps the generic input and result text, which also
+  shows until the view has loaded.
 - `form` is a blocking request (`lib/extension-ui-queue.ts`), like `select` and
   `input`, so a parked form raises the attention notification.
 - The older `askDialog` / `method: "ask"` path stays for extensions that call
