@@ -1,6 +1,7 @@
 /** OAuth/device-code SSE | POST manual code. */
 
 import type { OAuthAuthInfo, OAuthPrompt } from "@oh-my-pi/pi-ai/oauth";
+import { beginProviderLogin } from "@/lib/provider-login-sessions";
 import { invalidateModelsCache } from "@/lib/models-cache";
 import { getOmpRuntime, refreshOmpRuntime } from "@/lib/omp-runtime";
 import { resolveOAuthLoginId } from "@/lib/provider-listing-runtime";
@@ -68,6 +69,12 @@ export async function GET(
         return;
       }
       const { authStorage } = await getOmpRuntime();
+      const handle = beginProviderLogin(provider, () => abort.abort());
+      if (!handle) {
+        send(controller, { type: "error", message: `${provider} is being disconnected; try again in a moment` });
+        controller.close();
+        return;
+      }
 
       const registry = getCallbackRegistry();
       const activeTokens = new Set<string>();
@@ -154,18 +161,28 @@ export async function GET(
           signal: abort.signal,
         });
 
+        // A disconnect cancelled this login while it was storing its result:
+        // the stored credential is the one the user just removed.
+        if (handle.revoked) {
+          await authStorage.credentials.remove(provider);
+          invalidateModelsCache();
+          await refreshOmpRuntime();
+          send(controller, { type: "cancelled" });
+          return;
+        }
         invalidateModelsCache();
         await refreshOmpRuntime();
         send(controller, { type: "success" });
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        if (msg !== "Login cancelled") {
-          send(controller, { type: "error", message: msg });
-        } else {
+        if (handle.revoked || msg === "Login cancelled") {
           send(controller, { type: "cancelled" });
+        } else {
+          send(controller, { type: "error", message: msg });
         }
       } finally {
         cleanup();
+        handle.finish();
         controller.close();
       }
     },

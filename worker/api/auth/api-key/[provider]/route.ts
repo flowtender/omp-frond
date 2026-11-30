@@ -1,6 +1,7 @@
 /** Provider API key status/storage. */
 
 import { invalidateModelsCache } from "@/lib/models-cache";
+import { removeProviderCredentials } from "@/lib/provider-login-sessions";
 import { getOmpRuntime, refreshOmpRuntime } from "@/lib/omp-runtime";
 
 
@@ -49,17 +50,20 @@ export async function DELETE(_req: Request, { params }: Params) {
   const { provider } = await params;
   try {
     const { authStorage } = await getOmpRuntime();
-    const stored = authStorage.credentials.list(provider);
-    if (stored.some((entry) => entry.credential.type === "oauth")) {
-      return Response.json(
-        { error: `${provider} is authenticated with OAuth, not an API key` },
-        { status: 409 },
-      );
-    }
-    await authStorage.credentials.remove(provider);
-    invalidateModelsCache();
-    await refreshOmpRuntime();
-    return Response.json({ success: true });
+    // Cancels a running sign-in first, so it cannot store a key after this removal.
+    return await removeProviderCredentials(provider, async () => {
+      const stored = authStorage.credentials.list(provider);
+      if (stored.some((entry) => entry.credential.type === "oauth")) {
+        return Response.json(
+          { error: `${provider} is authenticated with OAuth, not an API key` },
+          { status: 409 },
+        );
+      }
+      await authStorage.credentials.remove(provider);
+      invalidateModelsCache();
+      await refreshOmpRuntime();
+      return Response.json({ success: true });
+    });
   } catch (error) {
     return Response.json({ error: String(error) }, { status: 500 });
   }

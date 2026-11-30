@@ -1335,12 +1335,18 @@ function OAuthDetail({ provider, onRefresh, enabledModels, contextSettings }: {
 }) {
   const { t } = useI18n();
   const login = useProviderLogin(provider.id, onRefresh);
+  const [removing, setRemoving] = useState(false);
   const { reset } = login;
 
   const handleLogout = useCallback(async () => {
-    await fetch(`/api/auth/logout/${encodeURIComponent(provider.id)}`, { method: "POST" });
-    reset();
-    onRefresh();
+    setRemoving(true);
+    try {
+      await fetch(`/api/auth/logout/${encodeURIComponent(provider.id)}`, { method: "POST" });
+      reset();
+      onRefresh();
+    } finally {
+      setRemoving(false);
+    }
   }, [provider.id, reset, onRefresh]);
 
   const idle = login.state.phase === "idle";
@@ -1368,6 +1374,7 @@ function OAuthDetail({ provider, onRefresh, enabledModels, contextSettings }: {
                 variant="primary"
                 size="small"
                 onClick={login.start}
+                disabled={removing}
               >
                  {provider.loggedIn ? t("i18n.relogin") : t("i18n.login")}
               </ConfigButton>
@@ -1376,8 +1383,9 @@ function OAuthDetail({ provider, onRefresh, enabledModels, contextSettings }: {
                   variant="danger"
                   size="small"
                   onClick={handleLogout}
+                  disabled={removing}
                 >
-                   {t("i18n.disconnect")}
+                   {removing ? t("i18n.removing") : t("i18n.disconnect")}
                 </ConfigButton>
               )}
             </>
@@ -1482,16 +1490,17 @@ function ApiKeyDetail({ provider, onRefresh, enabledModels, contextSettings }: {
               {t("i18n.cancel")}
             </ConfigButton>
           ) : (
-            <ConfigButton variant="primary" size="small" onClick={login.start}>
+            <ConfigButton variant="primary" size="small" onClick={login.start} disabled={removing}>
               {t("i18n.login")}
             </ConfigButton>
           ))}
+          {/* A running sign-in would store a key again once it finished, so Cancel comes first. */}
           {provider.configured && (
             <ConfigButton
               variant="danger"
               size="small"
               onClick={handleRemove}
-              disabled={removing}
+              disabled={removing || login.working}
             >
                {removing ? t("i18n.removing") : t("i18n.disconnect")}
             </ConfigButton>
