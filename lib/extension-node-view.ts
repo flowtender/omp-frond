@@ -116,8 +116,8 @@ export function mountNodeView(output: unknown, scope: ViewScope, options: NodeVi
   const { theme, columns, rows: screenRows, requestRender, onError } = options;
   const env = staticEnvironment(theme);
   const root = scope.run(() => toRootNode(output));
-  const defaultFocus = isUiNode(output) ? output : (root.children()[0] ?? root);
-  let focused: UiNode = defaultFocus;
+  const defaultFocus = () => (isUiNode(output) ? output : (root.children()[0] ?? root));
+  let focused: UiNode = defaultFocus();
   env.setFocus(focused);
 
   let painted: string[] = [];
@@ -146,15 +146,25 @@ export function mountNodeView(output: unknown, scope: ViewScope, options: NodeVi
     if (changed && !handlingInput) requestRender();
   }));
 
+  /** The focused node's path from the root; a view that replaced its focused node moves focus to the first node now on screen. */
+  const focusedPath = (): UiNode[] => {
+    let path = pathTo([root], focused);
+    if (path.length === 0) {
+      focused = defaultFocus();
+      env.setFocus(focused);
+      path = pathTo([root], focused);
+    }
+    return path;
+  };
   const focus = (next: UiNode | null) => {
-    focused = next ?? defaultFocus;
+    focused = next ?? defaultFocus();
     env.setFocus(focused);
   };
   const contextFor = (path: readonly UiNode[]) => widgetContext(path, { focus, pageRows: Math.max(1, screenRows - 2) });
 
   const routeKey = (key: KeyEvent) => {
     if (key.kind === "release") return;
-    const path = pathTo([root], focused);
+    const path = focusedPath();
     if (bubbleKey(path, key)) return;
     if (path.length > 0) widgetFor(focused)?.key?.(focused, key, contextFor(path));
   };
@@ -168,7 +178,7 @@ export function mountNodeView(output: unknown, scope: ViewScope, options: NodeVi
           for (const event of decodeInput(data)) {
             if (event.type === "key") routeKey(event.key);
             else if (event.type === "paste") {
-              const path = pathTo([root], focused);
+              const path = focusedPath();
               if (!bubblePaste(path, event.paste) && path.length > 0) {
                 widgetFor(focused)?.paste?.(focused, event.paste, contextFor(path));
               }

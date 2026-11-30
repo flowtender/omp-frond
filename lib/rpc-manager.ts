@@ -2401,10 +2401,10 @@ export class AgentSessionWrapper {
     this.emit(event);
   }
 
-  /** Takes the view off the browser; `settlePromise: false` leaves the `custom()` promise pending for a later `done`. */
-  private closeCustomUi(id: string, value: unknown, settlePromise = true): void {
+  /** Takes the view off the browser once: clears active and replay state, disposes the component, emits the close. Returns the view it hid, or undefined when it was already hidden or never published. */
+  private hideCustomUi(id: string): ActiveCustomUi | undefined {
     const custom = this.activeCustomUis.get(id);
-    if (!custom || custom.settled) return;
+    if (!custom || custom.settled) return undefined;
     custom.settled = true;
     this.activeCustomUis.delete(id);
     this.pendingUiRequests.delete(id);
@@ -2420,7 +2420,13 @@ export class AgentSessionWrapper {
       lines: [],
       closed: true,
     } as ExtensionUiRequest as AgentEvent);
-    if (settlePromise) custom.resolve(value);
+    return custom;
+  }
+
+  /** Hides the view, then settles its `custom()` promise unless `settlePromise` is false (a later `done` settles it). */
+  private closeCustomUi(id: string, value: unknown, settlePromise = true): void {
+    const custom = this.hideCustomUi(id);
+    if (custom && settlePromise) custom.resolve(value);
   }
 
   private handleExtensionUiInput(id: string, data: string): void {
@@ -2467,40 +2473,42 @@ export class AgentSessionWrapper {
       if (custom) this.emitCustomUiRender(id, custom);
     };
     const host = createHeadlessExtensionUiHost(requestRender);
+    const disposeQuietly = (target: { dispose?: () => void } | undefined) => {
+      try {
+        target?.dispose?.();
+      } catch {
+        // Ignore dispose errors from a component that never reached the browser.
+      }
+    };
+    // The one terminal exit: every path (done, abort, stop, error) ends here, and the promise settles even if cleanup throws.
     const finish = (value: T) => {
       if (completed) return;
       completed = true;
       stopSignal.removeEventListener("abort", onStop);
       callerSignal?.removeEventListener("abort", onCallerAbort);
-      scope.dispose();
+      try {
+        this.hideCustomUi(id);
+        scope.dispose();
+      } catch (error) {
+        reportError("custom_ui_cleanup")(error);
+      }
       if (failure) reject(failure.reason);
       else if (stopSignal.aborted) reject(stopSignal.reason);
       else resolve(value);
     };
-    const done = (value: T) => {
-      if (this.activeCustomUis.has(id)) {
-        this.closeCustomUi(id, value);
-      } else {
-        finish(value);
-      }
-    };
-    const onStop = () => done(undefined as T);
+    const onStop = () => finish(undefined as T);
     const onCallerAbort = () => {
       failure = { reason: callerSignal?.reason ?? new DOMException("Dialog aborted", "AbortError") };
-      done(undefined as T);
+      finish(undefined as T);
     };
     stopSignal.addEventListener("abort", onStop, { once: true });
     callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
 
     void Promise.resolve()
-      .then(() => completed ? undefined : scope.run(() => factory(host, PLAIN_TEXT_THEME, CUSTOM_UI_KEYBINDINGS, done)))
+      .then(() => completed ? undefined : scope.run(() => factory(host, PLAIN_TEXT_THEME, CUSTOM_UI_KEYBINDINGS, finish)))
       .then((output) => {
         if (completed) {
-          try {
-            (output as { dispose?: () => void } | undefined)?.dispose?.();
-          } catch {
-            // Ignore dispose errors from a component completed before mounting.
-          }
+          disposeQuietly(output as { dispose?: () => void } | undefined);
           return;
         }
         const component = adaptExtensionRender(output, scope, {
@@ -2512,6 +2520,11 @@ export class AgentSessionWrapper {
         });
         if (!component) {
           finish(undefined as T);
+          return;
+        }
+        // Mounting can run extension code that calls `finish`; publishing then would leave an overlay nothing closes.
+        if (completed) {
+          disposeQuietly(component);
           return;
         }
         const custom: ActiveCustomUi = {
