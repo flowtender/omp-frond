@@ -1,16 +1,5 @@
 /** Declares the TypeScript types shared between the omp-frond web UI and its API for MCP, skill, and project trust settings. */
 
-// `McpExposure` / `McpImportNote` come from the SDK importer stack upstream; the
-// fork's MCP stack (pi-mcp-adapter) treats both as opaque pass-through values.
-/** The MCP exposure knob as the MCP host stores it; the web UI never narrows it. */
-export type McpExposure = string;
-
-/** Why the MCP paste importer dropped or changed a value (`lib/mcp-import`). */
-export interface McpImportNote {
-  code: string;
-  params?: Record<string, string | number>;
-}
-
 export interface ToolSettingsResponse {
   isWindows: boolean;
   powerShellEnabled: boolean;
@@ -226,7 +215,8 @@ export interface McpServerInfo {
    * connects and gets the validator's reading (none for legacy SSE).
    */
   transport?: McpTransportKind;
-  exposure?: McpExposure;
+  /** The exposure knob as the MCP host stores it; the web UI never narrows it. */
+  exposure?: string;
   /** How many tools `toolExposure` gives an exposure of their own, by exact name or pattern; absent when none. */
   toolExposureCount?: number;
   /** The entry's `description`, as written: what pi lists the server with in the system prompt. */
@@ -348,9 +338,9 @@ export type McpRefusalReason =
   | "redirect-no-code"
   /** The pasted URL is the authorization server's refusal (`error`); `error` holds its description. The sign-in keeps waiting. */
   | "redirect-denied"
-  /** `add`: nothing in the pasted text could be read as a server (`notes`). */
+  /** `add`: nothing in the pasted text could be read as a server. */
   | "import-failed"
-  /** `add`: a value the paste left to fill in is missing or invalid (`notes`). */
+  /** `add`: a value the paste left to fill in is missing or invalid. */
   | "fields-incomplete"
   /** `add`: the name is not one pi accepts (letters, digits, `_` and `-`) (`name`). */
   | "name-invalid"
@@ -374,8 +364,6 @@ export interface McpErrorResponse {
   name?: string;
   /** `name-taken` on add: a name the file does not define yet. */
   suggestedName?: string;
-  /** `import-failed`, `fields-incomplete`: why, as the importer's notes (`lib/mcp-import.ts`). */
-  notes?: McpImportNote[];
   /** `host-env-confirm`: the host variables the server would be sent. */
   names?: string[];
   /** `secret-global-only`: where the literal secrets are (`env.API_KEY`, `headers.Authorization`, `url`). */

@@ -17,7 +17,7 @@ browser ── HTTP / SSE ──▶ Next.js web server ── authenticated loop
 - **SDK worker** (`worker/`): `worker/main.ts` listens on loopback (or on a private network for a restricted container worker), rejects requests without its bearer token and worker id, and holds a lock on the agent home so one worker owns it. `worker/api.ts` maps `/api/...` paths to the route modules under `worker/api/`. Every omp SDK call, every agent session, and every file or git operation on a project happens here.
 - **Desktop shell** (`src-tauri/`): packages the web server and the worker with a bundled Bun and runs the same two processes.
 
-Each conversation belongs to one worker, and a worker hosts any number of conversations. Saved sessions resume only on their owning worker.
+Each conversation belongs to one worker, and a worker can host multiple conversations. Saved sessions resume only on their owning worker. See [worker ownership](docs/adr/0005-keep-conversation-ownership-with-shared-workers.md).
 
 ## Agent sessions
 
@@ -26,12 +26,13 @@ Each conversation belongs to one worker, and a worker hosts any number of conver
 - Browsing a session needs no wrapper: `lib/session-reader.ts` and `lib/session-list-scanner.ts` read the `.jsonl` transcripts directly.
 - Extensions bind through omp's own `initializeExtensions()`. The browser implements `ExtensionUIContext` in `lib/rpc-manager.ts`; the `ask` tool's form is drawn from `lib/form-dialog.ts` and `components/FormDialog.tsx`.
 - Project code runs only after the project is trusted (`lib/project-trust.ts`, [project trust](docs/project-trust.md)).
+- The omp SDK owns MCP discovery, credentials, connections and tool registration for worker sessions. omp-frond edits native MCP configuration and serves redacted previews without resolving values or connecting. See [MCP runtime ownership](docs/adr/0006-delegate-mcp-runtime-to-omp.md).
 
 ## Browser
 
 - `app/page.tsx` renders `components/AppShell.tsx`, which owns layout, URL state and tabs. Chat is `components/ChatWindow.tsx` and `components/ChatInput.tsx`, driven by `hooks/useAgentSession.ts`, which owns messages, the SSE connection, reconciliation and fork/branch navigation.
 - The sidebar (`components/SessionSidebar.tsx`, `lib/session-tree.ts`) lists sessions by project; worktrees of one repository group under the repository (`lib/worktree.ts`).
-- The reply that is streaming renders through the same transcript rows as a committed one: `components/StreamingTranscript.tsx` appends it to the messages at the index it will take, so its React keys do not change when it commits ([ADR 0007](docs/adr/0007-render-the-streaming-reply-through-the-transcript.md)).
+- The reply that is streaming renders through the same transcript rows as a committed one: `components/StreamingTranscript.tsx` appends it to the messages at the index it will take, so its React keys do not change when it commits ([ADR 0004](docs/adr/0004-render-the-streaming-reply-through-the-transcript.md)).
 - Per-browser preferences live in `localStorage` through `hooks/createLocalSettingsStore.ts`. Per-session composer drafts are shared across devices through `lib/session-draft-store.ts`.
 - UI text comes from `lib/i18n/` ([i18n](docs/i18n.md)).
 
@@ -74,5 +75,7 @@ Per-file purposes are in the [file map](docs/reference/file-map.md).
 
 - [Project command environments](docs/adr/0001-isolate-project-command-environments.md)
 - [Enabled-model switches](docs/adr/0002-edit-enabled-models-with-minimal-pattern-edits.md)
-- [Gating project code before the agent starts](docs/adr/0005-gate-project-code-before-agent-start.md)
-- [Streaming reply rendering](docs/adr/0007-render-the-streaming-reply-through-the-transcript.md)
+- [Gating project code before the agent starts](docs/adr/0003-gate-project-code-before-agent-start.md)
+- [Streaming reply rendering](docs/adr/0004-render-the-streaming-reply-through-the-transcript.md)
+- [Worker ownership](docs/adr/0005-keep-conversation-ownership-with-shared-workers.md)
+- [MCP runtime ownership](docs/adr/0006-delegate-mcp-runtime-to-omp.md)

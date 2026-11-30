@@ -212,7 +212,7 @@ lib/linked-directory.ts               Resolves directory links that point outsid
 lib/markdown-blocks.ts                Splits streaming markdown into top-level blocks at safe blank-line boundaries, so finished blocks are not reparsed as chunks arrive.
 lib/markdown-list-continuation.ts     Computes the Enter-key edit for Markdown list items in a textarea, continuing the list or clearing an empty item.
 lib/markdown.ts                       Shared markdown helpers.
-lib/mcp-command.ts                    Who owns `/mcp`, decided the same way on the server and in the browser.
+lib/mcp-command.ts                    Routes bare `/mcp` to Settings when no third-party command or prompt template owns that name.
 lib/mcp-config-key.ts                 Derives the stable per-process HMAC key that identifies an `mcp.json` entry's content, used by the project MCP listing.
 lib/mcp-secrets.ts                    Secret classification and masking for MCP server entries.
 lib/mcp-server-display.ts             Display helpers that escape hidden characters and format MCP server commands, targets, and config problems for the trust dialog and Settings.
