@@ -296,8 +296,7 @@
 .scopeSwitchButton[data-active="true"] { background: var(--accent); color: var(--bg); font-weight: 700; }
 .scopeSwitchButton:disabled { cursor: not-allowed; opacity: .45; }
 .scopePath { display: block; margin-top: 6px; overflow: hidden; color: var(--text-dim); font: 10px/1.35 var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
-.scopeSidebar { margin-top: 8px; }
-.scopeTop { display: none; }
+.scopeHeader { max-width: 260px; margin: 0 auto 18px 0; }
 .scopeReset { height: 26px; padding: 0 9px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--text-muted); cursor: pointer; font: 10px var(--font-mono); }
 .scopeReset:hover { background: var(--bg-hover); color: var(--text); }
 .scopeReset:disabled { cursor: wait; opacity: .55; }
@@ -376,7 +375,7 @@
   .backdrop { padding: 8px; }
   .window { grid-template-columns: 82px minmax(0, 1fr); border-radius: 10px; }
   .brand { padding: 14px 6px 9px; text-align: center; }
-  .eyebrow, .scopeSidebar, .searchWrap, .navLabel { display: none; }
+  .eyebrow, .searchWrap, .navLabel { display: none; }
   .title { font-size: 12px; }
   .nav { padding-inline: 6px; }
   .navButton { height: 45px; flex-direction: column; justify-content: center; gap: 3px; padding: 0 3px; }
@@ -397,9 +396,6 @@
   .themeGrid { grid-template-columns: 1fr; }
   .mcpLayout { grid-template-columns: 1fr; }
   .mcpList { min-height: 180px; border-right: 0; border-bottom: 1px solid var(--border); }
-  .content { display: grid; grid-template-rows: auto minmax(0, 1fr); }
-  .content > * { grid-row: 2; }
-  .content > .scopeTop { grid-row: 1; display: block; padding: 12px 16px 0; }
 }
 
 /* Standalone iOS can report zero safe-area insets. */

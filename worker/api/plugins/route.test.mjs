@@ -5,6 +5,7 @@ import { join } from "node:path";
 import test, { after } from "node:test";
 import { createJiti } from "jiti";
 import { refreshDirsFromEnv } from "@oh-my-pi/pi-utils";
+import { parse as parseYaml } from "yaml";
 
 const root = await mkdtemp(join(tmpdir(), "pi-web-plugin-route-"));
 const agentDir = join(root, "agent");
@@ -15,6 +16,8 @@ refreshDirsFromEnv();
 await mkdir(join(agentDir, "extensions"), { recursive: true });
 await mkdir(cwd);
 await writeFile(join(agentDir, "extensions", "rtk.ts"), "export default () => {};\n");
+// omp's active config, present before the first request: toggles must add to it, not replace it.
+await writeFile(join(agentDir, "config.yml"), "defaultThinkingLevel: low\ndisabledExtensions:\n  - skill:unrelated\n");
 
 const jiti = createJiti(import.meta.url, { alias: { "@": process.cwd() } });
 const { allowFileRoot } = await jiti.import("../../../lib/file-access.ts");
@@ -208,23 +211,85 @@ test("enabling keeps an entry's own settings such as autoload", async () => {
   assert.deepEqual(await readPackages(), [{ source: alpha, autoload: false }, { source: beta, autoload: false }]);
 });
 
-test("disabling a standalone extension writes omp's disabledExtensions id and enabling removes it", async () => {
-  await writeFile(settingsPath, JSON.stringify({ packages: [], theme: "keep" }));
+const globalConfigPath = join(agentDir, "config.yml");
+const projectConfigPath = join(cwd, ".omp", "config.yml");
 
+async function readYaml(path) {
+  return parseYaml(await readFile(path, "utf8"));
+}
+
+async function rtkState(body) {
+  return body.standaloneExtensions.find((extension) => extension.name === "rtk");
+}
+
+test("a standalone extension switch edits the global config.yml and keeps its other entries", async () => {
   const disabled = await postPlugins({ action: "disable", extension: "rtk", scope: "global" });
+  const disabledBody = await disabled.json();
   assert.equal(disabled.status, 200);
-  assert.equal((await disabled.json()).standaloneExtensions[0].enabled, false);
-  const afterDisable = JSON.parse(await readFile(settingsPath, "utf8"));
-  assert.deepEqual(afterDisable.disabledExtensions, ["extension-module:rtk"]);
-  assert.equal(afterDisable.theme, "keep");
+  assert.equal((await rtkState(disabledBody)).enabled, false);
+  assert.deepEqual(disabledBody.extensionSettings, { layer: "global", path: globalConfigPath });
+  assert.deepEqual(await readYaml(globalConfigPath), {
+    defaultThinkingLevel: "low",
+    disabledExtensions: ["skill:unrelated", "extension-module:rtk"],
+  });
 
   const enabled = await postPlugins({ action: "enable", extension: "rtk", scope: "global" });
-  assert.equal(enabled.status, 200);
-  assert.equal((await enabled.json()).standaloneExtensions[0].enabled, true);
-  assert.equal("disabledExtensions" in JSON.parse(await readFile(settingsPath, "utf8")), false);
+  assert.equal((await rtkState(await enabled.json())).enabled, true);
+  assert.deepEqual((await readYaml(globalConfigPath)).disabledExtensions, ["skill:unrelated"]);
 
   const unknown = await postPlugins({ action: "disable", extension: "nope", scope: "global" });
   assert.equal(unknown.status, 404);
+});
+
+test("a project edits its own list only after an override copied from the inherited one, and Use Global removes it", async () => {
+  await postPlugins({ action: "disable", extension: "rtk", scope: "global" });
+
+  const created = await postPlugins({ action: "override-extensions" });
+  const createdBody = await created.json();
+  assert.equal(created.status, 200);
+  assert.deepEqual(createdBody.extensionSettings, { layer: "project", path: projectConfigPath });
+  assert.deepEqual((await readYaml(projectConfigPath)).disabledExtensions, ["skill:unrelated", "extension-module:rtk"]);
+  assert.equal((await postPlugins({ action: "override-extensions" })).status, 409);
+
+  const enabled = await postPlugins({ action: "enable", extension: "rtk", scope: "global" });
+  assert.equal((await rtkState(await enabled.json())).enabled, true);
+  assert.deepEqual((await readYaml(projectConfigPath)).disabledExtensions, ["skill:unrelated"]);
+  assert.deepEqual((await readYaml(globalConfigPath)).disabledExtensions, ["skill:unrelated", "extension-module:rtk"]);
+
+  const restored = await postPlugins({ action: "use-global-extensions" });
+  const restoredBody = await restored.json();
+  assert.equal(restored.status, 200);
+  assert.equal(restoredBody.extensionSettings.layer, "global");
+  assert.equal((await rtkState(restoredBody)).enabled, false);
+  assert.equal("disabledExtensions" in ((await readYaml(projectConfigPath)) ?? {}), false);
+
+  await postPlugins({ action: "enable", extension: "rtk", scope: "global" });
+});
+
+test("an explicit empty project list overrides the global one instead of inheriting it", async () => {
+  const project = join(root, "empty-list-project");
+  await mkdir(join(project, ".omp"), { recursive: true });
+  await writeFile(join(project, ".omp", "config.yml"), "disabledExtensions: []\n");
+  allowFileRoot(project);
+  await postPlugins({ action: "disable", extension: "rtk", scope: "global" });
+
+  const listing = await (await GET(new Request(`http://localhost/api/plugins?cwd=${encodeURIComponent(project)}`))).json();
+
+  assert.equal(listing.extensionSettings.layer, "project");
+  assert.equal((await rtkState(listing)).enabled, true);
+  await postPlugins({ action: "enable", extension: "rtk", scope: "global" });
+});
+
+test("an untrusted project cannot be given a list of its own", async () => {
+  const untrusted = join(root, "untrusted-override-project");
+  await mkdir(join(untrusted, ".pi"), { recursive: true });
+  await writeFile(join(untrusted, ".pi", "settings.json"), "{}");
+  allowFileRoot(untrusted);
+
+  const response = await postPlugins({ action: "override-extensions" }, untrusted);
+
+  assert.equal(response.status, 403);
+  await assert.rejects(readFile(join(untrusted, ".omp", "config.yml"), "utf8"), { code: "ENOENT" });
 });
 
 test("the source route serves only files of a listed extension", async () => {

@@ -45,6 +45,7 @@ import {
   ConfigSplitView,
   ConfigStatusDot,
 } from "./SettingsUi";
+import { SettingsScopeToggle } from "./SettingsScopeToggle";
 
 type Selection = { type: "current" } | { type: "preset"; name: string } | { type: "new" };
 
@@ -438,10 +439,11 @@ function NewPresetPane({ cwd, onCreated }: { cwd: string | null; onCreated: (nam
  * (`modelPresets`), listed like the Models tab lists providers. Without a
  * project only the global config is read and written.
  */
-export function ModelRolesConfig({ cwd, scope, session, openingId, onClose, onRolesChanged }: {
+export function ModelRolesConfig({ cwd, scope, onScopeChange, session, openingId, onClose, onRolesChanged }: {
   cwd: string | null;
   /** The config roles and activated presets are written to; `project` needs a `cwd`. */
   scope: ModelRoleScope;
+  onScopeChange: (scope: ModelRoleScope) => void;
   /** The open chat (its runtime id while it has one), switched when a preset is activated. */
   session: string | null;
   openingId?: string;
@@ -568,6 +570,7 @@ export function ModelRolesConfig({ cwd, scope, session, openingId, onClose, onRo
       {cacheLoss.dialog}
       <ConfigSplitView>
         <ConfigSidebar>
+          <div style={{ padding: "10px 10px 0" }}><SettingsScopeToggle scope={scope} cwd={cwd} onChange={onScopeChange} /></div>
           <ConfigSidebarList>
             <div className="config-sidebar-group">
               <ConfigSidebarGroupLabel>{t("roles.currentSettings")}</ConfigSidebarGroupLabel>

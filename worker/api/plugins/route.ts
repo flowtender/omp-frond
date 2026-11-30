@@ -8,7 +8,7 @@ import { resolveAgentDir } from "@/bin/web-auth-store";
 import { getAllowedFileRoots, isExistingFilePathAllowed } from "@/lib/file-access";
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";
 import { getProjectTrustStatus } from "@/lib/project-trust";
-import { getGlobalSettingsPath, updateGlobalSettings } from "@/lib/global-settings-file";
+import { updateGlobalSettings } from "@/lib/global-settings-file";
 import { isPluginSourceCheckable } from "@/lib/plugin-updates";
 import { canonicalExtensionPath, describeExtension, listExtensionFiles, readExtensionSource } from "@/lib/extension-source";
 import { invalidateOmpRuntime } from "@/lib/omp-runtime";
@@ -20,13 +20,18 @@ import {
   loadProjectPackageScope,
   projectConfigDirs,
   projectSettingsCandidates,
-  projectSettingsPath,
-  readDisabledExtensionIds,
   resolveInstalledPackagePath,
   type LoadedPackageScope,
   type PluginPackageEntry,
   type PluginPackageEntryObject,
 } from "@/lib/plugin-package-settings";
+import {
+  createProjectExtensionOverride,
+  extensionDisabledId,
+  readExtensionSettings,
+  removeProjectExtensionOverride,
+  setExtensionDisabled,
+} from "@/lib/extension-disabled-settings";
 import type {
   PluginDiagnostic,
   PluginPackageInfo,
@@ -42,7 +47,7 @@ import type {
 } from "@/lib/api-types";
 
 
-type PluginAction = "install" | "remove" | "update" | "disable" | "enable";
+type PluginAction = "install" | "remove" | "update" | "disable" | "enable" | "override-extensions" | "use-global-extensions";
 
 /** The two settings scopes of one request. */
 interface PluginScopes {
@@ -158,24 +163,6 @@ async function writePackageScope(scope: LoadedPackageScope, next: readonly Plugi
     return undefined;
   } catch (error) {
     return settingsError(scope.path, error);
-  }
-}
-
-/** Adds or removes the id omp's extension loader skips, in one scope's `settings.json`. */
-async function writeExtensionDisabled(settingsPath: string, name: string, disabled: boolean): Promise<string | undefined> {
-  const id = `extension-module:${name}`;
-  try {
-    await updateGlobalSettings(settingsPath, (settings) => {
-      const ids = Array.isArray(settings.disabledExtensions)
-        ? settings.disabledExtensions.filter((value): value is string => typeof value === "string")
-        : [];
-      const next = disabled ? [...new Set([...ids, id])] : ids.filter((value) => value !== id);
-      if (next.length > 0) settings.disabledExtensions = next;
-      else delete settings.disabledExtensions;
-    });
-    return undefined;
-  } catch (error) {
-    return settingsError(settingsPath, error);
   }
 }
 
@@ -370,7 +357,7 @@ function collectStandaloneExtensions(agentDir: string, cwd: string, projectLoade
         path,
         relativePath: relativePathFrom(configDir, path),
         scope,
-        enabled: !disabledIds.has(`extension-module:${name}`),
+        enabled: !disabledIds.has(extensionDisabledId(name)),
         files: source.files,
         ...describeExtension(source.root, source.files),
       });
@@ -488,16 +475,12 @@ async function readPlugins(cwd: string): Promise<PluginsResponse> {
     diagnostics.push({ type: "warning", message: `Could not read the project plugin settings: ${scopes.project.error}` });
   }
 
-  const disabledSettings = [
-    scopes.global.path,
-    join(agentDir, "config.yml"),
-    ...(projectTrust.trusted ? projectConfigDirs(cwd).flatMap((dir) => [join(dir, "settings.json"), join(dir, "config.yml")]) : []),
-  ];
+  const extensionSettings = await readExtensionSettings(cwd);
   const standaloneExtensions = collectStandaloneExtensions(
     agentDir,
     cwd,
     projectTrust.trusted,
-    readDisabledExtensionIds(disabledSettings),
+    extensionSettings.disabledIds,
   );
 
   const totals = emptyCounts();
@@ -540,6 +523,10 @@ async function readPlugins(cwd: string): Promise<PluginsResponse> {
     totals,
     diagnostics,
     projectResourcesLoaded: projectTrust.trusted,
+    extensionSettings: {
+      layer: extensionSettings.layer,
+      path: extensionSettings.path,
+    },
   };
 }
 
@@ -612,26 +599,35 @@ export async function POST(req: Request) {
       return Response.json({ ...(await readPlugins(body.cwd)), results } satisfies PluginsBulkResponse);
     }
 
-    const scope = readScope(body.scope);
-    if (scope === "project" && !canEditProjectPlugins) {
-      return Response.json({ error: UNTRUSTED_PROJECT_ERROR }, { status: 403 });
+    if (body.action === "override-extensions" || body.action === "use-global-extensions") {
+      if (!canEditProjectPlugins) return Response.json({ error: UNTRUSTED_PROJECT_ERROR }, { status: 403 });
+      const current = await readExtensionSettings(body.cwd);
+      if (body.action === "use-global-extensions") {
+        await removeProjectExtensionOverride(body.cwd);
+      } else if (current.layer === "project") {
+        return Response.json({ error: "This project already has its own extension list" }, { status: 409 });
+      } else {
+        await createProjectExtensionOverride(body.cwd, current.disabledIds);
+      }
+      return Response.json(await readPlugins(body.cwd));
     }
 
     if ((body.action === "disable" || body.action === "enable") && body.extension) {
-      const disabled = body.action === "disable";
       const known = (await readPlugins(body.cwd)).standaloneExtensions
-        .some((extension) => extension.name === body.extension && extension.scope === scope);
+        .some((extension) => extension.name === body.extension && extension.scope === readScope(body.scope));
       if (!known) return Response.json({ error: "Extension not found" }, { status: 404 });
-      const settingsPath = scope === "project" ? projectSettingsPath(body.cwd) : getGlobalSettingsPath(agentDir);
-      const writeError = await writeExtensionDisabled(settingsPath, body.extension, disabled);
-      if (writeError) return Response.json({ error: writeError }, { status: 500 });
-      const next = await readPlugins(body.cwd);
-      const stillDisabled = !disabled && next.standaloneExtensions
-        .some((extension) => extension.name === body.extension && !extension.enabled);
-      if (stillDisabled) {
-        return Response.json({ error: "Still disabled by a disabledExtensions entry in config.yml" }, { status: 409 });
+      // The toggle edits the layer omp applies here, whichever folder the module sits in.
+      const { layer } = await readExtensionSettings(body.cwd);
+      if (layer === "project" && !canEditProjectPlugins) {
+        return Response.json({ error: UNTRUSTED_PROJECT_ERROR }, { status: 403 });
       }
-      return Response.json(next);
+      await setExtensionDisabled(body.cwd, layer, body.extension, body.action === "disable");
+      return Response.json(await readPlugins(body.cwd));
+    }
+
+    const scope = readScope(body.scope);
+    if (scope === "project" && !canEditProjectPlugins) {
+      return Response.json({ error: UNTRUSTED_PROJECT_ERROR }, { status: 403 });
     }
 
     const source = body.source?.trim();

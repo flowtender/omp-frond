@@ -915,12 +915,19 @@ export interface PluginPackageInfo {
   status: "loaded" | "installed" | "missing" | "disabled";
 }
 
+/** Where omp's `disabledExtensions` is read and written for the project: the layer it comes from and that layer's config file. */
+export interface PluginExtensionSettings {
+  layer: "global" | "project";
+  path: string;
+}
+
 export interface PluginsResponse {
   packages: PluginPackageInfo[];
   standaloneExtensions: PluginStandaloneExtensionInfo[];
   totals: PluginResourceCounts;
   diagnostics: PluginDiagnostic[];
   projectResourcesLoaded: boolean;
+  extensionSettings: PluginExtensionSettings;
 }
 
 /** One package of a bulk enable/disable; `error` means it was left as it was. */

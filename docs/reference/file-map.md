@@ -160,6 +160,7 @@ lib/eval-format.worker.ts             Web Worker that formats a whole JavaScript
 lib/eval-whole-format.ts              Formats a complete eval cell in one request, JavaScript in a Web Worker and Python on the server, and caches the answer for the cell's source and settings.
 lib/expansion-preference.ts           Persists per-kind expansion modes for thinking, tool, process, and compaction panels in browser storage and exposes them to React components.
 lib/extension-dialog-fit.ts           Width of an extension dialog before its content asks for more.
+lib/extension-disabled-settings.ts    Reads and edits omp's `disabledExtensions` through the SDK's config layers: global `config.yml`, or a project's own `.omp/config.yml`.
 lib/extension-node-view.ts            Pi-tui node views of extension widgets and `ctx.ui.custom`: offline `renderBlock` at 92 columns, repaint on signal change, raw browser keys routed to the focused node (terminal backend order: ancestor `onKey`, then the …
 lib/extension-source.ts               Lists the source files of a standalone extension, reads their text, and scans them for registered hooks, commands, tools, shortcuts and flags.
 lib/extension-ui-queue.ts             Keeps ordered queues of blocking extension UI requests, deduplicating replays and removing requests once they are answered or closed.

@@ -498,6 +498,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
     return (
       <div className={styles.scrollContent}>
         <header className={styles.contentHeader}>
+          <div className={styles.scopeHeader}><SettingsScopeToggle scope={scope} cwd={cwd ?? null} onChange={setScope} /></div>
           <h2 className={styles.contentTitle}>{pageTitle}</h2>
           <p className={styles.contentDescription}>
             {searching
@@ -537,7 +538,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
     <div className={styles.backdrop} onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
       <div ref={dialogRef} className={styles.window} role="dialog" aria-modal="true" aria-label={t("settings.title")} tabIndex={-1}>
         <aside className={styles.sidebar}>
-          <div className={styles.brand}><div className={styles.eyebrow}>omp /settings</div><h1 className={styles.title}>{t("settings.title")}</h1><div className={styles.scopeSidebar}><SettingsScopeToggle scope={scope} cwd={cwd ?? null} disabled={!scopeAware} onChange={setScope} /></div></div>
+          <div className={styles.brand}><div className={styles.eyebrow}>omp /settings</div><h1 className={styles.title}>{t("settings.title")}</h1></div>
           <div className={styles.searchWrap}><svg className={styles.searchIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input className={styles.search} value={query} placeholder="Search /settings" onChange={(event) => setQuery(event.target.value)} /></div>
           <nav className={styles.nav}>
             <div className={styles.navLabel}>Configuration</div>
@@ -551,7 +552,6 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
           <div className={styles.closeRail}><button type="button" className={styles.closeButton} onClick={close} aria-label={t("i18n.close")}><span>{t("i18n.close")}</span><span aria-hidden="true">×</span></button></div>
         </aside>
         <main className={styles.content}>
-          <div className={styles.scopeTop}><SettingsScopeToggle scope={scope} cwd={cwd ?? null} disabled={!scopeAware} onChange={setScope} /></div>
           {sessionReload.dialog}
           {cwd && visitedProjectSections.has("skills") && (
             <div className={styles.sectionHost} hidden={searching || section !== "skills"}>
@@ -567,7 +567,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
             : projectSectionVisible ? null
             : section === "ui" ? <UiSettings sessionId={sessionId} runtimeId={runtimeId} openingId={openingId} onRuntimeIdentity={onRuntimeIdentity} onReloaded={onReloaded} quoteSelectionEnabled={quoteSelectionEnabled} onQuoteSelectionChange={onQuoteSelectionChange} />
             : section === "models" ? <ModelsConfig embedded onClose={close} onModelsChanged={onModelsChanged} enabledModels={enabledModels} />
-            : section === "roles" ? <ModelRolesConfig cwd={cwd ?? null} scope={scopedRoot ? "project" : "global"} session={runtimeId ?? sessionId} openingId={openingId} onClose={close} onRolesChanged={rolesChanged} />
+            : section === "roles" ? <ModelRolesConfig cwd={cwd ?? null} scope={scopedRoot ? "project" : "global"} onScopeChange={setScope} session={runtimeId ?? sessionId} openingId={openingId} onClose={close} onRolesChanged={rolesChanged} />
             : section === "themes" ? renderThemeSection()
             : section === "mcp" ? <McpSettings cwd={cwd} sessionId={sessionId} runtimeId={runtimeId} openingId={openingId} onRuntimeIdentity={onRuntimeIdentity} onReloaded={onReloaded} />
             : section === "optimizations" ? <OptimizationsSettings />

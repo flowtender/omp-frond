@@ -3,7 +3,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { getConfigDirName, getPluginsDir } from "@oh-my-pi/pi-utils";
-import { parse as parseYaml } from "yaml";
 import { getGlobalSettingsPath } from "./global-settings-file";
 import { parseNpmSource } from "./npm-source";
 
@@ -152,29 +151,4 @@ export function listConfiguredPackages(
     const source = getPackageSource(entry);
     return { source, scope, installedPath: resolveInstalledPackagePath(source, cwd) };
   }));
-}
-
-/**
- * `disabledExtensions` ids, the setting omp's extension loader honors
- * (`extensibility/settings.ts`, matched as `extension-module:<name>` by
- * `extensibility/extensions/loader.ts`). Both storage locations are read: the
- * `settings.json` omp-frond and older omp versions write, and the `config.yml`
- * omp migrates that file into on first start.
- */
-export function readDisabledExtensionIds(settingsPaths: readonly string[]): Set<string> {
-  const disabled = new Set<string>();
-  for (const settingsPath of settingsPaths) {
-    if (!existsSync(settingsPath)) continue;
-    try {
-      const text = readFileSync(settingsPath, "utf8");
-      const parsed: unknown = settingsPath.endsWith(".json") ? JSON.parse(text) : parseYaml(text);
-      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) continue;
-      if (!("disabledExtensions" in parsed) || !Array.isArray(parsed.disabledExtensions)) continue;
-      for (const id of parsed.disabledExtensions) if (typeof id === "string") disabled.add(id);
-    } catch {
-      // An unreadable settings file must not empty the panel; its resources
-      // just read as enabled, which is what an absent list means.
-    }
-  }
-  return disabled;
 }

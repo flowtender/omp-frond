@@ -9,6 +9,7 @@ import type {
   PluginPackageInfo,
   PluginsResponse,
   PluginStandaloneExtensionInfo,
+  PluginExtensionSettings,
   ProjectTrustStatus,
 } from "@/lib/api-types";
 import { useI18n } from "@/hooks/useI18n";
@@ -66,6 +67,8 @@ function normalizePluginSourceInput(value: string): string {
 function packageKey(pkg: Pick<PluginPackageInfo, "source" | "scope">): string {
   return `${pkg.scope}\0${pkg.source}`;
 }
+
+type ExtensionListAction = "override-extensions" | "use-global-extensions";
 
 /** Distinct from `packageKey` by its prefix, so one `selected` state holds either. */
 function extensionKey(extension: Pick<PluginStandaloneExtensionInfo, "name" | "scope">): string {
@@ -483,25 +486,32 @@ function PackageDetail({
 
 function ExtensionDetail({
   extension,
+  listSettings,
   cwd,
   busyKey,
   actionError,
   actionMessage,
   sessionId,
   onToggle,
+  onListAction,
   onReloadSession,
 }: {
   extension: PluginStandaloneExtensionInfo;
+  /** The `disabledExtensions` list the switch edits. */
+  listSettings: PluginExtensionSettings;
   cwd: string;
   busyKey: string | null;
   actionError: string | null;
   actionMessage: string | null;
   sessionId: string | null;
   onToggle: (extension: PluginStandaloneExtensionInfo) => void;
+  onListAction: (action: ExtensionListAction) => void;
   onReloadSession: () => void;
 }) {
   const { t } = useI18n();
   const busy = busyKey === `extension:${extensionKey(extension)}`;
+  const listBusy = busyKey === "extension-list";
+  const projectList = listSettings.layer === "project";
   const reloadBusy = busyKey === "reload";
   const reloadReasonId = useId();
   const status = extension.enabled ? "loaded" : "disabled";
@@ -537,7 +547,7 @@ function ExtensionDetail({
             </ConfigButton>
             <ConfigSwitch
               checked={extension.enabled}
-              loading={busy || reloadBusy}
+              loading={busy || reloadBusy || listBusy}
               onChange={() => onToggle(extension)}
               label={extension.enabled ? t("plugins.disableExtension") : t("plugins.enableExtension")}
             />
@@ -561,6 +571,9 @@ function ExtensionDetail({
         <ConfigDetailGridRow label={t("i18n.installedPath")} tone="muted" mono>
           {shortenPath(extension.path)}
         </ConfigDetailGridRow>
+        <ConfigDetailGridRow label={t("plugins.extensionList")} tone="muted" mono>
+          {shortenPath(listSettings.path)}
+        </ConfigDetailGridRow>
         {REGISTRATION_KINDS
           .filter((kind) => extension.registrations[kind].length > 0)
           .map((kind) => (
@@ -569,6 +582,18 @@ function ExtensionDetail({
             </ConfigDetailGridRow>
           ))}
       </ConfigDetailGrid>
+      <div style={{ fontSize: 11, color: "var(--text-dim)" }}>
+        {t(projectList ? "plugins.extensionListProject" : "plugins.extensionListGlobal")}
+      </div>
+      <div>
+        <ConfigButton
+          size="small"
+          disabled={busy || reloadBusy || listBusy}
+          onClick={() => onListAction(projectList ? "use-global-extensions" : "override-extensions")}
+        >
+          {t(projectList ? "plugins.extensionUseGlobal" : "plugins.extensionOverride")}
+        </ConfigButton>
+      </div>
       {REGISTRATION_KINDS.some((kind) => extension.registrations[kind].length > 0) && (
         <div style={{ fontSize: 11, color: "var(--text-dim)" }}>{t("plugins.registersNote")}</div>
       )}
@@ -741,6 +766,28 @@ export function PluginsConfig({
       if (!res.ok || next.error) throw new Error(next.error ?? `HTTP ${res.status}`);
       setData(next);
       setActionMessage(t(action === "enable" ? "plugins.extensionEnabled" : "plugins.extensionDisabled"));
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyKey(null);
+    }
+  }, [cwd, t]);
+
+  const switchExtensionList = useCallback(async (action: ExtensionListAction) => {
+    setBusyKey("extension-list");
+    setActionError(null);
+    setActionMessage(null);
+    setGroupStatus(null);
+    try {
+      const res = await fetch("/api/plugins", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, cwd }),
+      });
+      const next = (await res.json()) as PluginsResponse & { error?: string };
+      if (!res.ok || next.error) throw new Error(next.error ?? `HTTP ${res.status}`);
+      setData(next);
+      setActionMessage(t(action === "override-extensions" ? "plugins.extensionOverridden" : "plugins.extensionUsesGlobal"));
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -994,16 +1041,18 @@ export function PluginsConfig({
                 onAction={runAction}
                 onReloadSession={reloadSession}
               />
-              ) : selectedExtension ? (
+              ) : selectedExtension && data ? (
               <ExtensionDetail
                 key={extensionKey(selectedExtension)}
                 extension={selectedExtension}
+                listSettings={data.extensionSettings}
                 cwd={cwd}
                 busyKey={busyKey}
                 actionError={actionError}
                 actionMessage={actionMessage}
                 sessionId={sessionId}
                 onToggle={toggleExtension}
+                onListAction={switchExtensionList}
                 onReloadSession={reloadSession}
               />
               ) : (
