@@ -275,6 +275,9 @@ function ThemePreview({ palette }: { palette: WebThemePalette }) {
   );
 }
 
+/** Whether `field` is listed on the settings page for `tab`; the Theme group has its own page. */
+const onTabPage = (field: SettingsField, tab: string | null) => field.tab === tab && !(tab === "appearance" && field.group === "Theme");
+
 /** Settings the web client applies itself, without reloading the agent. */
 const DISPLAY_SETTING_PATHS = new Set(["hideThinkingBlock", "display.cacheMissMarker"]);
 
@@ -393,18 +396,24 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
     }
   }, [cwd, loadSettings, markSaving, scopedRoot]);
 
-  /** Removes `query`'s settings (one `path`, or a whole `tab`) from the edited project's config. */
-  const restoreGlobalValues = useCallback(async (project: string, query: Record<string, string>) => {
-    await sendSettingsRequest(`/api/settings?${new URLSearchParams({ project, ...query })}`, { method: "DELETE" });
+  const pageOverridePaths = useMemo(() => projectSettings?.fields.filter((field) => onTabPage(field, activeTab) && field.projectOverride).map((field) => field.path) ?? [], [projectSettings, activeTab]);
+
+  /** Removes the `paths` settings from the edited project's config. */
+  const restoreGlobalValues = useCallback(async (project: string, paths: string[]) => {
+    const query = new URLSearchParams({ project });
+    for (const path of paths) query.append("path", path);
+    await sendSettingsRequest(`/api/settings?${query}`, { method: "DELETE" });
+    if (paths.includes("theme.dark") || paths.includes("theme.light")) await refreshOmpTheme(cwd);
+    if (paths.some((path) => DISPLAY_SETTING_PATHS.has(path))) await refreshDisplaySettings(cwd);
     setNeedsReload(true);
     await loadProjectSettings(project);
-  }, [loadProjectSettings]);
+  }, [cwd, loadProjectSettings]);
 
   const restoreGlobalSetting = useCallback(async (field: SettingsField) => {
     if (!scopedRoot) return;
     markSaving(field.path, true);
     try {
-      await restoreGlobalValues(scopedRoot, { path: field.path });
+      await restoreGlobalValues(scopedRoot, [field.path]);
     } catch (error) {
       setSaveErrors((current) => ({ ...current, [field.path]: errorText(error) }));
     } finally {
@@ -413,16 +422,16 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
   }, [markSaving, scopedRoot, restoreGlobalValues]);
 
   const resetProjectToGlobal = useCallback(async () => {
-    if (!scopedRoot || !activeTab) return;
+    if (!scopedRoot || pageOverridePaths.length === 0) return;
     setResettingProject(true);
     try {
-      await restoreGlobalValues(scopedRoot, { tab: activeTab });
+      await restoreGlobalValues(scopedRoot, pageOverridePaths);
     } catch (error) {
       setLoadError(errorText(error));
     } finally {
       setResettingProject(false);
     }
-  }, [activeTab, scopedRoot, restoreGlobalValues]);
+  }, [pageOverridePaths, scopedRoot, restoreGlobalValues]);
 
   // A project-scoped tab shows what a session in the edited project sees.
   const shownSettings = scopedRoot ? projectSettings : settings;
@@ -432,7 +441,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
     const normalized = query.trim().toLowerCase();
     if (normalized) return visibleFields.filter((field) => `${field.label} ${field.description} ${field.path} ${field.group ?? ""}`.toLowerCase().includes(normalized));
     if (!activeTab) return [];
-    return visibleFields.filter((field) => field.tab === activeTab && !(activeTab === "appearance" && field.group === "Theme"));
+    return visibleFields.filter((field) => onTabPage(field, activeTab));
   }, [activeTab, query, visibleFields]);
 
   const close = useCallback(() => { onModelsChanged?.(); onClose(); }, [onClose, onModelsChanged]);
@@ -494,7 +503,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
   const renderGenericSettings = () => {
     if (loading) return <div className={styles.empty}>Loading omp settings…</div>;
     if (loadError || !settings) return <div className={styles.empty}>{loadError ?? "Settings unavailable"}</div>;
-    const overrideCount = scopedRoot && !searching ? (projectSettings?.fields.filter((field) => field.tab === activeTab && field.projectOverride).length ?? 0) : 0;
+    const overrideCount = scopedRoot && !searching ? pageOverridePaths.length : 0;
     return (
       <div className={styles.scrollContent}>
         <header className={styles.contentHeader}>

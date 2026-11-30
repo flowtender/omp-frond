@@ -1,4 +1,4 @@
-/** Omp settings (?cwd= or ?project=) | DELETE a project's own value. */
+/** Omp settings (?project=) | DELETE a project's own values. */
 
 import {
   getDefault,
@@ -10,7 +10,6 @@ import {
   hasUi,
   isCredential,
   isSetInProjectLayer,
-  isSettingTab,
   SETTING_TABS,
   TAB_GROUPS,
   SETTINGS_PAGES,
@@ -35,9 +34,9 @@ import type {
 } from "@/lib/settings-api";
 
 
-// `?cwd=` reads the settings a session there sees. `?project=` does the same
-// for a project root and also marks what the project's own config sets;
-// PATCH and DELETE with a project write that project's `.omp/config.yml`.
+// Without `?project=`, GET and PATCH use the persisted global layer. With a
+// project root, GET returns what a session there sees and marks what the
+// project's own config sets; PATCH and DELETE write that project's `.omp/config.yml`.
 
 async function validateCwd(cwd: string | null | undefined): Promise<string | undefined> {
   return cwd ? requireAllowedCwd(cwd) : undefined;
@@ -222,26 +221,17 @@ export async function PATCH(req: Request) {
 }
 
 /**
- * `?project=<root>&path=<setting>` or `?project=<root>&tab=<tab>`: removes the
- * setting, or every setting on the tab, from the project's own config, so the
- * global value applies there again.
+ * `?project=<root>&path=<setting>` (repeatable): removes those settings from the
+ * project's own config, so the global value applies there again.
  */
 export async function DELETE(req: Request) {
   try {
     const params = new URL(req.url).searchParams;
     const project = await validateCwd(params.get("project"));
     if (!project) return Response.json({ error: "project is required" }, { status: 400 });
-    const path = params.get("path");
-    const tab = params.get("tab");
-    let paths: SettingPath[];
-    if (path) {
-      if (!findSetting(path) || !hasUi(path)) return Response.json({ error: "Unknown setting" }, { status: 400 });
-      paths = [path];
-    } else if (isSettingTab(tab)) {
-      paths = getPathsForTab(tab);
-    } else {
-      return Response.json({ error: "path or tab is required" }, { status: 400 });
-    }
+    const paths = params.getAll("path");
+    if (paths.length === 0) return Response.json({ error: "path is required" }, { status: 400 });
+    if (paths.some((path) => !findSetting(path) || !hasUi(path))) return Response.json({ error: "Unknown setting" }, { status: 400 });
     await removeProjectSettings(project, paths.map(getSegments));
     await reloadProjectSettings(project);
     return Response.json({ success: true });
