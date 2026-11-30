@@ -337,6 +337,7 @@ lib/stream-block-times.ts             When each block of a streaming reply first
 lib/stream-token-rate.ts              Where a streaming reply's tokens-per-second measurement starts: when its first tokens showed, and how many there were.
 lib/streaming-message.ts              Reduces streaming assistant message events into live partial-reply state, plus an external store for React subscriptions.
 lib/streaming-presentation.ts         Paces the growing final content block of a streaming assistant message so text reveals gradually while completed blocks and replacements remain authoritative.
+lib/streaming-tool-args.ts            Parses the JSON arguments of a tool call that is still streaming, withholding a split escape so a half-arrived `\u00` never decodes into other text.
 lib/subagent-extension.ts             Defines the typed details shape for subagent control tool calls, which the message view uses to recognize and render their cards.
 lib/subagents.ts                      Reads the `pi-web:subagent` metadata that earlier omp-frond builds persisted in session files, so those sessions keep their parent link and status.
 lib/syntax-lines.ts                   Tokenizes source text with Prism into one token list per line, and compares token lists by content so unchanged lines can skip rendering.

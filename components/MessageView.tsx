@@ -8,7 +8,7 @@ import Firecrawl from "@lobehub/icons/es/Firecrawl";
 import Jina from "@lobehub/icons/es/Jina";
 import compactStringify from "json-stringify-pretty-compact";
 import ReactMarkdown from "react-markdown";
-import { parseStreamingJson } from "@oh-my-pi/pi-utils/json-parse";
+import { parseStreamingToolArgs } from "@/lib/streaming-tool-args";
 import { MarkdownBody } from "./MarkdownBody";
 import { ImagePreview } from "./ImagePreview";
 import { ThinkingIcon } from "./ThinkingIcon";
@@ -1402,23 +1402,14 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
   const isWriteTool = isWriteToolName(block.toolName);
   const isFileMutation = isEditTool || isPatchTool || isWriteTool;
   const repeatSpark = (isStreamingInput && isFileMutation) || running;
+  const isEval = toolNameIs(block.toolName, "eval");
   const fileArgs = useMemo(() => {
     const raw = block.rawInput;
-    if (raw === undefined || !isFileMutation) return block.input;
+    if (raw === undefined || !(isFileMutation || isEval)) return block.input;
     // Freeform edit tools stream their patch directly; function tools stream JSON.
-    if (!raw.trimStart().startsWith("{")) return { input: raw };
-    // Hold back a split escape until its last character arrives.
-    const escape = /\\(?:u[\da-f]{0,3})?$/i.exec(raw.slice(-5))?.[0];
-    let end = raw.length;
-    if (escape) {
-      const start = end - escape.length;
-      let before = start;
-      while (raw[before - 1] === "\\") before--;
-      if ((start - before) % 2 === 0) end = start;
-    }
-    const parsed = parseStreamingJson<unknown>(end === raw.length ? raw : raw.slice(0, end));
-    return isRecord(parsed) ? parsed : {};
-  }, [block.input, block.rawInput, isFileMutation]);
+    if (!raw.trimStart().startsWith("{")) return isEval ? block.input : { input: raw };
+    return parseStreamingToolArgs(raw);
+  }, [block.input, block.rawInput, isFileMutation, isEval]);
   const patchInput = isEditTool || isPatchTool ? getApplyPatchInputText(fileArgs) : "";
   const resultDiff = result && !result.isError ? getResultDiff(result) : null;
   const patchFiles = useMemo(() => isPatchTool ? getApplyPatchFiles(patchInput, result) : null, [isPatchTool, patchInput, result]);
@@ -1448,7 +1439,7 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
   const resultImages = getMessageImages(resultContent);
   const resultIsEmpty = resultText === null ? false : (resultText.trim() === "(no output)" || resultText.trim() === "");
   const isError = (result?.isError ?? false) || (isPatchTool && applyPatchResultHasFailures(result?.details));
-  const inputView: ToolInputView = isStreamingInput && !isWriteTool ? { args: block.input } : describeToolInput(block.toolName, fileArgs, t);
+  const inputView: ToolInputView = isStreamingInput && !isWriteTool && !isEval ? { args: block.input } : describeToolInput(block.toolName, fileArgs, t);
   const args = inputView.args;
   const readPreview = !isError && !isStreamingInput && resultText !== null && resultText.length <= MAX_MARKDOWN_CHARS
     && toolNameIs(block.toolName, "read") ? readToolPreview(resultText, args.path ?? args.file_path, result?.details, readPreviews) : null;
@@ -1545,6 +1536,7 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
       {/* ── Expanded: input args (only when no richer view exists); a codemode script in place of its JSON ── */}
       {expanded && !isEditTool && !patchFiles && !(isFileMutation && isStreamingInput)
         && !(result === undefined && toolNameIs(block.toolName, "ask"))
+        && !(isStreamingInput && inputView.evalCode)
         && (isStreamingInput || codemode || Object.keys(visibleArgs).length > 0) && (
         toolFields ? (
           <div

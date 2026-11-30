@@ -112,6 +112,8 @@ function standsAlone(chunk: string): boolean {
 
 async function formatPythonLine(chunk: string, request: PythonFormatRequest): Promise<string> {
   if (!standsAlone(chunk)) return chunk;
+  // A newline inside a string literal is part of its value, and dedenting then indenting would rewrite whitespace-only lines in it.
+  if ((chunk.match(/\n/g)?.length ?? 0) !== scanLineBreaks(chunk, "python").length) return chunk;
   const indent = /^[ \t]*/.exec(chunk)![0];
   const lines = chunk.replace(/\n$/, "").split("\n");
   // A continuation line indented less than its statement cannot be moved to column 0 without changing it.

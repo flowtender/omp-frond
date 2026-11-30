@@ -1619,6 +1619,26 @@ test("highlights tool code and JSON, including streaming text within the live li
   assert.match(renderTool("bash-highlight", "bash", { command: "echo $HOME" }), /omp-syntax/);
 });
 
+test("streaming eval shows the decoded source once its language is known, and holds back a half-arrived escape", (t) => {
+  const render = (id, rawInput) => {
+    setToolCallExpanded(id, true);
+    t.after(() => setToolCallExpanded(id, false));
+    return textOf(renderMessage({ role: "assistant", content: [{ type: "toolCall", toolCallId: id, toolName: "eval", input: {}, rawInput }] }, { isStreaming: true }));
+  };
+  const decoded = render("stream-eval-decoded", JSON.stringify({ language: "py", code: 'a = 1\nb = "x"' }).slice(0, -1));
+  assert.ok(decoded.includes('a = 1'));
+  assert.ok(decoded.includes('b = "x"'));
+  assert.ok(!decoded.includes('"code"'));
+  const split = render("stream-eval-split-escape", '{"language":"js","code":"let a = 1;\\');
+  assert.ok(split.includes("let a = 1;"));
+  assert.ok(!split.includes("\\"));
+  const partialUnicode = render("stream-eval-split-unicode", '{"language":"js","code":"let a = 1;\\u00');
+  assert.ok(partialUnicode.includes("let a = 1;"));
+  assert.ok(!partialUnicode.includes("\\u00"));
+  // without a language there is nothing to highlight with, so the JSON arrives as received
+  assert.ok(render("stream-eval-no-language", '{"code":"a = 1').includes('"code"'));
+});
+
 test("formats JavaScript eval cells without rewriting invalid source or percent commands", async () => {
   assert.equal(await formatEvalJavaScript("if(ok){return {value:42}}"), "if (ok) {\n  return { value: 42 };\n}");
   assert.equal(await formatEvalJavaScript("const invalid={"), "const invalid={");

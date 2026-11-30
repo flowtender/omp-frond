@@ -163,12 +163,38 @@ export function splitHighlightChunks(text: string, family: SourceFamily, minChar
   return chunks;
 }
 
-/** Complete top-level JavaScript statements, each cut after a line that ends in `;` or `}` with no bracket open, and the unfinished rest. */
+/** After a closing brace the next line may continue the expression (`else`, a chained call), so a cut there waits for the next token. */
+const CONTINUATION_WORDS: Record<string, true> = {
+  else: true, catch: true, finally: true, while: true, in: true, instanceof: true, of: true, as: true, satisfies: true,
+};
+
+/** Whether the first token after `from` is a whole identifier that begins a new statement. False while it may still be arriving, or when it is punctuation. */
+function startsStatement(text: string, from: number): boolean {
+  let i = from;
+  for (;;) {
+    while (i < text.length && /\s/.test(text[i])) i++;
+    if (text.startsWith("//", i)) i = skipLine(text, i);
+    else if (text.startsWith("/*", i)) {
+      const close = text.indexOf("*/", i + 2);
+      if (close < 0) return false;
+      i = close + 2;
+    } else break;
+  }
+  const identifier = /[A-Za-z_$][\w$]*/y;
+  identifier.lastIndex = i;
+  const word = identifier.exec(text)?.[0];
+  return word !== undefined && i + word.length < text.length && !Object.hasOwn(CONTINUATION_WORDS, word);
+}
+
+/**
+ * Complete top-level JavaScript statements, and the unfinished rest. A cut follows a line ending in `;`, or in `}` once the
+ * next token shows the line is not continued, with no bracket open.
+ */
 export function splitStatements(text: string): { complete: string[]; tail: string } {
   const complete: string[] = [];
   let start = 0;
   for (const { end, depth, last } of scanJs(text)) {
-    if (depth !== 0 || (last !== ";" && last !== "}")) continue;
+    if (depth !== 0 || (last !== ";" && !(last === "}" && startsStatement(text, end)))) continue;
     complete.push(text.slice(start, end));
     start = end;
   }
