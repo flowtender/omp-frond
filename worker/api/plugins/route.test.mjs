@@ -231,6 +231,7 @@ test("the source route serves only files of a listed extension", async () => {
   const folder = join(agentDir, "extensions", "multi");
   await mkdir(folder, { recursive: true });
   await writeFile(join(folder, "index.ts"), "/** Multi-file demo. */\nexport default (pi) => { pi.on(\"agent_end\", () => {}); };\n");
+  await writeFile(join(folder, "package.json"), JSON.stringify({ omp: { extensions: ["index.ts"] } }));
   await writeFile(join(folder, "helper.ts"), "export const helper = 1;\n");
   await writeFile(join(root, "secret.txt"), "not an extension file");
   const ask = (extension, file) => getSource(new Request(
@@ -239,7 +240,7 @@ test("the source route serves only files of a listed extension", async () => {
 
   const listing = await (await GET(new Request(`http://localhost/api/plugins?cwd=${encodeURIComponent(cwd)}`))).json();
   const multi = listing.standaloneExtensions.find((extension) => extension.name === "multi");
-  assert.deepEqual(multi.files.map((file) => file.relativePath), ["index.ts", "helper.ts"]);
+  assert.deepEqual(multi.files.map((file) => file.relativePath), ["index.ts", "helper.ts", "package.json"]);
   assert.equal(multi.description, "Multi-file demo.");
   assert.deepEqual(multi.registrations.hooks, ["agent_end"]);
 

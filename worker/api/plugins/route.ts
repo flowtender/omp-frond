@@ -1,6 +1,6 @@
 /** Omp plugin management. */
 
-import { existsSync, readFileSync, readdirSync, statSync, type Dirent } from "fs";
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync, type Dirent } from "fs";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import { getAgentDir } from "@oh-my-pi/pi-utils";
 import { PluginManager } from "@oh-my-pi/pi-coding-agent/extensibility/plugins";
@@ -10,7 +10,7 @@ import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security"
 import { getProjectTrustStatus } from "@/lib/project-trust";
 import { getGlobalSettingsPath, updateGlobalSettings } from "@/lib/global-settings-file";
 import { isPluginSourceCheckable } from "@/lib/plugin-updates";
-import { describeExtension, listExtensionFiles } from "@/lib/extension-source";
+import { canonicalExtensionPath, describeExtension, listExtensionFiles, readExtensionSource } from "@/lib/extension-source";
 import { invalidateOmpRuntime } from "@/lib/omp-runtime";
 import {
   getPackageSource,
@@ -276,12 +276,20 @@ function toResourceInfo(path: string, kind: PluginResourceKind, baseDir: string)
   return { kind, name: getResourceName(path, kind), path, relativePath: relativePathFrom(baseDir, path) };
 }
 
+function canonicalPath(path: string): string | undefined {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Extensions a package folder declares in its `omp`/`pi` manifest. */
 function declaredPackageExtensions(packageDir: string): string[] {
-  const manifestPath = join(packageDir, "package.json");
-  if (!existsSync(manifestPath)) return [];
+  const text = readExtensionSource(packageDir, join(packageDir, "package.json"));
+  if (text === undefined) return [];
   try {
-    const parsed: unknown = JSON.parse(readFileSync(manifestPath, "utf8"));
+    const parsed: unknown = JSON.parse(text);
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return [];
     const manifest = "omp" in parsed ? parsed.omp : "pi" in parsed ? parsed.pi : parsed;
     if (typeof manifest !== "object" || manifest === null || !("extensions" in manifest)) return [];
@@ -289,7 +297,7 @@ function declaredPackageExtensions(packageDir: string): string[] {
     return manifest.extensions
       .filter((item): item is string => typeof item === "string")
       .map((item) => resolve(packageDir, item))
-      .filter((item) => existsSync(item));
+      .filter((item) => canonicalExtensionPath(packageDir, item) && statSync(item, { throwIfNoEntry: false })?.isFile());
   } catch {
     return [];
   }
@@ -301,20 +309,17 @@ function declaredPackageExtensions(packageDir: string): string[] {
  * subdirectory's declared extensions or its `index.ts`/`index.js`.
  */
 function discoverExtensionModulePaths(extensionsDir: string): string[] {
+  const root = canonicalExtensionPath(extensionsDir, extensionsDir);
+  if (!root) return [];
   const found: string[] = [];
-  for (const entry of readDirEntriesSafe(extensionsDir)) {
+  for (const entry of readDirEntriesSafe(root)) {
     if (entry.name.startsWith(".")) continue;
-    const entryPath = join(extensionsDir, entry.name);
-    let stats;
-    try {
-      stats = statSync(entryPath);
-    } catch {
-      continue;
-    }
-    if (!stats.isDirectory()) {
+    const entryPath = join(root, entry.name);
+    if (entry.isFile()) {
       if (EXTENSION_FILE.test(entry.name)) found.push(entryPath);
       continue;
     }
+    if (!entry.isDirectory() || !canonicalExtensionPath(root, entryPath)) continue;
     const declared = declaredPackageExtensions(entryPath);
     if (declared.length > 0) {
       found.push(...declared);
@@ -322,7 +327,7 @@ function discoverExtensionModulePaths(extensionsDir: string): string[] {
     }
     for (const indexName of ["index.ts", "index.js"]) {
       const indexPath = join(entryPath, indexName);
-      if (existsSync(indexPath)) {
+      if (canonicalExtensionPath(entryPath, indexPath) && statSync(indexPath, { throwIfNoEntry: false })?.isFile()) {
         found.push(indexPath);
         break;
       }
@@ -339,30 +344,26 @@ function extensionNameFromPath(extensionPath: string): string {
   return ext && ext !== file ? file.slice(0, -ext.length) : file;
 }
 
-/**
- * Top-level extensions: what sits in `<agentDir>/extensions` (global scope) and
- * in the project's own config folders. `enabled` follows omp's
- * `disabledExtensions` ids, the same list its extension loader skips.
- */
-function collectStandaloneExtensions(
-  agentDir: string,
-  cwd: string,
-  projectLoaded: boolean,
-  disabledIds: Set<string>,
-): PluginStandaloneExtensionInfo[] {
-  const roots: Array<{ configDir: string; scope: PluginScope }> = [
-    { configDir: agentDir, scope: "global" },
-  ];
-  if (projectLoaded) {
-    for (const configDir of projectConfigDirs(cwd)) roots.push({ configDir, scope: "project" });
-  }
-  const byPath = new Map<string, PluginStandaloneExtensionInfo>();
-  for (const { configDir, scope } of roots) {
+function* standaloneExtensionEntries(baseDir: string, scope: PluginScope) {
+  const base = canonicalPath(baseDir);
+  if (!base) return;
+  const configDirs = scope === "global" ? [base] : projectConfigDirs(base);
+  for (const configDir of configDirs) {
     const extensionsDir = join(configDir, "extensions");
     for (const path of discoverExtensionModulePaths(extensionsDir)) {
+      yield { configDir, extensionsDir, path, name: extensionNameFromPath(path) };
+    }
+  }
+}
+
+/** List the modules in the agent home and, when trusted, the project's own extension directories. */
+function collectStandaloneExtensions(agentDir: string, cwd: string, projectLoaded: boolean, disabledIds: Set<string>): PluginStandaloneExtensionInfo[] {
+  const byPath = new Map<string, PluginStandaloneExtensionInfo>();
+  const collect = (baseDir: string, scope: PluginScope) => {
+    for (const { configDir, extensionsDir, path, name } of standaloneExtensionEntries(baseDir, scope)) {
       if (byPath.has(path)) continue;
-      const name = extensionNameFromPath(path);
-      const files = listExtensionFiles(extensionsDir, path);
+      const source = listExtensionFiles(extensionsDir, path);
+      if (!source) continue;
       byPath.set(path, {
         kind: "extension",
         name,
@@ -370,12 +371,26 @@ function collectStandaloneExtensions(
         relativePath: relativePathFrom(configDir, path),
         scope,
         enabled: !disabledIds.has(`extension-module:${name}`),
-        files,
-        ...describeExtension(files),
+        files: source.files,
+        ...describeExtension(source.root, source.files),
       });
     }
-  }
+  };
+  collect(agentDir, "global");
+  if (projectLoaded) collect(cwd, "project");
   return [...byPath.values()];
+}
+
+export async function readStandaloneExtensionSource(cwd: string, scope: PluginScope, name: string, file: string) {
+  if (scope === "project" && !(await getProjectTrustStatus(cwd, resolveAgentDir())).trusted) return undefined;
+  const baseDir = scope === "global" ? getAgentDir() : cwd;
+  for (const entry of standaloneExtensionEntries(baseDir, scope)) {
+    if (entry.name !== name) continue;
+    const source = listExtensionFiles(entry.extensionsDir, entry.path);
+    const listed = source?.files.find((item) => item.relativePath === file);
+    return source && listed ? { text: readExtensionSource(source.root, listed.path) } : undefined;
+  }
+  return undefined;
 }
 
 function collectPackageResources(installedPath: string | undefined): {
@@ -385,9 +400,12 @@ function collectPackageResources(installedPath: string | undefined): {
   const counts = emptyCounts();
   const resources: PluginResourceInfo[] = [];
   if (!installedPath) return { counts, resources };
-  for (const path of discoverExtensionModulePaths(join(installedPath, "extensions"))) {
-    addCount(counts, "extensions");
-    resources.push(toResourceInfo(path, "extension", installedPath));
+  const packageRoot = canonicalPath(installedPath);
+  if (packageRoot) {
+    for (const path of discoverExtensionModulePaths(join(packageRoot, "extensions"))) {
+      addCount(counts, "extensions");
+      resources.push(toResourceInfo(join(installedPath, relative(packageRoot, path)), "extension", installedPath));
+    }
   }
   for (const entry of readDirEntriesSafe(join(installedPath, "skills"))) {
     const skillPath = join(installedPath, "skills", entry.name, "SKILL.md");
@@ -458,7 +476,7 @@ function isFilteredEntry(entry: PluginPackageEntry): boolean {
     && RESOURCE_FILTER_KEYS.some((key) => Array.isArray(entry[key]));
 }
 
-export async function readPlugins(cwd: string): Promise<PluginsResponse> {
+async function readPlugins(cwd: string): Promise<PluginsResponse> {
   const agentDir = getAgentDir();
   const projectTrust = await getProjectTrustStatus(cwd, resolveAgentDir());
   const scopes = loadScopes(cwd, agentDir, projectTrust.trusted);

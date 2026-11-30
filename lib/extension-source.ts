@@ -1,14 +1,28 @@
 /** Lists the source files of a standalone extension, reads their text, and scans them for registered hooks, commands, tools, shortcuts and flags. */
 
-import { readdirSync, readFileSync, statSync, type Dirent } from "node:fs";
-import { basename, join, relative, sep } from "node:path";
+import { readdirSync, realpathSync, type Dirent } from "node:fs";
+import { basename, isAbsolute, join, relative, sep } from "node:path";
 import type { PluginExtensionFile, PluginExtensionRegistrations } from "./api-types";
+import { samePath } from "./paths";
+import { readRegularFileText } from "./regular-file";
 
 /** Largest file the panel reads, scans or serves. */
 export const EXTENSION_SOURCE_MAX_BYTES = 512 * 1024;
 const MAX_EXTENSION_FILES = 100;
 const MAX_DESCRIPTION_CHARS = 1500;
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|json|md)$/i;
+
+/** Accept an existing path under an already canonical root, without following links below that root. */
+export function canonicalExtensionPath(root: string, path: string): string | undefined {
+  const fromRoot = relative(root, path);
+  if (fromRoot === ".." || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)) return undefined;
+  try {
+    const canonical = realpathSync.native(path);
+    return samePath(path, canonical) ? canonical : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 function readDirEntries(dir: string): Dirent[] {
   try {
@@ -18,14 +32,14 @@ function readDirEntries(dir: string): Dirent[] {
   }
 }
 
-function walkSourceFiles(dir: string, found: string[]): void {
+function walkSourceFiles(dir: string, found: string[], entryPath: string): void {
   for (const entry of readDirEntries(dir).sort((a, b) => a.name.localeCompare(b.name))) {
     if (found.length >= MAX_EXTENSION_FILES) return;
     const path = join(dir, entry.name);
     // Symlinks report neither isFile nor isDirectory, so nothing outside the folder is followed.
     if (entry.isDirectory()) {
-      if (entry.name !== "node_modules" && !entry.name.startsWith(".")) walkSourceFiles(path, found);
-    } else if (entry.isFile() && SOURCE_FILE.test(entry.name)) {
+      if (entry.name !== "node_modules" && !entry.name.startsWith(".")) walkSourceFiles(path, found, entryPath);
+    } else if (entry.isFile() && path !== entryPath && SOURCE_FILE.test(entry.name)) {
       found.push(path);
     }
   }
@@ -36,28 +50,30 @@ function walkSourceFiles(dir: string, found: string[]): void {
  * in `extensions/`, otherwise the source files of its own subfolder, entry first.
  * Paths are relative to that folder (or the file's own name).
  */
-export function listExtensionFiles(extensionsDir: string, entryPath: string): PluginExtensionFile[] {
-  const entryRelativeToExtensions = relative(extensionsDir, entryPath);
+export function listExtensionFiles(extensionsDir: string, entryPath: string): { root: string; files: PluginExtensionFile[] } | undefined {
+  const entry = canonicalExtensionPath(extensionsDir, entryPath);
+  if (!entry) return undefined;
+  const entryRelativeToExtensions = relative(extensionsDir, entry);
   const folderName = entryRelativeToExtensions.split(sep)[0];
-  if (!entryRelativeToExtensions.includes(sep) || !folderName) {
-    return [{ path: entryPath, relativePath: basename(entryPath) }];
+  if (!entryRelativeToExtensions.includes(sep)) {
+    return { root: extensionsDir, files: [{ path: entry, relativePath: basename(entry) }] };
   }
   const root = join(extensionsDir, folderName);
-  const found: string[] = [];
-  walkSourceFiles(root, found);
-  const others = found.filter((path) => path !== entryPath);
-  return [entryPath, ...others].map((path) => ({
+  const found: string[] = [entry];
+  walkSourceFiles(root, found, entry);
+  const files = found.map((path) => ({
     path,
     relativePath: relative(root, path).split(sep).join("/"),
   }));
+  return { root, files };
 }
 
-/** The file's text, or undefined when it is missing, not a file, or over the size cap. */
-export function readExtensionSource(path: string): string | undefined {
+/** Read only a regular, size-capped file whose canonical path stays under the extension root. */
+export function readExtensionSource(root: string, path: string): string | undefined {
+  const canonical = canonicalExtensionPath(root, path);
+  if (!canonical) return undefined;
   try {
-    const stats = statSync(path);
-    if (!stats.isFile() || stats.size > EXTENSION_SOURCE_MAX_BYTES) return undefined;
-    return readFileSync(path, "utf8");
+    return readRegularFileText(canonical, EXTENSION_SOURCE_MAX_BYTES, { noFollow: true });
   } catch {
     return undefined;
   }
@@ -122,7 +138,7 @@ export function scanRegistrations(source: string): PluginExtensionRegistrations 
 }
 
 /** The description of the entry file and the registrations of every file, each name once. */
-export function describeExtension(files: readonly PluginExtensionFile[]): {
+export function describeExtension(root: string, files: readonly PluginExtensionFile[]): {
   description?: string;
   registrations: PluginExtensionRegistrations;
 } {
@@ -130,7 +146,7 @@ export function describeExtension(files: readonly PluginExtensionFile[]): {
   let description: string | undefined;
   files.forEach((file, index) => {
     if (!/\.[cm]?[jt]sx?$/i.test(file.path)) return;
-    const source = readExtensionSource(file.path);
+    const source = readExtensionSource(root, file.path);
     if (source === undefined) return;
     if (index === 0) description = leadingComment(source);
     const found = scanRegistrations(source);
