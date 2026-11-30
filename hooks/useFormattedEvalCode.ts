@@ -21,8 +21,12 @@ export function useFormattedEvalCode(
 ): string {
   const request = useMemo(() => ({ cwd, formatter: pythonFormatter }), [cwd, pythonFormatter]);
   const chunker = useMemo(() => language === "js" ? javascriptChunkFormatter : pythonChunkFormatter(request), [language, request]);
-  const { complete, tail } = useMemo(() => chunker.split(source), [chunker, source]);
   const streamed = useRef(streaming);
+  // Only a cell that streamed has finished pieces to show; one that arrived complete waits for its whole-cell answer.
+  const { complete, tail } = useMemo(
+    () => streaming || streamed.current ? chunker.split(source) : { complete: [], tail: source },
+    [chunker, source, streaming],
+  );
   const [, answered] = useReducer((count: number) => count + 1, 0);
 
   useEffect(() => {
