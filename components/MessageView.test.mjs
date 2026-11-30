@@ -18,6 +18,7 @@ const { buildToolResultsMap } = await jiti.import("./subagent-viewer-state.ts");
 const { readToolPreview } = await jiti.import("@/lib/read-tool-display");
 const { revealStreamingMessage } = await jiti.import("@/lib/streaming-presentation.ts");
 const { formatEvalJavaScript } = await jiti.import("@/lib/eval-code-format");
+const { MAX_STREAMING_HIGHLIGHT_CHARS } = await jiti.import("@/lib/diff-syntax");
 const {
   CompactionSummaryDetails,
   MessageView,
@@ -1614,7 +1615,9 @@ test("highlights tool code and JSON, including streaming text within the live li
   assert.doesNotMatch(renderTool("unknown-file", "write", { path: "x.unknown", content: "const x = 1;" }), /omp-syntax/);
   assert.match(renderTool("streaming", "eval", {}, undefined, '{"code":"const x'), /omp-syntax/);
   assert.match(renderTool("streaming-large", "eval", {}, undefined, `{"code":"${"x".repeat(16_001)}`), /omp-syntax/);
-  assert.doesNotMatch(renderTool("streaming-large-rust", "write", {}, undefined, `{"path":"x.rs","content":"${"x".repeat(16_001)}`), /omp-syntax/);
+  const overStreamingLimit = "x".repeat(MAX_STREAMING_HIGHLIGHT_CHARS + 1);
+  assert.doesNotMatch(renderTool("streaming-large-rust", "write", {}, undefined, `{"path":"x.rs","content":"${overStreamingLimit}`), /omp-syntax/);
+  assert.match(renderTool("streaming-rust-within-limit", "write", {}, undefined, '{"path":"x.rs","content":"fn main() {}'), /omp-syntax/);
   assert.doesNotMatch(renderTool("oversized-code", "eval", { language: "js", code: "x".repeat(100_001) }), /omp-syntax/);
   assert.match(renderTool("bash-highlight", "bash", { command: "echo $HOME" }), /omp-syntax/);
 });
