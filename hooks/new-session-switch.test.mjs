@@ -13,6 +13,9 @@ const { useAgentSession } = await jiti.import("./useAgentSession.ts");
 
 globalThis.document ??= Object.assign(new EventTarget(), { visibilityState: "visible" });
 globalThis.window ??= new EventTarget();
+globalThis.localStorage ??= { getItem: () => null };
+globalThis.requestAnimationFrame ??= (callback) => setTimeout(callback, 0);
+globalThis.cancelAnimationFrame ??= (handle) => clearTimeout(handle);
 
 const json = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
 const settle = async () => { for (let index = 0; index < 10; index++) await new Promise((resolve) => setImmediate(resolve)); };
