@@ -1,4 +1,4 @@
-/** Starts a new line, indented two spaces, before each `&&`, `||` and `|` that joins commands in a shell line. Operators inside quotes or after a backslash stay in place. */
+/** Starts a new line, indented two spaces, after each `;` and before each `&&`, `||` and `|` that joins commands in a shell line. Operators inside quotes or after a backslash stay in place. */
 export function breakShellOperators(command: string): string {
   let out = "";
   let quote: string | null = null;
@@ -17,6 +17,12 @@ export function breakShellOperators(command: string): string {
     if (char === "'" || char === '"' || char === "`") {
       quote = char;
       out += char;
+      continue;
+    }
+    if (char === ";" && command[i + 1] !== ";" && command[i - 1] !== ";") {
+      const rest = command.slice(i + 1).trimStart();
+      out += rest ? ";\n  " : ";";
+      i = command.length - rest.length - 1;
       continue;
     }
     const operator = command.startsWith("&&", i) ? "&&" : command.startsWith("||", i) ? "||" : char === "|" && command[i - 1] !== ">" ? "|" : null;
