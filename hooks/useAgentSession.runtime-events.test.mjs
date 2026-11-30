@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 import { isBlockingExtensionUiRequest } from "../lib/browser-notifications.ts";
+import { removeExtensionUiRequest, retainExtensionUiRequests, upsertExtensionUiRequest } from "../lib/extension-ui-queue.ts";
 import { normalizeStreamingToolCalls, normalizeToolCalls } from "../lib/normalize.ts";
 import { toClientAgentEvent } from "../lib/agent-event-wire.ts";
 import { userMessageKey } from "../lib/prompt-recovery.ts";
@@ -61,7 +62,7 @@ function harness({ sessionId = "a", runtimeId = "runtime:r1", overrides = {} } =
   const requests = [];
   const replies = [];
   const timers = new Map();
-  const state = { stream: { isStreaming: false, streamingMessage: null }, ExtensionDialog: null, Messages: [], ActiveToolResults: new Map() };
+  const state = { stream: { isStreaming: false, streamingMessage: null }, ExtensionDialog: null, ExtensionCustomUis: [], Messages: [], ActiveToolResults: new Map() };
   let nextTimer = 0;
   class FakeEventSource {
     static CONNECTING = 0;
@@ -77,6 +78,9 @@ function harness({ sessionId = "a", runtimeId = "runtime:r1", overrides = {} } =
   const bindings = {
     EventSource: FakeEventSource,
     isBlockingExtensionUiRequest,
+    removeExtensionUiRequest,
+    retainExtensionUiRequests,
+    upsertExtensionUiRequest,
     normalizeToolCalls,
     normalizeStreamingToolCalls,
     TRANSCRIPT_NOTICES_KEY,
@@ -162,7 +166,7 @@ function harness({ sessionId = "a", runtimeId = "runtime:r1", overrides = {} } =
     },
     ...overrides,
   };
-  for (const name of ["AgentRunning", "AgentPhase", "ExtensionDialog", "ExtensionCustomUi",
+  for (const name of ["AgentRunning", "AgentPhase", "ExtensionDialog", "ExtensionCustomUis",
     "ExtensionStatuses", "ExtensionWidgets", "CurrentModelOverride", "ContextUsage",
     "RetryInfo", "IsCompacting", "QueuedMessages", "Subagents", "GoalStatus", "SystemPrompt",
     "Loading", "Data", "ActiveLeafId", "Messages", "EntryIds", "Error", "PromptAnchorActive", "ActiveToolResults",
@@ -850,6 +854,25 @@ test("connected reconciles a device that was away: answered asks leave, open run
   assert.equal(h.state.AgentRunning, true, "a run in progress must show as running on connect");
   h.handleAgentEvent({ ...ask, id: "ask-2" });
   assert.equal(h.state.ExtensionDialog?.id, "ask-2");
+});
+
+test("several open custom views stay reachable: a repaint keeps its place and a close removes only its own", () => {
+  const h = harness();
+  const view = (id, ...lines) => ({ type: "extension_ui_request", method: "custom", id, lines });
+  h.handleAgentEvent(view("main", "main v1"));
+  h.handleAgentEvent(view("overlay", "overlay"));
+  h.handleAgentEvent(view("main", "main v2"));
+  assert.deepEqual(h.state.ExtensionCustomUis.map((request) => [request.id, request.lines[0]]), [
+    ["main", "main v2"],
+    ["overlay", "overlay"],
+  ]);
+
+  h.handleAgentEvent({ ...view("main"), lines: [], closed: true });
+  assert.deepEqual(h.state.ExtensionCustomUis.map((request) => request.id), ["overlay"]);
+
+  // The server no longer holds the overlay after a reconnect.
+  h.handleAgentEvent({ type: "connected", sessionId: "a", runtimeId: "runtime:r1", pendingExtensionUiIds: [] });
+  assert.deepEqual(h.state.ExtensionCustomUis, []);
 });
 
 test("the next model turn waits through delivered input and clears when its reply ends", async () => {
