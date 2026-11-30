@@ -99,6 +99,29 @@ test("the session list merges saved sessions with running ones, is never cached 
   assert.equal(forced.body.sessions.some((session) => session.id === laterId), true);
 });
 
+test("a cold session summary defers transcript details without populating the full-list cache", async (t) => {
+  const dir = await scratchAgentDir(t);
+  const id = await saveSession(dir, "cold", "read this from the transcript");
+
+  const summary = await listSessions("?summary=1");
+  assert.equal(summary.response.status, 200);
+  const pending = summary.body.sessions.find((session) => session.id === id);
+  assert.equal(pending?.detailsPending, true);
+  assert.equal(pending.messageCount, 0);
+  assert.equal(pending.firstMessage, "");
+
+  const full = await listSessions();
+  assert.equal(full.response.status, 200);
+  const hydrated = full.body.sessions.find((session) => session.id === id);
+  assert.equal(hydrated?.firstMessage, "read this from the transcript");
+  assert.equal(hydrated.messageCount, 2);
+  assert.equal(hydrated.detailsPending, undefined);
+
+  const warm = await listSessions("?summary=1");
+  assert.equal(warm.response.status, 200);
+  assert.deepEqual(warm.body.sessions.find((session) => session.id === id), hydrated);
+});
+
 test("live detail and state routes work without a persisted JSONL file", async (t) => {
   const previousRegistry = globalThis.__ompSessions;
   const previousFinalIds = globalThis.__ompFinalSessionIds;

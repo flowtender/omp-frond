@@ -21,74 +21,73 @@ app/api/workers/route.ts               GET The workers new conversations can sta
 ## Worker routes (`worker/api/`)
 
 ```
-worker/api/agent/[id]/bash-output/route.ts                             GET Serves session-referenced bash output temp files over GET, either inline with a size cap or as a streamed attachment download.
-worker/api/agent/[id]/events/route.ts                                  GET SSE stream.
-worker/api/agent/[id]/form-media/[token]/[index]/route.ts              GET A picture of an open ask form.
-worker/api/agent/[id]/lease/route.ts                                   POST POST endpoint that renews an agent's selected-session SSE liveness leases and returns the renewed count.
-worker/api/agent/[id]/route.ts                                         POST/GET State | POST any command.
-worker/api/agent/new/route.ts                                          POST Starts a new agent session in a working directory and sends its first message.
-worker/api/agent/running/route.ts                                      GET Currently-running session ids + live prompt-cache statuses.
-worker/api/ask/answers/route.ts                                        POST Reads an ask call's form and result details into the questions and answers the transcript card shows.
-worker/api/auth/all-providers/route.ts                                 GET API-key provider list.
-worker/api/auth/api-key/[provider]/route.ts                            GET/POST/DELETE Provider API key status/storage.
-worker/api/auth/login/[provider]/route.ts                              POST/GET OAuth/device-code SSE | POST manual code.
-worker/api/auth/logout/[provider]/route.ts                             POST OAuth logout.
-worker/api/auth/providers/route.ts                                     GET OAuth + API-key provider lists for the Models panel.
-worker/api/cwd/browse/route.ts                                         GET/POST Serves the directory-browsing API that lists readable subfolders within the worker workspace and creates new child folders on request.
-worker/api/cwd/validate/route.ts                                       POST Validate/select a cwd.
-worker/api/default-cwd/route.ts                                        POST Create ~/omp-cwd-YYYYMMDD.
-worker/api/display-settings/route.ts                                   GET Serves the web client's display preferences, such as whether thinking blocks and cache-miss markers appear, after checking the request and working-directory path.
-worker/api/file-index/route.ts                                         GET Serves a cached, allow-listed listing of a directory's files for the @ file-picker, fuzzy-matching queries against the full set.
-worker/api/files/[...path]/route.ts                                    POST/GET File contents for viewer | POST uploads.
-worker/api/format/python/route.ts                                      GET/POST Serves the Python formatter API, reporting installed ruff and black versions and formatting posted eval-cell source for display.
-worker/api/git/diff/route.ts                                           GET Serves git diffs for a single file to the client, after checking that both the repository directory and the file path fall within allowed roots.
-worker/api/git/status/route.ts                                         GET Serves git status for a validated absolute directory path, returning 403 for disallowed paths and 404 for missing directories.
-worker/api/home/route.ts                                               GET User home directory.
-worker/api/mcp/route.ts                                                GET/PATCH/PUT Reads and writes the user and project MCP server config files, redacting secrets and validating edits before saving.
-worker/api/model-presets/activate/route.ts                             POST Write a preset into the role setup + switch the open chat.
-worker/api/model-presets/route.ts                                      GET/POST/PUT/DELETE Omp's modelPresets (saved in the global config).
-worker/api/model-roles/route.ts                                        GET/PUT Omp's modelRoles record (candidates follow enabledModels).
-worker/api/models/enabled/route.ts                                     GET/PUT EnabledModels switches (minimal pattern edits) + new-model tags.
-worker/api/models/route.ts                                             GET { models, modelList, defaultModel, roles }.
-worker/api/models-config/catalog/route.ts                              GET Models.dev pricing presets.
-worker/api/models-config/discover/route.ts                             POST Fetch a configured provider's upstream model list.
-worker/api/models-config/route.ts                                      GET/PUT — read/write ~/.omp/agent/models.yml.
-worker/api/models-config/test/route.ts                                 POST Test a configured model/provider.
-worker/api/open-in-explorer/route.ts                                   GET/POST Serves the API endpoints that report whether and open a session workspace directory in the local OS file manager.
-worker/api/plugins/route.ts                                            GET/POST Omp plugin management.
-worker/api/plugins/source/route.ts                                     GET Serves read-only source text for one file of a standalone plugin extension, restricted to that extension's listed files.
-worker/api/project-trust/route.ts                                      GET/POST Serves GET and POST endpoints that read and record project trust decisions and their MCP listings for a validated working directory.
-worker/api/provider-usage/route.ts                                     GET Serves subscription quota usage for a provider's account, guarded by request security and never cached by clients.
-worker/api/push/config/route.ts                                        GET VAPID public key.
-worker/api/push/subscribe/route.ts                                     POST Register a web-push subscription.
-worker/api/sessions/[id]/auto-name/route.ts                            POST Handles the POST request that auto-generates and saves a title for a session by starting its RPC runtime, holding a project policy lease while the title is written.
-worker/api/sessions/[id]/context/route.ts                              GET ?leafId= — context for a specific leaf.
-worker/api/sessions/[id]/draft/route.ts                                GET/PUT Serves a saved session's shared composer draft over GET with revision-based polling and PUT for saving, so every viewing device stays in sync.
-worker/api/sessions/[id]/entries/[entryId]/thinking/route.ts           GET Returns a thinking block's text from an assistant message in a session, looked up by session ID, entry ID, and block index.
-worker/api/sessions/[id]/entries/[entryId]/tool-result-image/route.ts  GET Serves base64-encoded tool result images from a session entry as validated, cacheable binary responses for the web client.
-worker/api/sessions/[id]/export/route.ts                               GET Exported HTML for a session.
-worker/api/sessions/[id]/fork/route.ts                                 POST Serves POST requests that fork a session's current branch into a new session file for the sidebar's Fork action.
-worker/api/sessions/[id]/route.ts                                      GET/PATCH/DELETE Session.
-worker/api/sessions/[id]/state/route.ts                                GET Serves a session's live RPC state, reporting whether it is running or returning 404 for unknown sessions.
-worker/api/sessions/delete/route.ts                                    POST Handles the bulk session-delete POST endpoint that validates a list of session ids and removes them and their subagent sessions while keeping running ones.
-worker/api/sessions/prompt-cache/route.ts                              GET Prompt-cache status of every listed session, read off its transcript.
-worker/api/sessions/route.ts                                           GET List all sessions.
-worker/api/sessions/search/route.ts                                    GET Serves a GET endpoint that searches session transcripts by query string, reading from the sidebar's cached session catalog.
-worker/api/sessions/stats/route.ts                                     POST Answers batched POST requests with usage totals for each requested session, reusing cached summaries until new entries arrive.
-worker/api/sessions/ui-state/route.ts                                  GET/POST Serves the sidebar's pins, archive, project order and project names, reading and updating them for the session list UI.
-worker/api/settings/route.ts                                           GET/PATCH/DELETE Omp settings (?project=) | DELETE a project's own values.
-worker/api/skills/check/route.ts                                       POST POST endpoint that checks installed skills in a working directory for available updates, with request validation and path access control.
-worker/api/skills/content/route.ts                                     GET Serves Markdown contents of loaded skills, and their linked documents, to the Skills panel after access and path checks.
-worker/api/skills/install/route.ts                                     POST Install skills through npx skills add.
-worker/api/skills/route.ts                                             GET/PATCH Loaded skills and disable-model-invocation.
-worker/api/skills/search/route.ts                                      POST POST endpoint that searches skills through the skills.sh API, falling back to the npx CLI, returning ranked results to the web client.
-worker/api/skills/update/route.ts                                      POST POST endpoint that updates an installed skill package via npx, after checking request trust, path access, and project trust.
-worker/api/terminal/[id]/events/route.ts                               GET SSE stream.
-worker/api/terminal/[id]/route.ts                                      GET/POST/DELETE Session info | POST input/resize | DELETE kill.
-worker/api/terminal/route.ts                                           POST Create a shell terminal session.
-worker/api/theme/route.ts                                              GET Serves the web theme configuration as JSON for a requested working directory, after verifying the request and that the directory lies within allowed file roots.
-worker/api/tools/settings/route.ts                                     GET/PUT Serves the Settings API endpoint that reads and toggles the Windows PowerShell tool, which swaps the global default shell between `bash` and `powershell`.
-worker/api/worktrees/route.ts                                          GET/POST/DELETE Git worktrees.
+worker/api/agent/[id]/bash-output/route.ts                    GET Serves session-referenced bash output temp files over GET, either inline with a size cap or as a streamed attachment download.
+worker/api/agent/[id]/events/route.ts                         GET SSE stream.
+worker/api/agent/[id]/form-media/[token]/[index]/route.ts     GET A picture of an open ask form.
+worker/api/agent/[id]/lease/route.ts                          POST POST endpoint that renews an agent's selected-session SSE liveness leases and returns the renewed count.
+worker/api/agent/[id]/route.ts                                POST/GET State | POST any command.
+worker/api/agent/new/route.ts                                 POST Starts a new agent session in a working directory and sends its first message.
+worker/api/agent/running/route.ts                             GET Currently-running session ids + live prompt-cache statuses.
+worker/api/ask/answers/route.ts                               POST Reads an ask call's form and result details into the questions and answers the transcript card shows.
+worker/api/auth/all-providers/route.ts                        GET API-key provider list.
+worker/api/auth/api-key/[provider]/route.ts                   GET/POST/DELETE Provider API key status/storage.
+worker/api/auth/login/[provider]/route.ts                     POST/GET OAuth/device-code SSE | POST manual code.
+worker/api/auth/logout/[provider]/route.ts                    POST OAuth logout.
+worker/api/auth/providers/route.ts                            GET OAuth + API-key provider lists for the Models panel.
+worker/api/cwd/browse/route.ts                                GET/POST Serves the directory-browsing API that lists readable subfolders within the worker workspace and creates new child folders on request.
+worker/api/cwd/validate/route.ts                              POST Validate/select a cwd.
+worker/api/default-cwd/route.ts                               POST Create ~/omp-cwd-YYYYMMDD.
+worker/api/display-settings/route.ts                          GET Serves the web client's display preferences, such as whether thinking blocks and cache-miss markers appear, after checking the request and working-directory path.
+worker/api/file-index/route.ts                                GET Serves a cached, allow-listed listing of a directory's files for the @ file-picker, fuzzy-matching queries against the full set.
+worker/api/files/[...path]/route.ts                           POST/GET File contents for viewer | POST uploads.
+worker/api/format/python/route.ts                             GET/POST Serves the Python formatter API, reporting installed ruff and black versions and formatting posted eval-cell source for display.
+worker/api/git/diff/route.ts                                  GET Serves git diffs for a single file to the client, after checking that both the repository directory and the file path fall within allowed roots.
+worker/api/git/status/route.ts                                GET Serves git status for a validated absolute directory path, returning 403 for disallowed paths and 404 for missing directories.
+worker/api/home/route.ts                                      GET User home directory.
+worker/api/mcp/route.ts                                       GET/PATCH/PUT Reads and writes the user and project MCP server config files, redacting secrets and validating edits before saving.
+worker/api/model-presets/activate/route.ts                    POST Write a preset into the role setup + switch the open chat.
+worker/api/model-presets/route.ts                             GET/POST/PUT/DELETE Omp's modelPresets (saved in the global config).
+worker/api/model-roles/route.ts                               GET/PUT Omp's modelRoles record (candidates follow enabledModels).
+worker/api/models/enabled/route.ts                            GET/PUT EnabledModels switches (minimal pattern edits) + new-model tags.
+worker/api/models/route.ts                                    GET { models, modelList, defaultModel, roles }.
+worker/api/models-config/catalog/route.ts                     GET Models.dev pricing presets.
+worker/api/models-config/discover/route.ts                    POST Fetch a configured provider's upstream model list.
+worker/api/models-config/route.ts                             GET/PUT — read/write ~/.omp/agent/models.yml.
+worker/api/models-config/test/route.ts                        POST Test a configured model/provider.
+worker/api/open-in-explorer/route.ts                          GET/POST Serves the API endpoints that report whether and open a session workspace directory in the local OS file manager.
+worker/api/plugins/route.ts                                   GET/POST Omp plugin management.
+worker/api/plugins/source/route.ts                            GET Serves read-only source text for one file of a standalone plugin extension, restricted to that extension's listed files.
+worker/api/project-trust/route.ts                             GET/POST Serves GET and POST endpoints that read and record project trust decisions and their MCP listings for a validated working directory.
+worker/api/provider-usage/route.ts                            GET Serves subscription quota usage for a provider's account, guarded by request security and never cached by clients.
+worker/api/push/config/route.ts                               GET VAPID public key.
+worker/api/push/subscribe/route.ts                            POST Register a web-push subscription.
+worker/api/sessions/[id]/auto-name/route.ts                   POST Handles the POST request that auto-generates and saves a title for a session by starting its RPC runtime, holding a project policy lease while the title is written.
+worker/api/sessions/[id]/context/route.ts                     GET ?leafId= — context for a specific leaf.
+worker/api/sessions/[id]/draft/route.ts                       GET/PUT Serves a saved session's shared composer draft over GET with revision-based polling and PUT for saving, so every viewing device stays in sync.
+worker/api/sessions/[id]/entries/[entryId]/thinking/route.ts  GET Returns a thinking block's text from an assistant message in a session, looked up by session ID, entry ID, and block index.
+worker/api/sessions/[id]/export/route.ts                      GET Exported HTML for a session.
+worker/api/sessions/[id]/fork/route.ts                        POST Serves POST requests that fork a session's current branch into a new session file for the sidebar's Fork action.
+worker/api/sessions/[id]/route.ts                             GET/PATCH/DELETE Session.
+worker/api/sessions/[id]/state/route.ts                       GET Serves a session's live RPC state, reporting whether it is running or returning 404 for unknown sessions.
+worker/api/sessions/delete/route.ts                           POST Handles the bulk session-delete POST endpoint that validates a list of session ids and removes them and their subagent sessions while keeping running ones.
+worker/api/sessions/prompt-cache/route.ts                     GET Prompt-cache status of every listed session, read off its transcript.
+worker/api/sessions/route.ts                                  GET List all sessions.
+worker/api/sessions/search/route.ts                           GET Serves a GET endpoint that searches session transcripts by query string, reading from the sidebar's cached session catalog.
+worker/api/sessions/stats/route.ts                            POST Answers batched POST requests with usage totals for each requested session, reusing cached summaries until new entries arrive.
+worker/api/sessions/ui-state/route.ts                         GET/POST Serves the sidebar's pins, archive, project order and project names, reading and updating them for the session list UI.
+worker/api/settings/route.ts                                  GET/PATCH/DELETE Omp settings (?project=) | DELETE a project's own values.
+worker/api/skills/check/route.ts                              POST POST endpoint that checks installed skills in a working directory for available updates, with request validation and path access control.
+worker/api/skills/content/route.ts                            GET Serves Markdown contents of loaded skills, and their linked documents, to the Skills panel after access and path checks.
+worker/api/skills/install/route.ts                            POST Install skills through npx skills add.
+worker/api/skills/route.ts                                    GET/PATCH Loaded skills and disable-model-invocation.
+worker/api/skills/search/route.ts                             POST POST endpoint that searches skills through the skills.sh API, falling back to the npx CLI, returning ranked results to the web client.
+worker/api/skills/update/route.ts                             POST POST endpoint that updates an installed skill package via npx, after checking request trust, path access, and project trust.
+worker/api/terminal/[id]/events/route.ts                      GET SSE stream.
+worker/api/terminal/[id]/route.ts                             GET/POST/DELETE Session info | POST input/resize | DELETE kill.
+worker/api/terminal/route.ts                                  POST Create a shell terminal session.
+worker/api/theme/route.ts                                     GET Serves the web theme configuration as JSON for a requested working directory, after verifying the request and that the directory lies within allowed file roots.
+worker/api/tools/settings/route.ts                            GET/PUT Serves the Settings API endpoint that reads and toggles the Windows PowerShell tool, which swaps the global default shell between `bash` and `powershell`.
+worker/api/worktrees/route.ts                                 GET/POST/DELETE Git worktrees.
 ```
 
 ## Worker (`worker/`)
@@ -365,7 +364,6 @@ lib/tool-execution-progress.ts        Extracts the latest non-empty text line fr
 lib/tool-fields.ts                    A tool call's arguments as flat fields, for the card that shows them as a table instead of a JSON blob.
 lib/tool-names.ts                     Tool-name predicates shared by the chat views.
 lib/tool-presets.ts                   PRESET_NONE/DEFAULT/FULL + getPresetFromTools().
-lib/tool-result-images.ts             Defines the 10 MB size cap and the allowed MIME types for images returned from tool results.
 lib/transcript-metrics.ts             Sizes of transcript boxes that the components draw from these values and the row height estimator prices from them, so the two cannot drift apart.
 lib/transcript-notices.ts             Client-safe: the lines the chat draws under a message.
 lib/turn-duration.ts                  Computes how long a finished agent turn took, excluding idle gaps, and formats that duration for the chat display.

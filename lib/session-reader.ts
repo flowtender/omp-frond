@@ -303,6 +303,10 @@ async function loadAllSessions(): Promise<SessionInfo[]> {
   return buildSessionList(await sessionListHooks.scanSessions());
 }
 
+export async function listSessionSummaries(): Promise<SessionInfo[]> {
+  return buildSessionList(await listSessionsIncremental({ deferDetails: true }));
+}
+
 export async function listAllSessions(options: { force?: boolean; allowStale?: boolean } = {}): Promise<SessionInfo[]> {
   if (options.force) invalidateSessionListCache();
   const generation = globalThis.__ompSessionListGeneration ?? 0;
