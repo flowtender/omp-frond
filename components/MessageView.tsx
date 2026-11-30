@@ -1434,7 +1434,8 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
   const previewFiles = patchFiles ?? editFiles;
   const showsSplitDiff = useWideDiffLayout() && Boolean(previewFiles
     || (resultDiff && resultDiff.text.length <= MAX_MARKDOWN_CHARS && (parseUnifiedPatch(resultDiff.text) ?? parseNumberedDiff(resultDiff.text))));
-  const patchLabel = (isPatchTool ? extractApplyPatchPaths(patchInput) : isEditTool ? extractEditInputPaths(patchInput) : []).join(", ").slice(0, 120);
+  const editPaths = isEditTool ? extractEditInputPaths(patchInput) : [];
+  const patchLabel = (isPatchTool ? extractApplyPatchPaths(patchInput) : editPaths).join(", ").slice(0, 120);
   const fileTarget = isFileMutation && (readHeaderTarget(fileArgs) || patchLabel ||
     (editFiles?.length === 1 ? editFiles[0].newPath ?? editFiles[0].oldPath : undefined));
   // A script and the calls it made, instead of the input JSON. Streamed input is
@@ -1590,7 +1591,7 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
         <ToolDiff
           files={previewFiles ?? undefined}
           patchText={diffText}
-          targetPath={typeof block.input.path === "string" ? block.input.path : typeof block.input.file_path === "string" ? block.input.file_path : undefined}
+          targetPath={typeof block.input.path === "string" ? block.input.path : typeof block.input.file_path === "string" ? block.input.file_path : isEditTool && editPaths.length === 1 ? editPaths[0] : undefined}
           streaming={isStreamingInput}
         />
       )}
