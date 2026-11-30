@@ -16,6 +16,7 @@ import {
   SETTINGS_PAGES,
   findSetting,
   getSetting,
+  getLayerValue,
   isSettingConfigured,
   normalizeWritableValue,
   setSetting,
@@ -134,12 +135,18 @@ function validateSettingValue(path: SettingPath, value: unknown): SettingsValue 
   throw new Error("Unsupported setting type");
 }
 
+/** What the persisted global layer sets for `path`, else the default: independent of any project scope the shared Settings has. */
+function globalValue(globalLayer: Record<string, unknown>, path: SettingPath): SettingsValue {
+  return serializableValue(getLayerValue(globalLayer, path) ?? getDefault(path));
+}
+
 export async function GET(req: Request) {
   try {
     const params = new URL(req.url).searchParams;
     const project = await validateCwd(params.get("project"));
-    const settings = await getSettingsForCwd(project ?? await validateCwd(params.get("cwd")));
+    const settings = await getSettingsForCwd(project);
     const projectLayer = project ? settings.getProjectSettings() : null;
+    const globalLayer = project ? null : settings.getGlobalSettings();
     const [availableThemes, theme] = await Promise.all([
       getAvailableWebThemes(),
       getWebThemeConfig(settings),
@@ -160,9 +167,9 @@ export async function GET(req: Request) {
           label: ui.label,
           description: ui.description,
           type: fieldType,
-          value: secret ? null : serializableValue(getSetting(settings, path)),
+          value: secret ? null : globalLayer ? globalValue(globalLayer, path) : serializableValue(getSetting(settings, path)),
           defaultValue: secret ? null : serializableValue(getDefault(path)),
-          configured: isSettingConfigured(settings, path),
+          configured: globalLayer && !secret ? getLayerValue(globalLayer, path) !== undefined : isSettingConfigured(settings, path),
           ...(projectLayer ? { projectOverride: isSetInProjectLayer(projectLayer, path) } : {}),
           options: optionsFor(path, themeNames),
           ordered: ui.ordered === true,
@@ -208,7 +215,7 @@ export async function PATCH(req: Request) {
     const { settings } = await getOmpRuntime();
     setSetting(settings, path, value);
     await settings.flush();
-    return Response.json({ success: true, value: serializableValue(getSetting(settings, path)) });
+    return Response.json({ success: true, value: globalValue(settings.getGlobalSettings(), path) });
   } catch (error) {
     return errorResponse(error);
   }

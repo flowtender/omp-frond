@@ -44,3 +44,8 @@ test("a free string list is saved and read back, and non-string entries are refu
   assert.equal(refused.status, 400);
   assert.deepEqual((await fields()).get("bash.allowedEnvVars").value, ["EDITOR", "PAGER"]);
 });
+
+test("rule-object lists have no editor and a string-list save is refused", async () => {
+  assert.equal((await fields()).has("bash.patterns"), false);
+  assert.equal((await patch("bash.patterns", ["git *"])).status, 400);
+});

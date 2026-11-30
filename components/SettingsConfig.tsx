@@ -333,13 +333,13 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
     setLoading(true);
     setLoadError(null);
     try {
-      setSettings(await fetchSettings(cwd ? `?cwd=${encodeURIComponent(cwd)}` : ""));
+      setSettings(await fetchSettings(""));
     } catch (error) {
       setLoadError(errorText(error));
     } finally {
       setLoading(false);
     }
-  }, [cwd]);
+  }, []);
 
   useEffect(() => { void loadSettings(); }, [loadSettings]);
 

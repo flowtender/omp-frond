@@ -102,14 +102,17 @@ export function getSegments(path: SettingPath): readonly string[] {
   return requireSetting(path).segments;
 }
 
-/** Whether `projectLayer` (from `settings.getProjectSettings()`) sets `path`. */
-export function isSetInProjectLayer(projectLayer: Record<string, unknown>, path: SettingPath): boolean {
-  const setting = lookup(path);
-  if (!setting) return false;
-  let node: unknown = projectLayer;
-  for (const segment of setting.segments) {
-    if (!isRecord(node)) return false;
+/** The value `layer` (from `settings.getGlobalSettings()` or `getProjectSettings()`) holds for `path`, if any. */
+export function getLayerValue(layer: Record<string, unknown>, path: SettingPath): unknown {
+  let node: unknown = layer;
+  for (const segment of lookup(path)?.segments ?? []) {
+    if (!isRecord(node)) return undefined;
     node = node[segment];
   }
-  return node !== undefined && node !== null;
+  return node ?? undefined;
+}
+
+/** Whether `projectLayer` (from `settings.getProjectSettings()`) sets `path`. */
+export function isSetInProjectLayer(projectLayer: Record<string, unknown>, path: SettingPath): boolean {
+  return getLayerValue(projectLayer, path) !== undefined;
 }
