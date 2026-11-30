@@ -18,7 +18,7 @@ import type {
   UserMessage,
 } from "@/lib/types";
 import { isBlockingExtensionUiRequest } from "@/lib/browser-notifications";
-import { removeExtensionUiRequest, retainExtensionUiRequests, upsertExtensionUiRequest } from "@/lib/extension-ui-queue";
+import { closeCustomView, pushCustomView, retainCustomViews, topCustomView } from "@/lib/custom-view-stack";
 import { compactCommand, splitCompactArgs, type CompactRequest } from "@/lib/compact-modes";
 import { normalizeStreamingToolCalls, normalizeToolCalls } from "@/lib/normalize";
 import { TRANSCRIPT_NOTICES_KEY, withTranscriptNotices, type TranscriptNotice } from "@/lib/transcript-notices";
@@ -590,9 +590,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const [noticeState, dispatchNotice] = useReducer(noticeReducer, { visible: [], pending: [] });
   const [sessionStatsOverride, setSessionStatsOverride] = useState<SessionStatsInfo | null>(null);
   const [extensionDialog, setExtensionDialog] = useState<ExtensionUiDialogRequest | null>(null);
-  // Every open ctx.ui.custom() panel in arrival order; the first one takes the screen and the input.
+  // Every open ctx.ui.custom() view, oldest first; the newest takes the screen and the input.
   const [extensionCustomUis, setExtensionCustomUis] = useState<ExtensionUiCustomRequest[]>([]);
-  const extensionCustomUi = extensionCustomUis[0] ?? null;
+  const extensionCustomUi = topCustomView(extensionCustomUis);
   const [extensionStatuses, setExtensionStatuses] = useState<ExtensionStatusItem[]>([]);
   const [extensionWidgets, setExtensionWidgets] = useState<ExtensionWidgetItem[]>([]);
   const [queuedMessages, setQueuedMessages] = useState<QueuedMessages>({ steering: [], followUp: [] });
@@ -1474,8 +1474,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         opts.chatInputRef?.current?.insertText(request.text);
         break;
       case "custom":
-        setExtensionCustomUis((queue) => (
-          request.closed ? removeExtensionUiRequest(queue, request.id) : upsertExtensionUiRequest(queue, request)
+        setExtensionCustomUis((stack) => (
+          request.closed ? closeCustomView(stack, request.id) : pushCustomView(stack, request)
         ));
         break;
     }
@@ -1877,7 +1877,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           // event; anything it no longer owns must leave the screen.
           const pending = new Set<string>(event.pendingExtensionUiIds as string[]);
           setExtensionDialog((current) => current && !pending.has(current.id) ? null : current);
-          setExtensionCustomUis((queue) => retainExtensionUiRequests(queue, pending));
+          setExtensionCustomUis((stack) => retainCustomViews(stack, pending));
         }
         if (event.isStreaming === true) {
           // Connecting the stream is what resumes an idle-reaped session; a run

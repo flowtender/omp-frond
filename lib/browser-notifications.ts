@@ -1,6 +1,6 @@
 /** Provides browser notification delivery for extension UI requests, via service worker or page notifications with fallback. */
 
-import { isBlockingExtensionUiRequest } from "./extension-ui-queue.ts";
+import { isBlockingExtensionUiRequest } from "./extension-ui-request.ts";
 import type { BlockingExtensionUiRequest, ExtensionUiRequest } from "./types";
 
 interface WindowNotificationLike {
@@ -35,7 +35,7 @@ export function shouldShowBrowserNotification(
   return attentionState.visibilityState !== "visible" || !attentionState.hasFocus();
 }
 
-// The classification lives with the request queues (lib/extension-ui-queue.ts),
+// The classification lives in lib/extension-ui-request.ts,
 // where the server's awaiting-input snapshot shares it.
 export { isBlockingExtensionUiRequest };
 

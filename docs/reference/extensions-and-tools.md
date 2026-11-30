@@ -72,7 +72,7 @@ implements `formDialog` and `components/FormDialog.tsx` draws the form.
   form field carries, are masked. Images the result carries show under the frame. A result
   without answers (cancelled, error) keeps the generic input and result text, which also
   shows until the view has loaded.
-- `form` is a blocking request (`lib/extension-ui-queue.ts`), like `select` and
+- `form` is a blocking request (`lib/extension-ui-request.ts`), like `select` and
   `input`, so a parked form raises the attention notification.
 - The older `askDialog` / `method: "ask"` path stays for extensions that call
   `ui.askDialog`; the `ask` tool no longer uses it.

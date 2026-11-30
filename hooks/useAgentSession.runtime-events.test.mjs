@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 import { isBlockingExtensionUiRequest } from "../lib/browser-notifications.ts";
-import { removeExtensionUiRequest, retainExtensionUiRequests, upsertExtensionUiRequest } from "../lib/extension-ui-queue.ts";
+import { closeCustomView, pushCustomView, retainCustomViews } from "../lib/custom-view-stack.ts";
 import { normalizeStreamingToolCalls, normalizeToolCalls } from "../lib/normalize.ts";
 import { toClientAgentEvent } from "../lib/agent-event-wire.ts";
 import { userMessageKey } from "../lib/prompt-recovery.ts";
@@ -78,9 +78,9 @@ function harness({ sessionId = "a", runtimeId = "runtime:r1", overrides = {} } =
   const bindings = {
     EventSource: FakeEventSource,
     isBlockingExtensionUiRequest,
-    removeExtensionUiRequest,
-    retainExtensionUiRequests,
-    upsertExtensionUiRequest,
+    closeCustomView,
+    retainCustomViews,
+    pushCustomView,
     normalizeToolCalls,
     normalizeStreamingToolCalls,
     TRANSCRIPT_NOTICES_KEY,
