@@ -146,6 +146,7 @@ lib/codemode-view.ts                  Display helpers for pi's `codemode` tool, 
 lib/compact-modes.ts                  omp's one-off compaction modes (`session/compact-modes.ts` in the SDK), kept here because the browser cannot bundle the SDK.
 lib/compaction-summary.ts             Parses a compaction summary into its body text and lists of read and modified file paths.
 lib/custom-ui-terminal.ts             Builds the headless ExtensionUiHost that gives extension widgets and custom views a fixed-size, non-suspending render surface for browser output.
+lib/custom-view-stack.ts              Keeps open `ctx.ui.custom()` views as a stack: the newest takes the screen and input, and closing it returns to the one beneath.
 lib/debug-noop.ts                     Replaces the debug package in browser bundles with a no-op so micromark's dev build skips its per-token logging.
 lib/default-cwd.ts                    Builds the daily scratch folder path, ~/omp-cwd-<YYYYMMDD>, that the "Use default directory" option opens.
 lib/delimited-table.ts                Client-safe parsing and layout for the file viewer's table of a `.csv` / `.tsv` file (components/DelimitedTable.tsx).
@@ -165,7 +166,7 @@ lib/extension-dialog-fit.ts           Width of an extension dialog before its co
 lib/extension-disabled-settings.ts    Reads and edits omp's `disabledExtensions` through the SDK's config layers: global `config.yml`, or a project's own `.omp/config.yml`.
 lib/extension-node-view.ts            Pi-tui node views of extension widgets and `ctx.ui.custom`: offline `renderBlock` at 92 columns, repaint on signal change, raw browser keys routed to the focused node (terminal backend order: ancestor `onKey`, then the …
 lib/extension-source.ts               Lists the source files of a standalone extension, reads their text, and scans them for registered hooks, commands, tools, shortcuts and flags.
-lib/extension-ui-queue.ts             Keeps ordered queues of blocking extension UI requests, deduplicating replays and removing requests once they are answered or closed.
+lib/extension-ui-request.ts           Classifies which extension UI requests block the run until a person answers them.
 lib/extension-widgets.ts              Returns an updated list of extension widget items, adding, replacing, or removing one keyed widget for the editor UI.
 lib/file-access.ts                    Allowed file roots for /api/files and worktrees.
 lib/file-dirent.ts                    Resolves whether a directory entry is a directory, falling back to a stat call when the entry type is unknown.
