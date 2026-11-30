@@ -76,3 +76,21 @@ implements `formDialog` and `components/FormDialog.tsx` draws the form.
   `input`, so a parked form raises the attention notification.
 - The older `askDialog` / `method: "ask"` path stays for extensions that call
   `ui.askDialog`; the `ask` tool no longer uses it.
+
+## Blocking dialogs show one at a time
+`AgentSessionWrapper.requestExtensionUi` (`lib/rpc-manager.ts`) serializes the blocking dialog
+methods (`select`, `confirm`, `input`, `editor`, `ask`, `form`, `plan_review`) per session, as
+omp's TUI does. The browser holds one dialog (`extensionDialog` in `hooks/useAgentSession.ts`),
+so a second request would otherwise replace the first and never be answered.
+
+- A request that arrives while another dialog is on screen waits in `uiDialogQueue`. It is not in
+  `pendingUiRequests` or `pendingUiResponses`, has not been emitted, and its `timeout` has not started.
+- The next request is presented, and its timer started, when the one on screen settles: the user
+  answers, the timeout (plus the form's grace) fires, its `signal` aborts, Stop aborts
+  `extensionUiAbortController`, or the session is destroyed.
+- A waiting request settles without being shown when its own `signal` aborts (default value), when
+  Stop aborts (rejection, as for a shown one) or when the session is destroyed (default value).
+  No `extension_ui_closed` follows, because no request was emitted.
+- A client that connects meanwhile replays only the dialog on screen (`pendingExtensionUiIds`,
+  `pendingUiRequests`).
+- Non-blocking methods (`notify`, `setStatus`, `setWidget`, `ui.custom` views) skip the queue.

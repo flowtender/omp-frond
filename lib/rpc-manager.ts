@@ -103,6 +103,12 @@ type PendingUiResponse = {
   cancel: () => void;
 };
 
+/** A blocking dialog request waiting for the one on screen: `present` shows it (false when it was aborted first); `cancel` settles it with its default. */
+type QueuedUiDialog = {
+  present: () => boolean;
+  cancel: () => void;
+};
+
 /** The `ctx.ui.custom` options omp-frond honours (`overlay` gates `onHandle`, as in omp; `fullscreen` has no browser meaning). */
 type ExtensionCustomUiOptions = {
   overlay?: boolean;
@@ -463,6 +469,9 @@ export class AgentSessionWrapper {
   // Aborted by Stop; every extension UI request made through the current
   // controller unwinds with it, and a fresh controller starts the next prompt.
   private extensionUiAbortController = new AbortController();
+  // Blocking dialogs show one at a time: whether one is on screen, and the requests waiting behind it in arrival order.
+  private uiDialogActive = false;
+  private uiDialogQueue: QueuedUiDialog[] = [];
   private readonly exactSystemPrompt?: () => string;
   private readonly chatOnly: boolean = false;
   private readonly onAgentRunComplete?: (sessionId: string, sessionName: string | undefined) => void;
@@ -1955,10 +1964,13 @@ export class AgentSessionWrapper {
     this.goalModeController?.dispose();
     this.subagents.dispose();
     this.subagentHistory.clear();
+    // Waiting dialogs go first so cancelling the one on screen cannot present them.
+    for (const queued of this.uiDialogQueue.splice(0)) queued.cancel();
     for (const pending of this.pendingUiResponses.values()) pending.cancel();
     for (const id of Array.from(this.activeCustomUis.keys())) this.closeCustomUi(id, undefined);
     this.pendingUiResponses.clear();
     this.pendingUiRequests.clear();
+    this.uiDialogActive = false;
     this.activeToolEvents.clear();
     this.activeMessageEvent = null;
     this.clearExtensionWidgets(false);
@@ -2549,6 +2561,12 @@ export class AgentSessionWrapper {
     return promise;
   }
 
+  /**
+   * Asks the browser a blocking dialog question. Dialogs are serialized per session, as in omp's TUI: one that
+   * arrives while another is on screen waits, unregistered and unemitted with its timer unstarted, and is presented
+   * when the earlier one settles (answer, timeout, its signal, Stop or dispose). A waiting one that is aborted
+   * settles with its default and is never shown.
+   */
   private requestExtensionUi<T>(
     request: ExtensionUiRequestBody,
     defaultValue: T,
@@ -2564,19 +2582,18 @@ export class AgentSessionWrapper {
     const abortSignal = signal ? AbortSignal.any([signal, stopSignal]) : stopSignal;
 
     const id = randomUUID();
-    const fullRequest = {
-      type: "extension_ui_request",
-      id,
-      ...request,
-      ...(timeout ? { timeout, expiresAt: Date.now() + timeout } : {}),
-    };
-
     const { promise, resolve, reject } = Promise.withResolvers<T>();
     let settled = false;
+    let presented = false;
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
     const cleanup = () => {
-      if (timeoutId) clearTimeout(timeoutId);
+      clearTimeout(timeoutId);
       abortSignal.removeEventListener("abort", onAbort);
+      if (!presented) {
+        const index = this.uiDialogQueue.indexOf(entry);
+        if (index >= 0) this.uiDialogQueue.splice(index, 1);
+        return;
+      }
       this.pendingUiRequests.delete(id);
       this.pendingUiResponses.delete(id);
       this.emit({ type: "extension_ui_closed", id });
@@ -2584,27 +2601,62 @@ export class AgentSessionWrapper {
     const settle = (value: T) => {
       if (settled) return;
       settled = true;
+      const wasPresented = presented;
       cleanup();
       if (stopSignal.aborted) reject(stopSignal.reason);
       else resolve(value);
+      if (wasPresented) this.startNextUiDialog();
     };
     const onAbort = () => settle(defaultValue);
+    // Puts the dialog on screen and starts its clock. False when it was aborted first, so nothing was shown.
+    const present = (): boolean => {
+      if (abortSignal.aborted) {
+        settle(defaultValue);
+        return false;
+      }
+      presented = true;
+      const fullRequest = {
+        type: "extension_ui_request",
+        id,
+        ...request,
+        ...(timeout ? { timeout, expiresAt: Date.now() + timeout } : {}),
+      };
+      if (timeout) {
+        timeoutId = setTimeout(
+          () => settle(timeoutFallback ? timeoutFallback.value : defaultValue),
+          timeout + (timeoutFallback?.graceMs ?? 0),
+        );
+      }
+      this.pendingUiRequests.set(id, fullRequest as AgentEvent);
+      this.pendingUiResponses.set(id, {
+        resolve: (response) => settle(parseResponse(response)),
+        cancel: () => settle(defaultValue),
+      });
+      this.emit(fullRequest as AgentEvent);
+      return true;
+    };
+    const entry: QueuedUiDialog = { present, cancel: () => settle(defaultValue) };
 
-    if (timeout) {
-      timeoutId = setTimeout(
-        () => settle(timeoutFallback ? timeoutFallback.value : defaultValue),
-        timeout + (timeoutFallback?.graceMs ?? 0),
-      );
-    }
     abortSignal.addEventListener("abort", onAbort, { once: true });
-
-    this.pendingUiRequests.set(id, fullRequest as AgentEvent);
-    this.pendingUiResponses.set(id, {
-      resolve: (response) => settle(parseResponse(response)),
-      cancel: () => settle(defaultValue),
-    });
-    this.emit(fullRequest as AgentEvent);
+    if (this.uiDialogActive) {
+      this.uiDialogQueue.push(entry);
+    } else {
+      this.uiDialogActive = true;
+      if (!present()) this.startNextUiDialog();
+    }
     return promise;
+  }
+
+  /** Hands the dialog slot to the next waiting request that is still wanted, or frees it. */
+  private startNextUiDialog(): void {
+    for (;;) {
+      const next = this.uiDialogQueue.shift();
+      if (!next) {
+        this.uiDialogActive = false;
+        return;
+      }
+      if (next.present()) return;
+    }
   }
 
   private createExtensionUiContext(): ExtensionUiContextLike {
