@@ -1505,7 +1505,10 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
     const question = first.question.replace(/\s+/g, " ").trim();
     const target = askView.rows.length > 1 ? `${question} · ${t("chat.askQuestionCount", { count: askView.rows.length })}` : question;
     return <ToolCard callId={block.toolCallId} toolName={block.toolName} isError={isError} spark={spark} target={target}>
-      {(expanded) => expanded && <AskAnswers view={askView} />}
+      {(expanded) => <>
+        {expanded && <AskAnswers view={askView} />}
+        {resultImages.length > 0 && <ResultImages images={resultImages} isError={isError} />}
+      </>}
     </ToolCard>;
   }
   const inlineResult = inlineToolResult(block.toolName, result?.details, t);

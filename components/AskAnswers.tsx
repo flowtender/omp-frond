@@ -21,6 +21,7 @@ export function AskAnswers({ view }: { view: AskAnswersView }) {
       {view.preface && <div style={{ color: "var(--text)", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{view.preface}</div>}
       {view.rows.map((row, index) => (
         <div key={index} style={{ display: "grid", gap: 2, minWidth: 0, overflowWrap: "anywhere" }}>
+          {row.section && <div style={{ color: "var(--text-dim)", fontSize: 11 }}>{row.section}</div>}
           <div style={{ color: "var(--text-muted)" }}>{row.question}</div>
           {row.shown
             ? <div style={{ color: "var(--text)", whiteSpace: "pre-wrap" }}>{row.shown}</div>
