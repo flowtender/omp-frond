@@ -3,7 +3,10 @@
 import { existsSync, mkdirSync, realpathSync } from "fs";
 import { dirname, join } from "path";
 import { getAgentDir } from "@oh-my-pi/pi-coding-agent";
-import { setMcpServerEnabled } from "@oh-my-pi/pi-coding-agent/mcp/config-writer";
+import { invalidate as invalidateFsCache } from "@oh-my-pi/pi-coding-agent/capability/fs";
+import { validateServerConfig } from "@oh-my-pi/pi-coding-agent/mcp/config";
+import { setMcpServerEnabled, validateServerName } from "@oh-my-pi/pi-coding-agent/mcp/config-writer";
+import { withFileLock } from "@oh-my-pi/pi-utils/file-lock";
 import { getAllowedFileRoots, isExistingFilePathAllowed } from "@/lib/file-access";
 import { isPathWithinRoots, resolveRealRoots } from "@/lib/path-security";
 import { readRegularFileText } from "@/lib/regular-file";
@@ -14,8 +17,6 @@ import { resolveProjectTrustRoot } from "@/lib/worktree";
 import { writePrivateFileAtomicSync } from "@/lib/atomic-file";
 import type { McpConfigResponse, McpScopeConfig, McpServerConfig, McpServerEntry } from "@/lib/settings-api";
 
-
-const SERVER_NAME = /^[a-zA-Z0-9_.:-]{1,100}$/;
 const REDACTED_VALUE = "••••••••";
 const MAX_BYTES = 1024 * 1024;
 const MAX_SERVERS = 200;
@@ -31,6 +32,8 @@ const SERVER_KEYS: Record<string, true> = {
   headers: true,
   auth: true,
   oauth: true,
+  requestIdFormat: true,
+  instructions: true,
 };
 
 type McpDocument = {
@@ -64,6 +67,8 @@ function redactConfig(config: McpServerConfig): McpServerConfig {
   if (record(config.headers)) result.headers = Object.fromEntries(Object.keys(config.headers).map((key) => [key, REDACTED_VALUE]));
   if (record(config.auth)) result.auth = redactNested(config.auth) as Record<string, unknown>;
   if (record(config.oauth)) result.oauth = redactNested(config.oauth) as Record<string, unknown>;
+  if (config.requestIdFormat === "string" || config.requestIdFormat === "number") result.requestIdFormat = config.requestIdFormat;
+  if (typeof config.instructions === "boolean") result.instructions = config.instructions;
   return result;
 }
 
@@ -166,7 +171,8 @@ function validateStringRecord(value: unknown, label: string): void {
 
 function validateServer(entry: McpServerEntry): McpServerEntry {
   const name = entry.name.trim();
-  if (!SERVER_NAME.test(name)) throw new Error(`Invalid MCP server name: ${name || "(empty)"}`);
+  const nameError = validateServerName(name);
+  if (nameError) throw new Error(`Invalid MCP server name: ${nameError}`);
   const config = entry.config;
   if (!config || typeof config !== "object" || Array.isArray(config)) throw new Error(`${name}: config must be an object`);
   if (Object.hasOwn(config, "mcpServers")) {
@@ -178,6 +184,10 @@ function validateServer(entry: McpServerEntry): McpServerEntry {
   if (config.timeout !== undefined && (typeof config.timeout !== "number" || !Number.isFinite(config.timeout) || config.timeout < 0)) {
     throw new Error(`${name}: timeout must be a non-negative number`);
   }
+  if (config.requestIdFormat !== undefined && config.requestIdFormat !== "string" && config.requestIdFormat !== "number") {
+    throw new Error(`${name}: requestIdFormat must be "string" or "number"`);
+  }
+  if (config.instructions !== undefined && typeof config.instructions !== "boolean") throw new Error(`${name}: instructions must be boolean`);
   if (config.command && config.url) throw new Error(`${name}: choose command or URL, not both`);
   if (!config.command && !config.url) throw new Error(`${name}: command or URL is required`);
   if (config.command) {
@@ -199,6 +209,8 @@ function validateServer(entry: McpServerEntry): McpServerEntry {
   if (config.oauth !== undefined && (!config.oauth || typeof config.oauth !== "object" || Array.isArray(config.oauth))) {
     throw new Error(`${name}: oauth must be an object`);
   }
+  const sdkErrors = validateServerConfig(name, config as never);
+  if (sdkErrors.length > 0) throw new Error(sdkErrors.join("; "));
   return { name, config, enabled: config.enabled !== false };
 }
 
@@ -264,7 +276,7 @@ export async function PATCH(req: Request) {
     };
     if (body.scope !== "user" && body.scope !== "project") throw new Error("Invalid MCP scope");
     if (body.scope === "project" && !cwd) throw new Error("cwd required for project MCP settings");
-    if (typeof body.name !== "string" || !SERVER_NAME.test(body.name)) throw new Error("Invalid MCP server name");
+    if (typeof body.name !== "string" || validateServerName(body.name)) throw new Error("Invalid MCP server name");
     if (typeof body.enabled !== "boolean") throw new Error("enabled must be a boolean");
 
     const userPath = configPath("user");
@@ -295,31 +307,39 @@ export async function PUT(req: Request) {
     const { cwd, roots } = await validatedCwd(req);
     const body = await req.json() as { scope?: "user" | "project"; servers?: McpServerEntry[] };
     if (body.scope !== "user" && body.scope !== "project") throw new Error("Invalid MCP scope");
-    if (body.scope === "project" && !cwd) throw new Error("cwd required for project MCP settings");
+    const scope = body.scope;
+    if (scope === "project" && !cwd) throw new Error("cwd required for project MCP settings");
     if (!Array.isArray(body.servers)) throw new Error("servers must be an array");
     const servers = body.servers.map(validateServer);
     if (new Set(servers.map(({ name }) => name)).size !== servers.length) throw new Error("MCP server names must be unique");
 
-    const path = configPath(body.scope, cwd);
-    const existing = readDocument(body.scope, cwd, roots);
-    const restoredServers = servers.map(({ name, config }) => {
-      const previous = existing.mcpServers?.[name];
-      const unknown = previous ? Object.fromEntries(Object.entries(previous).filter(([key]) => !Object.hasOwn(SERVER_KEYS, key))) : {};
-      return {
-        name,
-        config: { ...unknown, ...restoreRedactedValues(config, previous, name, previous ? redactConfig(previous) : undefined) as McpServerConfig },
-      };
-    });
-    const document: McpDocument = {
-      ...existing,
-      $schema: existing.$schema ?? "https://raw.githubusercontent.com/can1357/oh-my-pi/main/packages/coding-agent/src/config/mcp-schema.json",
-      mcpServers: Object.fromEntries(restoredServers.map(({ name, config }) => [name, config])),
-    };
+    const path = configPath(scope, cwd);
+    // Refuses a target outside the allowed folders before the lock file is created beside it.
+    readDocument(scope, cwd, roots);
     mkdirSync(dirname(path), { recursive: true });
-    writePrivateFileAtomicSync(path, `${JSON.stringify(document, null, 2)}\n`);
-    const updated = readScope(body.scope, cwd, roots);
-    const user = body.scope === "user" ? updated : readScope("user", undefined, roots);
-    applyEffectiveEnabledState({ user: user.scope, project: body.scope === "project" ? updated.scope : null }, user.document);
+    // The SDK's writer takes this lock too, so a concurrent `/mcp add` or toggle cannot be overwritten by this read-modify-write.
+    await withFileLock(path, async () => {
+      const existing = readDocument(scope, cwd, roots);
+      const restoredServers = servers.map(({ name, config }) => {
+        const previous = existing.mcpServers?.[name];
+        const unknown = previous ? Object.fromEntries(Object.entries(previous).filter(([key]) => !Object.hasOwn(SERVER_KEYS, key))) : {};
+        return {
+          name,
+          config: { ...unknown, ...restoreRedactedValues(config, previous, name, previous ? redactConfig(previous) : undefined) as McpServerConfig },
+        };
+      });
+      const document: McpDocument = {
+        ...existing,
+        $schema: existing.$schema ?? "https://raw.githubusercontent.com/can1357/oh-my-pi/main/packages/coding-agent/src/config/mcp-schema.json",
+        mcpServers: Object.fromEntries(restoredServers.map(({ name, config }) => [name, config])),
+      };
+      writePrivateFileAtomicSync(path, `${JSON.stringify(document, null, 2)}\n`);
+      // The SDK caches config file text for the life of the process; sessions started or reconnected later must read this write.
+      invalidateFsCache(path);
+    });
+    const updated = readScope(scope, cwd, roots);
+    const user = scope === "user" ? updated : readScope("user", undefined, roots);
+    applyEffectiveEnabledState({ user: user.scope, project: scope === "project" ? updated.scope : null }, user.document);
     return Response.json({ success: true, scope: updated.scope });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 400 });

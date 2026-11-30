@@ -595,7 +595,7 @@ function McpSettings({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, 
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [toggling, setToggling] = useState<string | null>(null);
-  const sessionReload = useSessionReload({ sessionId, runtimeId, openingId, onRuntimeIdentity, onReloaded });
+  const sessionReload = useSessionReload({ sessionId, runtimeId, openingId, onRuntimeIdentity, onReloaded, command: "reload_mcp" });
 
   const load = useCallback(async () => {
     try {
@@ -642,6 +642,7 @@ function McpSettings({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, 
       const result = await response.json() as { error?: string };
       if (!response.ok || result.error) throw new Error(result.error ?? `HTTP ${response.status}`);
       await load();
+      await sessionReload.reload();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {

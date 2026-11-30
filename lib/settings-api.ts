@@ -77,6 +77,10 @@ export interface McpServerConfig {
   enabled?: boolean;
   timeout?: number;
   type?: McpTransport;
+  /** Encoding of outgoing JSON-RPC request ids; omp's default is "number". */
+  requestIdFormat?: "string" | "number";
+  /** Whether the server's own instructions go into the system prompt; omp's default is true. */
+  instructions?: boolean;
   command?: string;
   args?: string[];
   env?: Record<string, string>;

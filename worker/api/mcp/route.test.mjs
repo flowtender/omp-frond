@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { allowFileRoot } from "../../../lib/allowed-roots.ts";
+import { readFile as readSdkCachedFile } from "@oh-my-pi/pi-coding-agent/capability/fs";
+import { withFileLock } from "@oh-my-pi/pi-utils/file-lock";
 
 const root = await mkdtemp(join(tmpdir(), "frond-mcp-settings-"));
 const agent = join(root, "agent");
@@ -109,4 +111,38 @@ test("user and project toggles preserve effective overrides", async (t) => {
   result = await (await GET(request(cwd))).json();
   assert.equal(result.user.servers[0].enabled, true);
   assert.equal(result.project.servers[0].enabled, true);
+});
+
+test("names with spaces and omp's own optional keys save, and malformed values do not", async (t) => {
+  const { cwd, path } = await fixture(t);
+  const config = { command: "node", requestIdFormat: "string", instructions: false };
+  const save = (servers) => PUT(request(cwd, "PUT", { scope: "project", servers }));
+  assert.equal((await save([{ name: "MaaS Slack", config }])).status, 200);
+  assert.deepEqual(JSON.parse(await readFile(path, "utf8")).mcpServers, { "MaaS Slack": config });
+  assert.deepEqual((await (await GET(request(cwd))).json()).project.servers[0].config, config);
+  assert.equal((await PATCH(request(cwd, "PATCH", { scope: "project", name: "MaaS Slack", enabled: false }))).status, 200);
+  assert.equal((await save([{ name: "a", config: { ...config, requestIdFormat: "uuid" } }])).status, 400);
+  assert.equal((await save([{ name: "a", config: { ...config, instructions: "yes" } }])).status, 400);
+  assert.equal((await save([{ name: "two  spaces", config }])).status, 400);
+});
+
+test("a save is visible through the SDK's cached config reads", async (t) => {
+  const { cwd, path } = await fixture(t);
+  await writeFile(path, JSON.stringify({ mcpServers: { before: { command: "node" } } }));
+  assert.match(await readSdkCachedFile(path), /before/);
+  const response = await PUT(request(cwd, "PUT", { scope: "project", servers: [{ name: "after", config: { command: "node" } }] }));
+  assert.equal(response.status, 200);
+  assert.match(await readSdkCachedFile(path), /after/);
+});
+
+test("a save waits for another writer that holds the SDK's config lock", async (t) => {
+  const { cwd, path } = await fixture(t);
+  let saved;
+  await withFileLock(path, async () => {
+    saved = PUT(request(cwd, "PUT", { scope: "project", servers: [{ name: "late", config: { command: "node" } }] }));
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    assert.equal(await readFile(path, "utf8").catch(() => null), null);
+  });
+  assert.equal((await saved).status, 200);
+  assert.match(await readFile(path, "utf8"), /late/);
 });

@@ -21,7 +21,7 @@ import { type ExtensionUISelectItem, getExtensionUISelectOptionLabel } from "@oh
 import { buildAvailableSlashCommands } from "@oh-my-pi/pi-coding-agent/slash-commands/available-commands";
 import { BUILTIN_SLASH_COMMAND_DEFS } from "@oh-my-pi/pi-coding-agent/slash-commands/builtin-registry";
 import { executeAcpBuiltinSlashCommand, type AcpBuiltinSlashCommandResult } from "@oh-my-pi/pi-coding-agent/slash-commands/acp-builtins";
-import { parseSlashCommand } from "@oh-my-pi/pi-coding-agent/slash-commands/helpers/parse";
+import { parseSlashCommand, parseSubcommand } from "@oh-my-pi/pi-coding-agent/slash-commands/helpers/parse";
 import { resolveToCwd } from "@oh-my-pi/pi-coding-agent/tools/path-utils";
 import { initializeExtensions } from "@oh-my-pi/pi-coding-agent/modes/runtime-init";
 import { toWireEvent } from "@oh-my-pi/pi-coding-agent/session/loop-end-wire";
@@ -193,6 +193,9 @@ const IDLE_RESET_EVENT_TYPES = new Set([
 ]);
 
 const MAX_SUBAGENT_HISTORY = 128;
+
+/** `/mcp` subcommands that change which servers exist or run; the session reconnects after one succeeds. */
+const MCP_RECONNECT_VERBS: Record<string, true> = { add: true, remove: true, rm: true, enable: true, disable: true, reload: true };
 
 const HANDOFF_ALLOWED_COMMAND_TYPES: Record<string, true> = {
   abort: true,
@@ -1865,6 +1868,10 @@ export class AgentSessionWrapper {
           },
         });
         if (result === false) return { handled: false, output };
+        const mcpVerb = slash?.name === "mcp" ? parseSubcommand(slash.args ?? "").verb : "";
+        if (!("prompt" in result) && !result.failed && Object.hasOwn(MCP_RECONNECT_VERBS, mcpVerb)) {
+          output.push(...await this.reconnectMcpAfterCommand());
+        }
         return {
           handled: true,
           output,
@@ -1899,6 +1906,15 @@ export class AgentSessionWrapper {
       case "abort_compaction": {
         this.inner.abortCompaction();
         return null;
+      }
+
+      case "reload_mcp": {
+        // Reconnecting drops in-flight MCP calls and changes the tool list, like a reload.
+        if (this.isSessionRunningForReplacement()) {
+          throw new Error("Wait for the current response to finish before reconnecting MCP servers.");
+        }
+        this.confirmPromptCacheLoss({ kind: "reload" }, command.confirmCacheLoss === true);
+        return { success: true, errors: await this.reconnectMcpServers() };
       }
 
       case "extension_ui_response": {
@@ -2105,6 +2121,21 @@ export class AgentSessionWrapper {
 
   private getExtensionWidgets(): ExtensionWidgetItem[] {
     return Array.from(this.extensionWidgets.values());
+  }
+
+  /** Reconnects this session's MCP servers against the config files as they are now; resolves `name: error` for each that failed. */
+  private async reconnectMcpServers(): Promise<string[]> {
+    const result = await this.inner.reloadMCPServers?.();
+    return [...(result?.errors ?? [])].map(([name, error]) => `${name}: ${error}`);
+  }
+
+  /** The lines a typed `/mcp` command prints after changing the config: the session reconnects at once, or says when it will not. */
+  private async reconnectMcpAfterCommand(): Promise<string[]> {
+    if (this.isSessionRunningForReplacement()) {
+      return ["MCP servers reconnect only while no response is running. Run /mcp reload once it finishes."];
+    }
+    const errors = await this.reconnectMcpServers();
+    return errors.length > 0 ? ["MCP servers reconnected with errors:", ...errors] : ["MCP servers reconnected."];
   }
 
   private isSessionRunningForReplacement(): boolean {
