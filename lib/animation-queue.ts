@@ -10,7 +10,12 @@ export function createAnimationQueue(): AnimationQueue {
   let running = false;
   const advance = () => {
     for (let start = pending.shift(); start; start = pending.shift()) {
-      const finished = start();
+      let finished: Promise<unknown> | undefined;
+      try {
+        finished = start();
+      } catch {
+        continue;
+      }
       if (finished) {
         void finished.then(advance, advance);
         return;

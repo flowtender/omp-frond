@@ -88,9 +88,8 @@ export function TranscriptGrowth({ arrival, toolArrival, entranceKey, className,
       queue.enqueue(() => {
         if (cancelled) return;
         play();
-        const { promise, resolve } = Promise.withResolvers<void>();
-        setTimeout(resolve, TOOL_STAGGER_MS);
-        return promise;
+        // Not Promise.withResolvers(): Safari before 17.4 lacks it, and the client targets iOS 16.2.
+        return new Promise<void>((resolve) => setTimeout(resolve, TOOL_STAGGER_MS));
       });
     });
     observer.observe(outer);
