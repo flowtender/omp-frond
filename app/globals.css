@@ -854,6 +854,7 @@ pre, code {
   margin-top: 2px;
   z-index: 1;
 }
+.transcript-flow-layout .chat-reply-card { margin-bottom: calc(var(--reply-footer-height, 0px) + 2px); }
 .chat-reply-card {
   border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
   border-radius: 7px;

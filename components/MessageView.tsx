@@ -2,7 +2,7 @@
 
 /** Renders one message (user/assistant/toolCall/toolResult). */
 
-import { memo, useState, useRef, useEffect, useMemo, type CSSProperties, type ReactNode } from "react";
+import { memo, useState, useRef, useEffect, useLayoutEffect, useMemo, type CSSProperties, type ReactNode } from "react";
 import Github from "@lobehub/icons/es/Github";
 import Firecrawl from "@lobehub/icons/es/Firecrawl";
 import Jina from "@lobehub/icons/es/Jina";
@@ -862,7 +862,7 @@ function AssistantMessageView({
   const usageText = !isStreaming && message.usage && (!transcriptPart || transcriptPart.metadata)
     ? formatUsage(message.usage, hideCost, tokenDisplay === "text" && !hideTokenCounts) : "";
   const replyFooter = (
-      <div className="transcript-reply-footer">
+      <ReplyFooter>
         {(usageText || turnDurationMs !== undefined) && !isStreaming && (
           <div style={{ fontSize: 11, color: "var(--text-dim)" }}>
             {[
@@ -909,7 +909,7 @@ function AssistantMessageView({
           <span style={{ fontSize: 10, color: "var(--text-dim)", marginLeft: "auto" }}>{time}</span>
         )}
         </div>
-      </div>
+      </ReplyFooter>
   );
   const footerBlockIndex = blockItems.findLast(({ block }) => block.type === "text" && block.text.trim())?.originalIndex;
   const footerHasContent = !isStreaming && Boolean(usageText || turnDurationMs !== undefined || time && showTimestamp && !hasToolHandoff && tokenDisplay !== "flow") || Boolean(writtenFiles?.length);
@@ -1119,6 +1119,23 @@ function BlockView(props: BlockViewProps) {
   if (block.type === "toolCall") return <ToolCallItem {...props} block={block as ToolCallContent} />;
   if (block.type === "image") return <ImageReply {...props} block={block} />;
   return null;
+}
+
+/** The reply footer. In the token-flow layout it floats under its card, so it reports its height to the card, which reserves that much space below itself. */
+function ReplyFooter({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const footer = ref.current;
+    const card = footer?.parentElement;
+    if (!footer || !card) return;
+    const observer = new ResizeObserver(() => card.style.setProperty("--reply-footer-height", `${footer.offsetHeight}px`));
+    observer.observe(footer);
+    return () => {
+      observer.disconnect();
+      card.style.removeProperty("--reply-footer-height");
+    };
+  }, []);
+  return <div ref={ref} className="transcript-reply-footer">{children}</div>;
 }
 
 /** The card around a reply: a spark and the wire that leaves it. */
