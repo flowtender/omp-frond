@@ -914,19 +914,6 @@ export class AgentSessionWrapper {
     }
   }
 
-  private async shutdownAfterCommittedFork(newSessionId: string): Promise<void> {
-    try {
-      await this.shutdown();
-    } catch (error) {
-      // The forked session is already persisted. Cleanup failures must not
-      // hide its id from the browser and strand the committed transition.
-      console.error(
-        `[omp-frond] fork created session ${newSessionId}, but wrapper shutdown failed:`,
-        error instanceof Error ? error.message : error,
-      );
-    }
-  }
-
   private applyForcedEmptySystemPrompt(): void {
     if (this.forceEmptySystemPrompt && this.inner.agent.state) {
       this.inner.agent.state.systemPrompt = [];
@@ -1710,7 +1697,6 @@ export class AgentSessionWrapper {
         const newSessionId = (await SessionManager.open(newSessionFile, sessionDir)).getSessionId();
         cacheSessionPath(newSessionId, newSessionFile);
         invalidateSessionListCache();
-        await this.shutdownAfterCommittedFork(newSessionId);
         return { cancelled: false, newSessionId };
       }
 
@@ -1718,7 +1704,7 @@ export class AgentSessionWrapper {
         if (this.inner.isBashRunning) {
           throw new Error("Cannot navigate while a shell command is running");
         }
-        const result = await this.inner.navigateTree(command.targetId as string, {});
+        const result = await this.inner.navigateTree(command.targetId as string, { requireIdle: true });
         return { cancelled: result.cancelled };
       }
 

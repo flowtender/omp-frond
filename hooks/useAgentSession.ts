@@ -2551,21 +2551,29 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       return mountedRef.current && sessionIdRef.current === sid;
     } catch (error) {
       console.error("Failed to navigate:", error);
+      addNotice({ type: "error", message: error instanceof Error ? error.message : String(error) });
       return false;
     }
-  }, [loadSession]);
+  }, [addNotice, loadSession]);
   handleNavigateRef.current = handleNavigate;
 
   const handleLeafChange = useCallback(async (leafId: string | null) => {
     if (bashRunningRef.current) return;
-    setActiveLeafId(leafId);
     const sid = sessionIdRef.current;
     if (!sid) return;
-    if (!await loadContext(sid, leafId)) return;
-    if (leafId && mountedRef.current && sessionIdRef.current) {
-      sendAgentCommand(sessionIdRef.current, { type: "navigate_tree", targetId: leafId }, runtimeIdRef).catch(() => {});
+    // The server moves its leaf first: a refusal leaves the view on the branch the session is on.
+    if (leafId) {
+      try {
+        await sendAgentCommand(sid, { type: "navigate_tree", targetId: leafId }, runtimeIdRef);
+      } catch (error) {
+        addNotice({ type: "error", message: error instanceof Error ? error.message : String(error) });
+        return;
+      }
+      if (!mountedRef.current || sessionIdRef.current !== sid) return;
     }
-  }, [loadContext]);
+    setActiveLeafId(leafId);
+    await loadContext(sid, leafId);
+  }, [addNotice, loadContext]);
 
   const handleModelChange = useCallback(async (provider: string, modelId: string) => {
     if (isNew) {
