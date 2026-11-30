@@ -207,6 +207,7 @@ lib/inline-tool-display.ts            Parses shell tool-dispatch metadata and de
 lib/json-response.ts                  Builds JSON HTTP responses for API handlers, gzip-compressing bodies of at least 1 KB when the client accepts gzip.
 lib/jsonc.ts                          JSON with comments and trailing commas, as hand-edited config files use it (pi's `models.json`, VS Code's and Zed's settings, `opencode.jsonc`, and the snippets people paste from them).
 lib/key-serializer.ts                 One promise chain per key, kept on globalThis under `storeKey`: route handlers are bundled separately and hot reload re-evaluates modules, so a module-level map would give each copy its own chain.
+lib/lazy.ts                           Wraps `compute` so it runs on the first call and later calls return that result.
 lib/linked-directory.ts               Resolves directory links that point outside the allowed roots and validates operator requests to browse their targets.
 lib/markdown-blocks.ts                Splits streaming markdown into top-level blocks at safe blank-line boundaries, so finished blocks are not reparsed as chunks arrive.
 lib/markdown-list-continuation.ts     Computes the Enter-key edit for Markdown list items in a textarea, continuing the list or clearing an empty item.

@@ -58,6 +58,7 @@ import { breakShellOperators } from "@/lib/shell-pipeline";
 import { asyncResultCards, taskToolCards, type TaskResultCard } from "@/lib/task-tool-display";
 import { useStreamingStats } from "@/hooks/useStreamingStats";
 import { streamedBlockSeconds } from "@/lib/stream-block-times";
+import { lazy } from "@/lib/lazy";
 import type { AssistantTranscriptPart } from "@/lib/chat-transcript";
 import type {
   AgentMessage,
@@ -1430,13 +1431,18 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
   const resultDiff = useMemo(() => result && !result.isError ? getResultDiff(result) : null, [result]);
   const patchFiles = useMemo(() => isPatchTool ? getApplyPatchFiles(patchInput, result) : null, [isPatchTool, patchInput, result]);
   const snapshotLines = useSnapshotLines();
-  const editFiles = useMemo(() => isEditTool && !result ? previewEditInput(fileArgs, patchInput, snapshotLines) : null, [isEditTool, result, fileArgs, patchInput, snapshotLines]);
-  const previewFiles = patchFiles ?? editFiles;
-  const showsSplitDiff = useWideDiffLayout() && Boolean(previewFiles
+  const editPreview = useMemo(
+    () => lazy(() => isEditTool && !result ? previewEditInput(fileArgs, patchInput, snapshotLines) : null),
+    [isEditTool, result, fileArgs, patchInput, snapshotLines],
+  );
+  const wideLayout = useWideDiffLayout();
+  // Read only while the card is expanded: a collapsed card builds no preview rows.
+  const showsSplitDiff = () => wideLayout && Boolean(patchFiles || editPreview()
     || (resultDiff && resultDiff.text.length <= MAX_MARKDOWN_CHARS && (parseUnifiedPatch(resultDiff.text) ?? parseNumberedDiff(resultDiff.text))));
   const patchLabel = (isPatchTool ? extractApplyPatchPaths(patchInput) : isEditTool ? extractEditInputPaths(patchInput) : []).join(", ").slice(0, 120);
+  const editInputPaths = isEditTool && !result ? extractApplyPatchPaths(patchInput) : [];
   const fileTarget = isFileMutation && (readHeaderTarget(fileArgs) || patchLabel ||
-    (editFiles?.length === 1 ? editFiles[0].newPath ?? editFiles[0].oldPath : undefined));
+    (editInputPaths.length === 1 ? editInputPaths[0] : undefined));
   // A script and the calls it made, instead of the input JSON. Streamed input is
   // still incomplete JSON and keeps the generic view.
   const codemodeCode = block.toolName === CODEMODE_TOOL_NAME && !isStreamingInput ? codemodeScript(block.input) : null;
@@ -1517,7 +1523,7 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
   const inlineTarget = /^(?:memory_edit|retain|reflect|mcp__.*)$/.test(block.toolName)
     ? inlineToolTarget(block.toolName, block.input) : "";
 
-  const diffText = !previewFiles && result && !codemodeRunning ? resultDiff?.text : undefined;
+  const diffText = !patchFiles && result && !codemodeRunning ? resultDiff?.text : undefined;
   const diffFiles = diffText !== undefined ? resultDiff?.files : undefined;
   return (
     <ToolCard
@@ -1554,7 +1560,7 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
           </button>
       )}
     >
-      {(expanded) => <>
+      {(expanded) => { const previewFiles = expanded ? patchFiles ?? editPreview() : null; return <>
       {/* ── Expanded: input args (only when no richer view exists); a codemode script in place of its JSON ── */}
       {expanded && !isEditTool && !patchFiles && !(isFileMutation && isStreamingInput)
         && !(result === undefined && toolNameIs(block.toolName, "ask"))
@@ -1616,7 +1622,7 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
             language={!isError && !isStreamingInput ? toolOutputLanguage(block.toolName, block.input, readPreview?.text ?? resultText ?? "", result.details) : null} />
         </TaskResultOutput>
       )}
-      </>}
+      </>; }}
     </ToolCard>
   );
 }
@@ -1715,7 +1721,7 @@ function formatToolTime(duration: number | undefined, timeout: number | null | u
   return `${duration === undefined ? "—" : (duration / 1000).toFixed(1)}/${timeout === null ? "-" : timeout === 0 ? "∞" : `${timeout}s`}`;
 }
 
-function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isError, target, targetLanguage, targetTail, facts, metadata, labelBadge, badge, timeout, duration, liveTiming, count = 0, action, children, spark, repeatSpark, wide = false }: {
+function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isError, target, targetLanguage, targetTail, facts, metadata, labelBadge, badge, timeout, duration, liveTiming, count = 0, action, children, spark, repeatSpark, wide }: {
   callId: string;
   toolName: string;
   label?: string;
@@ -1736,8 +1742,8 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
   count?: number;
   action?: ReactNode;
   repeatSpark?: boolean;
-  /** Two diff columns need twice the chat column; the card widens while expanded. */
-  wide?: boolean;
+  /** Two diff columns need twice the chat column; the card widens while expanded. Read only then. */
+  wide?: () => boolean;
   spark?: boolean;
   children: (expanded: boolean) => ReactNode;
 }) {
@@ -1745,7 +1751,7 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
   const [expanded, setExpanded] = useToolExpanded(callId, hasFailure);
   const unlimitedHeight = useToolDisplayPreference("unlimitedHeight");
   return (
-    <div className={wide && expanded ? "chat-tool-card chat-tool-card-wide" : "chat-tool-card"} data-unlimited-height={unlimitedHeight || undefined} style={{
+    <div className={expanded && wide?.() ? "chat-tool-card chat-tool-card-wide" : "chat-tool-card"} data-unlimited-height={unlimitedHeight || undefined} style={{
       borderRadius: 7,
       overflow: "hidden",
       fontSize: 12,
@@ -2340,6 +2346,16 @@ function SplitFilesView({ files, targetPath }: { files: SplitDiffFile[]; targetP
   return <PatchDiffFiles files={files} layout={layout} targetPath={targetPath} />;
 }
 
+/** Rows per block of a long diff. A block far from the viewport skips layout and paint but stays in the page for search, selection and scroll height. */
+const DIFF_BLOCK_ROWS = 100;
+
+function diffRowBlocks(rows: SplitDiffFile["rows"]): { start: number; rows: SplitDiffFile["rows"]; skippable: boolean }[] {
+  if (rows.length <= 2 * DIFF_BLOCK_ROWS) return [{ start: 0, rows, skippable: false }];
+  const blocks = [];
+  for (let start = 0; start < rows.length; start += DIFF_BLOCK_ROWS) blocks.push({ start, rows: rows.slice(start, start + DIFF_BLOCK_ROWS), skippable: true });
+  return blocks;
+}
+
 export function PatchDiffFiles({ files, layout, targetPath }: { files: SplitDiffFile[]; layout: PatchDiffLayout; targetPath?: string }) {
   const { t } = useI18n();
   const showFileHeaders = files.length > 1;
@@ -2402,37 +2418,39 @@ export function PatchDiffFiles({ files, layout, targetPath }: { files: SplitDiff
             </div>
           )}
 
-          {layout === "split" && (
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" }}>
-            {file.rows.map((row, rowIndex) => {
-              if (row.type === "hunk") {
-                return null;
-              }
-              if (row.type === "gap") {
-                return <DiffGapRow key={rowIndex} gap={row} />;
-              }
-
-              return (
-                <div key={rowIndex} style={{ display: "contents" }}>
-                  <SplitDiffCellView cell={row.left} side="left" tokens={tokens[fileIndex]?.get(row.left)} />
-                  <SplitDiffCellView cell={row.right} side="right" tokens={tokens[fileIndex]?.get(row.right)} />
-                </div>
-              );
-            })}
-          </div>
-          )}
-
-          {layout === "stacked" && file.rows.map((row, rowIndex) => {
-            if (row.type === "hunk") return null;
-            if (row.type === "gap") return <DiffGapRow key={rowIndex} gap={row} />;
-            if (row.left.type === "context" && row.right.type === "context") {
-              return <SplitDiffCellView key={rowIndex} cell={row.right} side="right" tokens={tokens[fileIndex]?.get(row.right)} />;
-            }
-            return <div key={rowIndex}>
-              {row.left.type !== "empty" && <SplitDiffCellView cell={row.left} side="right" tokens={tokens[fileIndex]?.get(row.left)} />}
-              {row.right.type !== "empty" && <SplitDiffCellView cell={row.right} side="right" tokens={tokens[fileIndex]?.get(row.right)} />}
-            </div>;
-          })}
+          {diffRowBlocks(file.rows).map(({ start, rows, skippable }) => (
+            <div
+              key={start}
+              style={{
+                ...(layout === "split" && { display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" }),
+                ...(skippable && {
+                  contentVisibility: "auto",
+                  containIntrinsicSize: `auto calc(${rows.length} * 1.55 * (12px + var(--chat-font-size-offset, 0px)))`,
+                }),
+              }}
+            >
+              {rows.map((row, offset) => {
+                const rowIndex = start + offset;
+                if (row.type === "hunk") return null;
+                if (row.type === "gap") return <DiffGapRow key={rowIndex} gap={row} />;
+                if (layout === "split") {
+                  return (
+                    <div key={rowIndex} style={{ display: "contents" }}>
+                      <SplitDiffCellView cell={row.left} side="left" tokens={tokens[fileIndex]?.get(row.left)} />
+                      <SplitDiffCellView cell={row.right} side="right" tokens={tokens[fileIndex]?.get(row.right)} />
+                    </div>
+                  );
+                }
+                if (row.left.type === "context" && row.right.type === "context") {
+                  return <SplitDiffCellView key={rowIndex} cell={row.right} side="right" tokens={tokens[fileIndex]?.get(row.right)} />;
+                }
+                return <div key={rowIndex}>
+                  {row.left.type !== "empty" && <SplitDiffCellView cell={row.left} side="right" tokens={tokens[fileIndex]?.get(row.left)} />}
+                  {row.right.type !== "empty" && <SplitDiffCellView cell={row.right} side="right" tokens={tokens[fileIndex]?.get(row.right)} />}
+                </div>;
+              })}
+            </div>
+          ))}
         </div>
       ))}
     </div>
