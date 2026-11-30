@@ -2192,7 +2192,9 @@ function MountedToolCards({ callId, toolName, dispatches, result, command, outpu
               liveTiming={liveTiming}
             >
               {(expanded) => expanded && <>
-                {rawInput !== undefined && <ToolInputPre isError={isError} text={rawInput} language="json" streaming />}
+                {rawInput !== undefined
+                  ? <ToolInputPre isError={isError} text={rawInput} language="json" streaming />
+                  : command && <ToolInputPre isError={isError} text={command} language="bash" streaming={false} />}
                 <ShellOutput output={output} pending={pending} isError={isError} />
               </>}
             </ToolCard>
