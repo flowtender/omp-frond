@@ -44,6 +44,7 @@ export const enLocale: LocalePlugin = {
     "settings.tokenDisplay.flow": "Flow",
     "settings.tokenDisplay.text": "Text",
     "settings.tokenDisplay.off": "Off",
+    "settings.combineFoldInput": "Combine input and cache writes in collapsed details",
     "settings.chatContentWidth": "Chat content width",
     "settings.chatContentFontSize": "Chat & terminal font size",
     "settings.typography": "Fonts & layout",

@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode, type Ref } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import { useCombineFoldInput } from "@/hooks/useTokenDisplay";
 import type { AgentUsage } from "@/lib/types";
 import { ProviderIcon, modelIconProviders } from "./ProviderIcon";
 import { CacheGlyph } from "./CacheGlyph";
@@ -42,8 +43,8 @@ export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, 
 
 /**
  * A collapsed run of requests: the wire drops into a bracket pair around the AI icon.
- * New input and cache writes sit above the icon and output below it; stat rows flank it,
- * outputs-side rows left and input-side rows right. The toggle (children) sits on the wire entering the bracket.
+ * Input and cache writes sit above the icon, output below it, and cache reads to its right.
+ * The toggle (children) sits on the wire entering the bracket.
  */
 export function TokenFlowFold({ usage, missing, models, hasRequests, outputRows, inputRows, children, bottomToggle, measure, bodyRef }: {
   usage?: TokenTotals;
@@ -58,7 +59,8 @@ export function TokenFlowFold({ usage, missing, models, hasRequests, outputRows,
   measure?: boolean;
   bodyRef?: Ref<HTMLDivElement>;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const combineInput = useCombineFoldInput();
   // A fold spanning several models has no single icon to show.
   const icons = new Set(models.map(({ provider, model }) => modelIconProviders(provider, model).at(-1)));
   const statRows = (rows: ReactNode[]) => rows.map((row, index) => <span key={index} className="token-flow-fold-stat">{row}</span>);
@@ -69,11 +71,14 @@ export function TokenFlowFold({ usage, missing, models, hasRequests, outputRows,
       <div ref={bodyRef} className="token-flow-fold-body">
         <div className="token-flow-fold-side token-flow-fold-output">{statRows(outputRows)}</div>
         <div className="token-flow-fold-center">
-          {hasRequests && <InputCounts usage={usage} partial={missing} />}
+          {hasRequests && <InputCounts usage={usage} partial={missing} fold combineInput={combineInput} />}
           <ModelMark icon={icons.size === 1 ? [...icons][0] : undefined} />
           {hasRequests && <OutputCounts usage={usage} partial={missing} />}
         </div>
-        <div className="token-flow-fold-side token-flow-fold-input">{statRows(inputRows)}</div>
+        <div className="token-flow-fold-side token-flow-fold-input">
+          {hasRequests && <FlowCount label={t("session.cacheRead")} cache="R" count={usage?.cacheRead} locale={locale} partial={missing} />}
+          {statRows(inputRows)}
+        </div>
       </div>
       {!measure && <div className="token-flow-fold-toggle-slot token-flow-fold-toggle-slot-bottom">{bottomToggle}</div>}
     </div>
@@ -108,27 +113,36 @@ export function FoldTokenTotals({ usage, missing }: {
   missing: boolean;
 }) {
   const { t, locale } = useI18n();
+  const combineInput = useCombineFoldInput();
   return (
     <span className="transcript-fold-totals">
-      <FlowCount label={t("chat.newInputTokens")} shortLabel={t("chat.tokenFlowIn")} count={usage?.input} locale={locale} partial={missing} />
+      <InputTokenCount usage={usage} partial={missing} combine={combineInput} />
       <FlowCount label={t("session.output")} shortLabel={t("chat.tokenFlowOut")} count={usage?.output} locale={locale} partial={missing} />
+      {!combineInput && <FlowCount label={t("session.cacheWrite")} cache="W" count={usage?.cacheWrite} locale={locale} partial={missing} />}
       <FlowCount label={t("session.cacheRead")} cache="R" count={usage?.cacheRead} locale={locale} partial={missing} />
-      <FlowCount label={t("session.cacheWrite")} cache="W" count={usage?.cacheWrite} locale={locale} partial={missing} />
     </span>
   );
 }
 
-/** Tokens going into the model: cache writes plus new input above the wire, cache reads below it. */
-function InputCounts({ usage, partial }: { usage?: TokenTotals; partial?: boolean }) {
+function InputTokenCount({ usage, partial, combine }: { usage?: TokenTotals; partial?: boolean; combine: boolean }) {
+  const { t, locale } = useI18n();
+  const count = combine && usage ? usage.input + usage.cacheWrite : usage?.input;
+  return <FlowCount label={t(combine ? "session.input" : "chat.newInputTokens")} shortLabel={t("chat.tokenFlowIn")} count={count} locale={locale} partial={partial} />;
+}
+
+/** Input and cache writes sit above the wire; unfolded requests show cache reads below it. */
+function InputCounts({ usage, partial, fold = false, combineInput = false }: { usage?: TokenTotals; partial?: boolean; fold?: boolean; combineInput?: boolean }) {
   const { t, locale } = useI18n();
   return (
     <div className="token-flow-counts">
       <span className="token-flow-sum">
-        <FlowCount label={t("chat.newInputTokens")} shortLabel={t("chat.tokenFlowIn")} count={usage?.input} locale={locale} partial={partial} />
-        {Boolean(usage?.cacheWrite) && <span aria-hidden="true">+</span>}
-        <FlowCount label={t("session.cacheWrite")} cache="W" count={usage?.cacheWrite} locale={locale} partial={partial} />
+        <InputTokenCount usage={usage} partial={partial} combine={combineInput} />
+        {!combineInput && Boolean(usage?.cacheWrite) && <>
+          <span aria-hidden="true">+</span>
+          <FlowCount label={t("session.cacheWrite")} cache="W" count={usage?.cacheWrite} locale={locale} partial={partial} />
+        </>}
       </span>
-      <FlowCount row={2} label={t("session.cacheRead")} cache="R" count={usage?.cacheRead} locale={locale} partial={partial} />
+      {!fold && <FlowCount row={2} label={t("session.cacheRead")} cache="R" count={usage?.cacheRead} locale={locale} partial={partial} />}
     </div>
   );
 }

@@ -17,6 +17,12 @@ Audio, old-Safari compatibility and theming.
 - `ChatTranscript` passes the first row of the search target (`searchEntryId`) or the saved-scroll anchor (`restoreEntryId`) to `getVisibleRenderWindow` as `retainedIndex`, which extends the window back to that row and mounts it. `ChatWindow` holds both ids until the jump lands, so a loaded hit or anchor outside the tail window still scrolls into place.
 - `ChatWindow` ends a search jump or a restore only when the target element is mounted, or when its entry is in the loaded history yet has no element. A target whose page landed before its render committed waits for that render. Fetch limits (`LOAD_OLDER_PAGE_TAIL`, `RESTORE_ENTRY_BUDGET`) are separate and unchanged.
 
+## Process details
+
+- In collapsed process details, `TokenFlowFold` displays cache reads on the right in Flow mode, and `FoldTokenTotals` lists them last in Text mode.
+- The **Combine input and cache writes in collapsed details** switch in `UiSettings` adds the two counts in either mode. It defaults to off, persists in this browser, and leaves individual requests and cache reads unchanged.
+- The radio groups under **Chat** in `UiSettings` set how thinking, tools, process details, and compaction open by default.
+
 ## CSS Variables (`app/globals.css`)
 
 Both themes come from omp's own theme files — `titanium` (omp's default dark

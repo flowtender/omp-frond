@@ -30,6 +30,7 @@ export const zhTWLocale: LocalePlugin = {
     "settings.tokenDisplay.flow": "流程圖",
     "settings.tokenDisplay.text": "文字",
     "settings.tokenDisplay.off": "關閉",
+    "settings.combineFoldInput": "在收合詳細資料時合計輸入和快取寫入",
     "settings.chatContentWidth": "聊天內容寬度",
     "settings.chatContentFontSize": "聊天和終端字體大小",
     "settings.typography": "字體與排版",

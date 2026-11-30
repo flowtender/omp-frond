@@ -20,7 +20,7 @@ import {
 import { useEnterSendMode, setEnterSendMode } from "@/hooks/useEnterSendMode";
 import { useChatScrollMode, setChatScrollMode } from "@/hooks/useChatScrollMode";
 import { useShowCostWithUsage, setShowCostWithUsage } from "@/hooks/useShowCostWithUsage";
-import { setTokenDisplay, TOKEN_DISPLAY_MODES, useTokenDisplay } from "@/hooks/useTokenDisplay";
+import { setCombineFoldInput, setTokenDisplay, TOKEN_DISPLAY_MODES, useCombineFoldInput, useTokenDisplay } from "@/hooks/useTokenDisplay";
 import { useFilesPlacement, setFilesPlacement } from "@/hooks/useFilesPlacement";
 import { headerLanguageSwitch, headerThemeSwitch } from "@/hooks/useHeaderControls";
 import { setPromptCacheIndicatorSettings, usePromptCacheIndicatorSettings } from "@/hooks/usePromptCacheIndicator";
@@ -60,16 +60,17 @@ function ExpansionSetting({ kind, label, modes }: typeof EXPANSION_OPTIONS[numbe
   const { t } = useI18n();
   const value = useExpansionPreference(kind);
   return (
-    <label className="settings-chat-option settings-chat-switch-option">
+    <div className="settings-chat-option settings-chat-switch-option settings-expansion-option" role="radiogroup" aria-label={t(label)}>
       <span>{t(label)}</span>
-      <select
-        value={value}
-        onChange={(event) => setExpansionPreference(kind, event.target.value as ExpansionMode)}
-        style={{ color: "var(--text)", background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 6, padding: "4px 8px" }}
-      >
-        {modes.map((mode) => <option key={mode} value={mode}>{t(`settings.expansionMode.${mode}`)}</option>)}
-      </select>
-    </label>
+      <div className="settings-send-mode-options">
+        {modes.map((mode) => (
+          <label key={mode} className="settings-send-mode-option">
+            <input type="radio" name={`expansion-${kind}`} value={mode} checked={value === mode} onChange={() => setExpansionPreference(kind, mode)} className="sr-only" />
+            <span className="settings-send-mode-label">{t(`settings.expansionMode.${mode}`)}</span>
+          </label>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -135,6 +136,7 @@ export function UiSettings({ sessionId, runtimeId, openingId, onRuntimeIdentity,
   const chatScrollMode = useChatScrollMode();
   const showCostWithUsage = useShowCostWithUsage();
   const tokenDisplay = useTokenDisplay();
+  const combineFoldInput = useCombineFoldInput();
   const filesPlacement = useFilesPlacement();
   const showThemeSwitch = headerThemeSwitch.useVisible();
   const showLanguageSwitch = headerLanguageSwitch.useVisible();
@@ -255,6 +257,10 @@ export function UiSettings({ sessionId, runtimeId, openingId, onRuntimeIdentity,
                 </label>
               ))}
             </div>
+          </div>
+          <div className="settings-chat-option settings-chat-switch-option">
+            <span>{t("settings.combineFoldInput")}</span>
+            <ConfigSwitch checked={combineFoldInput} label={t("settings.combineFoldInput")} onChange={setCombineFoldInput} />
           </div>
           <div className="settings-chat-option settings-chat-switch-option" role="radiogroup" aria-label={t("settings.promptCacheSource")}>
             <span>{t("settings.promptCacheSource")}</span>

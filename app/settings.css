@@ -1469,6 +1469,11 @@
   min-height: 28px;
 }
 
+.settings-expansion-option {
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
 .settings-chat-range-option {
   padding: 0;
 }

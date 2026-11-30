@@ -10,6 +10,7 @@ const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 const { ChatTranscript } = await jiti.import("./ChatTranscript.tsx");
 const { ProcessDetailsGroup } = await jiti.import("./ProcessDetailsGroup.tsx");
 const { StreamingTranscript } = await jiti.import("./StreamingTranscript.tsx");
+const { setCombineFoldInput } = await jiti.import("@/hooks/useTokenDisplay");
 const { buildChatTranscript } = await jiti.import("@/lib/chat-transcript");
 const { setExpansionPreference } = await jiti.import("@/lib/expansion-preference");
 const { createStreamingStore } = await jiti.import("@/lib/streaming-message");
@@ -255,6 +256,31 @@ test("flow shows one set of counts when a reply's thinking and answer are split"
   const off = renderTranscript(messages, { ...options, tokenDisplay: "off" });
   assert.doesNotMatch(off, /374 in|New input: 374/);
   assert.match(off, /\$0\.1250/);
+});
+
+test("collapsed details move cache reads to the right and can combine input and writes", () => {
+  withTranscriptDom(({ host, render }) => {
+    const renderGroup = (tokenDisplay) => render(createElement(ProcessDetailsGroup, {
+      messageCount: 1, requestCount: 2, toolCallCount: 0, failureCount: 0,
+      tokenDisplay, usage: { input: 374, output: 120, cacheRead: 16, cacheWrite: 52 }, missingUsage: true,
+      t: (key) => key, renderDetails: () => null,
+    }));
+    for (const mode of ["flow", "text"]) {
+      act(() => setCombineFoldInput(false));
+      renderGroup(mode);
+      const totals = host.querySelector(mode === "flow" ? ".token-flow-fold-center" : ".transcript-fold-totals");
+      const reads = mode === "flow" ? host.querySelector(".token-flow-fold-input") : totals;
+      assert.match(totals.textContent, /New input: .*≥374/);
+      assert.match(totals.textContent, /Cache Write: .*≥52/);
+      assert.match(reads.textContent, /Cache Read: .*≥16/);
+      if (mode === "flow") assert.doesNotMatch(totals.textContent, /Cache Read/);
+
+      act(() => setCombineFoldInput(true));
+      assert.match(totals.textContent, /Input: .*≥426/);
+      assert.doesNotMatch(totals.textContent, /Cache Write|New input/);
+      assert.match(reads.textContent, /Cache Read: .*≥16/);
+    }
+  });
 });
 
 test("tool results and appended steering are input boxes, not model output", () => {
