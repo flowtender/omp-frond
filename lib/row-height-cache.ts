@@ -1,8 +1,11 @@
 /**
  * Remembers the last measured height of each transcript row by render key, so a row that unmounts or scrolls away gets its real height back as a placeholder.
  * Heights belong to the layout they were measured in (column width and font size) and are persisted per conversation, so reopening one at the same layout starts from real heights.
+ * Rows with no measurement at the layout get a text-based estimate from a worker until they mount.
  */
 
+import type { EstimateBlock } from "./row-height-estimate";
+import { estimateRowsInWorker, type RowEstimator } from "./row-height-estimator";
 import { readPersistRowHeights } from "./optimization-preferences";
 import { pruneLayouts, sameLayout, type RowHeightLayout } from "./row-height-layouts";
 import { indexedDbRowHeightStore, type RowHeightStore, type RowHeightStoreUsage } from "./row-height-store";
@@ -30,8 +33,79 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let dirty = false;
 const listeners = new Set<() => void>();
 
+/** Heights computed from a row's text for rows never measured at the current layout; never persisted, dropped with the layout. */
+const estimates = new Map<string, number>();
+const estimating = new Set<string>();
+let estimator: RowEstimator = estimateRowsInWorker;
+let estimateEpoch = 0;
+let estimateGeneration = 0;
+const estimateListeners = new Set<() => void>();
+
 export function getRowHeight(key: string): number | undefined {
   return heights.get(key);
+}
+
+export function getRowEstimate(key: string): number | undefined {
+  return estimates.get(key);
+}
+
+export function getRowEstimatesGeneration() {
+  return estimateGeneration;
+}
+
+export function subscribeRowEstimates(listener: () => void) {
+  estimateListeners.add(listener);
+  return () => void estimateListeners.delete(listener);
+}
+
+/** Replaces the worker-backed estimator; tests use it to avoid a Worker. */
+export function configureRowEstimator(next: RowEstimator) {
+  estimator = next;
+}
+
+function resetEstimates() {
+  estimateEpoch++;
+  estimates.clear();
+  estimating.clear();
+}
+
+export interface EstimableRow {
+  key: string;
+  /** Keys of the rows this one replaces; a row whose replaced rows were measured needs no estimate. */
+  absorbedKeys?: readonly string[];
+  blocks: () => EstimateBlock[];
+}
+
+/**
+ * Estimates, off the main thread, the height of every row that has neither a measurement nor an estimate at the current layout.
+ * Results for a layout or conversation that has since changed are discarded.
+ */
+export async function estimateMissingRows(rows: readonly EstimableRow[]) {
+  await ready;
+  const target = bound;
+  const layout = target && measureLayout(target.root);
+  if (!target || !layout) return;
+  const epoch = estimateEpoch;
+  const missing = rows.filter(({ key, absorbedKeys }) => !heights.has(key) && !estimates.has(key) && !estimating.has(key)
+    && !absorbedKeys?.some((absorbed) => heights.has(absorbed)));
+  if (!missing.length) return;
+  for (const { key } of missing) estimating.add(key);
+  const result = await estimator(
+    { width: layout.width, fontSize: layout.fontSize, fontFamily: readFontFamily() },
+    missing.map(({ key, blocks }) => ({ key, blocks: blocks() })),
+  );
+  if (epoch !== estimateEpoch) return;
+  for (const { key } of missing) {
+    estimating.delete(key);
+    if (result[key] > 0) estimates.set(key, result[key]);
+  }
+  estimateGeneration++;
+  for (const listener of estimateListeners) listener();
+}
+
+function readFontFamily() {
+  if (typeof document === "undefined") return "sans-serif";
+  return getComputedStyle(document.documentElement).fontFamily || "sans-serif";
 }
 
 export function getRowSettleAge(key: string): number {
@@ -124,6 +198,7 @@ export function bindRowHeights(sessionId: string | undefined, root: Element | nu
     active = null;
     heights.clear();
     settleAges.clear();
+    resetEstimates();
     notify();
   }
   void settleRowHeights();
@@ -151,6 +226,7 @@ export function settleRowHeights(): Promise<void> {
     if (!layouts.includes(active)) layouts.push(active);
     heights.clear();
     settleAges.clear();
+    resetEstimates();
     for (const [key, height] of Object.entries(active.heights)) heights.set(key, height);
     for (const [key, age] of Object.entries(active.settleAges ?? {})) if (age <= MAX_SETTLE_AGE_MS) settleAges.set(key, age);
     dirty = false;

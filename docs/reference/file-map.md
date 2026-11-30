@@ -287,6 +287,9 @@ lib/read-tool-display.ts              Builds a preview of a read tool's output, 
 lib/regular-file.ts                   Reads the text of a regular file without blocking on FIFOs or devices, enforcing an optional size limit for synchronous server reads.
 lib/request-security.ts               Validates incoming API requests by checking Host headers, Origin and Fetch Metadata to block cross-site and DNS-rebinding attacks.
 lib/row-height-cache.ts               Remembers the last measured height of each transcript row by render key, so a row that unmounts or scrolls away gets its real height back as a placeholder.
+lib/row-height-estimate.ts            Estimates the rendered height of a transcript row from its text and the column width, so a row that was never measured still gets a plausible placeholder.
+lib/row-height-estimate.worker.ts     Web Worker that prices transcript rows from their text with OffscreenCanvas text metrics, so estimating a long conversation never blocks the main thread.
+lib/row-height-estimator.ts           Sends rows to the estimate worker and returns their heights; a failed or unsupported worker yields no estimates, never main-thread work.
 lib/row-height-layouts.ts             Decides which stored transcript layouts of one conversation to keep: expired ones go, then the emptiest, never the one in use.
 lib/row-height-store.ts               Persists each conversation's measured transcript layouts in the browser's IndexedDB; every operation quietly does nothing where IndexedDB is unavailable.
 lib/rpc-manager.ts                    AgentSessionWrapper + registry + startRpcSession.
@@ -367,6 +370,7 @@ lib/tool-fields.ts                    A tool call's arguments as flat fields, fo
 lib/tool-names.ts                     Tool-name predicates shared by the chat views.
 lib/tool-presets.ts                   PRESET_NONE/DEFAULT/FULL + getPresetFromTools().
 lib/tool-result-images.ts             Defines the 10 MB size cap and the allowed MIME types for images returned from tool results.
+lib/transcript-metrics.ts             Sizes of transcript boxes that the components draw from these values and the row height estimator prices from them, so the two cannot drift apart.
 lib/transcript-notices.ts             Client-safe: the lines the chat draws under a message.
 lib/turn-duration.ts                  Computes how long a finished agent turn took, excluding idle gaps, and formats that duration for the chat display.
 lib/turn-written-files.ts             Derives the distinct files an assistant turn actually wrote from successful write, edit, and apply_patch tool calls.

@@ -2,8 +2,8 @@
 
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
-  getRowHeight, getRowHeightsGeneration, getRowSettleAge, layoutAccepts, readFontSize, reportRowHeight, reportRowHeightAfterInteraction,
-  requestRowHeightSettle,
+  getRowEstimate, getRowEstimatesGeneration, getRowHeight, getRowHeightsGeneration, getRowSettleAge, layoutAccepts, readFontSize, reportRowHeight,
+  reportRowHeightAfterInteraction, requestRowHeightSettle, subscribeRowEstimates,
   subscribeRowHeights,
 } from "@/lib/row-height-cache";
 
@@ -60,7 +60,7 @@ function startingHeight(cacheKey: string, absorbedKeys?: readonly string[]) {
   const own = getRowHeight(cacheKey);
   if (own !== undefined) return own;
   const absorbed = absorbedKeys?.reduce((sum, key) => sum + (getRowHeight(key) ?? 0), 0);
-  return absorbed || ESTIMATED_ROW_HEIGHT;
+  return absorbed || getRowEstimate(cacheKey) || ESTIMATED_ROW_HEIGHT;
 }
 
 /**
@@ -78,6 +78,7 @@ export function TranscriptViewportRow({ pinned, cacheKey, absorbedKeys, render }
   const contentRef = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const generation = useSyncExternalStore(subscribeRowHeights, getRowHeightsGeneration, () => 0);
+  useSyncExternalStore(subscribeRowEstimates, getRowEstimatesGeneration, () => 0);
   const [focused, setFocused] = useState(false);
   const [unfoldedByReader, setUnfoldedByReader] = useState(false);
   const keepMounted = pinned || focused || unfoldedByReader;

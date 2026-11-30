@@ -31,6 +31,11 @@ import { TranscriptBlock } from "./TranscriptBlock";
 import { TranscriptGrowth } from "./TranscriptGrowth";
 import type { TranslationParams } from "@/lib/i18n/types";
 import { parseCompactionSummary } from "@/lib/compaction-summary";
+import {
+  REPLY_COPY_BUTTON_HEIGHT, REPLY_IMAGE_MAX_HEIGHT, SHELL_COMMAND_FONT_SIZE, SHELL_COMMAND_LINE_HEIGHT, THINKING_FONT_SIZE, THINKING_LINE_HEIGHT,
+  THINKING_PADDING_X, THINKING_PADDING_Y, TOOL_HEADER_FONT_SIZE, TOOL_HEADER_PADDING_X, TOOL_HEADER_PADDING_Y, USER_BUBBLE_LINE_HEIGHT,
+  USER_BUBBLE_MAX_HEIGHT, USER_BUBBLE_PADDING_X, USER_BUBBLE_PADDING_Y, USER_BUBBLE_WIDTH_RATIO, USER_IMAGE_MAX_SIZE,
+} from "@/lib/transcript-metrics";
 import { displayOptionsFor, getAssistantErrorMessage, getThinkingPreview, hasAssistantAnswer, isAssistantTruncated, isHiddenAssistantBlock, splitThinkingPieces } from "@/lib/message-display";
 import { useDisplaySettings } from "@/hooks/useDisplaySettings";
 import { formatTurnDuration } from "@/lib/turn-duration";
@@ -202,10 +207,6 @@ function OversizedText({ children, className }: { children: string; className?: 
     </div>
   );
 }
-
-// Cap the user "sent" bubble's height so an abnormally long message does not
-// push the conversation off screen; overflow scrolls inside the bubble.
-const USER_BUBBLE_MAX_HEIGHT = 300;
 
 function loadThinkingContent(sessionId: string, entryId: string, blockIndex: number): Promise<string> {
   const key = `${sessionId}:${entryId}:${blockIndex}`;
@@ -482,7 +483,7 @@ function UserMessageView({ message, live, cwd, onOpenFile, entryId, onFork, fork
             <img
               src={src}
               alt=""
-              style={{ maxWidth: 240, maxHeight: 240, borderRadius: 6, objectFit: "contain", display: "block", border: "1px solid rgba(59,130,246,0.15)" }}
+              style={{ maxWidth: USER_IMAGE_MAX_SIZE, maxHeight: USER_IMAGE_MAX_SIZE, borderRadius: 6, objectFit: "contain", display: "block", border: "1px solid rgba(59,130,246,0.15)" }}
             />
           </ImagePreview>
         );
@@ -510,14 +511,14 @@ function UserMessageView({ message, live, cwd, onOpenFile, entryId, onFork, fork
         <div
           className="transcript-user-bubble"
           style={{
-            maxWidth: "85%",
+            maxWidth: `${USER_BUBBLE_WIDTH_RATIO * 100}%`,
             background: isEditing ? "color-mix(in srgb, var(--accent) 14%, var(--user-bg))" : "var(--user-bg)",
             border: isEditing ? "1px solid color-mix(in srgb, var(--accent) 62%, var(--user-bg))" : "1px solid rgba(59,130,246,0.2)",
             boxShadow: isEditing ? "0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent)" : undefined,
             borderRadius: 12,
-            padding: "8px 12px",
+            padding: `${USER_BUBBLE_PADDING_Y}px ${USER_BUBBLE_PADDING_X}px`,
             fontSize: "calc(14px + var(--chat-font-size-offset, 0px))",
-            lineHeight: 1.6,
+            lineHeight: USER_BUBBLE_LINE_HEIGHT,
             color: "var(--text)",
             wordBreak: "break-word",
             maxHeight: USER_BUBBLE_MAX_HEIGHT,
@@ -880,7 +881,7 @@ function AssistantMessageView({
              title={t("i18n.copyMessage")}
             style={{
               display: "flex", alignItems: "center", gap: 4,
-              padding: "3px 8px", height: 22,
+              padding: "3px 8px", height: REPLY_COPY_BUTTON_HEIGHT,
               background: "none", border: "none",
               borderRadius: 5,
               color: copied ? "var(--accent)" : "var(--text-dim)",
@@ -1160,7 +1161,7 @@ function ImageReply({ block, outputSpark, searchTarget }: BlockViewProps & { blo
   return <ReplyCard outputSpark={outputSpark} searchTarget={searchTarget}>
     <ImagePreview src={src} style={{ maxWidth: "100%" }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt="" loading="lazy" style={{ display: "block", maxWidth: "100%", maxHeight: 520, objectFit: "contain", borderRadius: 6 }} />
+      <img src={src} alt="" loading="lazy" style={{ display: "block", maxWidth: "100%", maxHeight: REPLY_IMAGE_MAX_HEIGHT, objectFit: "contain", borderRadius: 6 }} />
     </ImagePreview>
   </ReplyCard>;
 }
@@ -1267,11 +1268,11 @@ export function ThinkingBlock({ block, duration, sessionId, entryId, blockIndex 
       display: "flex", alignItems: "flex-start", gap: 6, minWidth: 0,
       border: "1px solid color-mix(in srgb, var(--text) 30%, var(--bg))",
       borderRadius: 7,
-      padding: "6px 10px",
+      padding: `${THINKING_PADDING_Y}px ${THINKING_PADDING_X}px`,
       background: "var(--bg)",
       fontFamily: "var(--font-mono)",
-      fontSize: "calc(11px + var(--chat-font-size-offset, 0px))",
-      lineHeight: 1.5,
+      fontSize: `calc(${THINKING_FONT_SIZE}px + var(--chat-font-size-offset, 0px))`,
+      lineHeight: THINKING_LINE_HEIGHT,
     }}>
       <button
         type="button"
@@ -1754,7 +1755,7 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
     <div className={expanded && wide?.() ? "chat-tool-card chat-tool-card-wide" : "chat-tool-card"} data-unlimited-height={unlimitedHeight || undefined} style={{
       borderRadius: 7,
       overflow: "hidden",
-      fontSize: 12,
+      fontSize: TOOL_HEADER_FONT_SIZE,
       border: isError ? "1px solid rgba(248,113,113,0.45)" : "1px solid color-mix(in oklch, var(--tool-ink) 25%, transparent)",
       background: isError ? "rgba(248,113,113,0.05)" : "color-mix(in oklch, var(--tool-ink) 4%, transparent)",
     }}>
@@ -1766,8 +1767,8 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
           onClick={() => setExpanded(!expanded)}
           style={{
             display: "flex", alignItems: "center", gap: 7, flex: 1, minWidth: 0,
-            padding: "6px 10px", background: "none", border: "none",
-            color: "var(--text-muted)", cursor: "pointer", fontSize: 12, textAlign: "left",
+            padding: `${TOOL_HEADER_PADDING_Y}px ${TOOL_HEADER_PADDING_X}px`, background: "none", border: "none",
+            color: "var(--text-muted)", cursor: "pointer", fontSize: TOOL_HEADER_FONT_SIZE, textAlign: "left",
           }}
         >
           <ToolBlockIcon toolName={toolName} mcpLabel={mcpLabel} isError={isError} />
@@ -2068,7 +2069,7 @@ function ConsoleOutputPreview({
         <span className="shell-command-prompt" aria-hidden="true">$</span>
         <span className="shell-command-code" style={{
           flex: 1, minWidth: 0, color: "var(--text)", fontFamily: "var(--font-mono)",
-          fontSize: 13, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere",
+          fontSize: SHELL_COMMAND_FONT_SIZE, lineHeight: SHELL_COMMAND_LINE_HEIGHT, whiteSpace: "pre-wrap", overflowWrap: "anywhere",
         }}>
           <ToolSyntax text={command || " "} language="bash" />
         </span>

@@ -1,6 +1,6 @@
 /** Renders the chat message transcript in React, combining message rows, tool results, token flow, notices, and scroll-anchor behavior for the session view. */
 
-import type { ReactNode, Ref } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode, type Ref } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { TokenDisplayMode } from "@/hooks/useTokenDisplay";
 import { getVisibleRenderWindow } from "@/lib/chat-lazy-load";
@@ -11,6 +11,8 @@ import { summarizeCacheMisses, visibleTranscriptNotices, type TranscriptNoticeVi
 import { getTurnDurationMs } from "@/lib/turn-duration";
 import { extractTurnWrittenFiles, type WrittenFile } from "@/lib/turn-written-files";
 import type { AgentMessage, AssistantContentBlock, AssistantMessage, ToolResultMessage, UserMessage } from "@/lib/types";
+import { estimateItemBlocks, foldEstimateBlocks, type EstimateBlock } from "@/lib/row-height-estimate";
+import { estimateMissingRows, getRowHeightsGeneration, subscribeRowHeights } from "@/lib/row-height-cache";
 import { formatUsage, handoffTimeOf, MessageView, TranscriptToolResult } from "./MessageView";
 import { ProcessDetailsGroup } from "./ProcessDetailsGroup";
 import { TokenFlowHandoff } from "./TokenFlow";
@@ -84,6 +86,11 @@ export function ChatTranscript({
     const message = messages[item.index] as AssistantMessage;
     const index = message.content.indexOf(block);
     return index >= item.part.start && index < item.part.end;
+  };
+  const toolCallOf = (item: ChatTranscriptItem) => {
+    if (item.kind !== "result" || !item.call) return undefined;
+    const call = (messages[item.call.index] as AssistantMessage).content[item.call.blockIndex];
+    return call?.type === "toolCall" ? call : undefined;
   };
   const renderItem = (item: ChatTranscriptItem, writtenFiles?: WrittenFile[], turnDurationMs?: number): ReactNode => {
     const idx = item.index;
@@ -163,7 +170,7 @@ export function ChatTranscript({
     );
   };
 
-  const rendered: { key: string; pinned?: boolean; target?: boolean; live: boolean; absorbedKeys?: string[]; render: () => ReactNode }[] = [];
+  const rendered: { key: string; pinned?: boolean; target?: boolean; live: boolean; absorbedKeys?: string[]; blocks: () => EstimateBlock[]; render: () => ReactNode }[] = [];
   const liveFrom = streamingIndex ?? Infinity;
   let writtenStart = 0;
   let durationAnchor: number | undefined;
@@ -181,6 +188,7 @@ export function ChatTranscript({
       const first = writtenStart;
       const anchor = durationOnFold ? undefined : durationAnchor;
       rendered.push({
+        blocks: () => estimateItemBlocks(messages[row.index], row, { tokenFlow: showTokenFlow, call: toolCallOf(row), pairedCalls: results }),
         key: itemKey(row),
         pinned: pinMessage(row.index),
         target: isTargetEntry(entryIds[row.index]),
@@ -216,6 +224,7 @@ export function ChatTranscript({
       pinned: reveal,
       target: reveal,
       live: row.items.some((item) => item.index >= liveFrom),
+      blocks: () => foldEstimateBlocks(showTokenFlow),
       absorbedKeys: row.items.map(itemKey),
       render: () => {
         let messageCount = 0;
@@ -261,6 +270,12 @@ export function ChatTranscript({
   // The window covers the committed rows; the streaming reply's rows extend its end, so they never push the oldest row out.
   const liveCount = rendered.reduce((count, row) => count + Number(row.live), 0);
   const { startIndex } = getVisibleRenderWindow(rendered.length - liveCount, visibleCount, rendered.findIndex((row) => row.target));
+  // Reloads when a layout change replaces the measured heights, since the estimates belong to the layout too.
+  const heightsGeneration = useSyncExternalStore(subscribeRowHeights, getRowHeightsGeneration, () => 0);
+  useEffect(() => {
+    void estimateMissingRows(rendered.slice(startIndex).map(({ key, absorbedKeys, blocks }) => ({ key, absorbedKeys, blocks })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `rendered` is rebuilt every render; its length and window start say when rows came or went
+  }, [rendered.length, startIndex, heightsGeneration]);
   const hasMore = startIndex > 0 || hasEarlierMessages;
   return (
     <SnapshotLinesContext.Provider value={snapshotLines}>
