@@ -870,8 +870,8 @@ pre, code {
   max-width: none;
   margin-left: calc((100% - var(--wide-diff-width)) / 2);
 }
-/* "No maximum height" setting: every capped scroller inside a tool card grows with its content. */
-.chat-tool-card[data-unlimited-height] :not(img, svg, svg *) { max-height: none !important; }
+/* "No maximum height" setting: every capped scroller inside a tool card or standalone shell result grows with its content. */
+:is(.chat-tool-card, .shell-output-preview)[data-unlimited-height] :not(img, svg, svg *) { max-height: none !important; }
 .chat-card-spark {
   display: none;
   position: absolute;

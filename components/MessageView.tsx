@@ -2029,9 +2029,10 @@ function ConsoleOutputPreview({
   status?: string;
 }) {
   const [expanded, setExpanded] = useToolExpanded(callId, isError);
+  const unlimitedHeight = useToolDisplayPreference("unlimitedHeight");
 
   return (
-    <div className={`shell-output-preview${isError ? " is-error" : ""}`}>
+    <div className={`shell-output-preview${isError ? " is-error" : ""}`} data-unlimited-height={unlimitedHeight || undefined}>
       <CardSpark kind="tool" active={spark ?? pending} repeat={pending} sparkKey={callId} />
       <button type="button" className="shell-command-line chat-tool-header" aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
