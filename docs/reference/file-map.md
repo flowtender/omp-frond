@@ -75,7 +75,7 @@ worker/api/sessions/route.ts                                           GET List 
 worker/api/sessions/search/route.ts                                    GET Serves a GET endpoint that searches session transcripts by query string, reading from the sidebar's cached session catalog.
 worker/api/sessions/stats/route.ts                                     POST Answers batched POST requests with usage totals for each requested session, reusing cached summaries until new entries arrive.
 worker/api/sessions/ui-state/route.ts                                  GET/POST Serves the sidebar's pins, archive, project order and project names, reading and updating them for the session list UI.
-worker/api/settings/route.ts                                           GET/PATCH/DELETE Omp settings (?cwd= or ?project=) | DELETE a project's own value.
+worker/api/settings/route.ts                                           GET/PATCH/DELETE Omp settings (?project=) | DELETE a project's own values.
 worker/api/skills/check/route.ts                                       POST POST endpoint that checks installed skills in a working directory for available updates, with request validation and path access control.
 worker/api/skills/content/route.ts                                     GET Serves Markdown contents of loaded skills, and their linked documents, to the Skills panel after access and path checks.
 worker/api/skills/install/route.ts                                     POST Install skills through npx skills add.
