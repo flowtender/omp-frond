@@ -149,6 +149,11 @@ export function modelRefProvider(ref: string): string {
   return slash < 0 ? ref : ref.slice(0, slash);
 }
 
+/** Matches no chat model and names no available runner: the only patterns the stale badge counts and prune drops. */
+function isStale(resolution: PatternResolution): boolean {
+  return resolution.matched.length === 0 && !resolution.namesRunner;
+}
+
 /** Working copy of one configured pattern. */
 interface Entry {
   pattern: string;
@@ -307,7 +312,7 @@ export function computeEnabledModelsState(input: EnabledModelsInput): EnabledMod
     allEnabled,
     enabled: allEnabled ? [...input.availableRefs] : enabled,
     pins,
-    stalePatterns: entries.filter((entry) => entry.matched.length === 0).map((entry) => entry.pattern),
+    stalePatterns: input.resolutions.filter(isStale).map((resolution) => resolution.pattern),
   };
 }
 
@@ -485,7 +490,7 @@ export function constrainProviderEntries(input: EnabledModelsInput): EnabledMode
  * here left no way to remove them but editing config.yml.
  */
 export function pruneStaleEnabledModels(input: EnabledModelsInput): EnabledModelsEdit {
-  const kept = toEntries(input.resolutions).filter((entry, index) => entry.matched.length > 0 || input.resolutions[index]?.namesRunner);
+  const kept = toEntries(input.resolutions).filter((_, index) => !isStale(input.resolutions[index]));
   if (kept.length === input.resolutions.length) {
     return { ok: true, patterns: input.patterns, changed: false };
   }
