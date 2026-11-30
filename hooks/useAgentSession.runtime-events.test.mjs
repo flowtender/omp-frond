@@ -4,6 +4,8 @@ import test from "node:test";
 import ts from "typescript";
 import { isBlockingExtensionUiRequest } from "../lib/browser-notifications.ts";
 import { closeCustomView, pushCustomView, retainCustomViews } from "../lib/custom-view-stack.ts";
+import { compactCommand, splitCompactArgs } from "../lib/compact-modes.ts";
+import { mergeSubagentSnapshots } from "../lib/subagent-snapshots.ts";
 import { normalizeStreamingToolCalls, normalizeToolCalls } from "../lib/normalize.ts";
 import { toClientAgentEvent } from "../lib/agent-event-wire.ts";
 import { userMessageKey } from "../lib/prompt-recovery.ts";
@@ -32,6 +34,7 @@ const callbackNames = [
   "handleExtensionUiRequest", "handleAgentEvent", "connectEvents", "resolveCommandSession", "ensureEventsConnected", "applyContextUsage", "refreshContextUsage",
   "settleUiStage", "notifyPromptStage", "finishPromptWithoutStream", "reconcileAgentState",
   "loadSettledPrompt", "waitForPromptSettlement", "handleSend", "executeBash",
+  "handleFork", "runHandoff", "handleBuiltinSlashCommand", "setAutoFollow", "scrollToBottom", "resumeAutoFollow",
 ];
 const helperNames = ["streamReducer", "EventStreamConnectionError"];
 for (const name of callbackNames) assert.ok(callbacks.has(name), `Missing callback: ${name}`);
@@ -62,7 +65,7 @@ function harness({ sessionId = "a", runtimeId = "runtime:r1", overrides = {} } =
   const requests = [];
   const replies = [];
   const timers = new Map();
-  const state = { stream: { isStreaming: false, streamingMessage: null }, ExtensionDialog: null, ExtensionCustomUis: [], Messages: [], ActiveToolResults: new Map() };
+  const state = { stream: { isStreaming: false, streamingMessage: null }, ExtensionDialog: null, ExtensionCustomUis: [], ExtensionStatuses: [], ExtensionWidgets: [], Subagents: [], Messages: [], ActiveToolResults: new Map() };
   let nextTimer = 0;
   class FakeEventSource {
     static CONNECTING = 0;
@@ -124,7 +127,17 @@ function harness({ sessionId = "a", runtimeId = "runtime:r1", overrides = {} } =
     restoreSubmission: (text, images, key) => effects.push(["restore", text, images, key]),
     composerDraftKey: sessionId,
     normalizeQueuedMessages: (queue) => queue ?? { steering: [], followUp: [] },
-    mergeSubagentSnapshots: (_current, incoming) => incoming,
+    mergeSubagentSnapshots,
+    compactCommand,
+    splitCompactArgs,
+    isCompacting: false,
+    ensureNewSession: async () => null,
+    promoteNewSession: () => effects.push(["promote"]),
+    completionScrollAllowedRef: { current: true },
+    stickToTailRef: { current: false },
+    userScrollIntentUntilRef: { current: 5 },
+    scrollContainerRef: { current: { scrollHeight: 900, scrollTo: (target) => effects.push(["scrollTo", target]) } },
+    tailFollower: { follow: () => effects.push(["tailFollow"]), cancel: () => effects.push(["tailCancel"]) },
     loadSession: async () => {},
     historyRequestRef: { current: 0 },
     composerEventRevisionRef: { current: 0 },
@@ -170,7 +183,7 @@ function harness({ sessionId = "a", runtimeId = "runtime:r1", overrides = {} } =
     "ExtensionStatuses", "ExtensionWidgets", "CurrentModelOverride", "ContextUsage",
     "RetryInfo", "IsCompacting", "QueuedMessages", "Subagents", "GoalStatus", "SystemPrompt",
     "Loading", "Data", "ActiveLeafId", "Messages", "EntryIds", "Error", "PromptAnchorActive", "ActiveToolResults",
-    "BashRunning", "PendingBash", "PromptCache"]) {
+    "BashRunning", "PendingBash", "PromptCache", "ForkingEntryId", "CompactError", "CompactResult", "AutoFollowPaused"]) {
     bindings[`set${name}`] = (value) => {
       state[name] = typeof value === "function" ? value(state[name]) : value;
       effects.push([name, state[name]]);
@@ -1002,3 +1015,154 @@ for (const text of ["!pwd", "!!pwd", "/example"]) {
     assert.deepEqual(h.state.Messages, []);
   });
 }
+
+const noConsole = { error() {} };
+const noticesOf = (h) => h.effects.filter(([kind]) => kind === "notice").map(([, notice]) => notice);
+
+test("/fork forks from the latest entry, hands the new session to the shell and reports it", async () => {
+  const commands = [];
+  const h = harness({ overrides: { console: noConsole, sendAgentCommand: async (_id, command) => { commands.push(command); return { newSessionId: "b" }; } } });
+  const result = await h.handleBuiltinSlashCommand("/fork");
+  assert.deepEqual(commands, [{ type: "fork" }]);
+  assert.deepEqual(h.effects.filter(([kind]) => kind === "identity"), [["identity", "b"]]);
+  assert.deepEqual(result, { handled: true, message: "Forked a new session" });
+  assert.deepEqual(noticesOf(h), [{ type: "success", message: "Forked a new session" }]);
+  assert.equal(h.state.ForkingEntryId, null);
+});
+
+test("a fork from a transcript entry marks that entry while it runs and sends its id", async () => {
+  const commands = [];
+  let markedWhileRunning;
+  const h = harness({ overrides: { console: noConsole, sendAgentCommand: async (_id, command) => {
+    commands.push(command);
+    markedWhileRunning = h.state.ForkingEntryId;
+    return { newSessionId: "b" };
+  } } });
+  assert.deepEqual(await h.handleFork("entry-7"), { forked: true });
+  assert.deepEqual(commands, [{ type: "fork", entryId: "entry-7" }]);
+  assert.equal(markedWhileRunning, "entry-7");
+  assert.equal(h.state.ForkingEntryId, null);
+});
+
+test("a fork that is cancelled, fails, or has nowhere to start reports why and never navigates", async () => {
+  const cancelled = harness({ overrides: { console: noConsole, sendAgentCommand: async () => ({ cancelled: true }) } });
+  assert.deepEqual(await cancelled.handleBuiltinSlashCommand("/fork"), { handled: true, error: "Fork was cancelled" });
+
+  const failing = harness({ overrides: { console: noConsole, sendAgentCommand: async () => { throw new Error("worker down"); } } });
+  assert.deepEqual(await failing.handleBuiltinSlashCommand("/fork"), { handled: true, error: "worker down" });
+  assert.equal(failing.state.ForkingEntryId, null, "a failed fork must not leave the entry marked");
+
+  const commands = [];
+  const noSession = harness({ sessionId: null, overrides: { sendAgentCommand: async (_id, command) => { commands.push(command); } } });
+  assert.deepEqual(await noSession.handleBuiltinSlashCommand("/fork"), { handled: true, error: "No active session to fork" });
+
+  const busy = harness({ overrides: { sendAgentCommand: async (_id, command) => { commands.push(command); } } });
+  busy.bindings.bashRunningRef.current = true;
+  assert.deepEqual(await busy.handleFork(), { forked: false, error: "Cannot fork while a shell command is running" });
+
+  assert.deepEqual(commands, []);
+  for (const h of [cancelled, failing, noSession, busy]) assert.deepEqual(h.effects.filter(([kind]) => kind === "identity"), []);
+});
+
+test("/compact handoff keeps the composer busy while the command runs, forwards the focus and reloads the transcript in place", async () => {
+  const commands = [];
+  const loads = [];
+  let busyDuringCommand;
+  const h = harness({ overrides: {
+    sendAgentCommand: async (_id, command) => {
+      commands.push(command);
+      busyDuringCommand = [h.state.AgentRunning, h.bindings.agentRunningRef.current];
+      return {};
+    },
+    loadSession: async (...args) => { loads.push(args); return true; },
+  } });
+  await openRuntime(h);
+  const result = await h.handleBuiltinSlashCommand("/compact handoff auth refactor");
+  assert.deepEqual(commands, [{ type: "compact", mode: "handoff", customInstructions: "auth refactor" }]);
+  assert.deepEqual(busyDuringCommand, [true, true]);
+  assert.deepEqual(loads, [["a", true]]);
+  assert.deepEqual(result, { handled: true, message: "Context handed off and compacted in place" });
+  assert.equal(h.state.AgentRunning, false);
+  assert.equal(h.bindings.agentRunningRef.current, false);
+  assert.equal(h.state.AgentPhase, null);
+  assert.equal(h.effects.some(([kind]) => kind === "promote"), true);
+  assert.deepEqual(h.effects.filter(([kind]) => kind === "grace"), [["grace", "a"]]);
+});
+
+test("a handoff is refused while the session is busy, and a cancelled or failed one releases the composer without reloading", async () => {
+  const commands = [];
+  const loads = [];
+  const overrides = { sendAgentCommand: async (_id, command) => { commands.push(command); return { cancelled: true }; }, loadSession: async (...args) => { loads.push(args); return true; } };
+
+  const busy = harness({ overrides });
+  busy.bindings.agentRunningRef.current = true;
+  assert.deepEqual(await busy.runHandoff("a"), { error: "Cannot hand off while the session is busy" });
+  assert.deepEqual(commands, []);
+
+  const cancelled = harness({ overrides });
+  await openRuntime(cancelled);
+  assert.deepEqual(await cancelled.runHandoff("a"), { error: "Handoff cancelled" });
+  assert.equal(cancelled.state.AgentRunning, false);
+
+  const failing = harness({ overrides: { ...overrides, sendAgentCommand: async () => { throw new Error("model unavailable"); } } });
+  await openRuntime(failing);
+  assert.deepEqual(await failing.handleBuiltinSlashCommand("/compact handoff"), { handled: true, error: "model unavailable" });
+  assert.equal(failing.state.AgentRunning, false);
+  assert.equal(failing.bindings.agentRunningRef.current, false);
+  assert.deepEqual(loads, []);
+});
+
+test("a run that is only a handoff still counts as busy when the state is reconciled, and an idle one settles", async () => {
+  const handoff = harness();
+  handoff.bindings.agentRunningRef.current = true;
+  handoff.replies.push(response({ running: true, state: { sessionId: "a", runtimeId: "runtime:r1", isHandoffRunning: true } }));
+  await handoff.reconcileAgentState("a");
+  assert.equal(handoff.bindings.agentRunningRef.current, true);
+  assert.equal(handoff.effects.filter(([kind]) => kind === "completion").length, 0);
+
+  const idle = harness();
+  idle.bindings.agentRunningRef.current = true;
+  idle.replies.push(response({ running: true, state: { sessionId: "a", runtimeId: "runtime:r1" } }));
+  await idle.reconcileAgentState("a");
+  assert.equal(idle.bindings.agentRunningRef.current, false);
+});
+
+test("a finished subagent stays in the history when a later state refresh no longer lists it", async () => {
+  const h = harness();
+  const lifecycle = (payload) => h.handleAgentEvent({ type: "subagent_lifecycle", payload });
+  lifecycle({ id: "s1", index: 0, agent: "explore", status: "started" });
+  h.handleAgentEvent({ type: "subagent_progress", payload: { progress: { id: "s1", index: 0, agent: "explore", status: "running" } } });
+  lifecycle({ id: "s1", status: "completed" });
+  const finished = h.state.Subagents.find((subagent) => subagent.id === "s1");
+  assert.equal(finished.status, "completed");
+  assert.equal(finished.agent, "explore", "a terminal frame without a name keeps the one it started with");
+  assert.equal(finished.progress.status, "completed");
+
+  h.bindings.agentRunningRef.current = true;
+  h.replies.push(response({ running: true, state: { sessionId: "a", runtimeId: "runtime:r1", isStreaming: true, subagents: [] } }));
+  await h.reconcileAgentState("a");
+  assert.deepEqual(h.state.Subagents.map((subagent) => [subagent.id, subagent.status]), [["s1", "completed"]]);
+});
+
+test("pausing follow keeps the flag and the ref in step, and resuming scrolls smoothly to the bottom", () => {
+  const h = harness();
+  h.setAutoFollow(false);
+  assert.equal(h.bindings.completionScrollAllowedRef.current, false);
+  assert.equal(h.state.AutoFollowPaused, true);
+
+  h.resumeAutoFollow();
+  assert.equal(h.bindings.completionScrollAllowedRef.current, true);
+  assert.equal(h.state.AutoFollowPaused, false);
+  assert.equal(h.bindings.userScrollIntentUntilRef.current, 0, "the resume's own scroll must not read as the user scrolling away");
+  assert.deepEqual(h.effects.filter(([kind]) => kind === "scrollTo"), [["scrollTo", { top: 900, behavior: "smooth" }]]);
+});
+
+test("only blocking extension requests ask the shell for attention", () => {
+  const h = harness();
+  h.handleAgentEvent({ type: "extension_ui_request", id: "n", method: "notify", message: "fyi" });
+  h.handleAgentEvent({ type: "extension_ui_request", id: "w", method: "setStatus", statusKey: "k", statusText: "x" });
+  assert.deepEqual(h.effects.filter(([kind]) => kind === "attention"), []);
+  const confirm = { type: "extension_ui_request", id: "c", method: "confirm", title: "Run?", message: "Details" };
+  h.handleAgentEvent(confirm);
+  assert.deepEqual(h.effects.filter(([kind]) => kind === "attention"), [["attention", confirm]]);
+});
