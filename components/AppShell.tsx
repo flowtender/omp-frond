@@ -38,11 +38,8 @@ import { copyText } from "@/lib/clipboard";
 import { sendAgentCommand } from "@/lib/agent-client";
 import { getFileName } from "@/lib/file-paths";
 import { buildAtMentionText, buildFileAtMentionsText, buildFileLineMentionText } from "@/lib/file-fuzzy";
-import {
-  claimExtensionAttentionNotification,
-  shouldShowBrowserNotification,
-  showBrowserNotification,
-} from "@/lib/browser-notifications";
+import { showBrowserNotification } from "@/lib/browser-notifications";
+import { attentionNotification, completionNotification } from "@/lib/session-notifications";
 import { setupPushSubscription } from "@/lib/push-client";
 import { getInitialNavigation, linkedSessionId, withTabOpen } from "@/lib/initial-navigation";
 import { clearTabOpenSession, getTabOpen, setTabOpenNewSession, setTabOpenSession } from "@/lib/tab-session";
@@ -1069,31 +1066,15 @@ export function AppShell() {
       : null;
     if (targetSession) hydrateSelectedSession(targetSession.id);
 
-    if (end.aborted || selectedSession?.relation?.kind === "subagent") return;
-    if (!shouldShowBrowserNotification()) return;
-    deliverSessionNotification({
-      targetSession,
-      title: targetSession?.name ?? translate("i18n.sessionComplete"),
-      body: translate("i18n.taskFinished"),
-      tag: targetSession ? `pi-session-complete:${targetSession.id}` : "pi-session-complete",
-    });
+    const notification = completionNotification(end, targetSession, translate);
+    if (!notification) return;
+    deliverSessionNotification({ targetSession, ...notification });
   }, [deliverSessionNotification, hydrateSelectedSession, selectedSession, translate]);
 
   const handleAttentionNeeded = useCallback((request: BlockingExtensionUiRequest) => {
-    if (selectedSession?.relation?.kind === "subagent") return;
-    if (!shouldShowBrowserNotification()) return;
-    if (!claimExtensionAttentionNotification(request, notifiedAttentionRequestIdsRef.current)) return;
-
-    deliverSessionNotification({
-      targetSession: selectedSession,
-      title: translate("i18n.attentionNeeded"),
-      body: request.method === "custom"
-        ? translate("i18n.extensionInputNeeded")
-        : request.method === "form"
-        ? translate("chat.agentQuestion")
-        : request.title,
-      tag: `pi-extension-ui:${request.id}`,
-    });
+    const notification = attentionNotification(request, selectedSession, notifiedAttentionRequestIdsRef.current, translate);
+    if (!notification) return;
+    deliverSessionNotification({ targetSession: selectedSession, ...notification });
   }, [deliverSessionNotification, selectedSession, translate]);
 
   const handleSessionForked = useCallback((newSessionId: string, runtimeId?: string | null) => {

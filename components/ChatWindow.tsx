@@ -10,7 +10,7 @@ import { normalizeCustomPanelLines } from "@/lib/ansi";
 import { splitNoticeText } from "@/lib/notice-text";
 import { EXTENSION_DIALOG_BASE_WIDTH, fitExtensionDialogWidth } from "@/lib/extension-dialog-fit";
 import { asBracketedPaste, toTerminalKeyData } from "@/lib/terminal-input";
-import type { DisplayOptions } from "@/lib/message-display";
+import { displayOptionsFor, type DisplayOptions } from "@/lib/message-display";
 import type { TranscriptNoticeVisibility } from "@/lib/transcript-notices";
 import { buildChatTranscript } from "@/lib/chat-transcript";
 import { attachDeferredTaskResults } from "@/lib/task-tool-display";
@@ -28,7 +28,8 @@ import { AnsiText } from "./AnsiText";
 import { OmpWordmark } from "./OmpWordmark";
 import { useI18n } from "@/hooks/useI18n";
 import { useModelPresets } from "@/hooks/useModelPresets";
-import { phaseLabel } from "@/lib/chat-phase-label";
+import { phaseStatus } from "@/lib/chat-phase-label";
+import { extensionDialogChime } from "@/lib/extension-dialog-chime";
 import { useAgentSession, type AgentEndInfo, type NewSessionChoices, type NoticeItem } from "@/hooks/useAgentSession";
 import { useSyncedDisplaySettings } from "@/hooks/useDisplaySettings";
 import { useSessionEventNoticeSettings } from "@/hooks/useSessionEventNotices";
@@ -38,12 +39,12 @@ import { useShowCostWithUsage } from "@/hooks/useShowCostWithUsage";
 import { useTokenDisplay } from "@/hooks/useTokenDisplay";
 import { useTokenFlowConnections } from "@/hooks/useTokenFlowConnections";
 import type { ProviderUsageSummary } from "@/lib/provider-usage-types";
-import { formatTokenCount } from "@/lib/format-tokens";
 import { selectHasStreamingContent, selectIsStreaming, useStreamingSelector } from "@/hooks/useStreamingSelector";
 import { useDragDrop } from "@/hooks/useDragDrop";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useScrollbarVisibility } from "@/hooks/useScrollbarVisibility";
-import type { GoalStatusInfo, SessionStatsInfo } from "@/lib/omp-types";
+import type { SessionStatsInfo } from "@/lib/omp-types";
+import { GoalBar } from "./GoalBar";
 import type { AppUpdateResponse } from "@/lib/api-types";
 import type { ToolEntry } from "@/lib/tool-presets";
 import type { OmpSettingsShortcut } from "@/lib/settings-navigation";
@@ -300,7 +301,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     () => ({ cache_miss: cacheMissMarker, ...sessionEventNotices }),
     [cacheMissMarker, sessionEventNotices],
   );
-  const displayOptions = useMemo<DisplayOptions>(() => ({ hideThinking: hideThinkingBlock }), [hideThinkingBlock]);
+  const displayOptions = useMemo<DisplayOptions>(() => displayOptionsFor(hideThinkingBlock), [hideThinkingBlock]);
   const transcript = useMemo(
     () => buildChatTranscript(messages, displayOptions, noticeVisibility),
     [messages, displayOptions, noticeVisibility],
@@ -463,13 +464,12 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     void handleSend(initialPrompt);
   }, [initialPrompt, loading, error, handleSend, onInitialPromptConsumed]);
 
-  // One sound when a dialog appears with none on screen. A dialog queued behind
-  // another one surfaces the moment the user answers that one, so it stays quiet.
+  // One sound when a dialog appears with none on screen. The session keeps a single
+  // dialog, so a second one replaces the first in place and stays quiet.
   useEffect(() => {
-    const surfaced = Boolean(extensionDialog) && !extensionDialogShownRef.current;
-    extensionDialogShownRef.current = Boolean(extensionDialog);
-    if (!completionNotificationsEnabled || !surfaced) return;
-    playDoneSoundRef.current();
+    const { chime, shown } = extensionDialogChime(extensionDialogShownRef.current, Boolean(extensionDialog), completionNotificationsEnabled);
+    extensionDialogShownRef.current = shown;
+    if (chime) playDoneSoundRef.current();
   }, [completionNotificationsEnabled, extensionDialog]);
 
   // Register the abort handler for the global Esc shortcut
@@ -910,6 +910,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   const showTokenFlow = tokenDisplay === "flow" && !loading && !error && !isEmptyNew;
   const waitingForModel = showTokenFlow && agentRunning && agentPhase?.kind === "waiting_model"
     && !isCompacting && !retryInfo && !extensionDialog;
+  const phaseText = phaseStatus({ agentRunning, hasStreamingContent, agentPhase, isCompacting }, t);
   useTokenFlowConnections(showTokenFlow, messageContentRef, composerWireRef);
   useScrollbarVisibility(scrollContainerRef, Boolean(session?.id) || !isEmptyNew);
   const messageCwd = session?.cwd ?? newSessionCwd ?? undefined;
@@ -1203,9 +1204,9 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
               earlierSentinelRef={setSentinel}
             />
 
-            {agentRunning && !hasStreamingContent && (agentPhase || isCompacting) && (
+            {phaseText !== null && (
               <div className="break-words py-2 text-[13px] text-text-muted">
-                {phaseLabel(agentPhase, t, isCompacting)}
+                {phaseText}
               </div>
             )}
 
@@ -1390,47 +1391,6 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
       {isEmptyNew && <div className="min-h-0 flex-1" />}
     </div>
     </ChatAnimationsContext>
-  );
-}
-
-/**
- * Goal mode runs a continuation loop between turns, so the operator needs to
- * see that it is on and how much budget is left without asking for it.
- */
-function GoalBar({ goal, t }: { goal: GoalStatusInfo | null; t: (key: string, params?: Record<string, string | number>) => string }) {
-  if (!goal) return null;
-  const paused = !goal.enabled;
-  const budget = goal.tokenBudget !== undefined
-    ? t("chat.goalBudgetLeft", { left: formatTokenCount(Math.max(0, goal.tokenBudget - goal.tokensUsed)) })
-    : t("chat.goalTokensUsed", { used: formatTokenCount(goal.tokensUsed) });
-  return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-        marginBottom: 8,
-        padding: "5px 10px",
-        border: "1px solid var(--border)",
-        borderRadius: 7,
-        background: "var(--bg-panel)",
-        color: "var(--text-muted)",
-        fontSize: 11,
-        fontFamily: "var(--font-mono)",
-        opacity: paused ? 0.7 : 1,
-      }}
-    >
-      <span style={{ color: paused ? "var(--text-dim)" : "var(--accent)", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", flexShrink: 0 }}>
-        {t("chat.goalLabel")}
-      </span>
-      <span style={{ minWidth: 0, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--text)" }}>
-        {goal.objective}
-      </span>
-      <span style={{ flexShrink: 0, color: "var(--text-dim)" }}>
-        {paused ? t("chat.goalPaused") : goal.status}
-      </span>
-      <span style={{ flexShrink: 0, color: "var(--text-dim)" }}>{budget}</span>
-    </div>
   );
 }
 

@@ -15,7 +15,7 @@ import { OptimizationsSettings } from "./OptimizationsSettings";
 import { SearchableSelect } from "./SearchableSelect";
 import { PlugGlyph } from "./PlugGlyph";
 import { refreshOmpTheme, useTheme } from "@/hooks/useTheme";
-import { refreshDisplaySettings } from "@/hooks/useDisplaySettings";
+import { isDisplaySettingPath, refreshDisplaySettings } from "@/hooks/useDisplaySettings";
 import { useI18n } from "@/hooks/useI18n";
 import { useMobileCloseRequest } from "@/hooks/useMobileCloseRequest";
 import type { RuntimeSessionBinding } from "@/lib/agent-client";
@@ -278,9 +278,6 @@ function ThemePreview({ palette }: { palette: WebThemePalette }) {
 /** Whether `field` is listed on the settings page for `tab`; the Theme group has its own page. */
 const onTabPage = (field: SettingsField, tab: string | null) => field.tab === tab && !(tab === "appearance" && field.group === "Theme");
 
-/** Settings the web client applies itself, without reloading the agent. */
-const DISPLAY_SETTING_PATHS = new Set(["hideThinkingBlock", "display.cacheMissMarker"]);
-
 async function fetchSettings(query: string): Promise<SettingsResponse> {
   const response = await fetch(`/api/settings${query}`, { cache: "no-store" });
   const data = await response.json() as SettingsResponse & { error?: string };
@@ -382,7 +379,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
       if (field.path === "theme.dark" || field.path === "theme.light") {
         await refreshOmpTheme(cwd);
         await loadSettings();
-      } else if (DISPLAY_SETTING_PATHS.has(field.path)) {
+      } else if (isDisplaySettingPath(field.path)) {
         // Render-only settings take effect in the open transcript right away,
         // so the toggle is not a dead control until the next reload.
         await refreshDisplaySettings(cwd);
@@ -404,7 +401,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
     for (const path of paths) query.append("path", path);
     await sendSettingsRequest(`/api/settings?${query}`, { method: "DELETE" });
     if (paths.includes("theme.dark") || paths.includes("theme.light")) await refreshOmpTheme(cwd);
-    if (paths.some((path) => DISPLAY_SETTING_PATHS.has(path))) await refreshDisplaySettings(cwd);
+    if (paths.some(isDisplaySettingPath)) await refreshDisplaySettings(cwd);
     setNeedsReload(true);
     await loadProjectSettings(project);
   }, [cwd, loadProjectSettings]);

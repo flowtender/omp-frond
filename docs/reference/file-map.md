@@ -162,6 +162,7 @@ lib/eval-code-format.ts               Formats JavaScript and Python notebook cel
 lib/eval-format.worker.ts             Web Worker that formats a whole JavaScript eval cell with Prettier, so a large cell never blocks the main thread.
 lib/eval-whole-format.ts              Formats a complete eval cell in one request, JavaScript in a Web Worker and Python on the server, and caches the answer for the cell's source and settings.
 lib/expansion-preference.ts           Persists per-kind expansion modes for thinking, tool, process, and compaction panels in browser storage and exposes them to React components.
+lib/extension-dialog-chime.ts         Decides when an extension dialog appearing on screen plays the attention chime.
 lib/extension-dialog-fit.ts           Width of an extension dialog before its content asks for more.
 lib/extension-disabled-settings.ts    Reads and edits omp's `disabledExtensions` through the SDK's config layers: global `config.yml`, or a project's own `.omp/config.yml`.
 lib/extension-node-view.ts            Pi-tui node views of extension widgets and `ctx.ui.custom`: offline `renderBlock` at 92 columns, repaint on signal change, raw browser keys routed to the focused node (terminal backend order: ancestor `onKey`, then the …
@@ -308,6 +309,7 @@ lib/session-fork.ts                   Writes a session fork to disk as a named c
 lib/session-links.ts                  Links that open a session or a fresh composer of this Pi Web, and the click rule that keeps an ordinary session-link click inside the page.
 lib/session-list-scanner.ts           Cache session-list metadata without building the SDK's unused allMessagesText.
 lib/session-liveness.ts               Maintains per-session liveness leases and a global provider registry that keeps browser-selected sessions from being idle-evicted.
+lib/session-notifications.ts          Decides whether a finished run or a blocking extension request raises a browser notification, and what it says.
 lib/session-path.ts                   Produces a platform-normalized, case-folded-on-Windows key from a file path for matching session files.
 lib/session-reader.ts                 Session listing + path cache + buildSessionContext adapter.
 lib/session-reparent.ts               Rewrites child session files so they point to a new parent, or to none, after their parent session is deleted.
@@ -408,6 +410,7 @@ components/FileViewer.tsx              File content in a tab.
 components/FontSettings.tsx            React component rendering the UI and mono font family name fields, each with a weight slider and reset button, for the Fonts & layout settings section.
 components/FormDialog.tsx              The ask tool's HTML form, drawn natively (ui.formDialog) and docked in the composer's place so the conversation stays readable.
 components/FrontmatterCard.tsx         React component that renders a markdown file's frontmatter as a card, showing title, tags, and key-value rows with links for URLs.
+components/GoalBar.tsx                 Shows the session's goal above the composer: its objective, running or paused state, and tokens left or used.
 components/ImagePreview.tsx            A React component that wraps children in a button which opens a modal dialog showing the full-size image, with focus restoration and keyboard close.
 components/MarkdownBody.tsx            Markdown renderer.
 components/MermaidBlock.tsx            Renders Mermaid diagram source as an interactive SVG preview, with source toggling, SVG download, and a zoomable modal viewer.

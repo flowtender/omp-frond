@@ -31,7 +31,7 @@ import { TranscriptBlock } from "./TranscriptBlock";
 import { TranscriptGrowth } from "./TranscriptGrowth";
 import type { TranslationParams } from "@/lib/i18n/types";
 import { parseCompactionSummary } from "@/lib/compaction-summary";
-import { getAssistantErrorMessage, getThinkingPreview, hasAssistantAnswer, isAssistantTruncated, isHiddenAssistantBlock, splitThinkingPieces } from "@/lib/message-display";
+import { displayOptionsFor, getAssistantErrorMessage, getThinkingPreview, hasAssistantAnswer, isAssistantTruncated, isHiddenAssistantBlock, splitThinkingPieces } from "@/lib/message-display";
 import { useDisplaySettings } from "@/hooks/useDisplaySettings";
 import { formatTurnDuration } from "@/lib/turn-duration";
 import { diffGapLabel, parseUnifiedPatch, type SplitDiffCell, type SplitDiffFile, type SplitDiffGap } from "@/lib/patch";
@@ -791,7 +791,7 @@ function AssistantMessageView({
     const items = [];
     for (let originalIndex = start; originalIndex < end; originalIndex++) {
       const block = message.content[originalIndex];
-      if (!isHiddenAssistantBlock(block, { isStreaming, hideThinking: hideThinkingBlock })) items.push({ block, originalIndex });
+      if (!isHiddenAssistantBlock(block, displayOptionsFor(hideThinkingBlock, isStreaming))) items.push({ block, originalIndex });
     }
     return items;
   }, [message.content, start, end, isStreaming, hideThinkingBlock]);

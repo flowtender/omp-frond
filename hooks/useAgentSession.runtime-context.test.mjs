@@ -1,52 +1,26 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
-import ts from "typescript";
+import { fileURLToPath } from "node:url";
+import { createJiti } from "jiti";
 
-const source = await readFile(new URL("./useAgentSession.ts", import.meta.url), "utf8");
-const clientSource = await readFile(new URL("../lib/agent-client.ts", import.meta.url), "utf8");
-const memorySource = await readFile(new URL("../lib/workspace-memory.ts", import.meta.url), "utf8");
-const promptCacheSource = await readFile(new URL("../lib/prompt-cache-shared.ts", import.meta.url), "utf8");
-const ast = ts.createSourceFile("useAgentSession.ts", source, ts.ScriptTarget.Latest, true);
-const callbacks = new Map();
-function collect(node) {
-  if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)
-    && node.initializer && ts.isCallExpression(node.initializer)
-    && node.initializer.expression.getText(ast) === "useCallback") {
-    callbacks.set(node.name.text, node.initializer.arguments[0].getText(ast));
-  }
-  if (ts.isBinaryExpression(node) && node.left.getText(ast) === "runtimeIdRef.onIdentity") {
-    callbacks.set("onIdentity", node.right.getText(ast));
-  }
-  ts.forEachChild(node, collect);
-}
-collect(ast);
+// A session is bound to the runtime that serves it, and a response may only
+// change what the chat shows while its request still owns that binding. These
+// tests render the real hook against a scripted server and watch what a
+// delayed or superseded context response does to the transcript, the parent
+// callbacks and the tab's saved continuation.
+const shimPath = fileURLToPath(new URL("./__fixtures__/react-hook-shim.mjs", import.meta.url));
+const jiti = createJiti(import.meta.url, { tsconfigPaths: true, alias: { react: shimPath } });
+const { renderHook } = await import(shimPath);
+const { useAgentSession } = await jiti.import("./useAgentSession.ts");
+const memory = await jiti.import("@/lib/workspace-memory");
 
-// Run production callback bodies and modules, removing TypeScript syntax only.
-// All identity/retry/storage decisions remain in production code. Each harness
-// gets its own fetch and sessionStorage, without patching shared browser globals.
-function callback(name, bindings) {
-  assert.ok(callbacks.has(name), `Missing callback: ${name}`);
-  const { outputText } = ts.transpileModule(`const callback = ${callbacks.get(name)};`, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022 },
-  });
-  return new Function(...Object.keys(bindings), `${outputText}\nreturn callback;`)(...Object.values(bindings));
-}
+globalThis.document ??= Object.assign(new EventTarget(), { visibilityState: "visible" });
+globalThis.localStorage ??= { getItem: () => null };
+globalThis.requestAnimationFrame ??= (callback) => setTimeout(callback, 0);
+globalThis.cancelAnimationFrame ??= (handle) => clearTimeout(handle);
 
-function productionModule(source, bindings, dependencies = {}) {
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
-  });
-  const exports = {};
-  const require = (name) => {
-    assert.ok(Object.hasOwn(dependencies, name), `Unexpected dependency: ${name}`);
-    return dependencies[name];
-  };
-  new Function("exports", "require", ...Object.keys(bindings), outputText)(
-    exports, require, ...Object.values(bindings),
-  );
-  return exports;
-}
+const settle = async () => { for (let index = 0; index < 10; index++) await new Promise((resolve) => setImmediate(resolve)); };
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 function deferred() {
   let resolve;
@@ -54,87 +28,98 @@ function deferred() {
   return { promise, resolve };
 }
 
-const response = (data, status = 200) => ({ ok: status < 400, status, json: async () => data });
+const usage = { percent: 73, contextWindow: 1000, tokens: 730 };
 const context = (label, identity = { sessionId: "b", runtimeId: "runtime:r1" }) => ({
   ...identity,
   context: {
     messages: [{ role: "user", content: label }],
     entryIds: [`${label}-entry`],
   },
-  contextUsage: { percent: 73, contextWindow: 1000, tokens: 730 },
+  contextUsage: usage,
 });
 
-function harness() {
-  const effects = [];
+/** A session read as the server answers it: the transcript `label` served by `runtimeId`. */
+const sessionRead = (label, sessionId, runtimeId) => ({
+  sessionId,
+  runtimeId,
+  leafId: `${label}-leaf`,
+  context: { messages: [{ role: "user", content: label }], entryIds: [`${label}-entry`] },
+  contextUsage: usage,
+});
+
+/**
+ * Mounts the hook on session "b", served by runtime r1, against a scripted
+ * server. `server.route` answers first; a request it declines gets the default
+ * answer for what a mounted chat asks for.
+ */
+async function mounted() {
   const storage = new Map();
-  const memory = productionModule(memorySource, {
-    window: { sessionStorage: {
+  globalThis.window = Object.assign(new EventTarget(), {
+    sessionStorage: {
       getItem: (key) => storage.get(key) ?? null,
-      setItem: (key, value) => { storage.set(key, value); effects.push(["storage:set", key, value]); },
-      removeItem: (key) => { storage.delete(key); effects.push(["storage:remove", key]); },
-    } },
+      setItem: (key, value) => { storage.set(key, value); },
+      removeItem: (key) => { storage.delete(key); },
+    },
   });
-  memory.rememberSessionContinuation("b", "runtime:r1");
-  effects.length = 0;
-  const ui = {
-    Messages: [{ role: "user", content: "current messages" }],
-    EntryIds: ["current-entry"],
-    ContextUsage: { percent: 10, contextWindow: 1000, tokens: 100 },
-    ActiveLeafId: "current-leaf",
+  globalThis.EventSource = class {
+    readyState = 0;
+    close() { this.readyState = 2; }
   };
-  const bindings = {
-    mountedRef: { current: true },
-    sessionIdRef: { current: "b" },
-    runtimeIdRef: { current: "runtime:r1" },
-    identityDraftKeyRef: { current: "b" },
-    contextRequestRef: { current: 0 },
-    eventSourceRef: { current: null },
-    eventSourceSessionIdRef: { current: "b" },
-    eventSourceRuntimeIdRef: { current: null },
-    bashRunningRef: { current: false },
-    opts: {},
-    closeEvents: () => effects.push(["closeEvents"]),
-    onSessionForked: (...args) => effects.push(["identity", ...args]),
-    rememberSessionContinuation: memory.rememberSessionContinuation,
-    clearSessionContinuation: memory.clearSessionContinuation,
-    console: { error: (...args) => effects.push(["error", ...args]) },
-    fetch: () => { throw new Error("Unexpected request"); },
+
+  const server = {
+    requests: [],
+    reload: sessionRead("mounted", "b", "runtime:r1"),
+    route: async () => undefined,
   };
-  for (const field of Object.keys(ui)) {
-    bindings[`set${field}`] = (value) => {
-      ui[field] = value;
-      effects.push([field, value]);
-    };
-  }
-  const client = productionModule(clientSource, { fetch: (...args) => bindings.fetch(...args) }, {
-    "./workspace-memory": memory,
-    "./prompt-cache-shared": productionModule(promptCacheSource, {}),
+  globalThis.fetch = async (url, init = {}) => {
+    const command = init.body ? JSON.parse(init.body) : null;
+    server.requests.push({ url, command });
+    const routed = await server.route(url, command);
+    if (routed) return routed;
+    if (url.startsWith("/api/models")) return json({ models: {}, modelList: [] });
+    if (url.startsWith("/api/sessions/b?")) return json(server.reload);
+    if (url.startsWith("/api/sessions/runtime%3Ar") && url.includes("/context?")) return json(context("default"));
+    if (command) return json({ success: true, data: command.type === "get_tools" ? [] : null });
+    if (url.startsWith("/api/agent/runtime")) {
+      return json({ running: true, state: { sessionId: server.reload.sessionId, runtimeId: server.reload.runtimeId } });
+    }
+    return json({});
+  };
+
+  const forks = [];
+  const hook = renderHook(useAgentSession, {
+    session: { id: "b", cwd: "/project", path: "/project/b.jsonl", name: "b", modified: "2026-01-01T00:00:00.000Z", messageCount: 1 },
+    newSessionCwd: null,
+    onSessionForked: (...args) => forks.push(args),
   });
-  const commands = [];
-  bindings.canApplySessionIdentity = client.canApplySessionIdentity;
-  bindings.sendAgentCommand = (...args) => {
-    const command = client.sendAgentCommand(...args);
-    commands.push(command);
-    return command;
+  await settle();
+  hook.flush();
+  assert.equal(memory.getSessionContinuation("b"), "runtime:r1", "the mounted chat is bound to runtime r1");
+  forks.length = 0;
+  server.requests.length = 0;
+
+  return {
+    hook,
+    server,
+    forks,
+    storage,
+    /** What the chat shows and which transcript it follows, for before/after comparisons. */
+    view() {
+      hook.flush();
+      return structuredClone({
+        sessionId: hook.result.sessionIdRef.current,
+        messages: hook.result.messages,
+        entryIds: hook.result.entryIds,
+        contextUsage: hook.result.contextUsage,
+        continuation: [...storage],
+        forks,
+      });
+    },
+    unmount() { hook.unmount(); },
   };
-  bindings.followSessionIdentity = callback("followSessionIdentity", bindings);
-  bindings.runtimeIdRef.onIdentity = callback("onIdentity", bindings);
-  // Use an indirection only for fetch so responses can be scheduled per test.
-  const callbackBindings = { ...bindings, fetch: (...args) => bindings.fetch(...args) };
-  bindings.loadContext = callback("loadContext", callbackBindings);
-  bindings.loadSession = async (sid) => effects.push(["reload", sid]);
-  bindings.handleNavigate = callback("handleNavigate", bindings);
-  return { bindings, commands, effects, memory, storage, ui };
 }
 
-function snapshot(h) {
-  return structuredClone({
-    sessionId: h.bindings.sessionIdRef.current,
-    runtimeId: h.bindings.runtimeIdRef.current,
-    storage: [...h.storage],
-    ui: h.ui,
-  });
-}
+const sessionReloads = (server) => server.requests.filter(({ url }) => url.startsWith("/api/sessions/b?"));
 
 for (const [label, identity] of [
   ["explicit null runtime", { sessionId: "b", runtimeId: null }],
@@ -142,134 +127,183 @@ for (const [label, identity] of [
   ["old live runtime", { sessionId: "b", runtimeId: "runtime:r1" }],
 ]) {
   test(`navigation ignores delayed context with ${label} after its command reopens B/R2`, async () => {
-    const h = harness();
-    const expiredCommand = deferred();
-    const oldContext = deferred();
-    const contextRequested = deferred();
-    const requests = [];
-    h.bindings.fetch = async (url, options) => {
-      requests.push({ url, command: options ? JSON.parse(options.body) : null });
-      if (url === "/api/agent/runtime%3Ar1") return expiredCommand.promise;
-      if (url === "/api/agent/b") {
-        return response({ success: true, data: {}, sessionId: "b", runtimeId: "runtime:r2" });
-      }
-      assert.equal(url, "/api/sessions/runtime%3Ar1/context?deferThinking=1&deferMedia=1&leafId=old-leaf");
-      return { ok: true, json: () => { contextRequested.resolve(); return oldContext.promise; } };
-    };
+    const h = await mounted();
+    try {
+      const expiredCommand = deferred();
+      const oldContext = deferred();
+      const contextRequested = deferred();
+      h.server.reload = sessionRead("reopened", "b", "runtime:r2");
+      h.server.route = async (url, command) => {
+        if (url === "/api/agent/runtime%3Ar1" && command?.type === "navigate_tree") return expiredCommand.promise;
+        if (url === "/api/agent/b" && command?.type === "navigate_tree") {
+          return json({ success: true, data: {}, sessionId: "b", runtimeId: "runtime:r2" });
+        }
+        if (url.startsWith("/api/sessions/runtime%3Ar1/context?")) {
+          contextRequested.resolve();
+          return { ok: true, json: () => oldContext.promise };
+        }
+        return undefined;
+      };
 
-    const navigating = h.bindings.handleNavigate("old-leaf");
-    const reading = h.bindings.loadContext("b", "old-leaf");
-    await contextRequested.promise;
-    expiredCommand.resolve(response({
-      error: "Runtime session expired", code: "runtime_expired", accepted: false, sessionId: "b",
-    }, 404));
-    assert.equal(await navigating, true);
-    assert.deepEqual(h.effects.filter(([kind]) => kind === "reload"), [["reload", "b"]]);
-    assert.equal(h.bindings.runtimeIdRef.current, "runtime:r2");
-    assert.equal(h.memory.getSessionContinuation("b"), "runtime:r2");
-    assert.equal(h.bindings.contextRequestRef.current, 1, "same-transcript reopening keeps the context request number");
-    assert.deepEqual(requests, [
-      { url: "/api/agent/runtime%3Ar1", command: { type: "navigate_tree", targetId: "old-leaf" } },
-      { url: "/api/sessions/runtime%3Ar1/context?deferThinking=1&deferMedia=1&leafId=old-leaf", command: null },
-      { url: "/api/agent/b", command: { type: "navigate_tree", targetId: "old-leaf" } },
-    ]);
-    const reopened = snapshot(h);
-    h.effects.length = 0;
+      const navigating = h.hook.result.handleNavigate("old-leaf");
+      const reading = h.hook.result.loadContext("b", "old-leaf");
+      await contextRequested.promise;
+      expiredCommand.resolve(json({
+        error: "Runtime session expired", code: "runtime_expired", accepted: false, sessionId: "b",
+      }, 404));
+      assert.equal(await navigating, true);
+      await settle();
 
-    // The response body completes only after the production expiry retry has
-    // rebound the same transcript to R2 and persisted that continuation.
-    oldContext.resolve(context("obsolete branch", identity));
-    await reading;
-    assert.deepEqual(snapshot(h), reopened, "stale context must not clear R2 or replace its UI/storage");
-    assert.deepEqual(h.effects, [], "stale context must not notify the parent or invoke any setter");
+      assert.deepEqual(
+        h.server.requests.filter(({ command }) => command).map(({ url, command }) => [url, command.type, command.targetId]),
+        [
+          ["/api/agent/runtime%3Ar1", "navigate_tree", "old-leaf"],
+          ["/api/agent/b", "navigate_tree", "old-leaf"],
+        ],
+      );
+      assert.equal(sessionReloads(h.server).length, 1, "the reopened transcript is read once");
+      assert.equal(memory.getSessionContinuation("b"), "runtime:r2");
+      const reopened = h.view();
+      assert.deepEqual(reopened.messages, [{ role: "user", content: "reopened" }]);
+      h.forks.length = 0;
+
+      // The response body completes only after the expiry retry has rebound the
+      // same transcript to R2 and persisted that continuation.
+      oldContext.resolve(context("obsolete branch", identity));
+      assert.equal(await reading, false);
+      assert.deepEqual(h.view(), { ...reopened, forks: [] }, "stale context must not clear R2 or replace its UI and storage");
+    } finally {
+      h.unmount();
+    }
   });
 }
 
 test("a cancelled edit cannot submit a replacement on the current branch", async () => {
-  const h = harness();
-  h.bindings.fetch = async () => response({ success: true, data: { cancelled: true } });
-  assert.equal(await h.bindings.handleNavigate("earlier-user-turn"), false);
-  assert.equal(h.effects.some(([kind]) => kind === "reload"), false);
+  const h = await mounted();
+  try {
+    h.server.route = async (url, command) => command?.type === "navigate_tree"
+      ? json({ success: true, data: { cancelled: true } })
+      : undefined;
+    assert.equal(await h.hook.result.handleNavigate("earlier-user-turn"), false);
+    assert.equal(sessionReloads(h.server).length, 0);
+  } finally {
+    h.unmount();
+  }
 });
 
 test("an owned expired runtime still clears its continuation and applies historical context", async () => {
-  const h = harness();
-  const historical = context("historical", { sessionId: "b", runtimeId: null });
-  h.bindings.fetch = async () => response(historical);
-  assert.equal(await h.bindings.loadContext("b", null), true);
-  assert.equal(h.bindings.runtimeIdRef.current, null);
-  assert.equal(h.memory.getSessionContinuation("b"), undefined);
-  assert.deepEqual(h.ui.Messages, historical.context.messages);
-  assert.deepEqual(h.ui.EntryIds, historical.context.entryIds);
-  assert.deepEqual(h.ui.ContextUsage, historical.contextUsage);
-  assert.ok(h.effects.some(([kind, sessionId, runtimeId]) => kind === "identity" && sessionId === "b" && runtimeId === null));
+  const h = await mounted();
+  try {
+    const historical = context("historical", { sessionId: "b", runtimeId: null });
+    h.server.route = async (url) => url.includes("/context?") ? json(historical) : undefined;
+
+    assert.equal(await h.hook.result.loadContext("b", null), true);
+    const shown = h.view();
+
+    assert.equal(memory.getSessionContinuation("b"), undefined);
+    assert.deepEqual(shown.messages, historical.context.messages);
+    assert.deepEqual(shown.entryIds, historical.context.entryIds);
+    assert.deepEqual(shown.contextUsage, historical.contextUsage);
+    assert.deepEqual(h.forks, [["b", null]]);
+    // With no runtime left, the next read goes by the transcript id.
+    await h.hook.result.loadContext("b", null);
+    assert.ok(h.server.requests.at(-1).url.startsWith("/api/sessions/b/context?"));
+  } finally {
+    h.unmount();
+  }
 });
 
 test("a same-runtime context response still applies its messages, entry IDs and usage", async () => {
-  const h = harness();
-  const current = context("owned branch");
-  h.bindings.fetch = async () => response(current);
-  assert.equal(await h.bindings.loadContext("b", "owned-leaf"), true);
-  assert.equal(h.bindings.runtimeIdRef.current, "runtime:r1");
-  assert.equal(h.memory.getSessionContinuation("b"), "runtime:r1");
-  assert.deepEqual(h.ui.Messages, current.context.messages);
-  assert.deepEqual(h.ui.EntryIds, current.context.entryIds);
-  assert.deepEqual(h.ui.ContextUsage, current.contextUsage);
-  assert.equal(h.effects.some(([kind]) => kind === "identity" || kind === "storage:remove"), false);
+  const h = await mounted();
+  try {
+    const current = context("owned branch");
+    h.server.route = async (url) => url.includes("/context?") ? json(current) : undefined;
+
+    assert.equal(await h.hook.result.loadContext("b", "owned-leaf"), true);
+    const shown = h.view();
+
+    assert.equal(memory.getSessionContinuation("b"), "runtime:r1");
+    assert.deepEqual(shown.messages, current.context.messages);
+    assert.deepEqual(shown.entryIds, current.context.entryIds);
+    assert.deepEqual(shown.contextUsage, current.contextUsage);
+    assert.deepEqual(h.forks, []);
+  } finally {
+    h.unmount();
+  }
 });
 
 test("an owned same-runtime relocation still follows its new transcript", async () => {
-  const h = harness();
-  const relocated = context("relocated", { sessionId: "c", runtimeId: "runtime:r1" });
-  h.bindings.fetch = async () => response(relocated);
-  assert.equal(await h.bindings.loadContext("b", "owned-leaf"), true);
-  assert.equal(h.bindings.sessionIdRef.current, "c");
-  assert.equal(h.bindings.runtimeIdRef.current, "runtime:r1");
-  assert.equal(h.memory.getSessionContinuation("c"), "runtime:r1");
-  assert.deepEqual(h.ui.Messages, relocated.context.messages);
+  const h = await mounted();
+  try {
+    const relocated = context("relocated", { sessionId: "c", runtimeId: "runtime:r1" });
+    h.server.route = async (url) => url.includes("/context?") ? json(relocated) : undefined;
+
+    assert.equal(await h.hook.result.loadContext("b", "owned-leaf"), true);
+    const shown = h.view();
+
+    assert.equal(shown.sessionId, "c");
+    assert.equal(memory.getSessionContinuation("c"), "runtime:r1");
+    assert.deepEqual(shown.messages, relocated.context.messages);
+    assert.deepEqual(h.forks, [["c", "runtime:r1"]]);
+  } finally {
+    h.unmount();
+  }
 });
 
 test("a newer context request owns the UI even when the runtime stays the same", async () => {
-  const h = harness();
-  const older = deferred();
-  const requested = deferred();
-  const latest = context("latest branch");
-  h.bindings.fetch = async (url) => {
-    if (url.endsWith("leafId=old-leaf")) {
-      return { ok: true, json: () => { requested.resolve(); return older.promise; } };
-    }
-    assert.ok(url.endsWith("leafId=latest-leaf"));
-    return response(latest);
-  };
-  const loadingOld = h.bindings.loadContext("b", "old-leaf");
-  await requested.promise;
-  assert.equal(await h.bindings.loadContext("b", "latest-leaf"), true);
-  assert.deepEqual(h.ui.Messages, latest.context.messages);
-  const newest = snapshot(h);
-  h.effects.length = 0;
-  older.resolve(context("obsolete", { sessionId: "b", runtimeId: null }));
-  assert.equal(await loadingOld, false);
-  assert.deepEqual(snapshot(h), newest);
-  assert.deepEqual(h.effects, []);
+  const h = await mounted();
+  try {
+    const older = deferred();
+    const requested = deferred();
+    const latest = context("latest branch");
+    h.server.route = async (url) => {
+      if (url.endsWith("leafId=old-leaf")) {
+        return { ok: true, json: () => { requested.resolve(); return older.promise; } };
+      }
+      if (url.endsWith("leafId=latest-leaf")) return json(latest);
+      return undefined;
+    };
+
+    const loadingOld = h.hook.result.loadContext("b", "old-leaf");
+    await requested.promise;
+    assert.equal(await h.hook.result.loadContext("b", "latest-leaf"), true);
+    const newest = h.view();
+    assert.deepEqual(newest.messages, latest.context.messages);
+
+    older.resolve(context("obsolete", { sessionId: "b", runtimeId: null }));
+    assert.equal(await loadingOld, false);
+    assert.deepEqual(h.view(), newest);
+  } finally {
+    h.unmount();
+  }
 });
 
 for (const superseded of ["different session selection", "unmount"]) {
   test(`context does not apply after ${superseded}`, async () => {
-    const h = harness();
-    const older = deferred();
-    const requested = deferred();
-    h.bindings.fetch = async () => ({
-      ok: true, json: () => { requested.resolve(); return older.promise; },
-    });
-    const loading = h.bindings.loadContext("b", "old-leaf");
-    await requested.promise;
-    if (superseded === "unmount") h.bindings.mountedRef.current = false;
-    else h.bindings.followSessionIdentity("c", "runtime:r2");
-    const current = snapshot(h);
-    h.effects.length = 0;
-    older.resolve(context("obsolete", { sessionId: "b", runtimeId: null }));
-    assert.equal(await loading, false);
-    assert.deepEqual(snapshot(h), current);
-    assert.deepEqual(h.effects, []);
+    const h = await mounted();
+    try {
+      const older = deferred();
+      const requested = deferred();
+      h.server.route = async (url, command) => {
+        if (url.includes("/context?")) return { ok: true, json: () => { requested.resolve(); return older.promise; } };
+        // A reply naming another transcript on another runtime moves the chat there.
+        if (command?.type === "get_tools") return json({ success: true, data: [], sessionId: "c", runtimeId: "runtime:r2" });
+        return undefined;
+      };
+
+      const loading = h.hook.result.loadContext("b", "old-leaf");
+      await requested.promise;
+      if (superseded === "unmount") h.unmount();
+      else await h.hook.result.loadTools("b");
+      const current = h.view();
+      if (superseded === "different session selection") assert.equal(current.sessionId, "c");
+      h.forks.length = 0;
+
+      older.resolve(context("obsolete", { sessionId: "b", runtimeId: null }));
+      assert.equal(await loading, false);
+      assert.deepEqual(h.view(), { ...current, forks: [] });
+    } finally {
+      h.unmount();
+    }
   });
 }

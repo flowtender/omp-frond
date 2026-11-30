@@ -29,3 +29,12 @@ export function phaseLabel(phase: AgentPhase, t: Translate, isCompacting?: boole
   if (phase?.kind === "running_command") return t("chat.runningCommand");
   return null;
 }
+
+/** The status line to show under the transcript, or null when there is nothing to say: no run, output already streaming, or no phase and no compaction. */
+export function phaseStatus(
+  state: { agentRunning: boolean; hasStreamingContent: boolean; agentPhase: AgentPhase; isCompacting: boolean },
+  t: Translate,
+): string | null {
+  if (!state.agentRunning || state.hasStreamingContent) return null;
+  return phaseLabel(state.agentPhase, t, state.isCompacting);
+}

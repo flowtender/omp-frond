@@ -30,6 +30,14 @@ function getServerSnapshot(): DisplaySettings {
   return DEFAULTS;
 }
 
+/** Settings the web client applies to the open transcript itself; keep in step with the fields `/api/display-settings` reads. */
+const DISPLAY_SETTING_PATHS: Record<string, true> = { hideThinkingBlock: true, "display.cacheMissMarker": true };
+
+/** Whether writing the omp setting at `path` changes what `useDisplaySettings` returns once refreshed. */
+export function isDisplaySettingPath(path: string): boolean {
+  return Object.hasOwn(DISPLAY_SETTING_PATHS, path);
+}
+
 /**
  * Re-read the render-affecting settings from omp's config. Called on mount and
  * again whenever the Settings panel writes one of them, so a toggle applies to

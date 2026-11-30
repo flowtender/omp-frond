@@ -8,6 +8,11 @@ export interface DisplayOptions {
   hideThinking?: boolean;
 }
 
+/** The render options for omp's `hideThinkingBlock` setting; the transcript grouping and each message row build theirs here so they cannot disagree. */
+export function displayOptionsFor(hideThinkingBlock: boolean, isStreaming?: boolean): DisplayOptions {
+  return isStreaming === undefined ? { hideThinking: hideThinkingBlock } : { isStreaming, hideThinking: hideThinkingBlock };
+}
+
 export function getThinkingPreview(thinking: string): string {
   return thinking.trimStart().match(/^[^\r\n]{0,240}/u)?.[0].trimEnd() ?? "";
 }

@@ -262,6 +262,94 @@ test("grace cleanup retries the current runtime instead of closing from a stale 
   assert.equal(timers.length, 0);
 });
 
+// After a run ends the stream stays open for a grace period, then asks the server whether
+// anything still needs it. A handoff runs with no model stream and no prompt, so only its own flag keeps the stream.
+function graceHarness(reply) {
+  const h = harness();
+  const timers = [];
+  const requests = [];
+  Object.assign(h.bindings, {
+    agentRunningRef: { current: false },
+    eventStreamGraceActiveRef: { current: false },
+    eventStreamGraceGenerationRef: { current: 0 },
+    eventStreamGraceTimerRef: { current: null },
+    sdkAgentActiveRef: { current: false },
+    rpcPromptPendingRef: { current: false },
+    setAgentRunning: (running) => h.effects.push(["running", running]),
+    closeEvents: () => h.effects.push(["close"]),
+    setTimeout: (fn, delay) => { timers.push({ fn, delay }); return timers.length; },
+    clearTimeout: () => {},
+    EVENT_STREAM_IDLE_GRACE_MS: 30_000,
+    CONTEXT_USAGE_REFRESH_MS: 5_000,
+    fetch: async (url) => {
+      requests.push(url);
+      return typeof reply === "function" ? reply() : response(reply);
+    },
+  });
+  h.bindings.cancelEventStreamGrace = callback("cancelEventStreamGrace", h.bindings);
+  const schedule = callback("scheduleEventStreamClose", h.bindings);
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  return { ...h, timers, requests, schedule, settle };
+}
+
+test("a handoff still running when the grace period ends keeps the stream and shows the run as busy", async () => {
+  const g = graceHarness({ running: true, state: { sessionId: "b", runtimeId: "runtime:r1", isHandoffRunning: true } });
+  g.schedule("b");
+  assert.deepEqual(g.timers.map((timer) => timer.delay), [30_000]);
+  assert.deepEqual(g.requests, [], "nothing is asked before the grace period ends");
+  assert.equal(g.bindings.eventStreamGraceActiveRef.current, true);
+
+  g.timers.shift().fn();
+  await g.settle();
+
+  assert.deepEqual(g.requests, ["/api/agent/runtime%3Ar1?systemPrompt=0"]);
+  assert.equal(g.effects.some(([kind]) => kind === "close"), false);
+  assert.equal(g.bindings.agentRunningRef.current, true);
+  assert.deepEqual(g.effects.filter(([kind]) => kind === "running"), [["running", true]]);
+  assert.deepEqual(g.effects.filter(([kind]) => kind === "AgentPhase"), [["AgentPhase", { kind: "running_command" }]]);
+  assert.equal(g.bindings.sdkAgentActiveRef.current, false, "a handoff is not a model stream");
+  assert.equal(g.bindings.rpcPromptPendingRef.current, false, "a handoff is not a prompt");
+  assert.equal(g.bindings.eventStreamGraceActiveRef.current, false, "the run's own reconciliation takes over from the grace check");
+  assert.equal(g.timers.length, 0);
+});
+
+test("an idle server at the end of the grace period closes the stream and leaves the run settled", async () => {
+  const g = graceHarness({ running: true, state: { sessionId: "b", runtimeId: "runtime:r1" } });
+  g.schedule("b");
+  g.timers.shift().fn();
+  await g.settle();
+
+  assert.deepEqual(g.effects.filter(([kind]) => kind === "close"), [["close"]]);
+  assert.equal(g.bindings.agentRunningRef.current, false);
+  assert.equal(g.effects.some(([kind]) => kind === "running"), false);
+  assert.equal(g.bindings.eventStreamGraceActiveRef.current, false);
+  assert.equal(g.timers.length, 0);
+});
+
+test("cancelling the grace period before it ends sends no request, so a handoff started meanwhile is not preempted", async () => {
+  const g = graceHarness({ running: true, state: { sessionId: "b", runtimeId: "runtime:r1" } });
+  g.schedule("b");
+  const stale = g.timers.shift();
+  g.bindings.cancelEventStreamGrace();
+  stale.fn();
+  await g.settle();
+
+  assert.deepEqual(g.requests, []);
+  assert.equal(g.effects.some(([kind]) => kind === "close"), false);
+  assert.equal(g.bindings.eventStreamGraceActiveRef.current, false);
+});
+
+test("a server that cannot be reached keeps the stream and checks again instead of closing", async () => {
+  const g = graceHarness(() => ({ ok: false, status: 502 }));
+  g.schedule("b");
+  g.timers.shift().fn();
+  await g.settle();
+
+  assert.equal(g.effects.some(([kind]) => kind === "close"), false);
+  assert.deepEqual(g.timers.map((timer) => timer.delay), [1]);
+  assert.equal(g.bindings.eventStreamGraceActiveRef.current, true);
+});
+
 for (const name of ["waitForPromptSettlement", "waitForBashSettlement"]) {
   test(`${name} retries R2 before settling after a delayed R1 tombstone`, async () => {
     const h = harness();
