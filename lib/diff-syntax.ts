@@ -33,11 +33,11 @@ export function highlightDiffFile(file: SplitDiffFile, language: string): WeakMa
   return result;
 }
 
-export const MAX_STREAMING_HIGHLIGHT_CHARS = 16_000;
+export const MAX_STREAMING_HIGHLIGHT_CHARS = 100_000;
 
-/** Keep live tokenization bounded while each new patch snapshot arrives. */
-export function canHighlightDiff(files: SplitDiffFile[], streaming: boolean): boolean {
-  const limit = streaming ? MAX_STREAMING_HIGHLIGHT_CHARS : 100_000;
+/** Keep tokenization bounded while each new patch snapshot arrives. A finished diff has the same limit as its streaming preview, so highlighting does not appear or vanish when the result lands. */
+export function canHighlightDiff(files: SplitDiffFile[]): boolean {
+  const limit = MAX_STREAMING_HIGHLIGHT_CHARS;
   let size = 0;
   for (const file of files) {
     for (const row of file.rows) {

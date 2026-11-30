@@ -1592,7 +1592,6 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
           files={previewFiles ?? diffFiles}
           patchText={diffText}
           targetPath={typeof block.input.path === "string" ? block.input.path : typeof block.input.file_path === "string" ? block.input.file_path : undefined}
-          streaming={isStreamingInput}
         />
       )}
 
@@ -2295,11 +2294,10 @@ interface ResultDiff {
 }
 
 /** One diff block per tool call, showing the edit as it streams and then the diff its result reports. A single component keeps its DOM when the result arrives. */
-function ToolDiff({ files: provided, patchText, targetPath, streaming }: {
+function ToolDiff({ files: provided, patchText, targetPath }: {
   files?: SplitDiffFile[];
   patchText?: string;
   targetPath?: string;
-  streaming?: boolean;
 }) {
   const oversized = patchText !== undefined && patchText.length > MAX_MARKDOWN_CHARS;
   const parsed = useMemo(
@@ -2309,7 +2307,7 @@ function ToolDiff({ files: provided, patchText, targetPath, streaming }: {
   const files = provided ?? parsed;
   return (
     <div style={{ borderTop: "1px solid color-mix(in oklch, var(--tool-ink) 15%, transparent)", background: "var(--bg)" }}>
-      {files ? <SplitFilesView files={files} targetPath={targetPath} streaming={streaming} />
+      {files ? <SplitFilesView files={files} targetPath={targetPath} />
         : oversized ? <OversizedText>{patchText}</OversizedText>
         : <PatchTextView text={patchText ?? ""} />}
     </div>
@@ -2332,16 +2330,16 @@ function useWideDiffLayout(): boolean {
  * user may not want at card width: otherwise the same rows read as one column
  * — a removed line above the line that replaces it, each with its own number.
  */
-function SplitFilesView({ files, targetPath, streaming }: { files: SplitDiffFile[]; targetPath?: string; streaming?: boolean }) {
+function SplitFilesView({ files, targetPath }: { files: SplitDiffFile[]; targetPath?: string }) {
   const layout: PatchDiffLayout = useWideDiffLayout() ? "split" : "stacked";
-  return <PatchDiffFiles files={files} layout={layout} targetPath={targetPath} streaming={streaming} />;
+  return <PatchDiffFiles files={files} layout={layout} targetPath={targetPath} />;
 }
 
-export function PatchDiffFiles({ files, layout, targetPath, streaming = false }: { files: SplitDiffFile[]; layout: PatchDiffLayout; targetPath?: string; streaming?: boolean }) {
+export function PatchDiffFiles({ files, layout, targetPath }: { files: SplitDiffFile[]; layout: PatchDiffLayout; targetPath?: string }) {
   const { t } = useI18n();
   const showFileHeaders = files.length > 1;
   const languages = useMemo(() => files.map((file) => fileLanguage(stackedFilePath(file) || targetPath || "")), [files, targetPath]);
-  const eligible = canHighlightDiff(files, streaming) && languages.some((language) => language !== "text" && language !== "pdf" && language !== "word");
+  const eligible = canHighlightDiff(files) && languages.some((language) => language !== "text" && language !== "pdf" && language !== "word");
   const ready = usePrismLanguages(eligible);
   const tokens = useMemo(() => eligible && ready
     ? files.map((file, index) => highlightDiffFile(file, languages[index]))

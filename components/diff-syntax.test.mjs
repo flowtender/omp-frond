@@ -8,7 +8,7 @@ const { renderToStaticMarkup } = await jiti.import("react-dom/server");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 const { loadPrismLanguages } = await jiti.import("@/lib/prism-languages");
 const { parseUnifiedPatch } = await jiti.import("@/lib/patch");
-const { highlightDiffFile, canHighlightDiff } = await jiti.import("@/lib/diff-syntax");
+const { highlightDiffFile, canHighlightDiff, MAX_STREAMING_HIGHLIGHT_CHARS } = await jiti.import("@/lib/diff-syntax");
 const { PatchDiffFiles } = await jiti.import("./MessageView.tsx");
 
 const patch = `--- a/demo.ts
@@ -44,31 +44,21 @@ test("tokenizes entire hunks on each side and preserves all source text", () => 
 test("split and stacked views retain change markers and syntax", () => {
   for (const layout of ["split", "stacked"]) {
     const html = render(layout);
-    assert.match(html, /token comment/);
-    assert.match(html, /old text/);
-    assert.match(html, /new text/);
+    assert.match(html, /token comment[^>]*>old text/);
+    assert.match(html, /token comment[^>]*>new text/);
     assert.match(html, /#f87171/);
     assert.match(html, /#22c55e/);
     assert.match(html, /⋯/);
   }
 });
 
-test("streaming previews highlight source before the patch finishes", () => {
-  for (const layout of ["split", "stacked"]) {
-    const html = render(layout, { streaming: true });
-    assert.match(html, /token comment[^>]*>old text/);
-    assert.match(html, /token comment[^>]*>new text/);
-  }
-});
-
 test("unknown languages and oversized patches stay plain", () => {
-  const large = parseUnifiedPatch(`--- a/demo.ts\n+++ b/demo.ts\n@@ -0,0 +1 @@\n+const value = "${"x".repeat(16_000)}";\n`);
-  assert.equal(canHighlightDiff(large, true), false);
-  assert.equal(canHighlightDiff(large, false), true);
-  assert.equal(canHighlightDiff([{ rows: [{ type: "line", left: { text: "x".repeat(100001) }, right: { text: "" } }] }], false), false);
+  const large = parseUnifiedPatch(`--- a/demo.ts\n+++ b/demo.ts\n@@ -0,0 +1 @@\n+const value = "${"x".repeat(MAX_STREAMING_HIGHLIGHT_CHARS)}";\n`);
+  assert.equal(canHighlightDiff(large), false);
+  assert.equal(canHighlightDiff([{ rows: [{ type: "line", left: { text: "x".repeat(MAX_STREAMING_HIGHLIGHT_CHARS - 2) }, right: { text: "" } }] }]), true);
   assert.equal(highlightDiffFile(file, "not-a-language").get(lines[0].left), undefined);
   const html = renderToStaticMarkup(React.createElement(I18nProvider, null,
-    React.createElement(PatchDiffFiles, { files: large, layout: "stacked", streaming: true })));
+    React.createElement(PatchDiffFiles, { files: large, layout: "stacked" })));
   assert.doesNotMatch(html, /token keyword/);
   assert.match(html, /const value/);
 });
