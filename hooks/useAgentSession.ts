@@ -559,7 +559,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const [modelRoles, setModelRoles] = useState<ModelRoleAssignment[]>([]);
   const [newSessionModel, setNewSessionModel] = useState<SelectedModel | null>(null);
   const [newSessionDefaultModel, setNewSessionDefaultModel] = useState<SelectedModel | null>(null);
-  const [newSessionDefaultThinkingLevel, setNewSessionDefaultThinkingLevel] = useState<ConcreteThinkingLevel | null>(null);
   // The level saved as `defaultThinkingLevel`, starred in the reasoning menu.
   const [savedDefaultThinkingLevel, setSavedDefaultThinkingLevel] = useState<ConcreteThinkingLevel | null>(null);
   const [thinkingLevel, setThinkingLevel] = useState<ThinkingLevelOption>("auto");
@@ -1080,7 +1079,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       ) {
         setThinkingLevel(result.configuredThinkingLevel ?? result.thinkingLevel);
         setEffectiveThinkingLevel(result.thinkingLevel);
-        if (!selectedThinkingLevel) setNewSessionDefaultThinkingLevel(asConcreteThinkingLevel(result.thinkingLevel));
       }
       return realId;
     })();
@@ -1150,14 +1148,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     slashCommandsRef.current = commands;
     setSlashCommands(commands);
   }, []);
-
-  // The session's tools changed (set_tools may have rebuilt it as Chat only): forget the
-  // list and the request under way, so the next reader asks the session as it is now.
-  const clearSlashCommands = useCallback(() => {
-    slashCommandsGenerationRef.current += 1;
-    slashCommandsLoadRef.current = null;
-    replaceSlashCommands([]);
-  }, [replaceSlashCommands]);
 
   // Null when get_commands failed, which an empty list (a Chat-only session's) must not be mistaken for.
   const requestSlashCommands = useCallback((): Promise<SlashCommandInfo[] | null> => {
@@ -2786,9 +2776,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       const startModel = kept ? picked : displayDefaultModel && { provider: displayDefaultModel.provider, modelId: displayDefaultModel.id };
       const pinned = startModel && d.thinkingLevelPins?.[`${startModel.provider}/${startModel.modelId}`];
       if (thinkingLevelOverrideRef.current === null) {
-        setNewSessionDefaultThinkingLevel(
-          asConcreteThinkingLevel(pinned) ?? defaultThinkingLevelRef.current,
-        );
         // A fresh composer mirrors the selector for a brand-new session: the
         // pin (or the resolved settings default) is what the first prompt
         // would actually run with.

@@ -36,7 +36,7 @@ function callbackSource(name) {
   }).outputText.trim().replace(/;$/, "");
 }
 
-const CALLBACKS = ["replaceSlashCommands", "clearSlashCommands", "requestSlashCommands", "slashCommandsForMcp", "handleBuiltinSlashCommand"];
+const CALLBACKS = ["replaceSlashCommands", "requestSlashCommands", "slashCommandsForMcp", "handleBuiltinSlashCommand"];
 const compiled = Object.fromEntries(CALLBACKS.map((name) => [
   name,
   // The callbacks read hook state as free variables; `with` resolves them from the scope.
@@ -179,30 +179,6 @@ test("a list that cannot be read sends /mcp as before", async () => {
   const result = known.run("/mcp");
   refresh.resolve(null);
   assert.deepEqual(await result, { handled: true, action: "openSettings" });
-});
-
-test("a list cleared by set_tools is not written back by a request it outdated", async () => {
-  // Another extension's /mcp, then a switch to Chat only while the palette's request runs.
-  const answer = deferred();
-  const { run, scope, calls } = hook({ getCommands: () => answer.promise });
-  const outdated = scope.requestSlashCommands();
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(calls.requests, ["get_commands"]);
-  scope.clearSlashCommands();
-  assert.equal(scope.slashCommandsLoadRef.current, null, "the next reader asks again");
-  answer.resolve({ commands: [otherMcp] });
-  assert.deepEqual(await outdated, [otherMcp]);
-  assert.deepEqual(scope.slashCommandsRef.current, [], "the cleared list stays cleared");
-  assert.deepEqual(calls.lists, [[]]);
-  assert.equal(calls.loading.at(-1), false, "nothing newer is loading, so the palette stops waiting");
-
-  // The next bare /mcp asks the session as it is now: Chat only lists no /mcp.
-  scope.sendAgentCommand = async (sid, command) => {
-    calls.requests.push(command.type);
-    return { commands: [] };
-  };
-  assert.deepEqual(await run("/mcp"), { handled: true, action: "openSettings" });
-  assert.deepEqual(calls.requests, ["get_commands", "get_commands"]);
 });
 
 test("an older request answering after a newer one does not overwrite it", async () => {
