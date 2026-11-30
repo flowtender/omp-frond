@@ -125,7 +125,7 @@ lib/agent-event-wire.ts               Filters and reshapes agent session events 
 lib/allowed-roots.ts                  Stores directory roots in global memory so the file browser can access them alongside session-derived roots across hot reloads.
 lib/animation-queue.ts                Serializes animation steps so each starts only after the previous one settles or is cancelled, for UI callers.
 lib/ansi.ts                           Parses ANSI escape sequences into styled text segments and normalizes terminal-rendered panel lines for React display.
-lib/api-types.ts                      Declares the TypeScript types shared between the omp-frond web UI and its API for MCP, codemode, skill, and project trust settings.
+lib/api-types.ts                      Declares the TypeScript types shared between the omp-frond web UI and its API for MCP, skill, and project trust settings.
 lib/app-update.ts                     Compares stable semver strings and builds GitHub release URLs for pi-web app update checks.
 lib/apply-patch.ts                    Rendering support for Codex-style `apply_patch` tools (e.g.
 lib/ask-answers.ts                    Builds an ask result's questions and answers from the SDK's parse of the form, with password and unidentified answers masked.
@@ -214,14 +214,10 @@ lib/markdown-blocks.ts                Splits streaming markdown into top-level b
 lib/markdown-list-continuation.ts     Computes the Enter-key edit for Markdown list items in a textarea, continuing the list or clearing an empty item.
 lib/markdown.ts                       Shared markdown helpers.
 lib/mcp-command.ts                    Who owns `/mcp`, decided the same way on the server and in the browser.
-lib/mcp-config-key.ts                 Derives the stable per-process HMAC key that identifies an `mcp.json` entry's content, shared by the MCP host and Settings › MCP.
-lib/mcp-json-error.ts                 What `JSON.parse` said about an `mcp.json`, without the source text it quotes.
-lib/mcp-override.ts                   Defines the project-level MCP override rules, detecting override entries and validating which keys they may set against global servers.
-lib/mcp-secrets.ts                    Secret classification and masking for MCP server entries (ADR 0006).
+lib/mcp-config-key.ts                 Derives the stable per-process HMAC key that identifies an `mcp.json` entry's content, used by the project MCP listing.
+lib/mcp-secrets.ts                    Secret classification and masking for MCP server entries.
 lib/mcp-server-display.ts             Display helpers that escape hidden characters and format MCP server commands, targets, and config problems for the trust dialog and Settings.
-lib/mcp-status.ts                     Holds the in-memory last-known connection status of each `mcp.json` server entry, keyed by file, name, and content, for the Settings › MCP status dots.
 lib/mcp-tool-display.ts               Display names for MCP tools.
-lib/mcp-undo.ts                       Holds removed MCP server entries in server memory under random tokens so Settings › MCP can undo a removal within 60 seconds.
 lib/message-display.ts                Provides the display helpers for assistant messages in the chat transcript, covering thinking previews and pieces, block filtering, answer splitting, and error or truncation notices.
 lib/message-keys.ts                   Assigns stable React render keys to chat messages so unchanged messages stay mounted when the session file is reread.
 lib/message-signatures.ts             Strips provider signature fields from message content blocks so browser-facing copies omit model-context signatures.
