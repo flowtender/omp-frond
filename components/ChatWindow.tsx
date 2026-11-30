@@ -2502,7 +2502,10 @@ function ExtensionCustomPanel({
               </svg>
             </button>
             <button
-              onClick={() => onInput(request, "\x03")}
+              onClick={() => {
+                onInput(request, "\x03");
+                inputRef.current?.focus();
+              }}
               style={{
                 padding: "5px 9px",
                 borderRadius: 6,
