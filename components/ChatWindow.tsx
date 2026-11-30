@@ -617,7 +617,9 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
       setPendingScrollRestore(null);
       return;
     }
-    if (restoreAnchorReady) {
+    // The page holding the anchor may have landed before the render that carries it. Once the entry is loaded, the
+    // transcript keeps its row mounted, so a miss there is final; until then the restore waits for that render.
+    if (restoreAnchorReady && entryIds.includes(position.anchorEntryId)) {
       scrollToBottom("instant");
       setPendingScrollRestore(null);
     }
@@ -654,13 +656,20 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
       }
     };
     void locate();
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      // A jump still waiting for its row must not outlive the search that asked for it.
+      setPendingSearchScroll(null);
+    };
   }, [searchTarget, loading, sessionBusy, loadOlderPage, onSearchTargetHandled, scrollContainerRef]);
 
   useLayoutEffect(() => {
     if (!pendingSearchScroll || pendingSearchScroll !== searchTarget) return;
     const selector = `[data-entry-id="${CSS.escape(pendingSearchScroll.entryId)}"]`;
     const element = scrollContainerRef.current?.querySelector<HTMLElement>(searchMessage?.role === "user" ? selector : `${selector} [data-search-target]`);
+    // The hit was found in loaded history, but the render carrying it may not have committed yet; the transcript keeps
+    // a loaded target's row mounted, so only a miss with the entry present is final.
+    if (!element && !entryIds.includes(pendingSearchScroll.entryId) && !loading) return;
     searchHoldRef.current?.();
     if (element) {
       const offset = 16;
@@ -674,7 +683,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     }
     setPendingSearchScroll(null);
     onSearchTargetHandled?.(pendingSearchScroll);
-  }, [pendingSearchScroll, searchTarget, searchMessage, scrollContainerRef, scrollToMessage, onSearchTargetHandled]);
+  }, [pendingSearchScroll, searchTarget, searchMessage, entryIds, loading, scrollContainerRef, scrollToMessage, onSearchTargetHandled]);
 
   // IntersectionObserver on the sentinel div at the top of the message list.
   // When it becomes visible, load the next page of older messages.

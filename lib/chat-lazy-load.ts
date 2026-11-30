@@ -26,12 +26,20 @@ export function getNextWindowCount(currentVisibleCount: number, loadedCount: num
     : Math.max(currentVisibleCount, loadedCount);
 }
 
-export function getVisibleRenderWindow(totalCount: number, visibleCount: number): {
+/**
+ * The committed rows to mount. `retainedIndex` is the first row of a search or
+ * restore target still being placed: the window reaches back to it so the
+ * target mounts even when the tail window alone would slice it off the top.
+ */
+export function getVisibleRenderWindow(totalCount: number, visibleCount: number, retainedIndex?: number): {
   startIndex: number;
   hasMore: boolean;
 } {
   const clampedVisibleCount = Math.min(Math.max(visibleCount, 0), Math.max(totalCount, 0));
-  const startIndex = Math.max(0, totalCount - clampedVisibleCount);
+  let startIndex = Math.max(0, totalCount - clampedVisibleCount);
+  if (retainedIndex !== undefined && retainedIndex >= 0 && retainedIndex < totalCount) {
+    startIndex = Math.min(startIndex, retainedIndex);
+  }
   return { startIndex, hasMore: startIndex > 0 };
 }
 

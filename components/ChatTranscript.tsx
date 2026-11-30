@@ -70,11 +70,11 @@ export function ChatTranscript({
   const snapshotLines = useSnapshotLinesProvider(messages, streamingIndex ?? messages.length);
   const { rows, results, lastUserIndex: lastUserIdx, foldedRequests } = transcript;
 
+  // A search or restore target stays inside the render window until its jump lands.
+  const isTargetEntry = (id: string | undefined) => Boolean(id && (id === searchEntryId || id === restoreEntryId));
   const pinMessage = (idx: number) => {
     const id = entryIds[idx];
-    return idx === lastUserIdx || Boolean(id && (
-      id === searchEntryId || id === restoreEntryId || id === editEntryId
-    ));
+    return idx === lastUserIdx || Boolean(id && (isTargetEntry(id) || id === editEntryId));
   };
 
   const itemKey = (item: ChatTranscriptItem) => `${messageKeys[item.index]}-${item.kind}${item.kind === "assistant" ? `-${item.part.kind}-${item.part.start}` : ""}`;
@@ -163,7 +163,7 @@ export function ChatTranscript({
     );
   };
 
-  const rendered: { key: string; pinned?: boolean; live: boolean; absorbedKeys?: string[]; render: () => ReactNode }[] = [];
+  const rendered: { key: string; pinned?: boolean; target?: boolean; live: boolean; absorbedKeys?: string[]; render: () => ReactNode }[] = [];
   const liveFrom = streamingIndex ?? Infinity;
   let writtenStart = 0;
   let durationAnchor: number | undefined;
@@ -183,6 +183,7 @@ export function ChatTranscript({
       rendered.push({
         key: itemKey(row),
         pinned: pinMessage(row.index),
+        target: isTargetEntry(entryIds[row.index]),
         live: row.index >= liveFrom,
         render: () => {
           if (!completed) return renderItem(row);
@@ -213,6 +214,7 @@ export function ChatTranscript({
     rendered.push({
       key: `fold-${row.after ? itemKey(row.after) : itemKey(row.items[0])}`,
       pinned: reveal,
+      target: reveal,
       live: row.items.some((item) => item.index >= liveFrom),
       absorbedKeys: row.items.map(itemKey),
       render: () => {
@@ -258,7 +260,7 @@ export function ChatTranscript({
   }
   // The window covers the committed rows; the streaming reply's rows extend its end, so they never push the oldest row out.
   const liveCount = rendered.reduce((count, row) => count + Number(row.live), 0);
-  const { startIndex } = getVisibleRenderWindow(rendered.length - liveCount, visibleCount);
+  const { startIndex } = getVisibleRenderWindow(rendered.length - liveCount, visibleCount, rendered.findIndex((row) => row.target));
   const hasMore = startIndex > 0 || hasEarlierMessages;
   return (
     <SnapshotLinesContext.Provider value={snapshotLines}>

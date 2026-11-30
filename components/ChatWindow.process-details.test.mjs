@@ -350,6 +350,26 @@ test("mounts the entire split reply for a search hit outside the viewport", () =
   assert.match(jumped, /Answer 23</);
 });
 
+test("keeps a search or restore target outside the render window mounted", () => {
+  const messages = Array.from({ length: 24 }, (_, index) => [
+    { ...user, content: `Question ${index}` },
+    reply(`Answer ${index}`),
+  ]).flat();
+  const options = { visibleCount: 10, onlyPinnedRows: true };
+  const plain = renderTranscript(messages, options);
+  assert.match(plain, /Answer 23</);
+  assert.doesNotMatch(plain, /Question 3</);
+
+  const searched = renderTranscript(messages, { ...options, searchEntryId: "entry-7", searchBlock: messages[7].content[0] });
+  assert.match(searched, /data-search-target="true"[^>]*>[\s\S]*?Answer 3</);
+  assert.match(searched, /Answer 23</);
+
+  const restored = renderTranscript(messages, { ...options, restoreEntryId: "entry-6" });
+  assert.match(restored, /data-chat-scroll-anchor=""[^>]*data-entry-id="entry-6"|data-entry-id="entry-6"[^>]*data-chat-scroll-anchor=""/);
+  assert.match(restored, /Question 3</);
+  assert.match(restored, /Answer 23</);
+});
+
 test("renders one model row while awaiting the first assistant snapshot", () => {
   withTranscriptDom(({ host, render }) => {
     const store = createStreamingStore();
