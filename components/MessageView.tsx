@@ -38,7 +38,7 @@ import { diffGapLabel, parseUnifiedPatch, type SplitDiffCell, type SplitDiffFile
 import { canHighlightDiff, highlightDiffFile, MAX_STREAMING_HIGHLIGHT_CHARS, type DiffToken } from "@/lib/diff-syntax";
 import { highlightChunked, sameTokens, type SyntaxToken } from "@/lib/syntax-lines";
 import { sourceFamily } from "@/lib/source-scan";
-import { applyPatchPreviewToFiles, applyPatchResultHasFailures, extractApplyPatchPaths, extractEditInputPaths, getApplyPatchInputText, parseApplyPatchInput, parseNumberedDiff, previewEditInput } from "@/lib/apply-patch";
+import { applyPatchPreviewToFiles, applyPatchResultHasFailures, editResultDiffFiles, extractApplyPatchPaths, extractEditInputPaths, getApplyPatchInputText, parseApplyPatchInput, parseNumberedDiff, previewEditInput } from "@/lib/apply-patch";
 import { isApplyPatchToolName, isBashToolName, isEditToolName, isWriteToolName } from "@/lib/tool-names";
 import { normalizeCustomPanelLines, parseAnsiLine, stripAnsi } from "@/lib/ansi";
 import { isToolCallExpanded, setToolCallExpanded, toolCallExpandedByDefault, toolCallFailureCount } from "@/lib/tool-call-expansion";
@@ -1427,15 +1427,14 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
     return parseStreamingToolArgs(raw);
   }, [block.input, block.rawInput, isFileMutation, isEval]);
   const patchInput = isEditTool || isPatchTool ? getApplyPatchInputText(fileArgs) : "";
-  const resultDiff = result && !result.isError ? getResultDiff(result) : null;
+  const resultDiff = useMemo(() => result && !result.isError ? getResultDiff(result) : null, [result]);
   const patchFiles = useMemo(() => isPatchTool ? getApplyPatchFiles(patchInput, result) : null, [isPatchTool, patchInput, result]);
   const snapshotLines = useSnapshotLines();
   const editFiles = useMemo(() => isEditTool && !result ? previewEditInput(fileArgs, patchInput, snapshotLines) : null, [isEditTool, result, fileArgs, patchInput, snapshotLines]);
   const previewFiles = patchFiles ?? editFiles;
   const showsSplitDiff = useWideDiffLayout() && Boolean(previewFiles
     || (resultDiff && resultDiff.text.length <= MAX_MARKDOWN_CHARS && (parseUnifiedPatch(resultDiff.text) ?? parseNumberedDiff(resultDiff.text))));
-  const editPaths = isEditTool ? extractEditInputPaths(patchInput) : [];
-  const patchLabel = (isPatchTool ? extractApplyPatchPaths(patchInput) : editPaths).join(", ").slice(0, 120);
+  const patchLabel = (isPatchTool ? extractApplyPatchPaths(patchInput) : isEditTool ? extractEditInputPaths(patchInput) : []).join(", ").slice(0, 120);
   const fileTarget = isFileMutation && (readHeaderTarget(fileArgs) || patchLabel ||
     (editFiles?.length === 1 ? editFiles[0].newPath ?? editFiles[0].oldPath : undefined));
   // A script and the calls it made, instead of the input JSON. Streamed input is
@@ -1514,6 +1513,7 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
     ? inlineToolTarget(block.toolName, block.input) : "";
 
   const diffText = !previewFiles && result && !codemodeRunning ? resultDiff?.text : undefined;
+  const diffFiles = diffText !== undefined ? resultDiff?.files : undefined;
   return (
     <ToolCard
       callId={block.toolCallId}
@@ -1589,9 +1589,9 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
       {/* ── Expanded: the edit as supplied, then the diff the result reports; one block, so the DOM survives the result ── */}
       {expanded && (previewFiles || diffText !== undefined) && (
         <ToolDiff
-          files={previewFiles ?? undefined}
+          files={previewFiles ?? diffFiles}
           patchText={diffText}
-          targetPath={typeof block.input.path === "string" ? block.input.path : typeof block.input.file_path === "string" ? block.input.file_path : isEditTool && editPaths.length === 1 ? editPaths[0] : undefined}
+          targetPath={typeof block.input.path === "string" ? block.input.path : typeof block.input.file_path === "string" ? block.input.file_path : undefined}
           streaming={isStreamingInput}
         />
       )}
@@ -2290,6 +2290,8 @@ function getStructuredToolPreview(block: ToolCallContent, phases: TodoPreviewPha
 
 interface ResultDiff {
   text: string;
+  /** The diff read into files that carry the paths the result reports; absent when it names none. */
+  files?: SplitDiffFile[];
 }
 
 /** One diff block per tool call, showing the edit as it streams and then the diff its result reports. A single component keeps its DOM when the result arrives. */
@@ -2648,7 +2650,7 @@ function getResultDiff(result: ToolResultMessage): ResultDiff | null {
   if (patch) return { text: patch };
 
   const diff = typeof details.diff === "string" ? details.diff : null;
-  if (diff) return { text: diff };
+  if (diff) return { text: diff, files: (diff.length <= MAX_MARKDOWN_CHARS ? editResultDiffFiles(details) : null) ?? undefined };
 
   return null;
 }

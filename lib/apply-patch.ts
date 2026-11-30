@@ -28,7 +28,7 @@
  * render through the same split diff view as the built-in edit tool.
  */
 
-import type { SplitDiffCell, SplitDiffFile, SplitDiffRow } from "./patch";
+import { parseUnifiedPatch, type SplitDiffCell, type SplitDiffFile, type SplitDiffRow } from "./patch";
 import type { SnapshotLines } from "./snapshot-lines";
 
 export interface ApplyPatchPreviewFile {
@@ -479,4 +479,23 @@ export function parseNumberedDiff(text: string): SplitDiffFile[] | null {
   }
   sink.finish();
   return sink.rows.length > 0 ? [{ rows: sink.rows }] : null;
+}
+
+/**
+ * The files of an edit result's numbered diff, each named by the path the result reports: `details.path` for one
+ * file, one `details.perFileResults` entry per file otherwise. Null when a diff cannot be read or names no path.
+ */
+export function editResultDiffFiles(details: unknown): SplitDiffFile[] | null {
+  if (!isRecord(details)) return null;
+  const entries = Array.isArray(details.perFileResults) ? details.perFileResults : [details];
+  const files: SplitDiffFile[] = [];
+  for (const entry of entries) {
+    if (!isRecord(entry) || typeof entry.diff !== "string" || entry.diff === "") continue;
+    if (typeof entry.path !== "string") return null;
+    const parsed = parseUnifiedPatch(entry.diff) ?? parseNumberedDiff(entry.diff);
+    if (!parsed) return null;
+    const oldPath = typeof entry.sourcePath === "string" ? entry.sourcePath : entry.path;
+    for (const file of parsed) files.push({ ...file, oldPath: file.oldPath ?? oldPath, newPath: file.newPath ?? entry.path });
+  }
+  return files.length > 0 ? files : null;
 }
