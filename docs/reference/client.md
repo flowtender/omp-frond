@@ -23,6 +23,11 @@ Audio, old-Safari compatibility and theming.
 - The **Combine input and cache writes in collapsed details** switch in `UiSettings` adds the two counts in either mode. It defaults to off, persists in this browser, and leaves individual requests and cache reads unchanged.
 - The radio groups under **Chat** in `UiSettings` set how thinking, tools, process details, and compaction open by default.
 
+## Settings dialog stack
+
+- `SettingsConfig` uses `listenForPanelEscape` in `lib/stacked-dialog.ts` to close on an unhandled Escape in the document's bubble phase. `ProjectTrustDialog` uses `openStackedDialog` to stop Escape in the capture phase, so only the top dialog closes. Both leave IME cancellation alone, including Safari's key code 229. The window's `handleGlobalEscape` in `hooks/useKeyboardShortcuts.ts` skips handled events, so dismissing Settings does not also stop a run.
+- Both move focus into the dialog when it opens. The stacked dialog restores focus to its opener if still connected; Settings also leaves focus alone if it moved elsewhere and does not refocus a text field on coarse pointers.
+
 ## CSS Variables (`app/globals.css`)
 
 Both themes come from omp's own theme files — `titanium` (omp's default dark
