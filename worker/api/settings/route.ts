@@ -68,7 +68,8 @@ function fieldTypeFor(path: SettingPath): SettingsFieldType | null {
   if (schemaType === "enum") return "select";
   if (schemaType === "string") return isCredential(path) ? "secret" : ui.options ? "select" : "text";
   if (schemaType === "number") return ui.options ? "select" : "number";
-  if (schemaType === "array") return ui.options ? "multiselect" : "list";
+  // Rule-object lists (bash.patterns) have no structured editor; a string-list editor would replace the rules with strings.
+  if (schemaType === "array") return findSetting(path)?.definition.pathScoped?.itemType === "object" ? null : ui.options ? "multiselect" : "list";
   if (schemaType === "record") return path === "providers.maxInFlightRequests" ? "providerLimits" : "text";
   return null;
 }
@@ -89,6 +90,7 @@ function validateSettingValue(path: SettingPath, value: unknown): SettingsValue 
   const schemaType = getType(path);
   const ui = getUi(path);
   if (!ui) throw new Error("Setting is not exposed by /settings");
+  if (!fieldTypeFor(path)) throw new Error("Setting has no editor in /settings");
 
   if (schemaType === "boolean") {
     if (typeof value !== "boolean") throw new Error("Expected a boolean");
