@@ -51,7 +51,6 @@ import { useExpansionPreference } from "@/lib/expansion-preference";
 import { TurnWrittenFiles } from "./TurnWrittenFiles";
 import type { WrittenFile } from "@/lib/turn-written-files";
 import { skillExpansionBody, skillExpansionToCommand } from "@/lib/slash-display";
-import type { SubagentToolDetails } from "@/lib/subagent-extension";
 import { CODEMODE_TOOL_NAME, codemodeCalls, codemodeScript, codemodeScriptPreview, stripCodemodeHeader } from "@/lib/codemode-view";
 import { CodemodeCallList } from "./CodemodeToolView";
 import { toolFieldsOfInput, type ToolField } from "@/lib/tool-fields";
@@ -246,7 +245,6 @@ interface Props {
   modelNames?: Record<string, string>;
   cwd?: string;
   onOpenFile?: (filePath: string, page?: number) => void;
-  onOpenSubagent?: (sessionId: string, label: string) => void;
   entryId?: string;
   searchBlock?: AssistantContentBlock;
   onFork?: (entryId: string) => void;
@@ -361,12 +359,12 @@ function sameSet(a: ReadonlySet<string> | undefined, b: ReadonlySet<string> | un
   return true;
 }
 
-export const MessageView = memo(function MessageView({ message, isStreaming, arrivalSpark, toolArrival, toolResults, modelNames, cwd, onOpenFile, onOpenSubagent, entryId, searchBlock, onFork, forking, onEditContent, onCancelEdit, isEditing, showTimestamp, prevTimestamp, sessionId, writtenFiles, turnDurationMs, onCompact, isCompacting, compactError, hideCost, tokenDisplay = "text", transcriptPart, pairedToolCalls, hideTokenCounts }: Props) {
+export const MessageView = memo(function MessageView({ message, isStreaming, arrivalSpark, toolArrival, toolResults, modelNames, cwd, onOpenFile, entryId, searchBlock, onFork, forking, onEditContent, onCancelEdit, isEditing, showTimestamp, prevTimestamp, sessionId, writtenFiles, turnDurationMs, onCompact, isCompacting, compactError, hideCost, tokenDisplay = "text", transcriptPart, pairedToolCalls, hideTokenCounts }: Props) {
   if (message.role === "user") {
     return <UserMessageView message={message as UserMessage} live={arrivalSpark} cwd={cwd} onOpenFile={onOpenFile} entryId={entryId} onFork={onFork} forking={forking} onEditContent={onEditContent} onCancelEdit={onCancelEdit} isEditing={isEditing} />;
   }
   if (message.role === "assistant") {
-    return <AssistantMessageView message={message as AssistantMessage} isStreaming={isStreaming} arrivalSpark={arrivalSpark} toolArrival={toolArrival} toolResults={toolResults} modelNames={modelNames} cwd={cwd} onOpenFile={onOpenFile} onOpenSubagent={onOpenSubagent} showTimestamp={showTimestamp} prevTimestamp={prevTimestamp} sessionId={sessionId} entryId={entryId} searchBlock={searchBlock} writtenFiles={writtenFiles} turnDurationMs={turnDurationMs} onCompact={onCompact} isCompacting={isCompacting} compactError={compactError} hideCost={hideCost} tokenDisplay={tokenDisplay} transcriptPart={transcriptPart} pairedToolCalls={pairedToolCalls} hideTokenCounts={hideTokenCounts} />;
+    return <AssistantMessageView message={message as AssistantMessage} isStreaming={isStreaming} arrivalSpark={arrivalSpark} toolArrival={toolArrival} toolResults={toolResults} modelNames={modelNames} cwd={cwd} onOpenFile={onOpenFile} showTimestamp={showTimestamp} prevTimestamp={prevTimestamp} sessionId={sessionId} entryId={entryId} searchBlock={searchBlock} writtenFiles={writtenFiles} turnDurationMs={turnDurationMs} onCompact={onCompact} isCompacting={isCompacting} compactError={compactError} hideCost={hideCost} tokenDisplay={tokenDisplay} transcriptPart={transcriptPart} pairedToolCalls={pairedToolCalls} hideTokenCounts={hideTokenCounts} />;
   }
   if (message.role === "toolResult") {
     // Rendered inline under its toolCall — skip standalone rendering if paired
@@ -391,7 +389,6 @@ export const MessageView = memo(function MessageView({ message, isStreaming, arr
     && prev.modelNames === next.modelNames
     && prev.cwd === next.cwd
     && prev.onOpenFile === next.onOpenFile
-    && prev.onOpenSubagent === next.onOpenSubagent
     && prev.entryId === next.entryId
     && prev.searchBlock === next.searchBlock
     && prev.onFork === next.onFork
@@ -741,7 +738,6 @@ function AssistantMessageView({
   modelNames,
   cwd,
   onOpenFile,
-  onOpenSubagent,
   showTimestamp,
   prevTimestamp,
   sessionId,
@@ -766,7 +762,6 @@ function AssistantMessageView({
   modelNames?: Record<string, string>;
   cwd?: string;
   onOpenFile?: (filePath: string, page?: number) => void;
-  onOpenSubagent?: (sessionId: string, label: string) => void;
   showTimestamp?: boolean;
   prevTimestamp?: number;
   sessionId?: string;
@@ -923,7 +918,7 @@ function AssistantMessageView({
       footer={originalIndex === footerBlockIndex && !isStreaming ? replyFooter : undefined}
       cwd={cwd} onOpenFile={onOpenFile} sessionId={sessionId} entryId={entryId} blockIndex={originalIndex} />;
     if (isCallPart && pairedToolCalls?.has(block.toolCallId)) return null;
-    return <TranscriptBlock key={originalIndex} data-transcript-port={isCallPart || !transcriptPart ? "input" : undefined}><BlockView block={block} toolResults={toolResults} toolArrival={toolArrival} toolCallDurations={toolCallDurations} cwd={cwd} onOpenSubagent={onOpenSubagent} blockIndex={originalIndex} /></TranscriptBlock>;
+    return <TranscriptBlock key={originalIndex} data-transcript-port={isCallPart || !transcriptPart ? "input" : undefined}><BlockView block={block} toolResults={toolResults} toolArrival={toolArrival} toolCallDurations={toolCallDurations} cwd={cwd} blockIndex={originalIndex} /></TranscriptBlock>;
   };
 
   const outputBlocks = (
@@ -1111,7 +1106,6 @@ interface BlockViewProps {
   toolResults?: Map<string, ToolResultMessage>;
   toolCallDurations?: Map<string, number>;
   toolArrival?: boolean;
-  onOpenSubagent?: (sessionId: string, label: string) => void;
 }
 
 function BlockView(props: BlockViewProps) {
@@ -1173,13 +1167,13 @@ function ThinkingCard({ block, outputSpark, thinkingSpark, streamingDuration, se
   </TranscriptBlock>;
 }
 
-function ToolCallItem({ block, toolResults, toolCallDurations, toolArrival, cwd, onOpenSubagent }: BlockViewProps & { block: ToolCallContent }) {
+function ToolCallItem({ block, toolResults, toolCallDurations, toolArrival, cwd }: BlockViewProps & { block: ToolCallContent }) {
   const snapshot = toolResults?.get(block.toolCallId);
   const liveTiming = snapshot?.liveTiming;
   // A snapshot that only carries the open timer is a call still waiting for output.
   const result = snapshot && liveTiming && liveTiming.endedAt === undefined && !snapshot.details && snapshot.content.length === 0
     ? undefined : snapshot;
-  return <ToolCallBlock block={block} result={result} duration={toolCallDurations?.get(block.toolCallId)} liveTiming={liveTiming} toolArrival={toolArrival} cwd={cwd} onOpenSubagent={onOpenSubagent} />;
+  return <ToolCallBlock block={block} result={result} duration={toolCallDurations?.get(block.toolCallId)} liveTiming={liveTiming} toolArrival={toolArrival} cwd={cwd} />;
 }
 
 function TextBlock({ block, isStreaming, cwd, onOpenFile }: { block: TextContent; isStreaming?: boolean; cwd?: string; onOpenFile?: (filePath: string, page?: number) => void }) {
@@ -1324,12 +1318,6 @@ export function ThinkingBlock({ block, duration, sessionId, entryId, blockIndex 
   );
 }
 
-function isSubagentToolDetails(value: unknown): value is SubagentToolDetails {
-  if (!value || typeof value !== "object") return false;
-  const details = value as Partial<SubagentToolDetails>;
-  return details.kind === "pi-web-subagent" && typeof details.sessionId === "string";
-}
-
 /** A duration pi recorded on a message, or undefined when there is none to trust. */
 function recordedDurationMs(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
@@ -1349,19 +1337,18 @@ export function formatToolDuration(ms: number): string {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m ${remainder}s`;
 }
 
-export function TranscriptToolResult({ result, call, requestTime, cwd, onOpenSubagent, live }: {
+export function TranscriptToolResult({ result, call, requestTime, cwd, live }: {
   result: ToolResultMessage;
   call?: ToolCallContent;
   requestTime?: number;
   cwd?: string;
-  onOpenSubagent?: (sessionId: string, label: string) => void;
   live?: boolean;
 }) {
   const duration = recordedDurationMs(result.durationMs)
     ?? (result.timestamp && requestTime ? result.timestamp - requestTime : undefined);
   return (
     <TranscriptBlock className="transcript-message" data-transcript-port="input">
-      {call ? <ToolCallBlock block={call} result={result} cwd={cwd} onOpenSubagent={onOpenSubagent} arrived={live}
+      {call ? <ToolCallBlock block={call} result={result} cwd={cwd} arrived={live}
         duration={duration !== undefined && duration >= TOOL_DURATION_MIN_MS ? duration : undefined} />
         : <TranscriptGrowth toolArrival={live} entranceKey={`result:${result.toolCallId}`} data-chat-tool-state={live ? result.isError ? "failed" : "done" : undefined}>
           <ToolCard callId={result.toolCallId} toolName={result.toolName ?? "tool"} isError={Boolean(result.isError)} spark={live}>
@@ -1387,7 +1374,6 @@ interface ToolCallBlockProps {
   duration?: number;
   liveTiming?: ToolResultMessage["liveTiming"];
   cwd?: string;
-  onOpenSubagent?: (sessionId: string, label: string) => void;
   arrived?: boolean;
   toolArrival?: boolean;
 }
@@ -1408,7 +1394,7 @@ function ToolCallBlock(props: ToolCallBlockProps) {
   );
 }
 
-function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent, hasFailure, toolArrival, arrived }: ToolCallBlockProps & { hasFailure: boolean }) {
+function ToolCallBody({ block, result, duration, liveTiming, cwd, hasFailure, toolArrival, arrived }: ToolCallBlockProps & { hasFailure: boolean }) {
   const { t } = useI18n();
   const compactJson = useToolDisplayPreference("compactJson");
   const readPreviews = useToolDisplayPreference("readPreviews");
@@ -1473,7 +1459,6 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
   const toolFields = !isStreamingInput && codemode === null && patchFiles === null
     ? toolFieldsOfInput(visibleArgs)
     : null;
-  const subagent = isSubagentToolDetails(result?.details) ? result.details : null;
   const codemodeCallCount = codemode ? codemode.calls.length + codemode.omitted : 0;
   // omp keeps a live console card for bash and a checklist card for todo.
   const normalizedToolName = block.toolName.toLowerCase();
@@ -1549,17 +1534,6 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, onOpenSubagent
       duration={toolNameIs(block.toolName, "eval") ? recordedDurationMs(result?.durationMs) ?? duration : duration}
       liveTiming={liveTiming}
       count={codemodeCallCount}
-      action={subagent && onOpenSubagent && (
-          <button
-            type="button"
-            onClick={() => onOpenSubagent(subagent.sessionId, subagent.description || subagent.profile)}
-            title={t("subagent.openTab")}
-            aria-label={t("subagent.openTab")}
-            style={{ width: 32, display: "grid", placeItems: "center", border: "none", borderLeft: "1px solid var(--border)", background: "none", color: "var(--text-muted)", cursor: "pointer", flexShrink: 0 }}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="7" width="14" height="11" rx="2" /><path d="M9 11h.01M15 11h.01M9 15h6M12 7V4M10 4h4" /></svg>
-          </button>
-      )}
     >
       {(expanded) => { const previewFiles = expanded ? patchFiles ?? editPreview() : null; return <>
       {/* ── Expanded: input args (only when no richer view exists); a codemode script in place of its JSON ── */}
@@ -1634,7 +1608,7 @@ const TASK_STATUS_LABELS = {
   completed: "backgroundJobs.completed",
   failed: "backgroundJobs.failed",
   cancelled: "backgroundJobs.cancelled",
-  interrupted: "agentSwitcher.status.interrupted",
+  interrupted: "backgroundJobs.interrupted",
 } as const;
 
 function TaskResultOutput({ callId, tool, result, details = result?.details, slot, output = "", children }: {
@@ -1647,13 +1621,13 @@ function TaskResultOutput({ callId, tool, result, details = result?.details, slo
   children?: ReactNode;
 }) {
   const { t } = useI18n();
-  const cards = taskToolCards(tool, details, output, result, slot);
+  const cards = taskToolCards(tool, details, result, slot);
   if (cards.length === 0) return children;
   return (
     <div className="task-tool-output">
       <span className="shell-output-label">{t("session.output")}</span>
       <JobResultCards callId={callId} cards={cards} />
-      {output.trim() && children && !(isRecord(details) && details.kind === "pi-web-subagent") && (
+      {output.trim() && children && (
         <details className="task-tool-raw-output">
           <summary>{t("chat.rawToolOutput")}</summary>
           {children}
@@ -1722,7 +1696,7 @@ function formatToolTime(duration: number | undefined, timeout: number | null | u
   return `${duration === undefined ? "—" : (duration / 1000).toFixed(1)}/${timeout === null ? "-" : timeout === 0 ? "∞" : `${timeout}s`}`;
 }
 
-function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isError, target, targetLanguage, targetTail, facts, metadata, labelBadge, badge, timeout, duration, liveTiming, count = 0, action, children, spark, repeatSpark, wide }: {
+function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isError, target, targetLanguage, targetTail, facts, metadata, labelBadge, badge, timeout, duration, liveTiming, count = 0, children, spark, repeatSpark, wide }: {
   callId: string;
   toolName: string;
   label?: string;
@@ -1741,7 +1715,6 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
   duration?: number;
   liveTiming?: ToolResultMessage["liveTiming"];
   count?: number;
-  action?: ReactNode;
   repeatSpark?: boolean;
   /** Two diff columns need twice the chat column; the card widens while expanded. Read only then. */
   wide?: () => boolean;
@@ -1805,7 +1778,6 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
             <polyline points="2 3.5 5 6.5 8 3.5" />
           </svg>
         </button>
-        {action}
       </div>
       {children(expanded)}
     </div>
@@ -2249,7 +2221,7 @@ function MountedToolCards({ callId, toolName, dispatches, result, command, outpu
             timeout={inputView?.timeout}
             facts={facts}
             isError={failed || (single && isError)}
-            hasFailure={failed || (single && isError) || taskToolCards(tool, inner, "", result, index).some((card) => card.status === "failed")}
+             hasFailure={failed || (single && isError) || taskToolCards(tool, inner, result, index).some((card) => card.status === "failed")}
             duration={single ? duration : undefined}
             liveTiming={single ? liveTiming : undefined}
           >

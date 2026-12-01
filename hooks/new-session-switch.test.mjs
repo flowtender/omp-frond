@@ -68,7 +68,7 @@ async function sendAndSwitch(stage) {
       await hook.result.handleAbort();
     }
     if (stage === "creating") hook.unmount();
-    creation.resolve(json({ sessionId: "s1", toolNames: null }));
+    creation.resolve(json({ sessionId: "s1" }));
     await settle();
     if (stage === "connecting") hook.unmount();
     else sources.at(-1)?.connect();

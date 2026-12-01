@@ -2,7 +2,7 @@
 
 How omp-frond exposes omp's tool settings and extension surfaces to the browser.
 
-## Tool settings and tool pins
+## Tool settings
 **Settings › OMP settings › Tools** edits omp's own Tools page, not a session's
 tool list. The **Global / This project** toggle in
 [`SettingsConfig`](../../components/SettingsConfig.tsx) selects `<agent dir>/config.yml`
@@ -14,48 +14,13 @@ See [Settings panels](settings-panels.md#navigation-and-scope) for scope and
 reload behavior, and for selecting PowerShell through omp's `shellPath`. Frond
 has no separate PowerShell switch and does not edit a `defaultTools` list.
 
-### Session API
-
-- `POST /api/agent/new` accepts `toolNames`; `POST /api/agent/[id]` accepts
-  `{ "type": "set_tools", "toolNames": [...] }`. A pin accepts only `read`, `bash`,
-  `edit`, `write`, `grep` and `glob` (`PRESET_FULL`), removing duplicates. `[]`
-  is a pin for **Chat only**, not a missing value. Omitting `toolNames` on
-  `set_tools` clears the pin and returns to omp's configured selection.
-- [`session-tool-selection.ts`](../../lib/session-tool-selection.ts) stores pins
-  as append-only `custom` entries of type `pi-web:tool-selection`. The latest
-  valid version-1 entry wins; `{ "version": 1, "cleared": true }` retracts earlier
-  pins. `startRpcSession` saves a startup request only if there is no effective
-  pin, so opening a saved chat cannot overwrite its existing selection.
-- [`setRpcSessionTools`](../../lib/rpc-manager.ts) refuses changes while the
-  session is running. Clearing the pin or crossing the Chat-only boundary
-  rebuilds the wrapper; otherwise `setActiveToolSelection` updates it in place.
-  For an offline saved chat the worker records the change before starting it.
-  On startup and live changes, `withExtensionTools` adds registered tools
-  outside `PRESET_FULL` to explicit nonempty lists. Only an empty pin passes
-  `toolNames: []` with `restrictToolNames: true` to the SDK at startup; restricting
-  nonempty lists at registration time would filter out extension tools.
-- The browser has no session preset picker and sends neither `toolNames` on
-  startup nor `set_tools`. [`session-composer.ts`](../../lib/session-composer.ts)
-  still returns snapshot labels from [`tool-presets.ts`](../../lib/tool-presets.ts):
-  `configured` for an unpinned restored chat, `none` for an empty list,
-  `read-only` for `read`/`grep`/`glob`, `full` for the full list, and `default`
-  for `read`/`bash`/`edit`/`write` or an unmatched nonempty list. Live snapshots
-  classify the SDK's active declarations; `toolNames` separately reports the
-  saved pin or `null`.
-
-### Chat only and the system prompt
-
-[`rpc-manager.ts`](../../lib/rpc-manager.ts) sets `agent.state.systemPrompt = []`
-when starting Chat only. `beginExtensionBinding` reapplies the clear after binding;
-the RPC `reload` and built-in plugin reload paths also reapply it. This clears
-the current state, not omp's base prompt: the SDK can put its generated prompt
-back when preparing a model turn. The extension command-context reload does
-not reapply the clear.
+omp selects tools from its own settings and available resources. Frond does
+not pin a separate tool list to a chat; any older pins in saved transcripts
+are ignored.
 
 `get_state` waits for extension binding and joins the agent's prompt blocks
 with newlines for the System panel. If the joined string is empty, the handler
-falls back to the session getter. In the current SDK that getter returns the
-same block array, so Chat only can return `[]` rather than `""`.
+falls back to the session getter.
 
 ## Inspecting a chat's tools
 

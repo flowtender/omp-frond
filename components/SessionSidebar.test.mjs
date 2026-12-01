@@ -100,20 +100,6 @@ test("scrolling keeps the focused session and the viewport mounted without expan
   }
 });
 
-test("subagents fold into their main session row, which carries their running, unread and selected state", () => {
-  const child = session("child", { relation: { kind: "subagent", parentSessionId: "main", profile: "explore", description: "", status: "running" } });
-  const { rows } = buildSessionTree(treeInput({
-    sessions: [session("main"), child],
-    runningIds: new Set(["child"]),
-    unreadIds: new Set(["child"]),
-    selectedSessionId: "child",
-    currentProject: { key: "/work/alpha", root: "/work/alpha" },
-  }));
-  const sessionRows = rows.filter((row) => row.kind === "session");
-  assert.deepEqual(sessionRows.map((row) => row.family.root.id), ["main"]);
-  assert.deepEqual(sessionRows[0].status, { running: true, awaiting: false, unread: true, selected: true, transient: false });
-});
-
 test("only Shift skips the session deletion confirmation", () => {
   assert.match(
     callbackBody("requestDelete"),
@@ -472,11 +458,6 @@ test("a read or a mark in another tab reaches this one: the storage handler adop
   // The listener is registered for the storage event and taken off again.
   assert.match(source, /window\.addEventListener\("storage", onStorage\);/);
   assert.match(source, /window\.removeEventListener\("storage", onStorage\);/);
-});
-
-test("keeps subagents out of the left session sidebar", () => {
-  // Subagent state folds into the parent row; no rail, panel, or import.
-  assert.doesNotMatch(source, /SubagentRail|SubagentPanel|<Subagent|from "@\/components\/Subagent/);
 });
 
 test("includes project activity counts in accessible labels", () => {

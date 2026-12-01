@@ -41,12 +41,6 @@ import { validateAgentImages } from "./image-attachments";
 import { invalidateModelsCache } from "./models-cache";
 import { resolveVisibleModels, selectInitialModelScope } from "./model-scope";
 import { cacheSessionPath, invalidateSessionListCache, readLatestSessionEntryId } from "./session-reader";
-import {
-  appendClearedSessionToolSelection,
-  appendSessionToolSelection,
-  readSessionToolSelection,
-  validateSessionToolSelection,
-} from "./session-tool-selection";
 import { bindProjectOpening, getChatProjectPolicy, RpcProjectTrustError } from "./project-trust";
 import { hasActiveSessionLivenessProvider } from "./session-liveness";
 import { isNestedToolExecutionEvent } from "./agent-event-wire";
@@ -57,8 +51,6 @@ import { isPathWithinRoots } from "./path-security";
 import { assertPromptCacheLossConfirmed, livePromptCacheReport } from "./prompt-cache";
 import type { PromptCacheChange, PromptCacheReport } from "./prompt-cache-shared";
 import { defaultRoleThinkingLevel } from "./model-presets";
-import { PRESET_FULL } from "./tool-presets";
-import { readSubagentRun } from "./subagents";
 import { persistExplicitStartupPreferences } from "./startup-preferences";
 import type { SlashCommandInfo } from "./omp-types";
 import { markModelsSeen } from "./seen-models";
@@ -173,10 +165,6 @@ function toSelectRequestOptions(options: ExtensionUISelectItem[]): { options: st
   return { options: labels, optionDetails: descriptions.map((description) => description ? { description } : {}) };
 }
 
-type ExtensionBindingOptions = {
-  forceEmptySystemPrompt?: boolean;
-};
-
 const RUNNING_STATE_EVENT_TYPES = new Set([
   "agent_start",
   "agent_end",
@@ -230,15 +218,10 @@ export function resolveForkEntryId(
 }
 
 export interface RpcSessionStartOptions {
-  toolNames?: string[];
   initialModel?: { provider: string; modelId: string };
   thinkingLevel?: ConfiguredThinkingLevel;
   openingId?: string;
 }
-
-const CODING_TOOL_NAMES: Record<string, true> = Object.fromEntries(
-  PRESET_FULL.map((name) => [name, true]),
-);
 
 // Extensions require a complete theme, while the web UI applies its own styling.
 const PLAIN_TEXT_THEME: ExtensionTheme = {
@@ -298,17 +281,7 @@ export function resolveSessionShutdownDeadlineMs(
 
 const SESSION_SHUTDOWN_DEADLINE_MS = resolveSessionShutdownDeadlineMs();
 
-function withExtensionTools(session: AgentSessionLike, toolNames: string[]): string[] {
-  if (toolNames.length === 0) return [];
-
-  const extensionToolNames = session
-    .getAllToolNames()
-    .filter((name) => CODING_TOOL_NAMES[name] !== true);
-
-  return [...new Set([...toolNames, ...extensionToolNames])];
-}
-
-/** Tool descriptors for the browser's tool picker. */
+/** Registered tool descriptors for the browser's Tools panel. */
 function listTools(session: AgentSessionLike): ToolInfo[] {
   return session.getAllToolNames().map((name) => ({
     name,
@@ -412,8 +385,6 @@ type AgentSessionWrapperOptions = {
   eventBus?: WrapperEventBus;
   /** Reports the exact per-run system prompt in place of the transcript-replayed one. */
   exactSystemPrompt?: () => string;
-  /** Chat-only sessions declare no tools and no completion announcements. */
-  chatOnly?: boolean;
   /** Notified once an accepted agent run reaches idle. */
   onAgentRunComplete?: (sessionId: string, sessionName: string | undefined) => void;
   /** Session never announces completion (its work is not operator-facing). */
@@ -478,7 +449,6 @@ export class AgentSessionWrapper {
   /** The queue length clients last heard, so a settle that leaves it unchanged stays silent. */
   private announcedQueuedUiDialogs = 0;
   private readonly exactSystemPrompt?: () => string;
-  private readonly chatOnly: boolean = false;
   private readonly onAgentRunComplete?: (sessionId: string, sessionName: string | undefined) => void;
   private readonly suppressCompletionNotifications: boolean = false;
   readonly projectTrusted: boolean;
@@ -486,7 +456,6 @@ export class AgentSessionWrapper {
   private extensionsBound = false;
   private extensionBindingPromise: Promise<void> | null = null;
   private extensionBindingError: unknown = null;
-  private forceEmptySystemPrompt = false;
   private unsubscribe: (() => void) | null = null;
   private idleTimer: Timeout | undefined;
   private onDestroyCallback: (() => void) | null = null;
@@ -522,7 +491,6 @@ export class AgentSessionWrapper {
     const asOptions = isBus ? {} as AgentSessionWrapperOptions : (options as AgentSessionWrapperOptions);
     const eventBus: WrapperEventBus = (isBus ? (options as WrapperEventBus) : asOptions.eventBus) ?? new EventBus();
     this.exactSystemPrompt = asOptions.exactSystemPrompt;
-    this.chatOnly = asOptions.chatOnly ?? false;
     this.onAgentRunComplete = asOptions.onAgentRunComplete;
     this.suppressCompletionNotifications = asOptions.suppressCompletionNotifications ?? false;
     this.projectTrusted = asOptions.projectTrusted ?? false;
@@ -764,13 +732,8 @@ export class AgentSessionWrapper {
     notifyRunningChange();
   }
 
-  setForceEmptySystemPrompt(force: boolean): void {
-    this.forceEmptySystemPrompt = force;
-    this.applyForcedEmptySystemPrompt();
-  }
-
-  beginExtensionBinding(options: ExtensionBindingOptions = {}): void {
-    void this.ensureExtensionsBound(options).catch((err) => {
+  beginExtensionBinding(): void {
+    void this.ensureExtensionsBound().catch((err) => {
       console.error("[omp-frond] failed to dispatch session_start to extensions:", err instanceof Error ? err.message : err);
     });
   }
@@ -779,12 +742,8 @@ export class AgentSessionWrapper {
     await this.waitForExtensionsBound();
   }
 
-  private ensureExtensionsBound(options: ExtensionBindingOptions = {}): Promise<void> {
-    if (options.forceEmptySystemPrompt) this.forceEmptySystemPrompt = true;
-    if (this.extensionsBound) {
-      this.applyForcedEmptySystemPrompt();
-      return Promise.resolve();
-    }
+  private ensureExtensionsBound(): Promise<void> {
+    if (this.extensionsBound) return Promise.resolve();
     if (this.extensionBindingPromise) return this.extensionBindingPromise;
 
     this.extensionBindingError = null;
@@ -845,7 +804,6 @@ export class AgentSessionWrapper {
         this.inner.extensionRunner?.setUIContext?.(uiContext, "rpc");
       }
       this.extensionsBound = true;
-      this.applyForcedEmptySystemPrompt();
       console.log(`[omp-frond] session_start dispatched to extensions for session ${this.inner.sessionId}`);
     })().catch((err) => {
       this.extensionBindingError = err;
@@ -914,11 +872,6 @@ export class AgentSessionWrapper {
     }
   }
 
-  private applyForcedEmptySystemPrompt(): void {
-    if (this.forceEmptySystemPrompt && this.inner.agent.state) {
-      this.inner.agent.state.systemPrompt = [];
-    }
-  }
   /**
    * Goal mode lives server-side so an active goal keeps working through the
    * continuation loop whether or not a browser tab is watching.
@@ -1265,11 +1218,6 @@ export class AgentSessionWrapper {
     return Promise.race([this.disposed.then(() => true), timedOut]).finally(() => clearTimeout(timer));
   }
 
-  /** Chat only declares no tools: the empty selection or the chat-only option. */
-  isChatOnly(): boolean {
-    return this.chatOnly || this.forceEmptySystemPrompt;
-  }
-
   /** What moving this session to `next` would change in its prompt cache key; undefined when nothing would. */
   promptCacheChangeFor(next: { model?: ModelLike; thinkingLevel?: string }): PromptCacheChange | undefined {
     const current = this.inner.model;
@@ -1290,15 +1238,6 @@ export class AgentSessionWrapper {
   /** Throws `PromptCacheLossError` when `change` would discard a warm cache the request did not confirm losing. */
   confirmPromptCacheLoss(change: PromptCacheChange | undefined, confirmed: boolean): void {
     assertPromptCacheLossConfirmed(this.inner, change, confirmed);
-  }
-
-  /** Apply a coding tool selection in place, keeping the fork's goal-mode and prompt rules. */
-  async setActiveToolSelection(toolNames: string[]): Promise<void> {
-    this.setForceEmptySystemPrompt(toolNames.length === 0);
-    await this.inner.setActiveToolsByName(
-      this.goalMode.reconcileToolNames(withExtensionTools(this.inner, toolNames)),
-    );
-    this.applyForcedEmptySystemPrompt();
   }
 
   private isPromptInFlight(): boolean {
@@ -1849,7 +1788,6 @@ export class AgentSessionWrapper {
             this.resetExtensionWidgetsForReload();
             await this.inner.reload();
             await this.inner.refreshSkills?.();
-            this.applyForcedEmptySystemPrompt();
             invalidateModelsCache();
           },
         });
@@ -1884,7 +1822,6 @@ export class AgentSessionWrapper {
         this.syncProjectTrust();
         await this.inner.reload();
         await this.inner.refreshSkills?.();
-        this.applyForcedEmptySystemPrompt();
         invalidateModelsCache();
         return { success: true };
       }
@@ -3003,90 +2940,6 @@ export async function renameRpcSession(id: string, file: string | null, name: st
   }
 }
 
-export interface SetRpcSessionToolsResult {
-  session: AgentSessionWrapper;
-  sessionId: string;
-  recreated: boolean;
-}
-
-/**
- * Persist a normal session's tool selection and rebuild when resource policy changes.
- * With no requested tool names, retract the pin and rebuild with the tools
- * omp selects for the session without an explicit override.
- */
-export async function setRpcSessionTools(
-  sessionId: string,
-  sessionFile: string | undefined,
-  requestedToolNames: unknown,
-  openingId?: string,
-): Promise<SetRpcSessionToolsResult> {
-  const toolNames = requestedToolNames === undefined
-    ? undefined
-    : validateSessionToolSelection(requestedToolNames);
-  const existing = getRpcSession(sessionId);
-
-  if (!existing?.isAlive()) {
-    if (!sessionFile) throw new Error("Session not found");
-    // A wrapper still closing, or a start already under way, owns the file: wait for it and
-    // apply the selection to whatever it left, or a start that opened the file first would
-    // come up without the selection while this call reported success.
-    const pending = closingRpcSessionWait(sessionId) ?? getLocks().get(sessionId);
-    if (pending) {
-      await pending.catch(() => undefined);
-      return setRpcSessionTools(sessionId, sessionFile, requestedToolNames, openingId);
-    }
-    const manager = await SessionManager.open(sessionFile, undefined);
-    if (toolNames === undefined) appendClearedSessionToolSelection(manager);
-    else appendSessionToolSelection(manager, toolNames);
-    invalidateSessionListCache();
-    const started = await startRpcSession(sessionId, sessionFile, undefined, { openingId });
-    return { session: started.session, sessionId: started.realSessionId, recreated: false };
-  }
-
-  if (existing.isRunning()) throw new Error("Cannot change tools while the session is running");
-  const releasePolicyLease = existing.acquireProjectPolicyLease();
-  try {
-
-  const hasCurrentResourcePolicy = typeof existing.isChatOnly === "function"
-    && typeof existing.setActiveToolSelection === "function";
-  const crossesChatOnlyBoundary = toolNames === undefined
-    || !hasCurrentResourcePolicy
-    || existing.isChatOnly() !== (toolNames.length === 0);
-  if (toolNames === undefined) appendClearedSessionToolSelection(existing.inner.sessionManager);
-  else appendSessionToolSelection(existing.inner.sessionManager, toolNames);
-  invalidateSessionListCache();
-
-  if (toolNames !== undefined && !crossesChatOnlyBoundary) {
-    await existing.setActiveToolSelection(toolNames);
-    return { session: existing, sessionId, recreated: false };
-  }
-
-  existing.persistBashOnlySession();
-  const persistedFile = existing.sessionFile && existsSync(existing.sessionFile)
-    ? existing.sessionFile
-    : undefined;
-  const sessionCwd = existing.cwd;
-  const model = existing.inner.model;
-  const currentThinkingLevel = existing.inner.agent.state?.thinkingLevel;
-  await existing.shutdown();
-
-  if (persistedFile) {
-    const started = await startRpcSession(sessionId, persistedFile, undefined, { openingId });
-    return { session: started.session, sessionId: started.realSessionId, recreated: true };
-  }
-
-  const started = await startRpcSession(`__recreate__${randomUUID()}`, "", sessionCwd, {
-    openingId,
-    ...(toolNames !== undefined ? { toolNames } : {}),
-    ...(model ? { initialModel: { provider: model.provider, modelId: model.id } } : {}),
-    ...(currentThinkingLevel ? { thinkingLevel: currentThinkingLevel as ConfiguredThinkingLevel } : {}),
-  });
-  return { session: started.session, sessionId: started.realSessionId, recreated: true };
-  } finally {
-    releasePolicyLease();
-  }
-}
-
 function runtimeMessageText(entry: SessionMessageEntry): string {
   if (entry.message.role === "bashExecution") return "";
   const content = entry.message.content;
@@ -3109,7 +2962,7 @@ function runtimeMessageActivityMs(entry: SessionMessageEntry): number | undefine
  * the first JSONL flush until an assistant message exists, so an accepted new
  * prompt must temporarily be described from its in-memory SessionManager.
  */
-export function getRpcSessionInfos(options: { includeTransient?: boolean } = {}): SessionInfo[] {
+export function getRpcSessionInfos(): SessionInfo[] {
   const sessions: SessionInfo[] = [];
   for (const session of getRegistry().values()) {
     if (typeof session.isAlive !== "function" || !session.isAlive()) continue;
@@ -3124,11 +2977,10 @@ export function getRpcSessionInfos(options: { includeTransient?: boolean } = {})
     const firstUserMessage = messages.find((entry) => entry.message.role === "user");
     const sessionFile = manager.getSessionFile() ?? session.sessionFile;
     const persisted = Boolean(sessionFile && existsSync(sessionFile));
-    const subagent = readSubagentRun(entries as unknown as SessionEntry[], header?.id ?? session.sessionId, sessionFile ?? "");
 
     // An ensure_session call creates an idle, empty runtime while the composer
     // loads commands. Do not leak it into history before a prompt is accepted.
-    if (!persisted && !options.includeTransient && (!session.isRunning() || !firstUserMessage)) continue;
+    if (!persisted && (!session.isRunning() || !firstUserMessage)) continue;
 
     const created = header?.timestamp
       ?? entries[0]?.timestamp
@@ -3149,16 +3001,6 @@ export function getRpcSessionInfos(options: { includeTransient?: boolean } = {})
       modified: new Date(lastActivityMs).toISOString(),
       messageCount: messages.length,
       firstMessage: firstUserMessage ? runtimeMessageText(firstUserMessage) || "(no messages)" : "(no messages)",
-      ...(subagent ? {
-        parentSessionId: subagent.parentSessionId,
-        relation: {
-          kind: "subagent" as const,
-          parentSessionId: subagent.parentSessionId,
-          profile: subagent.profile,
-          description: subagent.description,
-          status: session.isRunning() ? "running" as const : subagent.status,
-        },
-      } : {}),
       transient: !persisted,
     });
   }
@@ -3192,19 +3034,6 @@ export function getRunningRpcSessionIds(): string[] {
     if (session.isRunning()) ids.add(session.sessionId || sessionId);
   }
   return [...ids];
-}
-
-/**
- * Aborts the live run behind `sessionId` (a subagent being deleted mid-run).
- * Throws when there is no running wrapper, which the caller treats as the
- * ordinary case: an idle or completed session needs no abort.
- */
-export function abortSubagent(sessionId: string): void {
-  const wrapper = getRegistry().get(sessionId);
-  if (!wrapper || !wrapper.isAlive() || !wrapper.isRunning()) {
-    throw new Error(`No running subagent for session ${sessionId}`);
-  }
-  void wrapper.send({ type: "abort" }).catch(() => { /* the run was winding down anyway */ });
 }
 
 // ----------------------------------------------------------------------------
@@ -3256,7 +3085,6 @@ export function notifyRunningChange(): void {
  * For new sessions (sessionFile === ""), omp generates its own id.
  * New sessions resolve enabledModels before construction so the initial model,
  * thinking pin, and SDK scopedModels share one settings snapshot.
- * Pass options.toolNames to pre-configure active tools (empty = all disabled).
  */
 export async function startRpcSession(
   sessionId: string,
@@ -3265,9 +3093,6 @@ export async function startRpcSession(
   options: RpcSessionStartOptions = {},
 ): Promise<{ session: AgentSessionWrapper; realSessionId: string }> {
   const { initialModel, thinkingLevel } = options;
-  const requestedToolNames = options.toolNames === undefined
-    ? undefined
-    : validateSessionToolSelection(options.toolNames);
   const registry = getRegistry();
   const locks = getLocks();
   const liveIdentity = getRpcSession(sessionId);
@@ -3334,14 +3159,6 @@ export async function startRpcSession(
     const policy = await getChatProjectPolicy(sessionCwd, resolveAgentDir(), options.openingId, sessionFile ? sessionManager.getSessionId() : undefined);
     if (!policy.decided) throw new RpcProjectTrustError(428);
     const projectTrusted = policy.trusted;
-    const sessionEntries = sessionManager.getEntries() as unknown as SessionEntry[];
-    // The newest selection in the file wins over a request, so a replacement of a
-    // closing wrapper comes up with the tool policy the session already carries.
-    const persistedToolNames = readSessionToolSelection(sessionEntries);
-    const selectedToolNames = persistedToolNames ?? requestedToolNames;
-    if (persistedToolNames === undefined && requestedToolNames !== undefined) {
-      appendSessionToolSelection(sessionManager, requestedToolNames);
-    }
 
     {
       const runtime = await getOmpRuntime();
@@ -3352,19 +3169,6 @@ export async function startRpcSession(
         ? await getSettingsForCwd(sessionCwd)
         : userSettings;
       const settings = projectTrusted ? scopedSettings : scopedSettings.overlay({ "mcp.enableProjectConfig": false });
-
-      // Determine which tools to pass based on requested toolNames.
-      let toolsOption: string[] | undefined;
-      if (selectedToolNames !== undefined) {
-        // toolNames === [] -> "all off" (an empty allow-list disables every tool).
-        // Otherwise DO NOT pass a builtin-only allow-list: passing CODING_TOOL_NAMES
-        // set allowedToolNames to coding builtins only, which filtered every
-        // extension/package-provided tool (e.g. subagents, web access) out of the
-        // tool registry — so they were unavailable in omp-frond sessions even though the
-        // `omp` CLI keeps them. Leaving the allow-list unset lets the SDK register all
-        // tools (and activate extension tools); we narrow the ACTIVE set below.
-        toolsOption = selectedToolNames.length === 0 ? [] : undefined;
-      }
 
       // Never scan project executable sources until the opening has consent.
       // Explicit-only roots also constrain reloads and child sessions, not just
@@ -3377,12 +3181,10 @@ export async function startRpcSession(
           const location = normalizeRpcCwd(path);
           return !isPathWithinRoots(location, excluded) || isPathWithinRoots(location, agentRoot);
         };
-        const [extensionPaths, customToolPaths] = toolsOption === undefined
-          ? await Promise.all([
-            discoverSessionExtensionPaths({}, agentDir, userSettings),
-            discoverCustomToolPaths([], agentDir, agentDir),
-          ])
-          : [[], []];
+        const [extensionPaths, customToolPaths] = await Promise.all([
+          discoverSessionExtensionPaths({}, agentDir, userSettings),
+          discoverCustomToolPaths([], agentDir, agentDir),
+        ]);
         untrusted = {
           disableExtensionDiscovery: true,
           extensionRoots: () => ({ explicit: [], configured: [], configuredLevel: "user", mode: "explicit-only" }),
@@ -3416,7 +3218,6 @@ export async function startRpcSession(
         ...(initial.model ? { model: initial.model } : {}),
         ...(initial.thinkingLevel ? { thinkingLevel: initial.thinkingLevel } : {}),
         ...(initial.scopedModels.length > 0 ? { scopedModels: initial.scopedModels } : {}),
-        ...(toolsOption !== undefined ? { toolNames: toolsOption, restrictToolNames: true } : {}),
         ...(untrusted ?? {}),
       };
       // omp's own applier, so a prompt file goes through the same templates the
@@ -3442,23 +3243,10 @@ export async function startRpcSession(
 
       const session = inner as unknown as AgentSessionLike;
 
-      // If specific tool names were requested (non-empty), set the active tools to the
-      // requested builtin coding tools PLUS all extension/package tools, so installed
-      // extensions stay usable in omp-frond just like in the `omp` CLI.
-      if (selectedToolNames && selectedToolNames.length > 0) {
-        await session.setActiveToolsByName(withExtensionTools(session, selectedToolNames));
-      }
-
       const wrapper = new AgentSessionWrapper(session, { eventBus, projectTrusted });
       wrapper.bindToolUiContext(
         setToolUIContext as unknown as (uiContext: ExtensionUiContextLike, hasUI: boolean) => void,
       );
-      // When all tools are disabled, clear the system prompt entirely.
-      // omp's buildSystemPrompt always produces a non-empty prompt even with no
-      // tools; keep this forced after extension discovery and reloads as well.
-      if (selectedToolNames?.length === 0) {
-        wrapper.setForceEmptySystemPrompt(true);
-      }
       wrapper.start();
 
       const realSessionId = inner.sessionId as string;
@@ -3473,7 +3261,7 @@ export async function startRpcSession(
         previousWrapper.onDestroy(() => {});
       }
       registry.set(realSessionId, wrapper);
-      wrapper.beginExtensionBinding({ forceEmptySystemPrompt: selectedToolNames?.length === 0 });
+      wrapper.beginExtensionBinding();
 
       return { session: wrapper, realSessionId };
     }

@@ -814,13 +814,8 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
         setRunningSessionIds((previous) => sameIdsOr(previous, data.runningSessionIds ?? []));
         setAwaitingInputSessionIds((previous) => sameIdsOr(previous, data.awaitingInputSessionIds ?? []));
       }
-      // Drop markers for deleted sessions and for subagents, whose completion
-      // is intentionally silent even if an older client marked them unread.
-      const unreadEligibleIds = new Set(
-        data.sessions
-          .filter((session) => session.relation?.kind !== "subagent")
-          .map((session) => session.id),
-      );
+      // Drop markers for deleted sessions.
+      const unreadEligibleIds = new Set(data.sessions.map((session) => session.id));
       setUnreadSessionIds((prev) => {
         if (prev.size === 0) return prev;
         const next = new Set([...prev].filter((id) => unreadEligibleIds.has(id)));
@@ -1067,13 +1062,8 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
       return !runningSessionIds.has(currentId) && currentId !== selectedCanonicalId
         ? [currentId] : [];
     });
-    const knownSubagentIds = new Set(
-      allSessions
-        .filter((session) => session.relation?.kind === "subagent")
-        .map((session) => session.id),
-    );
     const completedWithNotifications = completedInBackground.filter(
-      (id) => !previousSuppressedCompletionSessionIdsRef.current.has(id) && !knownSubagentIds.has(id),
+      (id) => !previousSuppressedCompletionSessionIdsRef.current.has(id),
     );
     const newlyRunning = [...runningSessionIds].filter((id) => !previous.has(id));
 
@@ -1103,9 +1093,7 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
     previousRunningSessionIdsRef.current = runningSessionIds;
     previousRuntimeIdMapRef.current = listedRuntimeIdsRef.current;
     previousSuppressedCompletionSessionIdsRef.current = new Set(
-      [...runningSessionIds].filter(
-        (id) => currentSuppressedCompletionSessionIdsRef.current.has(id) || knownSubagentIds.has(id),
-      ),
+      [...runningSessionIds].filter((id) => currentSuppressedCompletionSessionIdsRef.current.has(id)),
     );
   }, [runningSessionIds, selectedSessionId, selectedRuntimeId, allSessions, loadSessions, onBackgroundTaskDone]);
 

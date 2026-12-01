@@ -41,8 +41,7 @@ import type {
   StreamingState as WireStreamingState,
   StreamingStore,
 } from "@/lib/streaming-message";
-import type { ToolEntry } from "@/lib/tool-presets";
-import type { ContextUsage, GoalStatusInfo, SessionStatsInfo, SlashCommandInfo } from "@/lib/omp-types";
+import type { ContextUsage, GoalStatusInfo, SessionStatsInfo, SlashCommandInfo, ToolEntry } from "@/lib/omp-types";
 import type { ModelRoleAssignment } from "@/lib/api-types";
 import { bareMcpOpensSettings } from "@/lib/mcp-command";
 import type { OmpSettingsShortcut } from "@/lib/settings-navigation";
@@ -1045,8 +1044,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         if (res.status === 428 && runtimeIdRef.openingId) {
           window.dispatchEvent(new CustomEvent("omp-project-approval-required", { detail: runtimeIdRef.openingId }));
         }
-        // The server's reason (a project folder that no longer exists, a model Chat only
-        // cannot load) beats a bare status.
+        // Prefer the server's reason (such as a missing project folder) to a bare status.
         const body = await res.json().catch(() => null) as { error?: unknown } | null;
         throw new Error(typeof body?.error === "string" ? body.error : `HTTP ${res.status}`);
       }
@@ -1141,7 +1139,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     setSlashCommands(commands);
   }, []);
 
-  // Null when get_commands failed, which an empty list (a Chat-only session's) must not be mistaken for.
+  // A failed get_commands returns null, not an empty list.
   const requestSlashCommands = useCallback((): Promise<SlashCommandInfo[] | null> => {
     const generation = ++slashCommandsGenerationRef.current;
     const current = () => slashCommandsGenerationRef.current === generation;

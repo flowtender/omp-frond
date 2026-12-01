@@ -1,5 +1,4 @@
-// Client-safe display of session usage: the toolbar's stats button and
-// popover, and the agent switcher's per-agent rows.
+// Client-safe display of session usage for the toolbar's stats button and popover.
 
 /** 950 · 18k · 1.2M */
 export function formatCompactCount(value: number): string {

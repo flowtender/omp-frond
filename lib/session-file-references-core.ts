@@ -1,23 +1,10 @@
 /** Decides whether a session's entries authorize access to a file path by checking exact references in trusted content, excluding system prompts, codemode stores, and untrusted tool output. */
 
-import type { SUBAGENT_CONTROL_TOOL_NAMES } from "./subagents";
 import type { SessionEntry, ToolResultMessage } from "./types";
 
-// Spelled out rather than imported: subagents.ts loads the SDK, and this module stays
-// importable on its own. The type rejects a name subagents.ts no longer registers.
-const SUBAGENT_TOOL_NAMES: ReadonlyArray<typeof SUBAGENT_CONTROL_TOOL_NAMES[number]> = [
-  "Agent",
-  "get_subagent_result",
-  "steer_subagent",
-];
-
-// pi's coding tools, as `CODING_TOOL_NAMES` in rpc-manager.ts lists them.
+// Only pi's coding tools, as listed in rpc-manager.ts, authorize paths in
+// arbitrary result text. Other results can relay text from untrusted sources.
 const CODING_TOOL_NAMES = new Set<string>(["read", "bash", "powershell", "edit", "write", "grep", "find", "ls"]);
-
-// Tools whose result text may authorize a path it mentions: the coding tools and Pi
-// Web's subagent tools. Every other result (MCP, codemode, third-party extensions)
-// relays text a remote party controls.
-const PATH_REPORTING_TOOL_NAMES = new Set<string>([...CODING_TOOL_NAMES, ...SUBAGENT_TOOL_NAMES]);
 
 // The codemode extension's script store (`CODEMODE_STORE_ENTRY_TYPE` in the SDK): values a
 // script saved, often straight from MCP results.
@@ -94,7 +81,7 @@ function recordField(value: unknown, key: string): unknown {
 }
 
 /**
- * What the result of a tool outside PATH_REPORTING_TOOL_NAMES still authorizes:
+ * What the result of a non-coding tool still authorizes:
  * the file its full output was spilled to, and the arguments of the coding-tool
  * calls it made through `ctx.executeTool()` (the SDK's `nestedCalls` record), the
  * files and commands the run actually operated on. Its other nested calls are left
@@ -123,7 +110,7 @@ function collectEntryStrings(entry: SessionEntry, out: string[]): void {
     const { message } = entry;
     // Provider input: the prompt sections and every tool's schema, never a link.
     if (message.role === "system") return;
-    if (message.role === "toolResult" && !PATH_REPORTING_TOOL_NAMES.has(message.toolName ?? "")) {
+    if (message.role === "toolResult" && !CODING_TOOL_NAMES.has(message.toolName ?? "")) {
       collectUntrustedToolResultStrings(message, out);
       return;
     }

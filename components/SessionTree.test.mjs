@@ -96,7 +96,7 @@ function sessionRow(root, { context = "group", status = {}, archivedAt = null, r
   return {
     kind: "session",
     key: `session:${context}:${root.id}`,
-    family: { root, subagents: [], latestModified: root.modified },
+    family: { root, latestModified: root.modified },
     context,
     project: rowProject,
     status: { running: false, awaiting: false, unread: false, selected: false, transient: false, ...status },
@@ -439,12 +439,11 @@ test("renders the model built from a catalog with unique row keys", () => {
   const sessions = [
     session("a", { modified: new Date(NOW - MINUTE).toISOString() }),
     session("b", { cwd: "/work/other", projectRoot: "/work/other", projectKey: "/work/other" }),
-    session("sub", { relation: { kind: "subagent", parentSessionId: "a", profile: "x", description: "", status: "running" } }),
   ];
   const model = buildSessionTree({
     sessions,
     uiState: { version: 1, revision: 0, sessions: { b: { pinnedAt: NOW } }, projects: {} },
-    runningIds: new Set(["sub"]),
+    runningIds: new Set(["a"]),
     unreadIds: new Set(),
     selectedSessionId: "a",
     currentProject: { key: "/work/app", root: "/work/app" },

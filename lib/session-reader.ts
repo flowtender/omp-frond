@@ -22,7 +22,6 @@ import { resolveProject, type ProjectInfo } from "./worktree";
 import { skillExpansionToCommand } from "./slash-display";
 import { projectIdentityKey } from "./project-identity";
 import { checkSessionMembership, listSessionsIncremental, scanSessionFileInfo, type ScannedSessionInfo } from "./session-list-scanner";
-import { readSubagentRun, SUBAGENT_META_TYPE, type SubagentRunInfo } from "./subagents";
 import { isMessageGroupAnchor } from "./message-display";
 import { withoutMessageSignatures } from "./message-signatures";
 
@@ -30,11 +29,6 @@ export { getAgentDir };
 
 // Bounded probe for the newest entry id; never reads a whole session file.
 const SESSION_TAIL_PROBE_MAX_BYTES = 64 * 1024;
-// Bounded reads for a row's relation: the subagent marker sits at the head of
-// the file, its run result near the tail.
-const SESSION_RELATION_MAX_BYTES = 256 * 1024;
-const SESSION_RELATION_MAX_LINES = 2;
-const SESSION_RESULT_MAX_BYTES = 256 * 1024;
 
 function readBoundedTailLines(filePath: string, maxBytes: number): string[] {
   const fd = openSync(filePath, "r");
@@ -56,56 +50,6 @@ function readBoundedTailLines(filePath: string, maxBytes: number): string[] {
   } finally {
     closeSync(fd);
   }
-}
-
-function readBoundedLines(filePath: string, maxBytes: number, maxLines: number): string[] {
-  const fd = openSync(filePath, "r");
-  try {
-    const chunks: Buffer[] = [];
-    let position = 0;
-    let newlineCount = 0;
-    let reachedEof = false;
-
-    while (position < maxBytes && newlineCount < maxLines) {
-      const buffer = Buffer.allocUnsafe(Math.min(4096, maxBytes - position));
-      const bytesRead = readSync(fd, buffer, 0, buffer.length, position);
-      if (bytesRead === 0) {
-        reachedEof = true;
-        break;
-      }
-      position += bytesRead;
-      const data = buffer.subarray(0, bytesRead);
-      let end = data.length;
-      for (let index = 0; index < data.length; index += 1) {
-        if (data[index] !== 0x0a) continue;
-        newlineCount += 1;
-        if (newlineCount === maxLines) {
-          end = index + 1;
-          break;
-        }
-      }
-      chunks.push(data.subarray(0, end));
-    }
-
-    const source = Buffer.concat(chunks).toString("utf8");
-    const lines = source.split("\n");
-    if (!reachedEof && !source.endsWith("\n")) lines.pop();
-    if (lines.at(-1) === "") lines.pop();
-    return lines.map((line) => (line.endsWith("\r") ? line.slice(0, -1) : line));
-  } finally {
-    closeSync(fd);
-  }
-}
-
-function parseSessionEntries(lines: readonly string[]): SessionEntry[] {
-  return lines.flatMap((line) => {
-    try {
-      const entry = JSON.parse(line) as SessionEntry;
-      return [entry];
-    } catch {
-      return [];
-    }
-  });
 }
 
 /**
@@ -207,56 +151,11 @@ export const sessionListHooks = {
   scanSessions: (): Promise<ScannedSessionInfo[]> => listSessionsIncremental(),
 };
 
-/** The entries a row's relation needs: the head prefix, plus the tail once the
- * head shows the subagent marker (the run result is appended near the end). */
-function readSessionRelationEntries(filePath: string): SessionEntry[] {
-  const prefixEntries = parseSessionEntries(
-    readBoundedLines(filePath, SESSION_RELATION_MAX_BYTES, SESSION_RELATION_MAX_LINES).slice(1),
-  );
-  const isSubagent = prefixEntries.some((entry) => (
-    entry.type === "custom" && entry.customType === SUBAGENT_META_TYPE
-  ));
-  if (!isSubagent) return prefixEntries;
-
-  return [
-    ...prefixEntries,
-    ...parseSessionEntries(readBoundedTailLines(filePath, SESSION_RESULT_MAX_BYTES)),
-  ];
-}
-
-/**
- * A fork's or subagent's run, read from its file, per scanned row. The scanner
- * hands back the same row object while the file's size and mtime stay the same
- * and a new one once they change, so the row is the cache key: every list
- * rebuild re-read ~140 subagent files synchronously (~36 ms of blocked event
- * loop) though only the session that just ran had changed.
- */
-const scannedSubagentRuns = new WeakMap<ScannedSessionInfo, SubagentRunInfo | null>();
-
-function resolveScannedSessionRelation(
-  scanned: ScannedSessionInfo,
-  pathToId: Map<string, string>,
-): { originSessionId?: string; subagent: SubagentRunInfo | null } {
+function mapScannedSession(scanned: ScannedSessionInfo, pathToId: Map<string, string>): SessionInfo {
+  cacheSessionPath(scanned.id, scanned.path);
   const originSessionId = scanned.parentSessionPath
     ? pathToId.get(sessionPathKey(scanned.parentSessionPath))
     : undefined;
-  if (!scanned.parentSessionPath) return { originSessionId, subagent: null };
-
-  const cached = scannedSubagentRuns.get(scanned);
-  if (cached !== undefined) return { originSessionId, subagent: cached };
-  try {
-    const subagent = readSubagentRun(readSessionRelationEntries(scanned.path), scanned.id, scanned.path);
-    scannedSubagentRuns.set(scanned, subagent);
-    return { originSessionId, subagent };
-  } catch {
-    // Malformed or concurrently removed session: read it again next time.
-    return { originSessionId, subagent: null };
-  }
-}
-
-function mapScannedSession(scanned: ScannedSessionInfo, pathToId: Map<string, string>): SessionInfo {
-  cacheSessionPath(scanned.id, scanned.path);
-  const { originSessionId, subagent } = resolveScannedSessionRelation(scanned, pathToId);
   const detailsPending = scanned.detailsPending === true;
   return {
     path: scanned.path,
@@ -272,11 +171,7 @@ function mapScannedSession(scanned: ScannedSessionInfo, pathToId: Map<string, st
       ? ""
       : catalogFirstMessage(scanned.firstMessage || "(no messages)"),
     parentSessionId: originSessionId,
-    ...(subagent
-      ? { relation: { kind: "subagent" as const, parentSessionId: subagent.parentSessionId, profile: subagent.profile, description: subagent.description, status: subagent.status } }
-      : scanned.parentSessionPath
-        ? { relation: { kind: "fork" as const, ...(originSessionId ? { originSessionId } : {}) } }
-        : {}),
+    ...(scanned.parentSessionPath ? { relation: { kind: "fork", ...(originSessionId ? { originSessionId } : {}) } } : {}),
     transient: false,
     ...(detailsPending ? { detailsPending: true } : {}),
   };

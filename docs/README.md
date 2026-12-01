@@ -36,8 +36,8 @@ Verified behavior of each area of the code. Each file names the files and symbol
 | [Prompt cache](reference/prompt-cache.md) | Composer and sidebar markers, saved-session inference and cache-loss confirmation |
 | [Settings panels](reference/settings-panels.md) | Settings navigation, shared controls, browser preferences and skill documents |
 | [Models and credentials](reference/models-and-auth.md) | Shared omp runtime, model roles, `enabledModels`, provider credentials |
-| [Tools and extensions](reference/extensions-and-tools.md) | Tool settings and pins, project trust, plugins, skills, and extension UI |
-| [Subagents](reference/subagents.md) | Live progress, background jobs, read-only transcripts and session statistics |
+| [Tools and extensions](reference/extensions-and-tools.md) | Tool settings, project trust, plugins, skills, and extension UI |
+| [Subagents](reference/subagents.md) | Live progress, background jobs, transcript results and session statistics |
 | [MCP](reference/mcp.md) | Server configuration, project previews, session connections and tool names |
 | [Server](reference/server.md) | Password access, file access, worktrees, HTTP proxying |
 | [File map](reference/file-map.md) | What the main routes, `lib/` modules, components and hooks are for |

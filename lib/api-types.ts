@@ -288,8 +288,6 @@ export type McpRefusalReason =
   | "session-busy"
   /** The body is not a request the route can act on. */
   | "invalid-request"
-  /** MCP is off on this server (`OMP_FROND_DISABLE_MCP`, or the SDK's MCP modules cannot load), so omp-frond neither writes `mcp.json` nor connects a server. */
-  | "mcp-off"
   /** A project entry, and no decision trusts the project, so its `.pi/mcp.json` is neither written nor connected. */
   | "project-untrusted"
   /** The file to write is not JSON; it was left as it is (`path`). */

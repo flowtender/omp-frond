@@ -15,8 +15,7 @@ export interface SessionNotification {
 
 /**
  * The notification for a run that finished, or null when none is due: a stopped run
- * finished nothing, a subagent's run belongs to its parent's notification, and a
- * visible, focused page needs no pop-up.
+ * finished nothing, and a visible, focused page needs no pop-up.
  */
 export function completionNotification(
   end: { aborted: boolean },
@@ -24,7 +23,7 @@ export function completionNotification(
   translate: Translate,
   attentionState?: AttentionState,
 ): SessionNotification | null {
-  if (end.aborted || session?.relation?.kind === "subagent") return null;
+  if (end.aborted) return null;
   if (!shouldShowBrowserNotification(attentionState)) return null;
   return {
     title: session?.name ?? translate("i18n.sessionComplete"),
@@ -46,7 +45,6 @@ export function attentionNotification(
   translate: Translate,
   attentionState?: AttentionState,
 ): SessionNotification | null {
-  if (session?.relation?.kind === "subagent") return null;
   if (!shouldShowBrowserNotification(attentionState)) return null;
   if (!claimExtensionAttentionNotification(request, notifiedRequestIds)) return null;
   return {

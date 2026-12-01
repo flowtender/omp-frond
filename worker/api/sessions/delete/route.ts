@@ -1,14 +1,12 @@
-/** Handles the bulk session-delete POST endpoint that validates a list of session ids and removes them and their subagent sessions while keeping running ones. */
+/** Validates and deletes the requested session ids in bulk, keeping running sessions. */
 
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";
 import { deleteSessions, MAX_SESSION_DELETE_IDS, type SessionDeleteResult } from "@/lib/session-delete";
 import { SESSION_ID_PATTERN } from "@/lib/session-ui-state-shared";
 
 
-// A project group's "Delete all sessions": the ids the sidebar showed in its
-// confirmation, each with the subagent sessions below it, in one pass over
-// the catalogue (lib/session-delete.ts). A session that started running since
-// is kept and reported, never stopped; an id already gone is reported too.
+// A session that started running after the sidebar confirmation is kept and
+// reported, never stopped; an id already gone is reported too.
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -33,7 +31,7 @@ export async function POST(req: Request) {
   if (!ids.every((id) => typeof id === "string" && SESSION_ID_PATTERN.test(id))) return refusal(400, "ids must be session ids");
 
   try {
-    const result = await deleteSessions(ids as string[], { keepRunning: true });
+    const result = await deleteSessions(ids as string[]);
     return Response.json(result satisfies SessionDeleteResult, { headers: NO_STORE });
   } catch (error) {
     return refusal(500, error instanceof Error ? error.message : String(error));

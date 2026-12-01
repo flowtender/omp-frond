@@ -18,7 +18,7 @@ export interface SessionFileStats {
   cost: number;
 }
 
-/** One session's totals for the agent switcher (POST /api/sessions/stats). */
+/** One session's totals from POST /api/sessions/stats. */
 export interface SessionUsageSummary {
   tokens: SessionFileStats["tokens"];
   cost: number;

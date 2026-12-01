@@ -58,13 +58,11 @@ export async function POST(req: Request) {
     }
 
     // Use a one-time key so startRpcSession's lock doesn't conflict with real session ids
-    const { provider, modelId, toolNames: requestedToolNames, thinkingLevel, ...promptCommand } = command as { provider?: string; modelId?: string; toolNames?: string[] | null; thinkingLevel?: unknown; [key: string]: unknown };
+    const { provider, modelId, thinkingLevel, ...promptCommand } = command as { provider?: string; modelId?: string; thinkingLevel?: unknown; [key: string]: unknown };
     if ((provider && !modelId) || (!provider && modelId)) {
       throw new Error("provider and modelId must be provided together");
     }
     const explicitThinkingLevel = parseThinkingLevel(thinkingLevel);
-    // Omitted means omp's own loadout; an explicit list pins the session's tools.
-    const toolNames = requestedToolNames ?? undefined;
 
     const header = req.headers.get("X-OMP-Project-Opening");
     const openingId = isProjectOpeningId(header) ? header : undefined;
@@ -72,7 +70,6 @@ export async function POST(req: Request) {
     const tempKey = `__new__${openingId ?? randomUUID()}`;
     const { session } = await startRpcSession(tempKey, "", cwd, {
       openingId,
-      ...(toolNames ? { toolNames } : {}),
       ...(provider && modelId ? { initialModel: { provider, modelId } } : {}),
       ...(explicitThinkingLevel ? { thinkingLevel: explicitThinkingLevel } : {}),
     });
@@ -100,7 +97,6 @@ export async function POST(req: Request) {
           : null,
         thinkingLevel: state.thinkingLevel,
         configuredThinkingLevel: state.configuredThinkingLevel,
-        toolNames: toolNames ?? null,
       });
     }
 

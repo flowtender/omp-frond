@@ -5,6 +5,7 @@ Audio, old-Safari compatibility and theming.
 ## Completion sound
 - `hooks/useAudio.ts` stores the toggle in `localStorage` as `omp-sound-enabled` and reuses one `AudioContext`.
 - Browser autoplay policy means sound must be unlocked from a user gesture; `ChatInput` calls the unlock hook from interactive controls, and `ChatWindow` plays the tone from `onAgentEnd`.
+- `ChatWindow` also plays the tone when an extension dialog appears on a clear screen (`extensionDialogChime()` in `lib/extension-dialog-chime.ts`); a dialog that replaces another stays quiet. Both sounds are skipped while the toggle is off.
 
 ## Old Safari (iOS 16.2)
 

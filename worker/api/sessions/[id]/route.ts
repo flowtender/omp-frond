@@ -65,7 +65,7 @@ export async function GET(
     const settings = liveRpc?.inner.settings ?? await getSettingsForCwd(sm.getCwd());
     const composer = liveRpc
       ? readLiveComposer(liveRpc.inner)
-      : await readRestoredComposer(context, entries, settings, (await getOmpRuntime()).modelRegistry);
+      : await readRestoredComposer(context, settings, (await getOmpRuntime()).modelRegistry);
     const [contextUsage, sessionAccent, promptCache] = await Promise.all([
       getHistoricalContextUsage(entries, leafId),
       composer.shimmer === "classic" ? getWebSessionAccent(sm.getSessionName(), settings) : undefined,

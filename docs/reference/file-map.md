@@ -69,7 +69,7 @@ worker/api/sessions/[id]/export/route.ts                      GET Exported HTML 
 worker/api/sessions/[id]/fork/route.ts                        POST Serves POST requests that fork a session's current branch into a new session file for the sidebar's Fork action.
 worker/api/sessions/[id]/route.ts                             GET/PATCH/DELETE Session.
 worker/api/sessions/[id]/state/route.ts                       GET Serves a session's live RPC state, reporting whether it is running or returning 404 for unknown sessions.
-worker/api/sessions/delete/route.ts                           POST Handles the bulk session-delete POST endpoint that validates a list of session ids and removes them and their subagent sessions while keeping running ones.
+worker/api/sessions/delete/route.ts                           POST Validates and deletes the requested session ids in bulk, keeping running sessions.
 worker/api/sessions/prompt-cache/route.ts                     GET Prompt-cache status of every listed session, read off its transcript.
 worker/api/sessions/route.ts                                  GET List all sessions.
 worker/api/sessions/search/route.ts                           GET Serves a GET endpoint that searches session transcripts by query string, reading from the sidebar's cached session catalog.
@@ -135,7 +135,6 @@ lib/bounded-form-data.ts              Parses multipart request bodies into FormD
 lib/browser-notifications.ts          Provides browser notification delivery for extension UI requests, via service worker or page notifications with fallback.
 lib/cache-miss-markers.ts             Omp's cache-miss marker per assistant entry (history routes + live message_end).
 lib/chat-lazy-load.ts                 Computes chat scroll position, render-window sizes, and paging limits for lazily loaded conversation history.
-lib/chat-only.ts                      Defines resource loader options that disable extensions, skills, and themes for chat-only sessions, and joins context file contents into a system prompt.
 lib/chat-phase-label.ts               Produces the status line shown during an agent turn, choosing a translated label from the current phase and tool activity, with compaction taking precedence.
 lib/chat-scroll-position.ts           Defines the scroll-position types for a chat view and finds the entry at the viewport top to anchor restoration.
 lib/chat-transcript.ts                Builds the chat transcript rows for an agent conversation by partitioning messages into visible items and folding runs of tool calls, model requests, and results between user-facing text.
@@ -291,13 +290,13 @@ lib/scroll-watch.ts                   Detects two scroll faults from a stream of
 lib/search-tree.ts                    Converts flat search-result file paths into a sorted, deduplicated directory tree for displaying results.
 lib/seen-models.ts                    Models already shown, for the "new" tags (omp-frond-seen-models.json).
 lib/session-archive.ts                Stores the frontend-only registry of archived session ids, letting users hide or restore sessions without touching their files.
-lib/session-composer.ts               Builds the model, thinking level, tool preset, and shimmer snapshot that a session composer shows, either restored from saved entries or read live from a running session.
-lib/session-delete.ts                 Deleting session files: DELETE /api/sessions/[id] (a row's Delete) and POST /api/sessions/delete (a project group's "Delete all sessions").
+lib/session-composer.ts               Builds the model, thinking level, and shimmer snapshot that a session composer shows, either restored from saved entries or read live from a running session.
+lib/session-delete.ts                 Bulk session deletion for a project group or the archive.
 lib/session-draft-shared.ts           Client-safe rules of a saved session's shared composer draft.
 lib/session-draft-store.ts            Server store of each saved session's shared draft.
 lib/session-draft-sync.ts             Keeps the composer draft in step with other devices (client).
 lib/session-event-notice-settings.ts  Client-safe kinds, defaults and parsing of those switches.
-lib/session-family.ts                 Groups main and fork sessions with their persisted subagent descendants into families, and computes the sidebar's Agents badge counts.
+lib/session-family.ts                 Wraps each session in a family row for the sidebar, sorted by latest activity.
 lib/session-file-references-core.ts   Decides whether a session's entries authorize access to a file path by checking exact references in trusted content, excluding system prompts, codemode stores, and untrusted tool output.
 lib/session-file-references.ts        Checks whether a file path or bash output path is referenced in a session's stored entries, returning false on any error or invalid session.
 lib/session-fork-name.ts              Builds the display name for a forked session copy, pairing a shortened source title with a random hex suffix so the copy can be told apart in the sidebar tree.
@@ -313,12 +312,11 @@ lib/session-revision.ts               Opaque freshness revision for a session re
 lib/session-row-context-menu.ts       Defines the window event name and payload type for session row context menus, and dispatches that event so a listener can claim the menu.
 lib/session-run-hint.ts               The sidebar's running poll for the session an open chat shows, and what the chat should do when that changes.
 lib/session-search.ts                 Scans recent session transcript files line by line for a literal query, returning matched message snippets with a title-match fallback.
-lib/session-stats-format.ts           Client-safe display of session usage: the toolbar's stats button and popover, and the agent switcher's per-agent rows.
+lib/session-stats-format.ts           Client-safe display of session usage for the toolbar's stats button and popover.
 lib/session-stats.ts                  Aggregates token, cost, and message counts across every entry in a session file, including compaction and usage entries, for accurate session statistics.
 lib/session-system-prompt.ts          SYSTEM.md / APPEND_SYSTEM.md resolution per session cwd.
 lib/session-timing.ts                 Estimates active session time from timestamped log entries, excluding idle gaps that end at user input.
 lib/session-title.ts                  Thin wrapper over omp's own title generator.
-lib/session-tool-selection.ts         Persists and reads per-session built-in tool selections in an append-only session log, letting a cleared entry retract earlier pins.
 lib/session-tree.ts                   Flat row model of the sidebar's session tree.
 lib/session-ui-state-shared.ts        The sidebar's own UI state for sessions and projects: which session families are pinned or archived, which projects are pinned, the order of the project groups and the names the user gave projects.
 lib/session-ui-state.ts               Persists the sidebar's pins, archive, project order and names to a locked, atomically replaced JSON file for the web UI.
@@ -344,9 +342,7 @@ lib/stream-token-rate.ts              Where a streaming reply's tokens-per-secon
 lib/streaming-message.ts              Reduces streaming assistant message events into live partial-reply state, plus an external store for React subscriptions.
 lib/streaming-presentation.ts         Paces the growing final content block of a streaming assistant message so text reveals gradually while completed blocks and replacements remain authoritative.
 lib/streaming-tool-args.ts            Parses the JSON arguments of a tool call that is still streaming, withholding a split escape so a half-arrived `\u00` never decodes into other text.
-lib/subagent-extension.ts             Defines the typed details shape for subagent control tool calls, which the message view uses to recognize and render their cards.
 lib/subagent-snapshots.ts             Merges live subagent snapshots into the session's bounded history, running ones first.
-lib/subagents.ts                      Reads the `pi-web:subagent` metadata that earlier omp-frond builds persisted in session files, so those sessions keep their parent link and status.
 lib/syntax-lines.ts                   Tokenizes source text with Prism into one token list per line, and compares token lists by content so unchanged lines can skip rendering.
 lib/tab-session.ts                    Per-tab "open session" memory.
 lib/task-tool-display.ts              Parses omp task-tool results and async delivery reports into display cards, attaching deferred results to the transcript entries that spawned them.
@@ -361,7 +357,6 @@ lib/tool-call-expansion.ts            Counts failed tool calls and their nested 
 lib/tool-execution-progress.ts        Extracts the latest non-empty text line from a tool's partial result, normalized and truncated to 500 characters, for displaying live execution progress.
 lib/tool-fields.ts                    A tool call's arguments as flat fields, for the card that shows them as a table instead of a JSON blob.
 lib/tool-names.ts                     Tool-name predicates shared by the chat views.
-lib/tool-presets.ts                   PRESET_NONE/DEFAULT/FULL + getPresetFromTools().
 lib/transcript-metrics.ts             Sizes of transcript boxes that the components draw from these values and the row height estimator prices from them, so the two cannot drift apart.
 lib/transcript-notices.ts             Client-safe: the lines the chat draws under a message.
 lib/turn-duration.ts                  Computes how long a finished agent turn took, excluding idle gaps, and formats that duration for the chat display.
@@ -380,7 +375,6 @@ lib/worktree.ts                       Project/worktree resolution and git worktr
 
 ```
 components/AccessConfig.tsx            Password lock panel inside the settings modal.
-components/AgentSessionPanel.tsx       A React panel that lists the root session and its subagents with status, usage stats, and controls to select sessions or open their viewer tabs.
 components/AnsiText.tsx                A React component that converts ANSI escape sequences into styled HTML via the ansi_up library for rendering terminal-style widget output in the browser.
 components/AppShell.tsx                Layout + URL state + tab management.
 components/AskAnswers.tsx              An ask call's questions over the answers the model received, in place of the form's HTML and the answers' JSON.
@@ -451,9 +445,8 @@ components/SkillsConfig.tsx            Modal for loaded/search/installable skill
 components/SparkOutline.tsx            Renders an animated SVG border spark for chat cards: evenly spaced sparks run down both sides between the wires; the model icon's spark orbits.
 components/StreamingTranscript.tsx     Appends the reply still streaming to the chat transcript as its last message, so it renders through the same rows and keys as when it commits.
 components/SubagentPanel.tsx           Renders the detail view for a single subagent, showing its live transcript, status, and progress metrics with a back-navigation control.
-components/SubagentViewer.tsx          Read-only right-panel viewer that polls a subagent's session context every two seconds, paging older entries on demand.
 components/SystemPromptPanel.tsx       Renders a scrollable panel that displays a system prompt, or a loading, empty, or prompt-to-load placeholder message.
-components/TabBar.tsx                  Tab bar (Chat + open file tabs).
+components/TabBar.tsx                  Tab bar for open files and terminals.
 components/TerminalExtraKeys.tsx       Renders a touch-friendly toolbar of terminal extra keys with sticky CTRL and ALT modifiers and auto-repeating arrow and page keys.
 components/TerminalPanel.tsx           Terminal tab in the right-hand file panel.
 components/ThinkingIcon.tsx            Renders an SVG lightbulb icon that glows gold when active, for toggling a thinking or reasoning mode in the UI.
@@ -473,7 +466,6 @@ components/file-tab-state.ts           Stores and restores per-workspace file ta
 components/models-config-helpers.ts    Form-state helpers for the models config panel: model cost draft parsing, compat flag updates, header row serialization, and tracking of provider and model renames so enabled-model references can follow them on save.
 components/session-catalog-helpers.ts  Merges a refreshed catalogue row into the on-screen session, clearing stale optional fields the spread would keep.
 components/settings-ui-helpers.ts      Filters the rows a group switch would change and builds the reload key for project trust state.
-components/subagent-viewer-state.ts    Holds the subagent transcript page types and the pure functions that pair tool results with calls and merge polled or older pages into the viewer's state.
 components/terminal-tab-state.ts       Defines the terminal tab data shape, creates new tabs, and validates saved tab state from storage for the web terminal UI.
 components/useTranscriptFold.ts        Animates the collapse and expand of transcript sections, coordinating height and bracket-sweep transitions for the chat UI.
 ```

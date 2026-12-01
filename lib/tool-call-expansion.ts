@@ -16,12 +16,12 @@ export function toolCallFailureCount(block: ToolCallContent, result?: ToolResult
   let children = 0;
   if (dispatches.length) {
     dispatches.forEach((dispatch, index) => {
-      const nested = taskToolCards(dispatch.tool, dispatch.inner, "", result, index)
+      const nested = taskToolCards(dispatch.tool, dispatch.inner, result, index)
         .filter((card) => card.status === "failed").length;
       children += nested || Number((finalTiming || result.isError) && dispatch.exitCode !== 0);
     });
   } else {
-    children = taskToolCards(block.toolName, details, "", result)
+    children = taskToolCards(block.toolName, details, result)
       .filter((card) => card.status === "failed").length;
   }
   return children || Number(result.isError || (isApplyPatchToolName(block.toolName) && applyPatchResultHasFailures(details)));

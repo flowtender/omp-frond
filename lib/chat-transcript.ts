@@ -59,7 +59,7 @@ export function buildChatTranscript(messages: readonly AgentMessage[], options: 
         lastOutput = undefined;
         if (isHiddenCustomMessage(message)) break;
         items.push({ kind: message.customType === "compaction" ? "compaction"
-          : /^(async-result|pi-web:subagent-notification|subagent-notification)$/.test(message.customType) ? "input" : "event", index });
+          : message.customType === "async-result" ? "input" : "event", index });
         break;
       case "assistant": {
         items.push({ kind: "model", index });

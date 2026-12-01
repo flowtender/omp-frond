@@ -160,10 +160,9 @@ test("with no list yet, /mcp asks for one and keeps it", async () => {
   assert.deepEqual(calls.lists, [[builtinMcp]]);
   assert.equal(scope.slashCommandsLoadRef.current, null);
 
-  // A Chat-only session (or MCP turned off) lists no /mcp at all.
-  const chatOnly = hook({ getCommands: async () => ({ commands: [] }) });
-  assert.deepEqual(await chatOnly.run("/mcp"), { handled: true, action: "openSettings" });
-  assert.deepEqual(chatOnly.calls.requests, ["get_commands"]);
+  const noCommands = hook({ getCommands: async () => ({ commands: [] }) });
+  assert.deepEqual(await noCommands.run("/mcp"), { handled: true, action: "openSettings" });
+  assert.deepEqual(noCommands.calls.requests, ["get_commands"]);
 });
 
 test("a list that cannot be read sends /mcp as before", async () => {

@@ -1,7 +1,7 @@
 /** State | POST any command. */
 
 import { resolveSessionPath } from "@/lib/session-reader";
-import { startRpcSession, getRpcSession, getFinalRpcSessionId, setRpcSessionTools } from "@/lib/rpc-manager";
+import { startRpcSession, getRpcSession, getFinalRpcSessionId } from "@/lib/rpc-manager";
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";
 import { PromptCacheLossError, promptCacheLossBody } from "@/lib/prompt-cache";
 import { RpcProjectTrustError } from "@/lib/project-trust";
@@ -32,10 +32,6 @@ export async function POST(
     if (existing?.isAlive()) {
       const { session } = await startRpcSession(id, existing.sessionFile, existing.cwd, { openingId });
       releasePolicyLease = session.acquireProjectPolicyLease();
-      if (body.type === "set_tools") {
-        const changed = await setRpcSessionTools(session.sessionId, session.sessionFile || undefined, body.toolNames, openingId);
-        return Response.json({ success: true, data: null, sessionId: changed.sessionId, runtimeId: changed.session.runtimeId });
-      }
       const result = await session.send(body);
       promptAccepted = body.type === "prompt";
       session.syncSessionIdentity();
@@ -59,10 +55,6 @@ export async function POST(
       }, { status: 404 });
     }
 
-    if (body.type === "set_tools") {
-      const changed = await setRpcSessionTools(id, filePath, body.toolNames, openingId);
-      return Response.json({ success: true, data: null, sessionId: changed.sessionId, runtimeId: changed.session.runtimeId });
-    }
     const { session } = await startRpcSession(id, filePath, undefined, { openingId });
     releasePolicyLease = session.acquireProjectPolicyLease();
     const result = await session.send(body);

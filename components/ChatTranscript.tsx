@@ -51,7 +51,6 @@ interface Props {
   onEditContent?: (message: UserMessage, entryId: string) => void;
   onCancelEdit?: () => void;
   onOpenFile?: (filePath: string, page?: number) => void;
-  onOpenSubagent?: (sessionId: string, label: string) => void;
   onCompact?: () => void;
   isCompacting: boolean;
   compactError?: string | null;
@@ -65,7 +64,7 @@ export function ChatTranscript({
   transcript, messages, entryIds, messageKeys, toolResultsMap, modelNames, messageCwd, sessionId,
   tokenDisplay, showTokenFlow, noticeVisibility, hideCost, loading, restoringScroll, sessionBusy, isStreaming,
   streamingIndex, latestPromptRef, searchEntryId, searchBlock, restoreEntryId, editEntryId, forkingEntryId,
-  onFork, onEditContent, onCancelEdit, onOpenFile, onOpenSubagent, onCompact, isCompacting, compactError,
+  onFork, onEditContent, onCancelEdit, onOpenFile, onCompact, isCompacting, compactError,
   visibleCount, hasEarlierMessages, earlierTurnCount, earlierSentinelRef,
 }: Props) {
   const { t } = useI18n();
@@ -113,7 +112,7 @@ export function ChatTranscript({
       const call = item.call && request?.content[item.call.blockIndex];
       return <TranscriptToolResult key={key} result={toolResultsMap.get(msg.toolCallId) ?? msg}
         call={call?.type === "toolCall" ? call : undefined} requestTime={request?.timestamp} cwd={messageCwd}
-        onOpenSubagent={onOpenSubagent} live={arriving} />;
+        live={arriving} />;
     }
     const notices = part && !part.metadata ? [] : visibleTranscriptNotices(msg, noticeVisibility);
     const view = (
@@ -125,7 +124,6 @@ export function ChatTranscript({
         modelNames={modelNames}
         cwd={messageCwd}
         onOpenFile={onOpenFile}
-        onOpenSubagent={onOpenSubagent}
         entryId={entryIds[idx]}
         arrivalSpark={arriving && (msg.role === "user" || part?.kind === "chat")}
         toolArrival={part?.kind === "call" && arriving}

@@ -130,17 +130,15 @@ function compareDesc(a: number, b: number): number {
 }
 
 export function familyIds(family: SessionFamily): string[] {
-  return [family.root.id, ...family.subagents.map((session) => session.id)];
+  return [family.root.id];
 }
 
 function anyMemberIn(family: SessionFamily, ids: ReadonlySet<string>): boolean {
-  if (ids.size === 0) return false;
-  return ids.has(family.root.id) || family.subagents.some((session) => ids.has(session.id));
+  return ids.has(family.root.id);
 }
 
 function isMember(family: SessionFamily, sessionId: string | null): boolean {
-  if (!sessionId) return false;
-  return family.root.id === sessionId || family.subagents.some((session) => session.id === sessionId);
+  return family.root.id === sessionId;
 }
 
 /**

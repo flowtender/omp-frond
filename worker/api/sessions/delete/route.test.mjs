@@ -47,22 +47,12 @@ function post(body, headers = JSON_HEADERS) {
   }));
 }
 
-/** A legacy or omp title-slot session, with pi-web metadata for subagents. */
-async function writeSession(dir, name, { id, cwd, parentSession, subagentOf, titled = false }) {
+/** A legacy or omp title-slot session. */
+async function writeSession(dir, name, { id, cwd, parentSession, titled = false }) {
   const path = join(dir, `${name}.jsonl`);
   const lines = [{ type: "session", version: 3, id, timestamp: TIME, cwd, ...(parentSession ? { parentSession } : {}) }];
-  if (subagentOf) {
-    lines.push({
-      type: "custom",
-      customType: "pi-web:subagent",
-      id: `${id}-meta`,
-      parentId: null,
-      timestamp: TIME,
-      data: { version: 1, parentSessionId: subagentOf.id, parentSessionPath: subagentOf.path, profile: "Explore", description: "Look around" },
-    });
-  }
   lines.push(
-    { type: "message", id: `${id}-u`, parentId: lines.at(-1).id ?? null, timestamp: TIME, message: { role: "user", content: `hello ${name}`, timestamp: Date.parse(TIME) } },
+    { type: "message", id: `${id}-u`, parentId: null, timestamp: TIME, message: { role: "user", content: `hello ${name}`, timestamp: Date.parse(TIME) } },
     { type: "message", id: `${id}-a`, parentId: `${id}-u`, timestamp: TIME, message: { role: "assistant", content: [{ type: "text", text: "ok" }], timestamp: Date.parse(TIME) } },
   );
   const slot = titled ? serializeTitleSlot({ title: `title ${name}`, updatedAt: TIME }) : "";
@@ -96,18 +86,17 @@ async function scratchAgentDir(t) {
   return { dir, sessionsDir, ids };
 }
 
-test("deletes a project's sessions in one request, with their subagents, keeping a run and re-pointing what stays", async (t) => {
+test("deletes a project's sessions in one request, keeping a run and re-pointing what stays", async (t) => {
   const { dir, sessionsDir, ids } = await scratchAgentDir(t);
   const cwd = "/work/alpha";
   const keepRoot = await writeSession(sessionsDir, "keep-root", { id: "keep-root", cwd, titled: true });
   const a = await writeSession(sessionsDir, "a", { id: "del-a", cwd, parentSession: keepRoot, titled: true });
   const b = await writeSession(sessionsDir, "b", { id: "del-b", cwd, parentSession: a, titled: true });
-  const aSub = await writeSession(sessionsDir, "a-sub", { id: "del-a-sub", cwd, parentSession: a, subagentOf: { id: "del-a", path: a }, titled: true });
   // A fork of b that the confirmation did not count stays re-pointed.
   const keepFork = await writeSession(sessionsDir, "keep-fork", { id: "keep-fork", cwd, parentSession: b, titled: true });
   const forkSlot = readFileSync(keepFork).subarray(0, 256);
   const running = await writeSession(sessionsDir, "running", { id: "run-x", cwd });
-  ids.push("keep-root", "del-a", "del-b", "del-a-sub", "keep-fork", "run-x");
+  ids.push("keep-root", "del-a", "del-b", "keep-fork", "run-x");
 
   const shutdowns = [];
   const sessionNameFor = { "del-b": "b", "run-x": "running" };
@@ -138,8 +127,8 @@ test("deletes a project's sessions in one request, with their subagents, keeping
   await updateSessionUiState({ action: "set", ids: ["del-a", "keep-root"], pinned: true });
   await updateSessionUiState({ action: "set", ids: ["del-b"], archived: true });
 
-  // Unsent drafts of the deleted sessions (subagents included) go with them; a kept session keeps its draft.
-  for (const id of ["del-a", "del-a-sub", "del-b"]) writeSessionDraft(id, { value: "unsent", images: [] }, dir);
+  // Unsent drafts of the deleted sessions go with them; a kept session keeps its draft.
+  for (const id of ["del-a", "del-b"]) writeSessionDraft(id, { value: "unsent", images: [] }, dir);
   writeSessionDraft("keep-root", { value: "kept", images: [] }, dir);
 
   const response = await post({ ids: ["del-a", "del-b", "run-x", "gone-elsewhere"] });
@@ -147,12 +136,12 @@ test("deletes a project's sessions in one request, with their subagents, keeping
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("Cache-Control"), "no-store");
   const result = await response.json();
-  assert.deepEqual(result.deleted.toSorted(), ["del-a", "del-a-sub", "del-b"]);
+  assert.deepEqual(result.deleted.toSorted(), ["del-a", "del-b"]);
   assert.deepEqual(result.running, ["run-x"]);
   assert.deepEqual(result.missing, ["gone-elsewhere"]);
-  for (const path of [a, b, aSub]) assert.equal(existsSync(path), false, path);
+  for (const path of [a, b]) assert.equal(existsSync(path), false, path);
   for (const path of [keepRoot, keepFork, running]) assert.equal(existsSync(path), true, path);
-  for (const id of ["del-a", "del-a-sub", "del-b"]) assert.equal(existsSync(join(dir, "pi-web-drafts", `${id}.json`)), false, `${id} draft`);
+  for (const id of ["del-a", "del-b"]) assert.equal(existsSync(join(dir, "pi-web-drafts", `${id}.json`)), false, `${id} draft`);
   assert.equal(existsSync(join(dir, "pi-web-drafts", "keep-root.json")), true);
   // The running session was left alone; the idle one was shut down before its file went.
   assert.deepEqual(shutdowns, ["del-b"]);
@@ -173,10 +162,10 @@ test("what stays is re-pointed at its nearest ancestor left, or loses a parent n
   const middle = await writeSession(sessionsDir, "middle", { id: "keep-middle", cwd, parentSession: root, titled: true });
   const child = await writeSession(sessionsDir, "child", { id: "del-child", cwd, parentSession: middle, titled: true });
   const grandchild = await writeSession(sessionsDir, "grandchild", { id: "keep-grandchild", cwd, parentSession: child, titled: true });
-  // A subagent of keep-middle whose header names the deleted child.
-  const sub = await writeSession(sessionsDir, "sub", { id: "keep-sub", cwd, parentSession: child, subagentOf: { id: "keep-middle", path: middle }, titled: true });
-  const subSlot = readFileSync(sub).subarray(0, 256);
-  ids.push("del-root", "keep-middle", "del-child", "keep-grandchild", "keep-sub");
+  // A second kept descendant of the deleted child, which re-points the same way.
+  const sibling = await writeSession(sessionsDir, "sibling", { id: "keep-sibling", cwd, parentSession: child, titled: true });
+  const siblingSlot = readFileSync(sibling).subarray(0, 256);
+  ids.push("del-root", "keep-middle", "del-child", "keep-grandchild", "keep-sibling");
 
   const result = await (await post({ ids: ["del-root", "del-child"] })).json();
 
@@ -186,11 +175,9 @@ test("what stays is re-pointed at its nearest ancestor left, or loses a parent n
   // Nothing above the deleted root stays: the header loses its parent.
   assert.equal("parentSession" in lines(middle)[0], false);
   assert.equal(lines(grandchild)[0].parentSession, middle);
-  const [subHeader, subMeta, ...subRest] = lines(sub);
-  assert.equal(subHeader.parentSession, middle);
-  assert.deepEqual([subMeta.data.parentSessionId, subMeta.data.parentSessionPath], ["keep-middle", middle]);
-  assert.deepEqual(readFileSync(sub).subarray(0, 256), subSlot);
-  assert.equal(subRest.length, 2, "the rest of the file is kept");
+  assert.equal(lines(sibling)[0].parentSession, middle);
+  assert.deepEqual(readFileSync(sibling).subarray(0, 256), siblingSlot);
+  assert.equal(lines(sibling).length, 3, "the rest of the file is kept");
 });
 
 for (const operation of ["single", "bulk"]) {

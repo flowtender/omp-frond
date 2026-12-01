@@ -87,7 +87,7 @@ test("a rename waits for shutdown before writing offline; a concurrent start see
   await reopened.close();
 
   const writing = renameRpcSession(id, file, "Before start");
-  const starting = startRpcSession(id, file, undefined, { toolNames: [] });
+  const starting = startRpcSession(id, file, undefined);
   assert.equal(await writing, true);
   const { session } = await starting;
   try { assert.equal(session.inner.sessionManager.getSessionName(), "Before start"); }

@@ -65,7 +65,7 @@ function taskEnvelope(result: string, id: string) {
   };
 }
 
-export function taskToolCards(tool: string, details: unknown, output: string, result?: ToolResultMessage, slot = -1): TaskResultCard[] {
+export function taskToolCards(tool: string, details: unknown, result?: ToolResultMessage, slot = -1): TaskResultCard[] {
   const data = record(details);
   if (!data) return [];
   const cards: TaskResultCard[] = [];
@@ -92,13 +92,6 @@ export function taskToolCards(tool: string, details: unknown, output: string, re
         status: envelope?.cancelled ? "cancelled" : jobStatus, durationMs: duration(job.durationMs),
         output: envelope?.output ?? body, error: envelope?.error || (job.resultText ? text(job.errorText) : "") });
     }
-  } else if (data.kind === "pi-web-subagent" && typeof data.sessionId === "string") {
-    const childStatus = status(data.status);
-    if (!childStatus) return cards;
-    const started = typeof data.createdAt === "string" ? Date.parse(data.createdAt) : NaN;
-    const completed = typeof data.completedAt === "string" ? Date.parse(data.completedAt) : NaN;
-    cards.push({ id: data.sessionId, label: text(data.profile) || data.sessionId, target: text(data.description), status: childStatus,
-      durationMs: duration(completed - started), output, error: text(data.error) || text(data.worktreeCleanupError) });
   }
   return cards;
 }

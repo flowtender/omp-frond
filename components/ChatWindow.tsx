@@ -44,10 +44,9 @@ import { selectHasStreamingContent, selectIsStreaming, useStreamingSelector } fr
 import { useDragDrop } from "@/hooks/useDragDrop";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useScrollbarVisibility } from "@/hooks/useScrollbarVisibility";
-import type { SessionStatsInfo } from "@/lib/omp-types";
+import type { SessionStatsInfo, ToolEntry } from "@/lib/omp-types";
 import { GoalBar } from "./GoalBar";
 import type { AppUpdateResponse } from "@/lib/api-types";
-import type { ToolEntry } from "@/lib/tool-presets";
 import type { OmpSettingsShortcut } from "@/lib/settings-navigation";
 import { findChatScrollAnchor, type ChatScrollPosition } from "@/lib/chat-scroll-position";
 import { bindRowHeights, rowHeightsReady } from "@/lib/row-height-cache";
@@ -102,7 +101,6 @@ interface Props {
   onOpenFile?: (filePath: string, page?: number) => void;
   /** Files dropped onto the chat were written into the working directory. */
   onFilesUploaded?: () => void;
-  onOpenSubagent?: (sessionId: string, label: string) => void;
   onAskInNewChat?: (prompt: string, sourceSessionId: string, sourceEntryId: string) => Promise<void>;
   quoteSelectionEnabled?: boolean;
   initialPrompt?: string;
@@ -203,12 +201,11 @@ function getUserInputText(message: AgentMessage): string | null {
   return text.length > 0 ? text : null;
 }
 
-export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHandled, initialScrollPosition, onScrollPositionChange, sessionRunning, newSessionCwd, newSessionDraftKey, newSessionContextBar, initialNewSessionChoices, onNewSessionChoicesChange, onAgentEnd, onToolEnd, onAttentionNeeded, onSessionCreated, onSessionForked, modelsRefreshKey, chatInputRef, onBranchDataChange, onSystemPromptChange, onSystemToolsChange, onSystemInfoLoaderChange, onSessionStatsChange, onSessionStatsPanelOpen, onOpenSettings, onContextUsageChange, onProviderUsageChange, onOpenFile, onFilesUploaded, onOpenSubagent, onAskInNewChat, quoteSelectionEnabled = false, initialPrompt, onInitialPromptConsumed, onSubagentsChange, onBackgroundJobsChange, soundEnabled = true, onSoundToggle, playDoneSound = () => {}, unlockAudio, holdAudio }: Props) {
+export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHandled, initialScrollPosition, onScrollPositionChange, sessionRunning, newSessionCwd, newSessionDraftKey, newSessionContextBar, initialNewSessionChoices, onNewSessionChoicesChange, onAgentEnd, onToolEnd, onAttentionNeeded, onSessionCreated, onSessionForked, modelsRefreshKey, chatInputRef, onBranchDataChange, onSystemPromptChange, onSystemToolsChange, onSystemInfoLoaderChange, onSessionStatsChange, onSessionStatsPanelOpen, onOpenSettings, onContextUsageChange, onProviderUsageChange, onOpenFile, onFilesUploaded, onAskInNewChat, quoteSelectionEnabled = false, initialPrompt, onInitialPromptConsumed, onSubagentsChange, onBackgroundJobsChange, soundEnabled = true, onSoundToggle, playDoneSound = () => {}, unlockAudio, holdAudio }: Props) {
   const { t } = useI18n();
   const isMobile = useIsMobile();
   const animationDuration = useEffectiveChatAnimationDuration();
   const chatAnimations = animationDuration > 0;
-  const completionNotificationsEnabled = session?.relation?.kind !== "subagent";
 
   // Wrap onAgentEnd to play the completion sound. This is more reliable than
   // wrapping handleAgentEventRef because useAgentSession overwrites that ref
@@ -226,11 +223,11 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   const wrappedOnAgentEnd = useCallback((end: AgentEndInfo) => {
     // A run someone stopped did not finish anything.
     if (chatAnimations && !end.aborted) setComposerHandoff((turn) => turn + 1);
-    if (completionNotificationsEnabled && soundEnabledRef.current && !end.aborted) {
+    if (soundEnabledRef.current && !end.aborted) {
       playDoneSoundRef.current();
     }
     onAgentEnd?.(end);
-  }, [chatAnimations, completionNotificationsEnabled, onAgentEnd]);
+  }, [chatAnimations, onAgentEnd]);
 
   const initialScrollPositionRef = useRef(searchTarget ? null : initialScrollPosition ?? null);
   const [pendingScrollRestore, setPendingScrollRestore] = useState<Extract<ChatScrollPosition, { atBottom: false }> | null>(() => {
@@ -468,10 +465,10 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   // One sound when a dialog appears with none on screen. The session keeps a single
   // dialog, so a second one replaces the first in place and stays quiet.
   useEffect(() => {
-    const { chime, shown } = extensionDialogChime(extensionDialogShownRef.current, Boolean(extensionDialog), completionNotificationsEnabled);
+    const { chime, shown } = extensionDialogChime(extensionDialogShownRef.current, Boolean(extensionDialog), soundEnabledRef.current);
     extensionDialogShownRef.current = shown;
     if (chime) playDoneSoundRef.current();
-  }, [completionNotificationsEnabled, extensionDialog]);
+  }, [extensionDialog]);
 
   // Register the abort handler for the global Esc shortcut
   useEffect(() => {
@@ -1199,7 +1196,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
               editEntryId={editEntryId} forkingEntryId={forkingEntryId}
               onFork={bashRunning || isNew ? undefined : handleFork}
               onEditContent={sessionBusy ? undefined : handleEditContent} onCancelEdit={cancelEdit}
-              onOpenFile={onOpenFile} onOpenSubagent={onOpenSubagent}
+              onOpenFile={onOpenFile}
               onCompact={compactWithConfiguredMethod} isCompacting={isCompacting} compactError={compactError}
               visibleCount={windowCount} hasEarlierMessages={hasEarlierMessages} earlierTurnCount={earlierTurnCount}
               earlierSentinelRef={setSentinel}
@@ -1226,7 +1223,6 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
                   excludeFromContext: pendingBash.excludeFromContext,
                 } as BashExecutionMessage}
                 sessionId={session?.id ?? sessionIdRef.current ?? undefined}
-                onOpenSubagent={onOpenSubagent}
               />
             )}
 

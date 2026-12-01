@@ -250,17 +250,6 @@ export class GoalModeController {
     return await this.#start(rest);
   }
 
-  /**
-   * Reconcile with a tool-set change made elsewhere (the browser's tool preset
-   * picker). While a goal is live the goal tool has to survive it, or the
-   * agent loses the ability to complete or drop the goal it is working on.
-   */
-  reconcileToolNames(toolNames: string[]): string[] {
-    if (!this.enabled && !this.#pausedGoal()) return toolNames;
-    this.#previousTools = toolNames.filter((name) => name !== "goal");
-    return [...new Set([...toolNames, "goal"])];
-  }
-
   /** A real prompt from the operator means the next continuation is wanted. */
   onUserPrompt(): void {
     this.#suppressNextContinuation = false;

@@ -54,6 +54,16 @@ export interface ToolInfo {
   description: string;
 }
 
+export interface ToolEntry {
+  name: string;
+  description: string;
+  active: boolean;
+  /** Enabled but not declared at the top level (bash commands or eval/codemode tools). */
+  declarationHidden?: boolean;
+  parameters?: Record<string, unknown>;
+  promptGuidelines?: string[];
+}
+
 export interface NavigateTreeResult {
   editorText?: string;
   cancelled: boolean;

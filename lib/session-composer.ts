@@ -1,4 +1,4 @@
-/** Builds the model, thinking level, tool preset, and shimmer snapshot that a session composer shows, either restored from saved entries or read live from a running session. */
+/** Builds the model, thinking level, and shimmer snapshot that a session composer shows, either restored from saved entries or read live from a running session. */
 
 import { cfgMotionResolved } from "@oh-my-pi/pi-coding-agent/modes/settings";
 import { getModelMatchPreferences, pickDefaultAvailableModel, resolveAllowedModels, resolveModelRoleValue } from "@oh-my-pi/pi-coding-agent/config/model-resolver";
@@ -7,9 +7,7 @@ import type { ModelRegistry, Settings } from "@oh-my-pi/pi-coding-agent";
 import { newSessionThinkingLevel, parseConfiguredThinkingLevel, resolveConfiguredThinkingLevel } from "@oh-my-pi/pi-coding-agent/thinking/levels";
 import type { ShimmerMode } from "@oh-my-pi/pi-tui/text/shimmer";
 import type { AgentSessionLike } from "./omp-types";
-import { readSessionToolSelection } from "./session-tool-selection";
-import { getPresetFromToolNames, type ToolPreset } from "./tool-presets";
-import type { SessionContext, SessionEntry } from "./types";
+import type { SessionContext } from "./types";
 
 type SessionModelSelection = Pick<SessionContext, "model" | "modelRole">;
 type ComposerSelection = SessionModelSelection & Pick<SessionContext, "thinkingLevel" | "configuredThinkingLevel">;
@@ -18,15 +16,12 @@ export type SessionComposerSnapshot = SessionModelSelection & {
   thinkingLevel: string;
   configuredThinkingLevel: string;
   source: "restored" | "live";
-  toolPreset: ToolPreset;
-  toolNames: string[] | null;
   /** omp's `cfgMotionResolved` shimmer: a mode, or "disabled" when motion effects are off. */
   shimmer: ShimmerMode | "disabled";
 };
 
 export async function readRestoredComposer(
   selection: ComposerSelection,
-  entries: readonly SessionEntry[],
   settings: Settings,
   registry: Pick<ModelRegistry, "find" | "getAvailable" | "hasConfiguredAuth" | "hasConcreteAuth">,
 ): Promise<SessionComposerSnapshot> {
@@ -56,13 +51,10 @@ export async function readRestoredComposer(
       configuredThinkingLevel = selector === "auto" ? selector : thinkingLevel;
     }
   }
-  const tools = readSessionToolSelection(entries);
   return {
     source: "restored", model, modelRole,
     thinkingLevel: thinkingLevel ?? "off",
     configuredThinkingLevel: configuredThinkingLevel ?? "off",
-    toolPreset: tools ? getPresetFromToolNames(tools) : "configured",
-    toolNames: tools ?? null,
     shimmer: cfgMotionResolved.get(settings).shimmer,
   };
 }
@@ -76,8 +68,6 @@ export function readLiveComposer(session: AgentSessionLike): SessionComposerSnap
     modelRole: session.sessionManager.getLastModelChangeRole() ?? (model ? "default" : null),
     thinkingLevel,
     configuredThinkingLevel: session.configuredThinkingLevel() ?? thinkingLevel,
-    toolPreset: getPresetFromToolNames(session.getActiveToolNames()),
-    toolNames: readSessionToolSelection(session.sessionManager.getEntries() as unknown as SessionEntry[]) ?? null,
     shimmer: cfgMotionResolved.get(session.settings).shimmer,
   };
 }

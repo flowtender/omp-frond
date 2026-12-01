@@ -14,7 +14,7 @@ const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 const { splitFinalAssistantBlocks } = await jiti.import("@/lib/message-display");
 const { clearExpandedToolCalls, setToolCallExpanded } = await jiti.import("@/lib/tool-call-expansion");
 const { parseUnifiedPatch } = await jiti.import("@/lib/patch");
-const { buildToolResultsMap } = await jiti.import("./subagent-viewer-state.ts");
+const { attachDeferredTaskResults } = await jiti.import("@/lib/task-tool-display");
 const { readToolPreview } = await jiti.import("@/lib/read-tool-display");
 const { revealStreamingMessage } = await jiti.import("@/lib/streaming-presentation.ts");
 const { formatEvalJavaScript } = await jiti.import("@/lib/eval-code-format");
@@ -377,60 +377,6 @@ test("a long or multi-line value stays inside the card", (t) => {
   assert.ok(textOf(html).includes("line 39"));
 });
 
-test("renders subagents as standard tool calls with only an extra side-panel button", () => {
-  const block = {
-    type: "toolCall",
-    toolCallId: "call-agent-1",
-    toolName: "Agent",
-    input: {
-      subagent_type: "Explore",
-      prompt: "Find the parser",
-      description: "Find parser",
-    },
-  };
-  const result = {
-    role: "toolResult",
-    toolCallId: block.toolCallId,
-    content: [{ type: "text", text: "Parser is in lib/parser.ts" }],
-    details: {
-      kind: "pi-web-subagent",
-      sessionId: "child-session",
-      profile: "Explore",
-      description: "Find parser",
-      status: "completed",
-      runInBackground: false,
-      createdAt: "2026-01-01T00:00:00.000Z",
-    },
-  };
-  const html = renderMessage({
-    role: "assistant",
-    provider: "anthropic",
-    model: "claude-test",
-    content: [block],
-  }, {
-    toolResults: new Map([[block.toolCallId, result]]),
-    onOpenSubagent() {},
-  });
-
-  assert.match(html, /border:1px solid color-mix\(in oklch, var\(--tool-ink\) 25%, transparent\)/);
-  assert.match(html, />Agent</);
-  assert.match(html, />Explore</);
-  assert.match(html, /aria-label="View sub-agent work in side panel"/);
-  assert.doesNotMatch(html, />completed</);
-  assert.doesNotMatch(html, />Find parser</);
-
-  const ordinaryHtml = renderMessage({
-    role: "assistant",
-    provider: "anthropic",
-    model: "claude-test",
-    content: [{ ...block, toolCallId: "call-extension-1", toolName: "extension_tool" }],
-  }, {
-    toolResults: new Map(),
-    onOpenSubagent() {},
-  });
-  assert.doesNotMatch(ordinaryHtml, /View sub-agent work in side panel/);
-});
-
 test("a deferred completion goes under the mounted task that started it, not its batch siblings", (t) => {
   t.after(clearExpandedToolCalls);
   const call = { type: "toolCall", toolName: "bash", toolCallId: "mounted-tasks", input: { command: "task; task" } };
@@ -462,7 +408,8 @@ Unrelated shell output
 </system-notice>`,
   };
   const message = { role: "assistant", provider: "test", model: "test", content: [call] };
-  const toolResults = buildToolResultsMap([result, notice]);
+  const toolResults = new Map([[result.toolCallId, result]]);
+  attachDeferredTaskResults(toolResults, [result, notice]);
   setToolCallExpanded("mounted-tasks:cmd:0", true);
   setToolCallExpanded("mounted-tasks:cmd:1", true);
   assert.doesNotMatch(renderMessage(message, { toolResults }), /Parser located/);
@@ -546,7 +493,7 @@ test("wait shows each task's status and readable output without discarding other
   setToolCallExpanded("wait-tasks", true);
   setToolCallExpanded("wait-tasks:result:review:0", true);
   const html = renderMessage({ role: "assistant", provider: "test", model: "test", content: [call] }, {
-    toolResults: buildToolResultsMap([result]),
+    toolResults: new Map([[result.toolCallId, result]]),
   });
   assert.match(html, /review.*Review the change.*Failed.*4\.9s.*Provider timed out/);
   assert.match(html, /<summary>Raw output<\/summary>.*Non-task console output/);

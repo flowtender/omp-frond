@@ -8,7 +8,7 @@
 export function extensionDialogChime(
   wasShown: boolean,
   dialogPresent: boolean,
-  notificationsEnabled: boolean,
+  soundEnabled: boolean,
 ): { chime: boolean; shown: boolean } {
-  return { chime: notificationsEnabled && dialogPresent && !wasShown, shown: dialogPresent };
+  return { chime: soundEnabled && dialogPresent && !wasShown, shown: dialogPresent };
 }

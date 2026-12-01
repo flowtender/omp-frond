@@ -3,7 +3,7 @@
 /** Renders a two-pane React panel that lists the active tools sent to the model and shows the selected tool's description, parameters, and guidelines. */
 
 import { useEffect, useMemo, useState } from "react";
-import type { ToolEntry } from "@/lib/tool-presets";
+import type { ToolEntry } from "@/lib/omp-types";
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
