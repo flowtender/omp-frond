@@ -24,7 +24,7 @@ export function useTranscriptFold(collapsed: boolean, instant: boolean, flow: bo
   const openingCoverRef = useRef<HTMLDivElement>(null);
   const previousCollapsed = useRef(collapsed);
   const motion = useRef<FoldMotion | null>(null);
-  const rememberedScroll = useRef<number | null>(null);
+  const rememberedScroll = useRef<{ top: number; anchor: { element: Element; top: number } | null } | null>(null);
   const bracketRef = useRef<HTMLDivElement>(null);
   const bracketAnimation = useRef<Animation | null>(null);
   const openingCover = useRef<Animation[]>([]);
@@ -43,9 +43,19 @@ export function useTranscriptFold(collapsed: boolean, instant: boolean, flow: bo
     openingCover.current = [];
   }, []);
 
-  /** Call just before a toggle changes the layout: a collapse near the end of the transcript would otherwise pull the scroll offset back. */
+  /**
+   * Call just before a toggle changes the layout. A collapse near the end of the transcript would otherwise pull the
+   * scroll offset back, and a collapse from a toggle below the details has to keep that toggle still on screen.
+   */
   const rememberScroll = useCallback((from: Element) => {
-    rememberedScroll.current = from.closest(SCROLLER)?.scrollTop ?? null;
+    const scroller = from.closest(SCROLLER);
+    const details = detailsRef.current;
+    rememberedScroll.current = scroller
+      ? {
+        top: scroller.scrollTop,
+        anchor: details && details.compareDocumentPosition(from) & details.DOCUMENT_POSITION_FOLLOWING ? { element: from, top: from.getBoundingClientRect().top } : null,
+      }
+      : null;
   }, []);
 
   useLayoutEffect(() => {
@@ -124,20 +134,41 @@ export function useTranscriptFold(collapsed: boolean, instant: boolean, flow: bo
 
     // Collapsing near the end of the transcript shortens the scrollable range at once, which would pull the
     // scroll offset back; a spacer shrinking in step with the rows keeps the range the old layout had.
+    // A collapse from a toggle below the details also moves the scroll offset each frame so that toggle, which
+    // slides with the rows after it, stays where it was on screen instead of sliding off.
     let spacer: HTMLElement | undefined;
-    if (collapsed && scroller && remembered !== null && scroller.scrollTop < remembered - 0.5) {
+    let scrollFrame = 0;
+    let settleScroll = () => {};
+    if (collapsed && scroller && remembered && (remembered.anchor || scroller.scrollTop < remembered.top - 0.5)) {
       spacer = document.createElement("div");
       spacer.setAttribute("aria-hidden", "true");
       spacer.style.height = `${shifts[0]}px`;
       scroller.firstElementChild?.append(spacer);
-      scroller.scrollTop = remembered;
+      scroller.scrollTop = remembered.top;
       animations.push(spacer.animate(shiftFrames.map(({ offset }, i) => ({ height: `${Math.max(0, shifts[i])}px`, offset })), timing));
+      const { anchor } = remembered;
+      if (anchor) {
+        let written = scroller.scrollTop;
+        const realign = () => {
+          // The reader scrolled meanwhile: the motion no longer owns the offset.
+          if (Math.abs(scroller.scrollTop - written) > 1) return false;
+          written = scroller.scrollTop + anchor.element.getBoundingClientRect().top - anchor.top;
+          scroller.scrollTop = written;
+          return true;
+        };
+        const follow = () => {
+          if (realign()) scrollFrame = requestAnimationFrame(follow);
+        };
+        settleScroll = realign;
+        scrollFrame = requestAnimationFrame(follow);
+      }
     }
     for (const animation of animations) animation.currentTime = 0;
     motion.current = {
       animations,
       openShare: () => foldOpenShareAt(sweep, tilt.effect?.getComputedTiming().progress ?? sweep.to),
       cleanup: () => {
+        cancelAnimationFrame(scrollFrame);
         details.style.height = "";
         spacer?.remove();
       },
@@ -147,6 +178,8 @@ export function useTranscriptFold(collapsed: boolean, instant: boolean, flow: bo
       // A collapsed fold keeps its content tilted shut until the details unmount.
       for (const animation of collapsed ? animations.slice(1) : animations) animation.cancel();
       if (!collapsed) details.style.height = "";
+      cancelAnimationFrame(scrollFrame);
+      settleScroll();
       spacer?.remove();
       motion.current = null;
     };
