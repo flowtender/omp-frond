@@ -1,7 +1,8 @@
 /** Filters and reshapes agent session events into the slimmer payloads the Frond browser client receives over the wire. */
 
 import type { AgentSessionEvent as JsonAgentSessionEvent } from "@oh-my-pi/pi-coding-agent";
-import { withoutContentSignatures, withoutMessageSignatures } from "./message-signatures";
+import { getStreamingPartialJson } from "@oh-my-pi/pi-ai/utils/block-symbols";
+import { withoutMessageSignatures } from "./message-signatures";
 
 export interface AgentEventLike {
   type: string;
@@ -22,12 +23,7 @@ export type ClientAssistantMessageEvent =
   | (JsonToolCallStartEvent & { id?: string; toolName?: string })
   | (JsonToolCallDeltaEvent & { id?: string; toolName?: string });
 
-export type ClientMessageUpdateEvent = Omit<JsonMessageUpdateEvent, "assistantMessageEvent"> & {
-  assistantMessageEvent: ClientAssistantMessageEvent;
-};
-
 const OMITTED_EVENT_TYPES = new Set([
-  "turn_start",
   "turn_end",
   // Carries the whole appended entry (an extension's custom entry, such as a
   // codemode `store()` write, can be 1 MiB), and nothing in the browser reads it.
@@ -76,9 +72,9 @@ function truncateCodemodeSnapshot(partialResult: unknown): unknown {
 
 /**
  * Nested calls travel as a slim start and end, and their progress updates are
- * dropped. A `tool_execution_end` never carries `result`: the browser only
- * reads its ids and renders the tool result message that follows, while the
- * raw result can hold up to 1 MiB of bash output in `structuredContent`.
+ * dropped. A `tool_execution_end` carries only the result's `durationMs`: the
+ * browser renders the tool result message that follows, while the raw result
+ * can hold up to 1 MiB of bash output in `structuredContent`.
  */
 function toClientToolExecutionEvent(event: AgentEventLike): AgentEventLike | null {
   const nested = isNestedToolExecutionEvent(event);
@@ -97,40 +93,37 @@ function toClientToolExecutionEvent(event: AgentEventLike): AgentEventLike | nul
       type: "tool_execution_update",
       toolCallId: event.toolCallId,
       toolName: event.toolName,
+      // The browser's running-tool timer starts from it.
+      ...(typeof event.executionStartedAt === "number" ? { executionStartedAt: event.executionStartedAt } : {}),
       partialResult: event.toolName === "codemode"
         ? truncateCodemodeSnapshot(event.partialResult)
         : event.partialResult,
     };
   }
+  const durationMs = isObject(event.result) ? event.result.durationMs : undefined;
   return {
     type: "tool_execution_end",
     toolCallId: event.toolCallId,
     toolName: event.toolName,
     isError: event.isError,
+    ...(typeof durationMs === "number" ? { result: { durationMs } } : {}),
     ...(nested ? { parentToolCallId: event.parentToolCallId } : {}),
   };
 }
 
-function toolCallMetadata(
-  event: Record<string, unknown>,
-): { id: string; toolName: string } | null {
-  if (
-    (event.type !== "toolcall_start" && event.type !== "toolcall_delta")
-    || !isObject(event.partial)
-  ) return null;
-  const content = event.partial.content;
-  const contentIndex = event.contentIndex;
-  if (!Array.isArray(content) || typeof contentIndex !== "number") return null;
-
-  const block = content[contentIndex];
-  if (!isObject(block) || block.type !== "toolCall") return null;
-  const id = typeof block.id === "string"
-    ? block.id
-    : (typeof block.toolCallId === "string" ? block.toolCallId : null);
-  const toolName = typeof block.name === "string"
-    ? block.name
-    : (typeof block.toolName === "string" ? block.toolName : null);
-  return id !== null && toolName !== null ? { id, toolName } : null;
+/** The SDK's argument buffer of a tool call still streaming is symbol-keyed and would vanish in SSE JSON, so it travels as `rawInput`. */
+function withStreamingToolInput(message: Record<string, unknown>): Record<string, unknown> {
+  const blocks = message.content;
+  if (message.role !== "assistant" || !Array.isArray(blocks)) return message;
+  let content: unknown[] | undefined;
+  blocks.forEach((block: unknown, index) => {
+    if (!isObject(block) || block.type !== "toolCall") return;
+    const rawInput = getStreamingPartialJson(block);
+    if (rawInput === undefined) return;
+    content ??= blocks.slice();
+    content[index] = { ...block, rawInput };
+  });
+  return content ? { ...message, content } : message;
 }
 
 /** A `message_start` / `message_end` for a transcript system message (prompt and tool loadout). */
@@ -140,10 +133,12 @@ export function isSystemMessageEvent(event: AgentEventLike): boolean {
     && event.message.role === "system";
 }
 
-/** Apply Frond's event filters plus Pi 0.84's message_update projection. */
-export function toClientAgentEvent(
-  event: AgentEventLike,
-): AgentEventLike | ClientMessageUpdateEvent | null {
+/**
+ * Apply Frond's event filters: signatures stripped from messages, a reply update
+ * as the whole message, tool progress slimmed, and `agent_end` reduced to the
+ * flags the browser reads.
+ */
+export function toClientAgentEvent(event: AgentEventLike): AgentEventLike | null {
   if (OMITTED_EVENT_TYPES.has(event.type)) return null;
   // Pi >= 0.86 appends the prompt and tool loadout to the transcript as system
   // messages, which the agent loop announces like any message. They carry the
@@ -164,31 +159,11 @@ export function toClientAgentEvent(
   }
 
   if (event.type === "message_update") {
-    const rawAssistantMessageEvent = event.assistantMessageEvent;
-    if (!isObject(rawAssistantMessageEvent)) return null;
-    let assistantMessageEvent = rawAssistantMessageEvent;
-
-    if ("toolCall" in assistantMessageEvent) {
-      const toolCall = withoutContentSignatures(assistantMessageEvent.toolCall);
-      if (toolCall !== assistantMessageEvent.toolCall) {
-        assistantMessageEvent = { ...assistantMessageEvent, toolCall };
-      }
-    }
-
-    if (!("partial" in assistantMessageEvent)) {
-      return {
-        type: "message_update",
-        assistantMessageEvent,
-      } as ClientMessageUpdateEvent;
-    }
-
-    const metadata = toolCallMetadata(assistantMessageEvent as Record<string, unknown>);
-    const { partial: _partial, ...deltaEvent } = assistantMessageEvent;
-    void _partial;
-    return {
-      type: "message_update",
-      assistantMessageEvent: metadata ? { ...deltaEvent, ...metadata } : deltaEvent,
-    } as ClientMessageUpdateEvent;
+    // The browser reads `message`; the delta event repeats it and carries the cumulative partial.
+    if (!isObject(event.message)) return null;
+    const { assistantMessageEvent: _delta, ...update } = event;
+    void _delta;
+    return { ...update, message: withoutMessageSignatures(withStreamingToolInput(event.message)) };
   }
 
   if (
@@ -203,13 +178,4 @@ export function toClientAgentEvent(
     ...(typeof event.aborted === "boolean" ? { aborted: event.aborted } : {}),
   };
   return event;
-}
-
-export function isEventIncludedInSnapshot(
-  event: AgentEventLike,
-  snapshot: unknown,
-): boolean {
-  return snapshot !== undefined
-    && (event.type === "message_start" || event.type === "message_update")
-    && event.message === snapshot;
 }

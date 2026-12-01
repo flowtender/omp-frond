@@ -21,7 +21,7 @@ Each conversation belongs to one worker, and a worker can host multiple conversa
 
 ## Agent sessions
 
-- `lib/rpc-manager.ts` keeps one `AgentSessionWrapper` per session id in `globalThis.__ompSessions`. Commands arrive through `worker/api/agent/[id]/route.ts`; events leave through the SSE route beside it, encoded by `lib/agent-event-stream.ts`.
+- `lib/rpc-manager.ts` keeps one `AgentSessionWrapper` per session id in `globalThis.__ompSessions`. Commands arrive through `worker/api/agent/[id]/route.ts`; events leave through the SSE route beside it, which opens `createAgentEventStream()` (`lib/agent-event-stream.ts`) and shapes each event with `lib/agent-event-wire.ts`.
 - `lib/omp-runtime.ts` builds one `Settings`, `AuthStorage` and `ModelRegistry` per worker. Project settings come from `cloneForCwd()` on that shared `Settings`.
 - Browsing a session needs no wrapper: `lib/session-reader.ts` and `lib/session-list-scanner.ts` read the `.jsonl` transcripts directly.
 - Extensions bind through omp's own `initializeExtensions()`. The browser implements `ExtensionUIContext` in `lib/rpc-manager.ts`; the `ask` tool's form is drawn from `lib/form-dialog.ts` and `components/FormDialog.tsx`.

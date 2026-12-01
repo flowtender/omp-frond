@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
-import { getStreamingPartialJson, setStreamingPartialJson } from "@oh-my-pi/pi-ai/utils/block-symbols";
+import { createJiti } from "jiti";
 
-// Run the route with isolated session and timer dependencies, without starting an SDK runtime.
+const jiti = createJiti(import.meta.url, { alias: { "@": process.cwd() } });
+const { createAgentEventStream } = await jiti.import("@/lib/agent-event-stream.ts");
+
+// Run the route with isolated session dependencies, without starting an SDK runtime.
 const source = await readFile(new URL("./route.ts", import.meta.url), "utf8");
 const ast = ts.createSourceFile("route.ts", source, ts.ScriptTarget.Latest, true);
 const body = ast.statements.filter((node) => !ts.isImportDeclaration(node))
@@ -13,8 +16,9 @@ const { outputText } = ts.transpileModule(body, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
 });
 
+const decoder = new TextDecoder();
+
 function harness({ cold = false, running = false, pendingExtensionUiIds = [], queuedExtensionUiCount = 0 } = {}) {
-  const timers = new Map();
   const state = { subscriptions: 0, unsubscriptions: 0, listener: null };
   const session = {
     sessionId: "session-a",
@@ -32,21 +36,32 @@ function harness({ cold = false, running = false, pendingExtensionUiIds = [], qu
   let finishStartup;
   const startup = new Promise((resolve) => { finishStartup = () => resolve({ session }); });
   const dependencies = {
+    createAgentEventStream,
     getRpcSession: () => cold ? undefined : session,
     resolveSessionPath: async () => "session.jsonl",
     startRpcSession: () => cold ? startup : Promise.resolve({ session }),
+    RpcProjectTrustError: class extends Error {},
     isApiRequestAllowed: () => true,
     readLiveComposer: () => ({ source: "live" }),
-    getStreamingPartialJson,
-    setInterval: (callback) => { const id = Symbol(); timers.set(id, callback); return id; },
-    clearInterval: (id) => timers.delete(id),
   };
   const GET = new Function(...Object.keys(dependencies), `${outputText}\nreturn GET;`)(...Object.values(dependencies));
   const controller = new AbortController();
   const response = GET(new Request("http://localhost/api/agent/session-a/events?openingId=test-opening", {
     signal: controller.signal,
   }), { params: Promise.resolve({ id: "session-a" }) });
-  return { state, timers, controller, response, finishStartup };
+  return { state, controller, response, finishStartup };
+}
+
+async function readData(reader) {
+  const text = decoder.decode((await reader.read()).value);
+  assert.match(text, /^data: /);
+  return JSON.parse(text.slice("data: ".length));
+}
+
+/** The first chunk only opens the transport; the state frame follows it. */
+async function readConnected(reader) {
+  assert.equal(decoder.decode((await reader.read()).value), ":\n\n");
+  return readData(reader);
 }
 
 test("SSE without an opening never starts a session", async () => {
@@ -59,7 +74,7 @@ test("SSE without an opening never starts a session", async () => {
   assert.equal(response.status, 428);
 });
 
-test("a client disconnecting during session startup never acquires a subscription or heartbeat", async () => {
+test("a client disconnecting during session startup never acquires a subscription", async () => {
   const h = harness({ cold: true });
   // Let the handler reach the shared startup promise before disconnecting.
   await new Promise((resolve) => setImmediate(resolve));
@@ -68,7 +83,6 @@ test("a client disconnecting during session startup never acquires a subscriptio
   const response = await h.response;
   assert.equal(await response.text(), "");
   assert.equal(h.state.subscriptions, 0);
-  assert.equal(h.timers.size, 0);
 });
 
 for (const disconnect of ["abort", "cancel"]) {
@@ -76,17 +90,13 @@ for (const disconnect of ["abort", "cancel"]) {
     const h = harness();
     const response = await h.response;
     const reader = response.body.getReader();
-    const connected = new TextDecoder().decode((await reader.read()).value);
-    assert.match(connected, /"type":"connected"/);
-    assert.match(connected, /"runtimeId":"runtime:a"/);
-    assert.equal(h.timers.size, 1);
+    assert.equal((await readConnected(reader)).runtimeId, "runtime:a");
     if (disconnect === "abort") h.controller.abort();
     else await reader.cancel();
     assert.equal(h.state.unsubscriptions, 1);
-    assert.equal(h.timers.size, 0);
     h.controller.abort();
     await reader.cancel();
-    h.state.listener({ type: "message_update", message: { content: "late" } });
+    h.state.listener({ type: "message_update", message: { role: "assistant", content: [] } });
     assert.equal(h.state.unsubscriptions, 1);
     assert.deepEqual(await reader.read(), { value: undefined, done: true });
   });
@@ -95,8 +105,7 @@ for (const disconnect of ["abort", "cancel"]) {
 test("connected tells a joining client the run state and the requests still open", async () => {
   const h = harness({ running: true, pendingExtensionUiIds: ["ask-1"], queuedExtensionUiCount: 2 });
   const reader = (await h.response).body.getReader();
-  const text = new TextDecoder().decode((await reader.read()).value);
-  assert.deepEqual(JSON.parse(text.slice("data: ".length)), {
+  assert.deepEqual(await readConnected(reader), {
     type: "connected",
     sessionId: "session-a",
     runtimeId: "runtime:a",
@@ -111,8 +120,7 @@ test("connected tells a joining client the run state and the requests still open
 test("connected reports an idle session with no open requests", async () => {
   const h = harness();
   const reader = (await h.response).body.getReader();
-  const text = new TextDecoder().decode((await reader.read()).value);
-  const connected = JSON.parse(text.slice("data: ".length));
+  const connected = await readConnected(reader);
   assert.equal(connected.isStreaming, false);
   assert.deepEqual(connected.pendingExtensionUiIds, []);
   assert.equal(connected.queuedExtensionUiCount, 0);
@@ -123,30 +131,24 @@ test("sends a turn start without waiting for an assistant message", async () => 
   const h = harness({ running: true });
   const reader = (await h.response).body.getReader();
   try {
-    await reader.read();
+    await readConnected(reader);
     h.state.listener({ type: "turn_start" });
     h.state.listener({ type: "message_start", message: { role: "assistant", content: [] } });
-    const frame = new TextDecoder().decode((await reader.read()).value);
-    assert.equal(frame, 'data: {"type":"turn_start"}\n\n');
+    assert.deepEqual(await readData(reader), { type: "turn_start" });
   } finally {
     await reader.cancel();
   }
 });
 
-test("the browser receives the SDK's live argument buffer, not the duplicate delta event", async () => {
+test("a non-terminal agent_end keeps its flags so the browser does not settle the run", async () => {
   const h = harness({ running: true });
   const reader = (await h.response).body.getReader();
   try {
-    await reader.read();
-    const block = { type: "toolCall", id: "write-1", name: "write", arguments: { path: "note.txt" } };
-    const rawInput = '{"path":"note.txt","content":"still growing';
-    setStreamingPartialJson(block, rawInput);
-    const message = { role: "assistant", content: [block] };
-    h.state.listener({ type: "message_update", message, assistantMessageEvent: { type: "toolcall_delta", partial: message } });
-    const frame = JSON.parse(new TextDecoder().decode((await reader.read()).value).slice("data: ".length));
-    assert.equal(frame.message.content[0].rawInput, rawInput);
-    assert.equal(Object.hasOwn(frame, "assistantMessageEvent"), false);
-    assert.equal(Object.hasOwn(block, "rawInput"), false);
+    await readConnected(reader);
+    h.state.listener({ type: "agent_end", messages: [], isTerminal: false, yielded: true });
+    assert.deepEqual(await readData(reader), { type: "agent_end", isTerminal: false });
+    h.state.listener({ type: "agent_end", messages: [], isTerminal: true, aborted: true });
+    assert.deepEqual(await readData(reader), { type: "agent_end", isTerminal: true, aborted: true });
   } finally {
     await reader.cancel();
   }

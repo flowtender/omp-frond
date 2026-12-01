@@ -119,7 +119,7 @@ bin/worker-supervisor.js  Starts, restarts and stops the local SDK worker and th
 ```
 lib/agent-client.ts                   Typed fetch helper for /api/agent commands.
 lib/agent-event-connection.ts         Manages a single EventSource to an agent session, including the readiness handshake, timeouts, and passive reconnect scheduling for the client.
-lib/agent-event-stream.ts             Opens a server-sent events stream for one agent session, applying backpressure, coalescing tool updates, and closing on shutdown or client backlog.
+lib/agent-event-stream.ts             Opens a server-sent events stream for one agent session, applying backpressure, coalescing tool updates, and closing when the session shuts down.
 lib/agent-event-wire.ts               Filters and reshapes agent session events into the slimmer payloads the Frond browser client receives over the wire.
 lib/allowed-roots.ts                  Stores directory roots in global memory so the file browser can access them alongside session-derived roots across hot reloads.
 lib/animation-queue.ts                Serializes animation steps so each starts only after the previous one settles or is cancelled, for UI callers.

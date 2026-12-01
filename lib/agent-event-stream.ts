@@ -1,16 +1,11 @@
-/** Opens a server-sent events stream for one agent session, applying backpressure, coalescing tool updates, and closing on shutdown or client backlog. */
+/** Opens a server-sent events stream for one agent session, applying backpressure, coalescing tool updates, and closing when the session shuts down. */
 
-import {
-  isEventIncludedInSnapshot,
-  toClientAgentEvent,
-  type AgentEventLike,
-} from "./agent-event-wire";
+import { toClientAgentEvent, type AgentEventLike } from "./agent-event-wire";
 import { acquireSessionLivenessLease } from "./session-liveness";
 
 export interface AgentEventStreamSession {
-  readonly isStreaming: boolean;
-  readonly streamingMessage: unknown;
   isAlive?(): boolean;
+  /** Replays the session's open requests, running tools and reply in progress to a new listener before returning. */
   onEvent(listener: (event: AgentEventLike) => void): () => void;
 }
 
@@ -22,9 +17,9 @@ const HEARTBEAT_INTERVAL_MS = 30_000;
  * keep enqueueing stays in this process.
  *
  *  - above STREAM_HIGH_WATER_MARK_BYTES we drop events a later event repairs
- *    (streaming deltas, partial tool output);
+ *    (reply updates, partial tool output);
  *  - above the backlog limit we terminate the stream instead, so the client
- *    reconnects and re-snapshots.
+ *    reconnects and re-reads the session.
  *
  * Measured before this: a single 24 MB command with a client that stopped
  * reading left 22.7 MB queued here, and that memory only comes back with a GC
@@ -50,21 +45,16 @@ let lastBackpressureLogAt = 0;
 export const TOOL_UPDATE_COALESCE_MS = 150;
 
 /**
- * Whether a later event repairs this one if it is dropped. A `*_delta` only
- * extends a block that its `*_end` replaces with the authoritative content, and
- * `tool_execution_update` carries the whole partial result, which the next update
- * or `tool_execution_end` supersedes. `*_start` / `*_end` are never dropped: the
- * client's stream reducer creates and finalizes blocks from them.
+ * Whether a later event repairs this one if it is dropped. A `message_update`
+ * and a `tool_execution_update` each carry the whole reply or partial result,
+ * which the next update, `message_end` or `tool_execution_end` supersedes.
+ * Starts and ends are never dropped: the client creates and finalizes messages
+ * and tool cards from them.
  */
 function isDroppableEvent(event: AgentEventLike): boolean {
-  if (event.type === "tool_execution_update") return true;
-  if (event.type !== "message_update") return false;
-  const update = event.assistantMessageEvent;
-  return typeof update === "object"
-    && update !== null
-    && typeof (update as { type?: unknown }).type === "string"
-    && (update as { type: string }).type.endsWith("_delta");
+  return event.type === "tool_execution_update" || event.type === "message_update";
 }
+
 function resolveBacklogLimitBytes(): number {
   const raw = Number(process.env.OMP_FROND_SSE_BACKLOG_LIMIT_BYTES);
   return Number.isFinite(raw) && raw >= 64 * 1024 ? raw : DEFAULT_BACKLOG_LIMIT_BYTES;
@@ -82,34 +72,8 @@ function logBackpressure(
   lastBackpressureLogAt = now;
   const queued = `${Math.round(queuedBytes / 1024)} KB`;
   console.warn(closing
-    ? `[omp-frond] Agent event stream for ${sessionId} closed: client backlog ${queued} exceeds ${Math.round(limitBytes / 1024)} KB; it reconnects and re-snapshots.`
-    : `[omp-frond] Agent event stream for ${sessionId} is behind (${queued} queued): dropping rebuildable deltas (${droppedEvents} so far).`);
-}
-
-/**
- * Registry of live SSE streams, closed from the SIGINT/SIGTERM hook in
- * instrumentation.ts.
- *
- * In production Next 16 handles those signals with `server.close()` and waits
- * for every connection to end, with no timeout and no `closeAllConnections`
- * (that call is dev-only in next/dist/server/lib/start-server.js). An SSE
- * stream only ends when the client disconnects, so without this the process
- * stops listening (502 upstream) but never exits.
- *
- * instrumentation.ts and the route handlers are bundled into separate module
- * graphs, each with its own copy of this module; a plain module-level Set
- * would be two disconnected registries. Symbol.for + globalThis shares one.
- */
-const CLOSER_REGISTRY: symbol = Symbol.for("omp-frond.agentEventStreamClosers");
-type StreamCloser = (closeController: boolean | "error") => void;
-const activeStreamClosers: Set<StreamCloser> =
-  ((globalThis as Record<symbol, Set<StreamCloser>>)[CLOSER_REGISTRY] ??= new Set<StreamCloser>());
-
-/** Close every live SSE stream (called on process shutdown signals). */
-export function closeAllAgentEventStreams(): void {
-  for (const close of [...activeStreamClosers]) {
-    try { close("error"); } catch { /* stream already closed */ }
-  }
+    ? `[omp-frond] Agent event stream for ${sessionId} closed: client backlog ${queued} exceeds ${Math.round(limitBytes / 1024)} KB; it reconnects and re-reads the session.`
+    : `[omp-frond] Agent event stream for ${sessionId} is behind (${queued} queued): dropping updates a later event repairs (${droppedEvents} so far).`);
 }
 
 function errorMessage(error: unknown): string {
@@ -117,13 +81,16 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * Open the SSE transport immediately, then publish the session snapshot only
- * after the agent is ready and its event listener has been installed.
+ * Open the SSE transport immediately, then publish the `connected` frame only
+ * after the session is ready and its event listener has been installed.
+ * `connectedFields` reads the session's state in the same synchronous step as
+ * the subscription, so the replay that follows matches it.
  */
-export function createAgentEventStream(
+export function createAgentEventStream<Session extends AgentEventStreamSession>(
   req: Request,
   sessionId: string,
-  sessionPromise: Promise<AgentEventStreamSession>,
+  sessionPromise: Promise<Session>,
+  connectedFields: (session: Session) => Record<string, unknown>,
 ): ReadableStream<Uint8Array> {
   let cancelStream: (closeController: boolean | "error") => void = () => {};
   let releaseLease: () => void = () => {};
@@ -140,34 +107,28 @@ export function createAgentEventStream(
       let toolUpdateTimer: ReturnType<typeof setTimeout> | null = null;
 
       // "error": hard-terminate the response (SSE client sees a broken
-      // stream and reconnects). Used on process shutdown: a plain close() is
-      // swallowed by the Next/Node response pipeline without emitting a
-      // chunked termination, so the socket stays ESTABLISHED and Next's
-      // server.close() drain never completes (the original zombie bug).
-      // Also used when a client stops consuming: a graceful close() there
-      // would leave the socket (and the queued backlog) alive.
+      // stream and reconnects). Used when a client stops consuming: a graceful
+      // close() there would leave the socket (and the queued backlog) alive.
       // "true": graceful close after we finished writing a final event.
       const cleanup = (closeController: boolean | "error", reason?: Error) => {
         if (closed) return;
         closed = true;
         releaseLease();
         releaseLease = () => {};
-        activeStreamClosers.delete(cleanup);
-        if (heartbeat !== null) clearInterval(heartbeat);
-        if (toolUpdateTimer !== null) clearTimeout(toolUpdateTimer);
+        clearInterval(heartbeat ?? undefined);
+        clearTimeout(toolUpdateTimer ?? undefined);
         pendingToolUpdates.clear();
         unsubscribe?.();
         unsubscribe = null;
         if (abortHandler) req.signal.removeEventListener("abort", abortHandler);
         if (closeController === "error") {
-          try { controller.error(reason ?? new Error("omp-frond server shutting down")); } catch { /* already closed */ }
+          try { controller.error(reason ?? new Error("omp-frond agent event stream closed")); } catch { /* already closed */ }
         } else if (closeController) {
           try { controller.close(); } catch { /* stream already closed */ }
         }
       };
       cancelStream = cleanup;
       releaseLease = acquireSessionLivenessLease(sessionId).release;
-      activeStreamClosers.add(cleanup);
 
       const backlogLimitBytes = resolveBacklogLimitBytes();
       let droppedEvents = 0;
@@ -223,8 +184,7 @@ export function createAgentEventStream(
         }
         encode(clientEvent, { droppable: isDroppableEvent(clientEvent) });
       };
-      const forwardEvent = (event: AgentEventLike, snapshot: unknown) => {
-        if (isEventIncludedInSnapshot(event, snapshot)) return;
+      const forwardEvent = (event: AgentEventLike) => {
         const clientEvent = toClientAgentEvent(event);
         if (clientEvent) sendClientEvent(clientEvent);
       };
@@ -238,18 +198,18 @@ export function createAgentEventStream(
             return;
           }
 
-          const bufferedEvents: AgentEventLike[] = [];
-          let snapshotPublished = false;
+          const replayedEvents: AgentEventLike[] = [];
+          let connectedPublished = false;
           const handleEvent = (event: AgentEventLike) => {
             if (event.type === "session_shutdown") {
               cleanup(true);
               return;
             }
-            if (!snapshotPublished) {
-              bufferedEvents.push(event);
+            if (!connectedPublished) {
+              replayedEvents.push(event);
               return;
             }
-            forwardEvent(event, snapshot);
+            forwardEvent(event);
           };
 
           const stopListening = session.onEvent(handleEvent);
@@ -264,22 +224,9 @@ export function createAgentEventStream(
           }
           unsubscribe = stopListening;
 
-          const snapshot = session.streamingMessage;
-          encode({
-            type: "connected",
-            sessionId,
-            isStreaming: session.isStreaming,
-            // onEvent() has just replayed every request the session still holds,
-            // so a reconnecting client can drop the ones closed while it was away.
-            pendingExtensionUiIds: bufferedEvents
-              .filter((event) => event.type === "extension_ui_request" && typeof event.id === "string")
-              .map((event) => event.id as string),
-          });
-          for (const event of bufferedEvents) forwardEvent(event, snapshot);
-          if (snapshot !== undefined && snapshot !== null) {
-            forwardEvent({ type: "message_start", message: snapshot }, undefined);
-          }
-          snapshotPublished = true;
+          encode({ type: "connected", ...connectedFields(session) });
+          for (const event of replayedEvents) forwardEvent(event);
+          connectedPublished = true;
         } catch (error) {
           if (closed) return;
           encode({
