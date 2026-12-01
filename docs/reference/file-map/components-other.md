@@ -7,20 +7,18 @@ components/BranchNavigator.tsx         In-session branch switcher.
 components/CacheGlyph.tsx              Database drum used for prompt-cache status and token counts.
 components/CardWaves.tsx               Renders translucent bands of the session colour that slide back and forth across a chat card.
 components/DirectoryPicker.tsx         A React modal dialog that lets users browse server directories, navigate up or into folders, and create or select a directory.
-components/EnabledModelsSection.tsx    Per-model enabledModels switches + controller hook + new-model badge.
 components/ExtensionSourcePane.tsx     Read-only source viewer for a standalone extension's files, with a file picker, syntax-highlight and Prettier formatting toggles.
 components/FrontmatterCard.tsx         React component that renders a markdown file's frontmatter as a card, showing title, tags, and key-value rows with links for URLs.
 components/GoalBar.tsx                 Shows the session's goal above the composer: its objective, running or paused state, and tokens left or used.
 components/ModelRoleRows.tsx           Per-role model picker + thinking strip, shared by roles and preset drafts.
-components/ModelRolesConfig.tsx        Settings › Model roles: current roles + presets list (draft, Apply; Activate per row).
 components/NewSessionContextBar.tsx    The bar in the new-session page header where a fresh composer picks its project, worktree and worker, each pick restarting the composer in that folder.
 components/OmpWordmark.tsx             A React component rendering the omp wordmark, an inline SVG pi-shaped mark with a gradient beside a bold label.
 components/OptimizationsSettings.tsx   Renders the optimizations settings panel: the switch for saving measured transcript row heights in this browser, with the space they use and a button to clear them.
 components/PiWebTitle.tsx              A clickable sidebar brand that scrambles "omp" into the app and oh-my-pi SDK versions, then back, for the Pi web UI's sidebar.
+components/PlugGlyph.tsx               Renders an SVG plug icon path for React components needing a power or connection glyph.
 components/PromptCacheLossDialog.tsx   Asks before a model/thinking/reload change discards a warm prompt cache.
 components/ProviderIcon.tsx            Maps model provider IDs to brand icons and renders each as an SVG, with an initials badge for unknown providers.
 components/ProviderUsageStats.tsx      Renders provider usage windows and free-reset counts as compact stats-bar readouts, tooltip lines, and popover rows.
-components/SearchableSelect.tsx        React dropdown component that filters a list of options by search text, supports keyboard navigation, and places its popup above or below the trigger.
 components/SelectorRow.tsx             A menu row component that selects on click and shows a default-marker star or a hover-revealed save-as-default button in its right gutter.
 components/SessionTree.tsx             A virtualized sidebar tree component that renders session families grouped by project, pinned sessions, and footer links, keeping only scroll position, viewport size, focus, and drag state locally while all other state …
 components/SystemPromptPanel.tsx       Renders a scrollable panel that displays a system prompt, or a loading, empty, or prompt-to-load placeholder message.

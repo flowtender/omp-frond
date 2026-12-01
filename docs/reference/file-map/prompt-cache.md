@@ -21,6 +21,7 @@ No reference doc names these files, but most of the files they import or that im
 
 ```
 app/api/workers/[id]/restart/route.ts  POST Restarts a launcher-managed worker by ID, first refusing with a 409 when it has running sessions or a warm prompt cache unless forced.
+components/ModelRolesConfig.tsx        Settings › Model roles: current roles + presets list (draft, Apply; Activate per row).
 hooks/createLocalSettingsStore.ts      Shared localStorage store behind those per-browser settings.
 hooks/useChatScrollMode.ts             Stores the chat scroll mode preference, either "follow" or "anchor", persisted in localStorage and shared with React components.
 hooks/useEnterSendMode.ts              A React hook and shared store that persist the Enter-to-send preference, letting chat inputs choose between plain Enter or Ctrl+Enter.

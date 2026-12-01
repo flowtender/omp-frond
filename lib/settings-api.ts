@@ -109,6 +109,8 @@ export interface McpScopeConfig {
   scope: "user" | "project";
   path: string;
   servers: McpServerEntry[];
+  /** The project is not trusted, so its servers from other tools' files are inert previews until it is. */
+  untrusted?: boolean;
   error?: string;
 }
 

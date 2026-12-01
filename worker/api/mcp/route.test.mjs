@@ -220,3 +220,52 @@ test("a server stops being listed as signed in once its sign-in is removed", asy
   assert.deepEqual(await response.json(), { cleared: true });
   assert.equal(await listed(), false);
 });
+
+test("servers from files this panel does not edit are listed read-only, redacted, never run, and toggle through the override lists", async (t) => {
+  const { cwd } = await fixture(t);
+  const marker = join(cwd, "executed");
+  const external = join(agent, ".mcp.json");
+  t.after(() => Promise.all([rm(external, { force: true }), rm(join(agent, "mcp.json"), { force: true })]));
+  await writeFile(external, JSON.stringify({ mcpServers: {
+    shared: { command: "node", args: ["srv.js"], env: { RUN: `!touch ${marker}`, TOKEN: "env-secret" } },
+    remote: { type: "http", url: "https://x.example.invalid/mcp", headers: { Authorization: "header-secret" }, oauth: { clientSecret: "oauth-secret" } },
+  } }));
+  const listed = async () => (await (await GET(request(cwd))).json()).user.servers;
+  const servers = await listed();
+  assert.deepEqual(servers.map((server) => [server.name, server.editable, server.source.path]), [["shared", false, external], ["remote", false, external]]);
+  assert.doesNotMatch(JSON.stringify(servers), /env-secret|header-secret|oauth-secret|touch /);
+  assert.equal(await readFile(marker, "utf8").catch(() => null), null);
+
+  const toggle = (enabled) => PATCH(request(cwd, "PATCH", { scope: "user", name: "shared", enabled }));
+  assert.equal((await toggle(false)).status, 200);
+  assert.equal((await listed()).find((server) => server.name === "shared").enabled, false);
+  assert.deepEqual(JSON.parse(await readFile(join(agent, "mcp.json"), "utf8")).disabledServers, ["shared"]);
+  assert.equal((await toggle(true)).status, 200);
+  assert.equal((await listed()).find((server) => server.name === "shared").enabled, true);
+});
+
+test("a server the panel edits keeps its row when another file lists the same name", async (t) => {
+  const { cwd } = await fixture(t);
+  const external = join(agent, ".mcp.json");
+  t.after(() => Promise.all([rm(external, { force: true }), rm(join(agent, "mcp.json"), { force: true })]));
+  await writeFile(join(agent, "mcp.json"), JSON.stringify({ mcpServers: { dup: { command: "node" } } }));
+  await writeFile(external, JSON.stringify({ mcpServers: { dup: { command: "bun" } } }));
+  const { user } = await (await GET(request(cwd))).json();
+  assert.deepEqual(user.servers.map((server) => [server.name, server.editable]), [["dup", true]]);
+});
+
+test("another tool's project file is an inert preview until the project is trusted, then is listed from discovery", async (t) => {
+  const { getProjectTrustStatus, setProjectTrustDecision } = await import("../../../lib/project-trust.ts");
+  const { randomUUID } = await import("node:crypto");
+  const { cwd } = await fixture(t);
+  await writeFile(join(cwd, ".mcp.json"), JSON.stringify({ mcpServers: { sidecar: { command: "${PATH}" } } }));
+  const untrusted = (await (await GET(request(cwd))).json()).project;
+  assert.equal(untrusted.untrusted, true);
+  assert.equal(untrusted.servers[0].config.command, "${PATH}");
+  const { projectRoot } = await getProjectTrustStatus(cwd, agent);
+  await setProjectTrustDecision(cwd, agent, projectRoot, "always-trust", randomUUID());
+  const trusted = (await (await GET(request(cwd))).json()).project;
+  assert.equal(trusted.untrusted, undefined);
+  assert.deepEqual(trusted.servers.map((server) => [server.name, server.editable]), [["sidecar", false]]);
+  await setProjectTrustDecision(cwd, agent, projectRoot, "always-distrust", randomUUID());
+});

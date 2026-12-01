@@ -1009,6 +1009,7 @@ export const enLocale: LocalePlugin = {
     "trust.dialogBody": "Project resources can run local code or make omp read files outside the project. Trust only projects whose contents you know.",
     "trust.skillsNotLoaded": "Project skills are not loaded because this project is not trusted.",
     "trust.pluginsNotLoaded": "Project plugins are not loaded because this project is not trusted.",
+    "trust.mcpServersInert": "This project is not trusted, so servers from other tools' files here are previews only and do not connect.",
     "trust.projectScopeUnavailable": "Project installs are unavailable while project resources are not loaded.",
     "trust.mcp.title": "Project MCP preview",
     "trust.mcp.intro": "After you trust this project, omp-frond can connect to its enabled servers. The omp CLI does not use this trust decision. A stdio server runs its command on the computer running omp-frond.",

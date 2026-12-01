@@ -829,6 +829,7 @@ export const zhTWLocale: LocalePlugin = {
     "trust.dialogBody": "專案資源可以執行本機程式碼，或讓 omp 讀取專案以外的檔案。請只信任內容來源可靠的專案。",
     "trust.skillsNotLoaded": "此專案尚未受信任，專案技能未載入。",
     "trust.pluginsNotLoaded": "此專案尚未受信任，專案外掛未載入。",
+    "trust.mcpServersInert": "此專案尚未受信任，其中其他工具的設定檔裡的伺服器只作預覽，不會連線。",
     "trust.projectScopeUnavailable": "專案資源未載入時，無法安裝到專案範圍。",
     "trust.mcp.title": "專案 MCP 預覽",
     "trust.mcp.intro": "信任此專案後，omp-frond 可以連線至此專案中已啟用的伺服器。omp 命令列不使用此信任決定。stdio 伺服器會在執行 omp-frond 的電腦上執行其命令。",

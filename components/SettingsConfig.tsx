@@ -20,6 +20,8 @@ import { useI18n } from "@/hooks/useI18n";
 import { useMobileCloseRequest } from "@/hooks/useMobileCloseRequest";
 import type { RuntimeSessionBinding } from "@/lib/agent-client";
 import { useSessionReload } from "@/hooks/useSessionReload";
+import { ConfigTrustNotice } from "./SettingsUi";
+import { projectTrustReloadKey } from "./settings-ui-helpers";
 import { useMcpOAuth } from "@/hooks/useMcpOAuth";
 import { McpOAuthStatus } from "./McpOAuthStatus";
 import { loadMcpDrafts, mcpDraftProblem, newDraftKey, savedDraftKey, saveMcpDrafts, type McpDraft } from "@/lib/mcp-drafts";
@@ -48,6 +50,7 @@ interface SettingsConfigProps {
   onRuntimeIdentity?: RuntimeSessionBinding["onIdentity"];
   initialSection?: SettingsSection;
   projectTrust?: ProjectTrustStatus | null;
+  onRequestProjectTrust?: () => void;
   quoteSelectionEnabled: boolean;
   onQuoteSelectionChange: (enabled: boolean) => void;
   onClose: () => void;
@@ -299,7 +302,7 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, initialSection = "ui", projectTrust, quoteSelectionEnabled, onQuoteSelectionChange, onClose, onModelsChanged, onReloaded }: SettingsConfigProps) {
+export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, initialSection = "ui", projectTrust, onRequestProjectTrust, quoteSelectionEnabled, onQuoteSelectionChange, onClose, onModelsChanged, onReloaded }: SettingsConfigProps) {
   const { t } = useI18n();
   const [selectedSection, setSection] = useState<SettingsSection>(initialSection);
   const section = !cwd && CORE_SECTIONS.some((item) => item.id === selectedSection && item.requiresCwd) ? "ui" : selectedSection;
@@ -578,7 +581,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
             : section === "models" ? <ModelsConfig embedded onClose={close} onModelsChanged={onModelsChanged} enabledModels={enabledModels} />
             : section === "roles" ? <ModelRolesConfig cwd={cwd ?? null} scope={scopedRoot ? "project" : "global"} onScopeChange={setScope} session={runtimeId ?? sessionId} openingId={openingId} onClose={close} onRolesChanged={rolesChanged} />
             : section === "themes" ? renderThemeSection()
-            : section === "mcp" ? <McpSettings cwd={cwd} sessionId={sessionId} openingId={openingId} />
+            : section === "mcp" ? <McpSettings cwd={cwd} sessionId={sessionId} openingId={openingId} trust={projectTrust} onRequestProjectTrust={onRequestProjectTrust} />
             : section === "optimizations" ? <OptimizationsSettings />
             : section === "access" ? <AccessConfig />
             : renderGenericSettings()}
@@ -599,7 +602,8 @@ interface McpListItem {
 const NEW_SERVER_JSON = JSON.stringify({ type: "stdio", command: "" }, null, 2);
 const NO_DRAFTS: Record<string, McpDraft> = {};
 
-function McpSettings({ cwd, sessionId, openingId }: { cwd?: string | null; sessionId?: string | null; openingId?: string }) {
+function McpSettings({ cwd, sessionId, openingId, trust, onRequestProjectTrust }: { cwd?: string | null; sessionId?: string | null; openingId?: string; trust?: ProjectTrustStatus | null; onRequestProjectTrust?: () => void }) {
+  const { t } = useI18n();
   const [data, setData] = useState<McpConfigResponse | null>(null);
   const [scope, setScope] = useState<"user" | "project">("user");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -611,7 +615,11 @@ function McpSettings({ cwd, sessionId, openingId }: { cwd?: string | null; sessi
 
   const load = useCallback(async () => {
     try {
-      const suffix = cwd ? `?cwd=${encodeURIComponent(cwd)}` : "";
+      const params = new URLSearchParams();
+      if (cwd) params.set("cwd", cwd);
+      if (openingId) params.set("openingId", openingId);
+      if (sessionId) params.set("sessionId", sessionId);
+      const suffix = params.size ? `?${params}` : "";
       const response = await fetch(`/api/mcp${suffix}`, { cache: "no-store" });
       const result = await response.json() as McpConfigResponse & { error?: string };
       if (!response.ok || result.error) throw new Error(result.error ?? `HTTP ${response.status}`);
@@ -620,9 +628,17 @@ function McpSettings({ cwd, sessionId, openingId }: { cwd?: string | null; sessi
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     }
-  }, [cwd]);
+  }, [cwd, openingId, sessionId]);
 
   useEffect(() => { void load(); }, [load]);
+  // A trust decision made while Settings is open changes which servers load.
+  const trustKey = projectTrustReloadKey(trust);
+  const loadedTrustKey = useRef(trustKey);
+  useEffect(() => {
+    if (loadedTrustKey.current === trustKey) return;
+    loadedTrustKey.current = trustKey;
+    void load();
+  }, [trustKey, load]);
   const draftScope = `${scope}:${scope === "project" ? cwd ?? "" : ""}`;
   useEffect(() => { setStored((current) => current.key === draftScope ? current : { key: draftScope, drafts: loadMcpDrafts(scope, cwd) }); }, [draftScope, scope, cwd]);
   const drafts = stored.key === draftScope ? stored.drafts : NO_DRAFTS;
@@ -768,6 +784,9 @@ function McpSettings({ cwd, sessionId, openingId }: { cwd?: string | null; sessi
                 <button type="button" className={styles.scopeButton} data-active={scope === "user"} onClick={() => { setScope("user"); setSelectedKey(null); }}>User · {data.user.servers.length}</button>
                 <button type="button" className={styles.scopeButton} data-active={scope === "project"} disabled={!data.project} onClick={() => { setScope("project"); setSelectedKey(null); }}>Project · {data.project?.servers.length ?? 0}</button>
               </div>
+              {scope === "project" && currentScope?.untrusted && (
+                <ConfigTrustNotice message={t("trust.mcpServersInert")} trustLabel={t("trust.trustProject")} onTrust={onRequestProjectTrust} />
+              )}
               {currentScope?.error ? <div className={styles.error} style={{ padding: 12 }}>{currentScope.error}</div> : (
                 <div className={styles.serverRows}>
                   {items.length ? items.map((row) => {

@@ -17,7 +17,7 @@ lib/mcp-status.ts               Reads a chat's MCP servers from the SDK manager 
 lib/mcp-tool-display.ts         Display names for MCP tools.
 lib/project-mcp-listing.ts      Builds a read-only preview of project MCP server configurations, masking secrets and flagging unreadable or unsafe config files for the code map.
 worker/api/mcp/oauth/route.ts   GET/POST/DELETE Runs an MCP server's OAuth sign-in as an event stream and clears its stored sign-in.
-worker/api/mcp/route.ts         GET/PATCH/PUT Reads and writes the user and project MCP server config files, redacting secrets and validating edits before saving.
+worker/api/mcp/route.ts         GET/PATCH/PUT Reads and writes the user and project MCP server config files and lists the servers other files and plugins supply, redacting secrets and validating edits before saving.
 ```
 
 ## Related by imports

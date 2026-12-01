@@ -28,7 +28,9 @@ worker/models.ts                        Builds the model list, default selection
 No reference doc names these files, but most of the files they import or that import them are named above.
 
 ```
+components/EnabledModelsSection.tsx          Per-model enabledModels switches + controller hook + new-model badge.
 components/ModelContextWindow.tsx            A numeric text input for overriding a model's context window in the Models panel draft, showing the currently resolved window as its placeholder.
+components/SearchableSelect.tsx              React dropdown component that filters a list of options by search text, supports keyboard navigation, and places its popup above or below the trigger.
 components/enabled-models-helpers.ts         Pure helper functions that filter enabled-model rows and derive bulk and per-provider toggle state for the models settings UI.
 components/models-config-helpers.ts          Form-state helpers for the models config panel: model cost draft parsing, compat flag updates, header row serialization, and tracking of provider and model renames so enabled-model references can follow them on save.
 lib/model-catalog.ts                         Derives model metadata and price recommendations for catalog lookups by matching provider, base URL, and consensus across catalog entries.

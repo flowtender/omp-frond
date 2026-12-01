@@ -2839,6 +2839,7 @@ export function AppShell() {
         onRuntimeIdentity={handleRuntimeIdentity}
         initialSection={settingsConfigSection}
         projectTrust={projectTrust}
+        onRequestProjectTrust={openProjectTrustDialog}
         quoteSelectionEnabled={quoteSelectionEnabled}
         onQuoteSelectionChange={handleQuoteSelectionChange}
         onClose={() => setSettingsConfigSection(null)}

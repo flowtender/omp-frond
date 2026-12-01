@@ -1,12 +1,15 @@
-/** Reads and writes the user and project MCP server config files, redacting secrets and validating edits before saving. */
+/** Reads and writes the user and project MCP server config files and lists the servers other files and plugins supply, redacting secrets and validating edits before saving. */
 
 import { existsSync, mkdirSync, realpathSync } from "fs";
 import { dirname, join } from "path";
 import { type AuthStorage, getAgentDir } from "@oh-my-pi/pi-coding-agent";
-import { invalidate as invalidateFsCache } from "@oh-my-pi/pi-coding-agent/capability/fs";
+import { clearCache as clearDiscoveryCache, invalidate as invalidateFsCache } from "@oh-my-pi/pi-coding-agent/capability/fs";
 import { validateServerConfig } from "@oh-my-pi/pi-coding-agent/mcp/config";
 import { setMcpServerEnabled, validateServerName } from "@oh-my-pi/pi-coding-agent/mcp/config-writer";
+import { loadCapability } from "@oh-my-pi/pi-coding-agent/discovery";
+import { mcpCapability, type MCPServer } from "@oh-my-pi/pi-coding-agent/capability/mcp";
 import { withFileLock } from "@oh-my-pi/pi-utils/file-lock";
+import { resolveAgentDir } from "@/bin/web-auth-store";
 import { getAllowedFileRoots, isExistingFilePathAllowed } from "@/lib/file-access";
 import { isPathWithinRoots, resolveRealRoots } from "@/lib/path-security";
 import { readRegularFileText } from "@/lib/regular-file";
@@ -16,7 +19,9 @@ import { listProjectExecutableResources } from "@/lib/project-resource-inventory
 import { resolveProjectTrustRoot } from "@/lib/worktree";
 import { writePrivateFileAtomicSync } from "@/lib/atomic-file";
 import { isMcpServerSignedIn } from "@/lib/mcp-oauth";
-import { getOmpRuntime } from "@/lib/omp-runtime";
+import { getOmpRuntime, getSettingsForCwd } from "@/lib/omp-runtime";
+import { getSetting } from "@/lib/omp-settings";
+import { getChatProjectPolicy } from "@/lib/project-trust";
 import type { McpConfigResponse, McpScopeConfig, McpServerConfig, McpServerEntry } from "@/lib/settings-api";
 
 const REDACTED_VALUE = "••••••••";
@@ -249,7 +254,7 @@ async function addProjectPreviews(project: McpScopeConfig, cwd: string, roots: S
       name: server.name,
       enabled: server.enabled,
       editable: false,
-      source: { path: server.sourcePath, provider: "MCP config", level: "project" },
+      source: { path: server.sourcePath, provider: "MCP Config", level: "project" },
       config: {
         enabled: server.enabled,
         type: server.transport,
@@ -264,13 +269,78 @@ async function addProjectPreviews(project: McpScopeConfig, cwd: string, roots: S
   }
 }
 
+function sameFile(a: string, b: string): boolean {
+  try {
+    return realpathSync(a) === realpathSync(b);
+  } catch {
+    return a === b;
+  }
+}
+
+/** A server another source supplies, shown read-only. SDK discovery already expanded `${VAR}`, so the config goes through the same redaction as every row. */
+function externalEntry(server: MCPServer): McpServerEntry {
+  const config = redactConfig({
+    enabled: server.enabled,
+    timeout: server.timeout,
+    type: server.transport ?? (server.command ? "stdio" : server.url ? "http" : "stdio"),
+    command: server.command,
+    args: server.args,
+    env: server.env,
+    cwd: server.cwd,
+    url: server.url,
+    headers: server.headers,
+    auth: server.auth,
+    oauth: server.oauth,
+    requestIdFormat: server.requestIdFormat,
+    instructions: server.instructions,
+  } as McpServerConfig);
+  return {
+    name: server.name,
+    config,
+    enabled: server.enabled !== false,
+    editable: false,
+    source: { path: server._source.path, provider: server._source.providerName, level: server._source.level },
+  };
+}
+
+/** Whether this chat's project contributes servers the way a chat does: trusted, and not switched off by `mcp.enableProjectConfig`. */
+async function projectAccess(cwd: string, params: URLSearchParams): Promise<{ enabled: boolean; untrusted: boolean }> {
+  const policy = await getChatProjectPolicy(cwd, resolveAgentDir(), params.get("openingId") ?? undefined, params.get("sessionId") ?? undefined);
+  const enabled = policy.trusted && getSetting<boolean>(await getSettingsForCwd(cwd), "mcp.enableProjectConfig") !== false;
+  return { enabled, untrusted: policy.requiresTrust && !policy.trusted };
+}
+
+/**
+ * Adds the servers SDK discovery finds in files and plugins this panel does not edit.
+ * A server whose name the scope already lists stays as that editable entry.
+ */
+async function addExternalServers(response: McpConfigResponse, cwd: string | undefined, includeProject: boolean): Promise<void> {
+  clearDiscoveryCache(); // discovery keeps file contents for the process; the listing must show the files as they are now
+  const { items } = await loadCapability<MCPServer>(mcpCapability.id, {
+    cwd,
+    filter: (server) => includeProject || server._source.level !== "project",
+  });
+  const editable = [configPath("user"), ...(cwd ? [configPath("project", cwd)] : [])];
+  for (const server of items) {
+    if (editable.some((path) => sameFile(path, server._source.path))) continue;
+    const scope = server._source.level === "project" ? response.project : response.user;
+    if (!scope || scope.servers.some((entry) => entry.name === server.name)) continue;
+    scope.servers.push(externalEntry(server));
+  }
+}
+
 export async function GET(req: Request) {
   try {
     const { cwd, roots } = await validatedCwd(req);
     const user = readScope("user", undefined, roots);
     const project = cwd ? readScope("project", cwd, roots) : null;
     const response: McpConfigResponse = { user: user.scope, project: project?.scope ?? null };
-    if (cwd && response.project) await addProjectPreviews(response.project, cwd, roots);
+    const access = cwd ? await projectAccess(cwd, new URL(req.url).searchParams) : { enabled: false, untrusted: false };
+    if (cwd && response.project && !access.enabled) {
+      await addProjectPreviews(response.project, cwd, roots);
+      if (access.untrusted) response.project.untrusted = true;
+    }
+    await addExternalServers(response, cwd, access.enabled);
     applyEffectiveEnabledState(response, user.document);
     const { authStorage } = await getOmpRuntime();
     applySignedInState(user.scope, user.document, authStorage);

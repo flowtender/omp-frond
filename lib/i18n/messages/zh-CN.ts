@@ -1009,6 +1009,7 @@ export const zhCNLocale: LocalePlugin = {
     "trust.dialogBody": "项目资源可以运行本地代码，或让 omp 读取项目之外的文件。请仅信任你了解其内容的项目。",
     "trust.skillsNotLoaded": "此项目尚未受信任，项目技能未加载。",
     "trust.pluginsNotLoaded": "此项目尚未受信任，项目插件未加载。",
+    "trust.mcpServersInert": "此项目尚未受信任，其中其他工具的配置文件里的服务器只作预览，不会连接。",
     "trust.projectScopeUnavailable": "项目资源未加载时，无法安装到项目范围。",
     "trust.mcp.title": "项目 MCP 预览",
     "trust.mcp.intro": "信任此项目后，omp-frond 可以连接该项目中已启用的服务器。omp 命令行不使用此信任决定。stdio 服务器会在运行 omp-frond 的计算机上执行其命令。",

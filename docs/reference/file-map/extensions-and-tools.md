@@ -33,11 +33,6 @@ No reference doc names these files, but most of the files they import or that im
 ```
 components/AnsiText.tsx                      A React component that converts ANSI escape sequences into styled HTML via the ansi_up library for rendering terminal-style widget output in the browser.
 components/ExtensionMoreHint.tsx             Shows "+N more" beside an extension dialog or custom view when N others are open behind it, and nothing when none are.
-components/PlugGlyph.tsx                     Renders an SVG plug icon path for React components needing a power or connection glyph.
-hooks/useDisplaySettings.ts                  A shared client-side store that fetches omp's render-affecting display settings and exposes them to React components.
-hooks/useMcpOAuth.ts                         Runs an MCP server's OAuth sign-in and sign-out over `/api/mcp/oauth` and exposes the step the sign-in waits on.
-hooks/useMobileCloseRequest.ts               React hook that wires the browser's CloseWatcher API so Android Back triggers an open surface's close handler without touching history.
-hooks/useSessionReload.ts                    Settings panels' session reload, asking first while the chat's cache is warm.
 lib/ansi.ts                                  Parses ANSI escape sequences into styled text segments and normalizes terminal-rendered panel lines for React display.
 lib/form-dialog.ts                           Ask form: SDK parse -> browser shape, browser state -> form data, picture loading.
 lib/node-cli.ts                              Locates the bundled npm and npx CLI scripts so they can run directly through Node.js without a shell.
