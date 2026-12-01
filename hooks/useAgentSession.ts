@@ -252,6 +252,8 @@ function asConcreteThinkingLevel(value: unknown): ConcreteThinkingLevel | null {
 }
 
 const USER_SCROLL_INTENT_MS = 1200;
+// Momentum scrolling keeps firing scroll events after the finger lifts; this idle gap ends it.
+const TOUCH_MOMENTUM_IDLE_MS = 150;
 const PROMPT_SETTLE_INITIAL_DELAY_MS = 800;
 const PROMPT_SETTLE_POLL_MS = 600;
 const PROMPT_SETTLE_MAX_MS = 20_000;
@@ -597,6 +599,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const [goalStatus, setGoalStatus] = useState<GoalStatusInfo | null>(null);
   const executeBashRef = useRef<(command: string, excludeFromContext: boolean) => Promise<void> | undefined>(undefined);
   const userScrollIntentUntilRef = useRef(0);
+  const touchMomentumRef = useRef(false);
+  const touchMomentumTimerRef = useRef<number | null>(null);
   // Whether content growth keeps the log pinned to its tail: set by the initial
   // jump, cleared when the user scrolls away or a jump targets a message.
   const stickToTailRef = useRef(false);
@@ -3194,16 +3198,34 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     tailFollower.cancel();
   }, [tailFollower]);
 
+  const armTouchMomentumIdle = useCallback(() => {
+    clearTimeout(touchMomentumTimerRef.current ?? undefined);
+    touchMomentumTimerRef.current = window.setTimeout(() => {
+      touchMomentumRef.current = false;
+      touchMomentumTimerRef.current = null;
+    }, TOUCH_MOMENTUM_IDLE_MS);
+  }, []);
+
+  const markTouchEnd = useCallback(() => {
+    touchMomentumRef.current = true;
+    armTouchMomentumIdle();
+  }, [armTouchMomentumIdle]);
+
   const handleScrollPositionChange = useCallback(() => {
     const watched = scrollContainerRef.current;
     if (!watched) return;
     const { scrollTop, clientHeight, scrollHeight } = watched;
     setShowScrollToBottom(shouldShowScrollToLatest(scrollTop, clientHeight, scrollHeight));
+    // Momentum after a touch is still the user scrolling, however long it outlasts the intent window.
+    if (touchMomentumRef.current) {
+      userScrollIntentUntilRef.current = Date.now() + USER_SCROLL_INTENT_MS;
+      armTouchMomentumIdle();
+    }
     if (Date.now() > userScrollIntentUntilRef.current) return;
     const atTail = isScrollAtTail(scrollTop, clientHeight, scrollHeight, 1);
     stickToTailRef.current = atTail;
     setAutoFollow(atTail);
-  }, [setAutoFollow]);
+  }, [armTouchMomentumIdle, setAutoFollow]);
 
   const displayedSessionIdRef = useRef(session?.id);
   useEffect(() => {
@@ -3337,15 +3359,19 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     container.addEventListener("wheel", markUserScrollIntent, { passive: true });
     container.addEventListener("touchstart", markUserScrollIntent, { passive: true });
     container.addEventListener("touchmove", markUserScrollIntent, { passive: true });
+    container.addEventListener("touchend", markTouchEnd, { passive: true });
+    container.addEventListener("touchcancel", markTouchEnd, { passive: true });
     container.addEventListener("scroll", handleScrollPositionChange, { passive: true });
     return () => {
       container.removeEventListener("pointerdown", markUserScrollIntent);
       container.removeEventListener("wheel", markUserScrollIntent);
       container.removeEventListener("touchstart", markUserScrollIntent);
       container.removeEventListener("touchmove", markUserScrollIntent);
+      container.removeEventListener("touchend", markTouchEnd);
+      container.removeEventListener("touchcancel", markTouchEnd);
       container.removeEventListener("scroll", handleScrollPositionChange);
     };
-  }, [messages.length, loading, handleScrollPositionChange, markUserScrollIntent]);
+  }, [messages.length, loading, handleScrollPositionChange, markUserScrollIntent, markTouchEnd]);
 
   useEffect(() => {
     if (promptAnchorActive || (!agentRunning && !bashRunning) || !completionScrollAllowedRef.current) return;
@@ -3387,6 +3413,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     let previousScrollHeight = container.scrollHeight;
     const observer = new ResizeObserver(() => {
       const { clientHeight, scrollHeight, scrollTop } = container;
+      // Content growth moves no scroll event, so the jump button would otherwise stay hidden.
+      setShowScrollToBottom(shouldShowScrollToLatest(scrollTop, clientHeight, scrollHeight));
       const wasAtBottomBeforeShrink = clientHeight < previousClientHeight
         && isScrollAtTail(scrollTop, previousClientHeight, previousScrollHeight, 1);
       previousClientHeight = clientHeight;
