@@ -29,8 +29,6 @@ lib/markdown-list-continuation.ts  Computes the Enter-key edit for Markdown list
 lib/minimap-preview-lock.ts        Per-browser choice of the minimap's lock toggle: while locked, hovering the minimap does not open the turn preview.
 lib/notice-text.ts                 Splits an extension notice into prose and block-character art runs, such as terminal QR codes, so the art keeps its monospace grid layout.
 lib/npm-source.ts                  Parses npm-prefixed pi package source strings into package name, spec, and pinned version for plugin update checks.
-lib/omp-settings.ts                omp 18.2 replaced the path-keyed `settings.get("a.b")` / `settings-schema` surface with a registry of typed `Setting` handles (`config/registry`).
-lib/omp-updates.ts                 Fetches the latest omp-frond version from npm and GitHub, compares it with the running app, and builds update install plans.
 lib/panel-layout.ts                Defines width constants and clamping rules that keep the sidebar, right panel, and chat area sized within the viewport.
 lib/perf.ts                        Optional server-side request timing for slow-path diagnosis.
 lib/popup-placement.ts             Computes whether a popup opens above or below its anchor and caps its height to the space available there.

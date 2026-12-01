@@ -37,10 +37,10 @@ components/PlugGlyph.tsx                     Renders an SVG plug icon path for R
 hooks/useDisplaySettings.ts                  A shared client-side store that fetches omp's render-affecting display settings and exposes them to React components.
 hooks/useMcpOAuth.ts                         Runs an MCP server's OAuth sign-in and sign-out over `/api/mcp/oauth` and exposes the step the sign-in waits on.
 hooks/useMobileCloseRequest.ts               React hook that wires the browser's CloseWatcher API so Android Back triggers an open surface's close handler without touching history.
+hooks/useSessionReload.ts                    Settings panels' session reload, asking first while the chat's cache is warm.
 lib/ansi.ts                                  Parses ANSI escape sequences into styled text segments and normalizes terminal-rendered panel lines for React display.
 lib/form-dialog.ts                           Ask form: SDK parse -> browser shape, browser state -> form data, picture loading.
 lib/node-cli.ts                              Locates the bundled npm and npx CLI scripts so they can run directly through Node.js without a shell.
-lib/omp-types.ts                             Structural view of omp's AgentSession.
 lib/project-identity.ts                      Builds a normalized, comparison-only key for project paths, case-folded on Windows so equal projects group together.
 worker/api/agent/new/route.ts                POST Starts a new agent session in a working directory and sends its first message.
 worker/api/ask/answers/route.ts              POST Reads an ask call's form and result details into the questions and answers the transcript card shows.

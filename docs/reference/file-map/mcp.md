@@ -3,14 +3,16 @@
 Files that the reference doc [mcp.md](../mcp.md) names. Back to the [file map](../file-map.md).
 
 ```
+components/AppShell.tsx         Layout + URL state + tab management. (also: session-dock)
+components/McpStatusPanel.tsx   Lists the open chat's MCP servers with status, tool count and masked error, and reconnects one server or all of them.
 components/OAuthPastePanel.tsx  A React panel that shows OAuth sign-in paste instructions and a box for the redirected address or code, with Enter and button submission rules.
-hooks/useSessionReload.ts       Settings panels' session reload, asking first while the chat's cache is warm.
 lib/mcp-command.ts              Decides which composer `/mcp` commands the built-in handles: bare `/mcp` opens Settings and reconnecting subcommands run on the worker, unless a third-party command or prompt template owns the name.
 lib/mcp-config-key.ts           Derives the stable per-process HMAC key that identifies an `mcp.json` entry's content, used by the project MCP listing.
 lib/mcp-oauth-flows.ts          Holds the redirect addresses a browser pastes back into running MCP OAuth sign-ins, keyed by a per-flow token.
 lib/mcp-oauth.ts                Finds an MCP server as omp does, runs its OAuth sign-in with pasted redirect input, and removes its stored sign-in.
 lib/mcp-secrets.ts              Secret classification and masking for MCP server entries.
 lib/mcp-server-display.ts       Display helpers that escape hidden characters and format MCP server commands, targets, and config problems for the trust dialog and Settings.
+lib/mcp-status.ts               Reads a chat's MCP servers from the SDK manager for the chat's MCP panel, masking credentials that error texts quote.
 lib/mcp-tool-display.ts         Display names for MCP tools.
 lib/project-mcp-listing.ts      Builds a read-only preview of project MCP server configurations, masking secrets and flagging unreadable or unsafe config files for the code map.
 worker/api/mcp/oauth/route.ts   GET/POST/DELETE Runs an MCP server's OAuth sign-in as an event stream and clears its stored sign-in.

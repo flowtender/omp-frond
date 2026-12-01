@@ -3,7 +3,6 @@
 Files that the reference doc [session-dock.md](../session-dock.md) names. Back to the [file map](../file-map.md).
 
 ```
-components/AppShell.tsx       Layout + URL state + tab management.
 components/ChatWindow.tsx     Chat composition + completion sound wrapper. (also: transcript)
 components/MessageView.tsx    Renders one message (user/assistant/toolCall/toolResult). (also: transcript)
 components/SessionDock.tsx    Floats todo and subagent panels in the transcript's margins, or pulls them in from the screen edges when narrow.

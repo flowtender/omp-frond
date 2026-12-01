@@ -5,7 +5,7 @@ Files that the reference doc [sessions.md](../sessions.md) names. Back to the [f
 ```
 components/CompactControl.tsx          Renders the composer's compact button, which opens a menu of compaction modes and a help dialog or stops an in-progress compaction.
 components/SessionSidebar.tsx          Session tree + FileExplorer. (also: sidebar)
-hooks/useAgentSession.ts               Messages + streaming + SSE + fork/navigate/reconciliation logic. (also: transcript, composer-draft-sync, extensions-and-tools, session-dock, subagents)
+hooks/useAgentSession.ts               Messages + streaming + SSE + fork/navigate/reconciliation logic. (also: transcript, composer-draft-sync, extensions-and-tools, mcp, session-dock, subagents)
 lib/agent-event-stream.ts              Opens a server-sent events stream for one agent session, applying backpressure, coalescing tool updates and reply deltas, and closing when the session shuts down.
 lib/agent-event-wire.ts                Filters and reshapes agent session events into the slimmer payloads the Frond browser client receives; server-only, since it imports the SDK.
 lib/atomic-file.ts                     Writes files atomically via a temp file and rename, with an option to force owner-only permissions for credentials.
