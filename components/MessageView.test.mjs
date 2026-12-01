@@ -1543,6 +1543,7 @@ test("highlights tool code and JSON, including streaming text within the live li
   assert.match(grep, /padding-left:2ch">src<\/span><span[^>]*>test<\/span><span[^>]*>!vendor<\/span>/);
   assert.doesNotMatch(grep, /tool-path-list/);
   assert.doesNotMatch(grep, />(?:pattern|case|gitignore|skip)<\/td>/);
+  assert.match(grep, /grep<\/span><span class="tool-card-badges">.*<\/span><\/span>/s);
   const offset = renderTool("grep-offset", "grep", { pattern: "foo", gitignore: false, skip: 20 });
   assert.match(offset, /data-state="on"[^>]*aria-label="Skip the first 20 matching files\."><svg.*<\/svg>20<\/span>/);
   assert.match(offset, /data-state="off"[^>]*aria-label="Do not use gitignore rules\."><svg/);

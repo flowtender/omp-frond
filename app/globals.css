@@ -1959,6 +1959,17 @@ html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark
 .inline-tool-facts[title] {
   overflow-wrap: anywhere;
 }
+.tool-card-label-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.tool-card-label-stack .tool-card-badges {
+  justify-content: flex-start;
+  max-width: none;
+}
 .tool-card-badges {
   display: flex;
   flex-wrap: wrap;

@@ -1532,6 +1532,7 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, hasFailure, to
       facts={inlineResult}
       metadata={readPreviews && readPreview && <ReadHeaderMetadata preview={readPreview} target={readTarget} />}
       labelBadge={inputView.labelBadge}
+      labelFooter={inputView.labelFooter}
       timeout={inputView.timeout}
       badge={inputView.badge}
       duration={toolNameIs(block.toolName, "eval") ? recordedDurationMs(result?.durationMs) ?? duration : duration}
@@ -1699,7 +1700,7 @@ function formatToolTime(duration: number | undefined, timeout: number | null | u
   return `${duration === undefined ? "—" : (duration / 1000).toFixed(1)}/${timeout === null ? "-" : timeout === 0 ? "∞" : `${timeout}s`}`;
 }
 
-function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isError, target, targetLanguage, targetTail, facts, metadata, labelBadge, badge, timeout, duration, liveTiming, count = 0, children, spark, repeatSpark, wide }: {
+function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isError, target, targetLanguage, targetTail, facts, metadata, labelBadge, labelFooter, badge, timeout, duration, liveTiming, count = 0, children, spark, repeatSpark, wide }: {
   callId: string;
   toolName: string;
   label?: string;
@@ -1713,6 +1714,7 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
   facts?: string;
   metadata?: ReactNode;
   labelBadge?: ReactNode;
+  labelFooter?: ReactNode;
   badge?: ReactNode;
   timeout?: number | null;
   duration?: number;
@@ -1748,12 +1750,17 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
           }}
         >
           <ToolBlockIcon toolName={toolName} mcpLabel={mcpLabel} isError={isError} />
-          <span
-            title={mcpLabel ? toolName : undefined}
-            style={{ color: isError ? "#f87171" : "var(--tool-ink)", fontFamily: "var(--font-mono)", fontWeight: 600, fontSize: 11, overflowWrap: "anywhere" }}
-          >
-            {mcpLabel ? <><span style={{ fontWeight: 500, opacity: 0.75 }}>{mcpLabel.server}/</span>{mcpLabel.tool}</> : label ?? toolName}
-          </span>
+          {(() => {
+            const label_ = (
+              <span
+                title={mcpLabel ? toolName : undefined}
+                style={{ color: isError ? "#f87171" : "var(--tool-ink)", fontFamily: "var(--font-mono)", fontWeight: 600, fontSize: 11, overflowWrap: "anywhere" }}
+              >
+                {mcpLabel ? <><span style={{ fontWeight: 500, opacity: 0.75 }}>{mcpLabel.server}/</span>{mcpLabel.tool}</> : label ?? toolName}
+              </span>
+            );
+            return labelFooter ? <span className="tool-card-label-stack">{label_}{labelFooter}</span> : label_;
+          })()}
           {labelBadge}
           <span title={target} style={{
             color: "var(--text-dim)", fontFamily: "var(--font-mono)", fontSize: 11, flex: 1, minWidth: 0,
@@ -2220,6 +2227,7 @@ function MountedToolCards({ callId, toolName, dispatches, result, command, outpu
             targetTail={inputView?.targetTail}
             metadata={readPreviews && preview && <ReadHeaderMetadata preview={preview} target={target} />}
             labelBadge={inputView?.labelBadge}
+            labelFooter={inputView?.labelFooter}
             badge={inputView?.badge}
             timeout={inputView?.timeout}
             facts={facts}
@@ -3116,6 +3124,8 @@ interface ToolInputView {
   fileContent?: string;
   evalCode?: { text: string; language: "js" | "py" };
   labelBadge?: ReactNode;
+  /** Badges shown on their own line under the tool-name label. */
+  labelFooter?: ReactNode;
   badge?: ReactNode;
   timeout?: number | null;
 }
@@ -3207,7 +3217,7 @@ function describeToolInput(tool: string, args: Record<string, unknown>, t: (key:
     view.targetLanguage = "regex";
     const caseBadge = flagBadge("case", true);
     const gitignoreBadge = flagBadge("gitignore", true);
-    view.badge = <span className="tool-card-badges">
+    view.labelFooter = <span className="tool-card-badges">
       {caseBadge}
       {gitignoreBadge}
       {skipBadge()}
