@@ -1,8 +1,9 @@
-/** Filters and reshapes agent session events into the slimmer payloads the Frond browser client receives over the wire. */
+/** Filters and reshapes agent session events into the slimmer payloads the Frond browser client receives; server-only, since it imports the SDK. */
 
 import type { AgentSessionEvent as JsonAgentSessionEvent } from "@oh-my-pi/pi-coding-agent";
 import { getStreamingPartialJson } from "@oh-my-pi/pi-ai/utils/block-symbols";
 import { withoutMessageSignatures } from "./message-signatures";
+import { isNestedToolExecutionEvent } from "./tool-execution-events";
 
 export interface AgentEventLike {
   type: string;
@@ -39,20 +40,6 @@ export const CODEMODE_SNAPSHOT_CALL_LIMIT = 200;
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/**
- * A `tool_execution_*` event for a call that another tool made while it ran
- * (`ctx.executeTool()`, which codemode scripts use). The SDK gives those
- * `parentToolCallId` and ids of the form `<parent>/<n>`; the model never sees
- * them as tool calls, and the parent's own updates already report them.
- */
-export function isNestedToolExecutionEvent(event: AgentEventLike): boolean {
-  return (
-    event.type === "tool_execution_start"
-    || event.type === "tool_execution_update"
-    || event.type === "tool_execution_end"
-  ) && typeof event.parentToolCallId === "string" && event.parentToolCallId !== "";
 }
 
 /** Keep the newest calls of a codemode snapshot (`details.calls`) and count the rest. */

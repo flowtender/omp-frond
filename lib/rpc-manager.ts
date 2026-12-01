@@ -43,7 +43,7 @@ import { resolveVisibleModels, selectInitialModelScope } from "./model-scope";
 import { cacheSessionPath, invalidateSessionListCache, readLatestSessionEntryId } from "./session-reader";
 import { bindProjectOpening, getChatProjectPolicy, RpcProjectTrustError } from "./project-trust";
 import { hasActiveSessionLivenessProvider } from "./session-liveness";
-import { isNestedToolExecutionEvent } from "./agent-event-wire";
+import { isNestedToolExecutionEvent } from "./tool-execution-events";
 import { resolveSessionSystemPrompts } from "./session-system-prompt";
 import { readDefaultModelRole } from "./model-roles";
 import { getOmpRuntime, getSettingsForCwd } from "./omp-runtime";

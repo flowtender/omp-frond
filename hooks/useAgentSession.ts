@@ -34,7 +34,7 @@ import { userMessageKey } from "@/lib/prompt-recovery";
 import { isScrollAtTail, shouldShowScrollToLatest } from "@/lib/chat-lazy-load";
 import { createScrollFollower } from "@/lib/scroll-follow";
 import { useScrollDebug } from "./useScrollDebug";
-import { isNestedToolExecutionEvent } from "@/lib/agent-event-wire";
+import { isNestedToolExecutionEvent } from "@/lib/tool-execution-events";
 import { getToolExecutionProgress } from "@/lib/tool-execution-progress";
 import { CODEMODE_TOOL_NAME, getCodemodeProgress } from "@/lib/codemode-view";
 import type {

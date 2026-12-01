@@ -120,7 +120,7 @@ bin/worker-supervisor.js  Starts, restarts and stops the local SDK worker and th
 lib/agent-client.ts                   Typed fetch helper for /api/agent commands.
 lib/agent-event-connection.ts         Manages a single EventSource to an agent session, including the readiness handshake, timeouts, and passive reconnect scheduling for the client.
 lib/agent-event-stream.ts             Opens a server-sent events stream for one agent session, applying backpressure, coalescing tool updates, and closing when the session shuts down.
-lib/agent-event-wire.ts               Filters and reshapes agent session events into the slimmer payloads the Frond browser client receives over the wire.
+lib/agent-event-wire.ts               Filters and reshapes agent session events into the slimmer payloads the Frond browser client receives; server-only, since it imports the SDK.
 lib/allowed-roots.ts                  Stores directory roots in global memory so the file browser can access them alongside session-derived roots across hot reloads.
 lib/animation-queue.ts                Serializes animation steps so each starts only after the previous one settles or is cancelled, for UI callers.
 lib/ansi.ts                           Parses ANSI escape sequences into styled text segments and normalizes terminal-rendered panel lines for React display.
@@ -357,6 +357,7 @@ lib/terminal-theme.ts                 Defines the dark and light xterm color pal
 lib/text-preview.ts                   Reads a UTF-8-safe chunk of a text file at a given offset for the file preview endpoint, trimming any split multibyte character.
 lib/theme.ts                          The browser only chooses light, dark, or the system's scheme; omp's `theme.light` / `theme.dark` settings choose the palette painted for each (`lib/omp-theme.ts`).
 lib/tool-call-expansion.ts            Counts failed tool calls and their nested child failures, and remembers which tool-call cards the user has expanded across remounts.
+lib/tool-execution-events.ts          Recognizes `tool_execution_*` events of calls that another tool made; imported by browser code, so it must not import the SDK.
 lib/tool-execution-progress.ts        Extracts the latest non-empty text line from a tool's partial result, normalized and truncated to 500 characters, for displaying live execution progress.
 lib/tool-fields.ts                    A tool call's arguments as flat fields, for the card that shows them as a table instead of a JSON blob.
 lib/tool-names.ts                     Tool-name predicates shared by the chat views.
