@@ -52,7 +52,7 @@ and you create branch `codex/worktree-help`, the worktree is created under:
 /Users/alex/Documents/Workspace/omp-frond-worktrees/codex-worktree-help
 ```
 
-If the branch already exists, omp-frond adds a worktree for that branch. If it does not exist, omp-frond creates the branch from the current `HEAD`.
+If the branch already exists, omp-frond adds a worktree for that branch. If it does not exist, omp-frond creates the branch from the remote-tracking branch `origin/<branch>` when your clone already has it, and from the current `HEAD` otherwise.
 
 ## Removing a Worktree
 

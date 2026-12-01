@@ -122,6 +122,8 @@ Run `bun run docs:check` after editing markdown or adding, renaming or deleting 
 - **API-key endpoints** never return the raw key.
 - **Client code** never contains a RegExp lookbehind (`(?<=`, `(?<!`); Safari 16.2 cannot parse it. See [client](docs/reference/client.md).
 - **`pi` identifiers** (`.pi` paths, `pi-web:` persisted ids, `globalThis.__piSessions`, SDK imports) are not renamed mechanically: some are compatibility contracts. Check the route and the SDK adapter first.
+- **SDK-facing behavior** (tools, extensions, subagents, MCP, trust, event lifecycles) is checked against the pinned `@oh-my-pi/*` source in `node_modules`; an inherited pi note or comment is not evidence. See [SDK upgrades](docs/upstream-maintenance.md).
+- **`isPathWithinRoots()`** (`lib/path-security.ts`) is the only containment check behind file access; do not add a second one. See [server](docs/reference/server.md).
 
 <!-- BEGIN:nextjs-agent-rules -->
 

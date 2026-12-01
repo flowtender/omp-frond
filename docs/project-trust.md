@@ -95,11 +95,25 @@ Those lookup rules do not grant consent or determine where frond stores it.
 Using the repository boundary lets chats in the same repo share a decision
 without extending that decision to unrelated checkouts.
 
+## Folders that no longer exist
+
+`GET` and `POST /api/project-trust` check the folder before they assess it: a
+missing folder, a path that is not a directory, or one outside the allowed file
+roots is refused (`400` or `403`, reason `cwd-denied` or `cwd-not-directory`).
+The route never falls back to another folder, so a decision is never read or
+recorded for a folder that is gone. `/api/models` answers differently for a
+missing working directory: it infers the repository a removed worktree branched
+from (`inferRemovedWorktree()` in `lib/worktree.ts`) and, before answering for it,
+checks that repository against the allowed roots.
+
 ## Where the decision is stored
 
 The worker keeps **for this chat** decisions in memory, not in the transcript.
-Reopening a chat asks again if the checkout has executable resources and no
-permanent decision.
+Each one is bound to the chat opening, the agent directory, the repository root,
+the folder and the session id, and expires after 12 hours without use; every use
+renews it. An **Always trust** or **Never trust** choice discards the in-memory
+decisions for that repository. Reopening a chat asks again if the checkout has
+executable resources and no permanent decision.
 
 Permanent decisions are stored on the worker in
 `~/.omp/agent/omp-frond-project-decisions.json` by default, or in the configured
@@ -107,7 +121,9 @@ agent directory. The old `omp-frond-trusted-projects.json` or
 `pi-web-trusted-projects.json` allow-list is not used for these decisions.
 The file is written `0600` through the same atomic-replace helper used for
 credentials. Deleting an entry clears that permanent decision; deleting the
-file clears all permanent decisions.
+file clears all permanent decisions. If the file cannot be read or parsed, the
+status reports `decisionError` and the project stays untrusted until the file is
+fixed.
 
 ## Relationship to the CLI
 

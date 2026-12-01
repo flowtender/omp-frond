@@ -45,13 +45,13 @@ Each conversation belongs to one worker, and a worker can host multiple conversa
 | Model definitions | omp | `<agent dir>/models.yml` |
 | Settings, model roles and presets, `enabledModels` | omp | `<agent dir>/config.yml`; a project's `.omp/config.yml` overrides it |
 | Password lock | omp-frond | `<agent dir>/omp-frond-auth.json` (scrypt digest) |
-| Project trust decisions | omp-frond | `<agent dir>/omp-frond-trusted-projects.json` |
+| Project trust decisions | omp-frond | `<agent dir>/omp-frond-project-decisions.json` |
 | Models already shown | omp-frond | `<agent dir>/omp-frond-seen-models.json` |
 | Worker ownership lock | omp-frond | `<agent dir>/omp-frond-worker.lock` |
 
 ## Boundaries
 
-- File access: `/api/files` serves only allowed roots (`lib/file-access.ts`): session cwds, their project roots, and roots registered when a location becomes browsable.
+- File access: `/api/files` serves only allowed roots (`lib/file-access.ts`): session cwds, their project roots, and roots registered when a location becomes browsable. A worker started with `OMP_FROND_WORKER_WORKSPACE` serves only that directory.
 - Request security: `lib/request-security.ts` applies the host allow-list and cross-site checks to every `/api` request, in `proxy.ts` and again in the relay.
 - The worker control channel is never a browser endpoint.
 - Subprocess environments for project commands are sanitized ([ADR 0001](docs/adr/0001-isolate-project-command-environments.md)).

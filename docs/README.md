@@ -40,7 +40,7 @@ Verified behavior of each area of the code. Each file names the files and symbol
 | [Subagents](reference/subagents.md) | Live progress, background jobs, transcript results and session statistics |
 | [Session dock](reference/session-dock.md) | Floating todo, subagents and background jobs beside the transcript, edge drawers and the spawning-card link |
 | [MCP](reference/mcp.md) | Server configuration, project previews, session connections and tool names |
-| [Server](reference/server.md) | Password access, file access, worktrees, HTTP proxying |
+| [Server](reference/server.md) | Password access, file access, git child processes, worktrees, HTTP proxying |
 | [File map](reference/file-map.md) | What the main routes, `lib/` modules, components and hooks are for |
 | [Browser client](reference/client.md) | Mobile keyboard, audio, composer run states, file tree, uploads, source view and tables, sidebar breakpoint, old-Safari compatibility, theming |
 

@@ -85,9 +85,24 @@ a Basic challenge. Open app windows also check their session on visibility,
 reconnection, and every minute while visible, returning to login when access
 expires. Offline windows keep their screen until connectivity returns.
 
-Password guesses at the login endpoint use the shared exponential backoff:
-`429` responses include `Retry-After`. Successful logins do not reset the
-failure counter. Host and cross-site checks run before login and logout.
+Password guesses at the login endpoint share one process-wide counter
+(`lib/auth-throttle.ts`), not one counter per client address. Each wrong password
+doubles the delay before another attempt is accepted, from 1 second up to
+`AUTH_THROTTLE_MAX_DELAY_MS` (60 seconds). The counter is forgotten after
+`AUTH_THROTTLE_RESET_AFTER_MS` (5 minutes) without a failure; that is longer than
+the maximum delay, so waiting out a block does not restart at 1 second. While a
+delay runs, every login attempt, including one with the right password, answers
+`429` with `Retry-After` in whole seconds, `Cache-Control: no-store` and no
+session cookie. Successful logins do not reset the failure counter. A restart of
+the web server resets it; the counter lives on `globalThis` under
+`Symbol.for("pi-web:auth-throttle")`, so a hot reload keeps it.
+
+`POST /api/web-access/login` checks the delay after the content-type check and
+before it reads the body, then checks again after the body is read and validated,
+because another login may have failed in between. Password verification and the
+failure record run synchronously, so concurrent logins see the latest failure.
+Requests authorized by an existing session cookie never consult the counter; only
+the login route does. Host and cross-site checks run before login and logout.
 
 Native HTTPS marks session cookies Secure automatically. When a trusted reverse
 proxy terminates HTTPS, set `OMP_FROND_SECURE_COOKIES=1`; forwarded headers alone

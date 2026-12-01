@@ -2,12 +2,12 @@
 
 import type { SessionEntry, ToolResultMessage } from "./types";
 
-// Only pi's coding tools, as listed in rpc-manager.ts, authorize paths in
-// arbitrary result text. Other results can relay text from untrusted sources.
+// Only these tools' results authorize paths in their text. Other results can
+// relay text from untrusted sources.
 const CODING_TOOL_NAMES = new Set<string>(["read", "bash", "powershell", "edit", "write", "grep", "find", "ls"]);
 
-// The codemode extension's script store (`CODEMODE_STORE_ENTRY_TYPE` in the SDK): values a
-// script saved, often straight from MCP results.
+// A script store entry (the pinned omp SDK writes none, saved transcripts can hold
+// them): values a script saved, often straight from MCP results.
 const CODEMODE_STORE_ENTRY_TYPE = "codemode-store";
 
 const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -83,7 +83,7 @@ function recordField(value: unknown, key: string): unknown {
 /**
  * What the result of a non-coding tool still authorizes:
  * the file its full output was spilled to, and the arguments of the coding-tool
- * calls it made through `ctx.executeTool()` (the SDK's `nestedCalls` record), the
+ * calls it made through `ctx.executeTool()` (the result's `nestedCalls` record; the pinned omp SDK writes none), the
  * files and commands the run actually operated on. Its other nested calls are left
  * out: script code passes one MCP result straight into the next MCP call without
  * the model reading it, so their arguments are as remote-controlled as the result.
