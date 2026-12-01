@@ -484,6 +484,8 @@ hooks/useChatAnimations.ts         Stores the chat animation toggle, duration an
 hooks/useChatAppearance.ts         Provides a React hook that stores and applies chat content width and font size preferences, persisted to localStorage.
 hooks/useChatScrollMode.ts         Stores the chat scroll mode preference, either "follow" or "anchor", persisted in localStorage and shared with React components.
 hooks/useDisplaySettings.ts        A shared client-side store that fetches omp's render-affecting display settings and exposes them to React components.
+hooks/useDockGeometry.ts           Measures the chat column, the transcript's sides and the composer's top edge, in the column's own coordinates, as their layout changes.
+hooks/useDockPlacement.ts          Stores in browser localStorage where the floating todo and subagent panels sit: beside the transcript or in the screen margins.
 hooks/useDragDrop.ts               Shared drag/drop state.
 hooks/useEnterSendMode.ts          A React hook and shared store that persist the Enter-to-send preference, letting chat inputs choose between plain Enter or Ctrl+Enter.
 hooks/useFilesPlacement.ts         React hook and store that persist the desktop sidebar's file browser placement, below sessions or in a tab, across browser tabs.

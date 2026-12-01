@@ -17,6 +17,7 @@ import {
   CARD_GLOW_STYLES, CHAT_ANIMATION_DURATION_MAX_MS, CHAT_ANIMATION_DURATION_MIN_MS,
   setCardGlowStyle, setChatAnimationDuration, setChatAnimations, useCardGlowStyle, useChatAnimationDuration, useChatAnimationsPreference,
 } from "@/hooks/useChatAnimations";
+import { DOCK_PLACEMENTS, setDockPlacement, useDockPlacement } from "@/hooks/useDockPlacement";
 import { useEnterSendMode, setEnterSendMode } from "@/hooks/useEnterSendMode";
 import { useChatScrollMode, setChatScrollMode } from "@/hooks/useChatScrollMode";
 import { useShowCostWithUsage, setShowCostWithUsage } from "@/hooks/useShowCostWithUsage";
@@ -124,6 +125,7 @@ export function UiSettings({ quoteSelectionEnabled, onQuoteSelectionChange }: Ui
   const chatAnimations = useChatAnimationsPreference();
   const animationDuration = useChatAnimationDuration();
   const cardGlow = useCardGlowStyle();
+  const dockPlacement = useDockPlacement();
   const animationDurationLabel = new Intl.NumberFormat(locale, { style: "unit", unit: "second" }).format(animationDuration / 1000);
   const enterSendMode = useEnterSendMode();
   const chatScrollMode = useChatScrollMode();
@@ -382,6 +384,19 @@ export function UiSettings({ quoteSelectionEnabled, onQuoteSelectionChange }: Ui
               onChange={(event) => setChatContentWidth(Number(event.target.value))}
             />
           </div>
+          <div className="settings-chat-option settings-chat-switch-option" role="radiogroup" aria-label={t("settings.dockPlacement")}>
+            <span>{t("settings.dockPlacement")}</span>
+            <div className="settings-send-mode-options">
+              {DOCK_PLACEMENTS.map((placement) => (
+                <label key={placement} className="settings-send-mode-option">
+                  <input type="radio" name="dock-placement" value={placement} checked={dockPlacement === placement}
+                    aria-describedby="settings-dock-placement-description" onChange={() => setDockPlacement(placement)} className="sr-only" />
+                  <span className="settings-send-mode-label">{t(`settings.dockPlacement.${placement}`)}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <p id="settings-dock-placement-description" className="settings-general-description">{t("settings.dockPlacementDescription")}</p>
         </div>
       </section>
 

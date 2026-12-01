@@ -3342,7 +3342,6 @@ span.token.table {
   overflow: hidden;
 }
 .session-dock {
-  --dock-width: 288px;
   /* Room the chat's minimap takes at the right edge. */
   --dock-edge-inset: 36px;
   position: absolute;
@@ -3353,6 +3352,7 @@ span.token.table {
 @media (max-width: 640px) {
   .session-dock { --dock-edge-inset: 0px; }
 }
+.session-dock[data-placement="beside"] .session-dock-side { justify-content: flex-end; }
 .session-dock-side {
   position: absolute;
   top: 12px;

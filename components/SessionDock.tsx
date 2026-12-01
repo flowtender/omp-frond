@@ -2,35 +2,29 @@
 
 /** Floats todo and subagent panels in the transcript's margins, or pulls them in from the screen edges when narrow. */
 
-import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type ComponentProps, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
 import type { TodoPhase } from "@/lib/types";
 import { useChatAppearance } from "@/hooks/useChatAppearance";
+import { useDockGeometry } from "@/hooks/useDockGeometry";
+import { useDockPlacement } from "@/hooks/useDockPlacement";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useSpawnLink } from "@/hooks/useSpawnLink";
 import { TodoChecklistPreview } from "./MessageView";
 import { isSubagentActive, SubagentPanel } from "./SubagentPanel";
 
-/** Free width each side of the transcript that a floating panel needs: the panel, its gaps and the minimap. */
-const FLOAT_MARGIN_PX = 360;
+/** Width of a floating panel; the stylesheet reads it as `--dock-width`. */
+const DOCK_WIDTH_PX = 288;
+/** Space kept between a floating panel and the chat edge, the transcript or the composer. */
+const DOCK_GAP_PX = 16;
+/** Strip the chat's minimap takes at the right edge. */
+const MINIMAP_PX = 36;
 /** A pointer that moves less than this on a drawer tab is a tap. */
 const TAP_SLOP_PX = 6;
 /** Share of the drawer that must be pulled out for it to stay open on release. */
 const OPEN_THRESHOLD = 0.35;
 
 type DrawerName = "todo" | "activity";
-
-function useElementWidth(ref: RefObject<HTMLElement | null>): number | null {
-  const [width, setWidth] = useState<number | null>(null);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref]);
-  return width;
-}
 
 function TodoIcon() {
   return (
@@ -142,7 +136,8 @@ export function SessionDock({ columnRef, todoPhases, activity }: {
   const { t } = useI18n();
   const isMobile = useIsMobile();
   const { width: contentWidth } = useChatAppearance();
-  const columnWidth = useElementWidth(columnRef);
+  const placement = useDockPlacement();
+  const geometry = useDockGeometry(columnRef);
   const [openDrawer, setOpenDrawer] = useState<DrawerName | null>(null);
   const { onRowHover, line } = useSpawnLink(columnRef);
 
@@ -153,22 +148,34 @@ export function SessionDock({ columnRef, todoPhases, activity }: {
   const hasActivity = subagents.length > 0 || backgroundJobs.length > 0;
   const activityRunning = subagents.filter(isSubagentActive).length + backgroundJobs.filter((job) => job.status === "running").length;
 
-  if (columnWidth === null || (!hasTodo && !hasActivity)) return null;
+  if (geometry === null || (!hasTodo && !hasActivity)) return null;
 
-  const floating = !isMobile && (columnWidth - contentWidth) / 2 >= FLOAT_MARGIN_PX;
+  const contentLeft = geometry.contentLeft ?? (geometry.width - contentWidth) / 2;
+  const contentRight = geometry.contentRight ?? (geometry.width + contentWidth) / 2;
+  const neededSpace = DOCK_WIDTH_PX + 2 * DOCK_GAP_PX;
+  const floating = !isMobile
+    && (!hasTodo || contentLeft >= neededSpace)
+    && (!hasActivity || geometry.width - contentRight - MINIMAP_PX >= neededSpace);
+  const beside = placement === "beside";
+  // Beside the transcript, a panel's bottom edge rests just above the composer.
+  const bottom = (geometry.composerTop === null ? 0 : geometry.height - geometry.composerTop) + DOCK_GAP_PX;
+  const sideStyle = (side: "left" | "right"): CSSProperties | undefined => !beside ? undefined
+    : side === "left" ? { left: "auto", right: geometry.width - contentLeft + DOCK_GAP_PX, bottom }
+    : { right: "auto", left: contentRight + DOCK_GAP_PX, bottom };
+  const dockStyle = { "--dock-width": `${DOCK_WIDTH_PX}px` } as CSSProperties;
   const drawerOpen = (name: DrawerName, present: boolean) => present && openDrawer === name;
   const setDrawer = (name: DrawerName) => (open: boolean) => setOpenDrawer(open ? name : null);
 
   if (floating) {
     return (
-      <div className="session-dock">
+      <div className="session-dock" data-placement={placement} style={dockStyle}>
         {hasTodo && (
-          <div className="session-dock-side" data-side="left">
+          <div className="session-dock-side" data-side="left" style={sideStyle("left")}>
             <div className="session-dock-todo"><TodoChecklistPreview phases={todoPhases} /></div>
           </div>
         )}
         {hasActivity && (
-          <div className="session-dock-side" data-side="right">
+          <div className="session-dock-side" data-side="right" style={sideStyle("right")}>
             <div className="session-dock-card"><SubagentPanel {...activity} onRowHover={onRowHover} /></div>
           </div>
         )}

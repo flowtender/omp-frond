@@ -1196,7 +1196,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
           style={{ visibility: pendingScrollRestore ? "hidden" : undefined }}
         >
           <div style={{ minWidth: 0, padding: `0 ${CHAT_COLUMN_PADDING}px` }}>
-            <div ref={messageContentRef} className={showTokenFlow ? "transcript-flow-layout" : undefined} onPointerUp={captureQuotedSelection} style={{ width: "100%", minWidth: 0, maxWidth: "var(--chat-content-max-width, 820px)", margin: "0 auto" }}>
+            <div ref={messageContentRef} data-transcript-content="" className={showTokenFlow ? "transcript-flow-layout" : undefined} onPointerUp={captureQuotedSelection} style={{ width: "100%", minWidth: 0, maxWidth: "var(--chat-content-max-width, 820px)", margin: "0 auto" }}>
             <StreamingTranscript
               store={streamingStore} onCommit={updatePromptAnchor} displayOptions={displayOptions}
               waitingForModel={waitingForModel || (showTokenFlow && isStreaming)} model={displayModelValue}
@@ -1326,7 +1326,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
         document.body,
       )}
 
-      <div className="relative shrink-0">
+      <div className="relative shrink-0" data-chat-composer="">
         {!isEmptyNew && (
           <div
             style={{
