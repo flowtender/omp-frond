@@ -71,15 +71,6 @@ export function isDisabledPackage(entry: PluginPackageEntry): boolean {
   );
 }
 
-/**
- * An enabled entry that is an object: it filters the package's resources, or
- * sets `autoload`. Disabling replaces its resource lists, and nothing keeps a
- * copy, so enabling it again cannot bring the filters back.
- */
-export function hasEntrySettings(entry: PluginPackageEntry): boolean {
-  return typeof entry === "object" && !isDisabledPackage(entry);
-}
-
 /** The project's config folders: the fork's own, then the legacy pi folder. */
 export function projectConfigDirs(cwd: string): string[] {
   return [join(cwd, getConfigDirName()), join(cwd, LEGACY_PROJECT_CONFIG_DIR)];

@@ -14,7 +14,6 @@ import { canonicalExtensionPath, describeExtension, listExtensionFiles, readExte
 import { invalidateOmpRuntime } from "@/lib/omp-runtime";
 import {
   getPackageSource,
-  hasEntrySettings,
   isDisabledPackage,
   loadGlobalPackageScope,
   loadProjectPackageScope,
@@ -108,14 +107,13 @@ const FILTERED_PACKAGE_ERROR =
  * when nothing changed, so a no-op toggle never rewrites the file.
  *
  * An entry already in the requested state is left exactly as it is, and
- * enabling keeps every key except the emptied resource lists (`autoload` on a
- * package entry, say), so neither drops what the entry configures.
+ * enabling keeps every key except the emptied resource lists, including `autoload`.
  */
 function setPackagesDisabled(
   current: readonly PluginPackageEntry[],
   sources: readonly string[],
   disabled: boolean,
-  { keepEntrySettings = false }: { keepEntrySettings?: boolean } = {},
+  { keepResourceFilters = false }: { keepResourceFilters?: boolean } = {},
 ): { missing: Set<string>; kept: Set<string>; next?: PluginPackageEntry[] } {
   const missing = new Set(sources);
   const kept = new Set<string>();
@@ -125,7 +123,7 @@ function setPackagesDisabled(
     if (!sources.includes(source)) return entry;
     missing.delete(source);
     if (isDisabledPackage(entry) === disabled) return entry;
-    if (disabled && keepEntrySettings && hasEntrySettings(entry)) {
+    if (disabled && keepResourceFilters && isFilteredEntry(entry)) {
       kept.add(source);
       return entry;
     }
@@ -167,10 +165,8 @@ async function writePackageScope(scope: LoadedPackageScope, next: readonly Plugi
 }
 
 /**
- * The bulk form of enable/disable behind the panel's "Enable all" /
- * "Disable all". Each package gets its own result, so one the route refuses
- * (an untrusted project, a package removed since the panel loaded, a filtered
- * package it would have to strip to disable) does not stop the rest.
+ * Bulk enable/disable returns a result per package, so a refusal does not stop
+ * the rest.
  *
  * A settings file that cannot be read or written is charged to its scope: an
  * unreadable `settings.json` must never be reported as a successful toggle.
@@ -197,7 +193,7 @@ async function setPackageListDisabled(
     }
     // "Disable all" must not wipe filters the operator set up by hand.
     const { missing, kept, next } = setPackagesDisabled(loaded.entries, sources, disabled, {
-      keepEntrySettings: true,
+      keepResourceFilters: true,
     });
     if (next) {
       const writeError = await writePackageScope(loaded, next);

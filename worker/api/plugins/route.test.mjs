@@ -179,10 +179,11 @@ test("bulk toggles reject malformed package lists and other actions", async () =
   assert.equal(remove.status, 400);
 });
 
-test("bulk disable leaves a filtered package alone and says why", async () => {
+test("bulk disable preserves resource filters and disables autoload-only packages", async () => {
   const [alpha, beta] = await Promise.all(["bulk-alpha", "bulk-beta"].map(makePackage));
+  const autoloadOnly = { source: alpha, autoload: false };
   const filtered = { source: beta, extensions: ["extensions/index.ts"] };
-  await writeFile(settingsPath, JSON.stringify({ packages: [alpha, filtered] }));
+  await writeFile(settingsPath, JSON.stringify({ packages: [autoloadOnly, filtered] }));
 
   const response = await postPlugins({
     action: "disable",
@@ -194,7 +195,7 @@ test("bulk disable leaves a filtered package alone and says why", async () => {
   assert.equal(body.results[0].error, undefined);
   assert.match(body.results[1].error, /resource filters/);
   // Disabling would have emptied its lists, and enabling cannot restore them.
-  assert.deepEqual(await readPackages(), [{ source: alpha, ...off }, filtered]);
+  assert.deepEqual(await readPackages(), [{ ...autoloadOnly, ...off }, filtered]);
 });
 
 test("enabling keeps an entry's own settings such as autoload", async () => {
