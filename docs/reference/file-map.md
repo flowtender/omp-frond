@@ -320,7 +320,7 @@ lib/session-run-hint.ts               The sidebar's running poll for the session
 lib/session-search.ts                 Scans recent session transcript files line by line for a literal query, returning matched message snippets with a title-match fallback.
 lib/session-stats-format.ts           Client-safe display of session usage for the toolbar's stats button and popover.
 lib/session-stats.ts                  Aggregates token, cost, and message counts across every entry in a session file, including compaction and usage entries, for accurate session statistics.
-lib/session-system-prompt.ts          SYSTEM.md / APPEND_SYSTEM.md resolution per session cwd.
+lib/session-system-prompt.ts          APPEND_SYSTEM.md / TITLE_SYSTEM.md resolution per session cwd.
 lib/session-timing.ts                 Estimates active session time from timestamped log entries, excluding idle gaps that end at user input.
 lib/session-title.ts                  Thin wrapper over omp's own title generator.
 lib/session-tree.ts                   Flat row model of the sidebar's session tree.
