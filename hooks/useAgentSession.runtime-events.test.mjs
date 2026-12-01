@@ -109,6 +109,7 @@ function harness({ sessionId = "a", runtimeId = "runtime:r1", overrides = {} } =
     eventSourceSessionIdRef: { current: null },
     eventSourceRuntimeIdRef: { current: null },
     eventConnectionAttemptRef: { current: null },
+    messageEndSeqRef: { current: null },
     eventStreamGraceGenerationRef: { current: 0 },
     eventStreamGraceActiveRef: { current: false },
     eventStreamGraceTimerRef: { current: null },
@@ -1213,4 +1214,29 @@ test("a session_changed frame leaves the queued dialog count alone", () => {
   h.handleAgentEvent({ type: "extension_ui_queue", queued: 2 });
   h.handleAgentEvent({ type: "session_changed", sessionId: "a", runtimeId: "runtime:r1" });
   assert.equal(h.state.QueuedExtensionDialogs, 2);
+});
+
+test("a reconnect re-reads the session only when a message ended while no stream reached the tab", () => {
+  const loads = [];
+  const h = harness({ overrides: { loadSession: async (id) => { loads.push(id); } } });
+  const connect = (messageEndSeq, runtimeId = "runtime:r1") => h.handleAgentEvent({ type: "connected", sessionId: "a", runtimeId, messageEndSeq });
+
+  connect(3);
+  assert.deepEqual(loads, [], "the first frame of a runtime only sets the count");
+
+  // Messages the stream delivered keep the count in step, also once the run no longer shows them.
+  h.bindings.agentRunningRef.current = true;
+  h.handleAgentEvent({ type: "message_end", message: { role: "assistant", content: [] }, messageEndSeq: 4 });
+  h.bindings.agentRunningRef.current = false;
+  h.handleAgentEvent({ type: "message_end", message: { role: "assistant", content: [] }, messageEndSeq: 5 });
+  connect(5);
+  assert.deepEqual(loads, [], "a reconnect with nothing missed keeps the transcript");
+
+  connect(8);
+  assert.deepEqual(loads, ["a"], "messages 6 to 8 never reached the tab");
+  connect(8);
+  assert.deepEqual(loads, ["a"], "the count the reload covered is not read twice");
+
+  connect(1, "runtime:r2");
+  assert.deepEqual(loads, ["a"], "another runtime starts its own count");
 });

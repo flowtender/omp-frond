@@ -18,7 +18,7 @@ const { outputText } = ts.transpileModule(body, {
 
 const decoder = new TextDecoder();
 
-function harness({ cold = false, running = false, pendingExtensionUiIds = [], queuedExtensionUiCount = 0 } = {}) {
+function harness({ cold = false, running = false, pendingExtensionUiIds = [], queuedExtensionUiCount = 0, messageEndSeq = 0 } = {}) {
   const state = { subscriptions: 0, unsubscriptions: 0, listener: null };
   const session = {
     sessionId: "session-a",
@@ -27,6 +27,7 @@ function harness({ cold = false, running = false, pendingExtensionUiIds = [], qu
     isRunning: () => running,
     pendingExtensionUiIds: () => [...pendingExtensionUiIds],
     queuedExtensionUiCount: () => queuedExtensionUiCount,
+    messageEndSeq: () => messageEndSeq,
     onEvent(listener) {
       state.subscriptions += 1;
       state.listener = listener;
@@ -103,7 +104,7 @@ for (const disconnect of ["abort", "cancel"]) {
 }
 
 test("connected tells a joining client the run state and the requests still open", async () => {
-  const h = harness({ running: true, pendingExtensionUiIds: ["ask-1"], queuedExtensionUiCount: 2 });
+  const h = harness({ running: true, pendingExtensionUiIds: ["ask-1"], queuedExtensionUiCount: 2, messageEndSeq: 7 });
   const reader = (await h.response).body.getReader();
   assert.deepEqual(await readConnected(reader), {
     type: "connected",
@@ -112,6 +113,7 @@ test("connected tells a joining client the run state and the requests still open
     isStreaming: true,
     pendingExtensionUiIds: ["ask-1"],
     queuedExtensionUiCount: 2,
+    messageEndSeq: 7,
     composer: { source: "live" },
   });
   h.controller.abort();
@@ -124,6 +126,7 @@ test("connected reports an idle session with no open requests", async () => {
   assert.equal(connected.isStreaming, false);
   assert.deepEqual(connected.pendingExtensionUiIds, []);
   assert.equal(connected.queuedExtensionUiCount, 0);
+  assert.equal(connected.messageEndSeq, 0);
   h.controller.abort();
 });
 

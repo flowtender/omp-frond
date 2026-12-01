@@ -19,7 +19,8 @@ const HEARTBEAT_INTERVAL_MS = 30_000;
  *  - above STREAM_HIGH_WATER_MARK_BYTES we drop events a later event repairs
  *    (partial tool output);
  *  - above the backlog limit we terminate the stream instead, so the client
- *    reconnects and re-reads the session. A reply's block events cannot be
+ *    reconnects. Its `connected` frame carries `messageEndSeq`, so a client
+ *    that missed a `message_end` re-reads the session. A reply's block events cannot be
  *    dropped, so a client that falls behind on one reaches this limit, and
  *    `logBacklogOverflow()` reports it every time.
  *
@@ -105,7 +106,7 @@ function logBackpressure(sessionId: string, queuedBytes: number, droppedEvents: 
   console.warn(`[omp-frond] Agent event stream for ${sessionId} is behind (${Math.round(queuedBytes / 1024)} KB queued): dropping updates a later event repairs (${droppedEvents} so far).`);
 }
 
-/** The client reconnects and re-reads the session after this, so it is reported every time, never throttled. */
+/** The client reconnects after this, so it is reported every time, never throttled. */
 function logBacklogOverflow(
   sessionId: string,
   queuedBytes: number,
@@ -117,7 +118,7 @@ function logBacklogOverflow(
   console.error(
     `[omp-frond] STREAM OVERFLOW: closed the agent event stream for ${sessionId}: client backlog ${Math.round(queuedBytes / 1024)} KB exceeds ${Math.round(limitBytes / 1024)} KB `
     + `(on a ${eventType} event, ${droppedEvents} updates dropped, stream open ${Math.round(openForMs / 1000)} s). `
-    + "The client reconnects and re-reads the session.",
+    + "The client reconnects and re-reads the session if a message ended meanwhile.",
   );
 }
 

@@ -36,14 +36,16 @@ export async function GET(
   // The frame reads the run state and the open UI requests in the same
   // synchronous step as the subscription, so the replay that follows matches it.
   // A client that was away uses pendingExtensionUiIds to drop requests that
-  // were answered on another device, and queuedExtensionUiCount to show how
-  // many blocking dialogs wait behind the one the replay delivers.
+  // were answered on another device, queuedExtensionUiCount to show how many
+  // blocking dialogs wait behind the one the replay delivers, and messageEndSeq
+  // to learn whether a message ended while it was away.
   const stream = createAgentEventStream(req, session.sessionId, Promise.resolve(session), (live) => ({
     sessionId: live.sessionId,
     runtimeId: live.runtimeId,
     isStreaming: live.isRunning(),
     pendingExtensionUiIds: live.pendingExtensionUiIds(),
     queuedExtensionUiCount: live.queuedExtensionUiCount(),
+    messageEndSeq: live.messageEndSeq(),
     composer: readLiveComposer(live.inner),
   }));
 

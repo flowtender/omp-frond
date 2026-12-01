@@ -536,6 +536,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const eventSourceSessionIdRef = useRef<string | null>(null);
   const eventSourceRuntimeIdRef = useRef<string | null>(null);
   const eventConnectionAttemptRef = useRef<EventStreamConnectionAttempt | null>(null);
+  // The runtime's message count as of the last connected frame or message_end. A connected frame reporting more means a message ended while no stream reached this tab.
+  const messageEndSeqRef = useRef<{ runtimeId: string; seq: number } | null>(null);
   const eventStreamGraceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const eventStreamGraceGenerationRef = useRef(0);
   const eventStreamGraceActiveRef = useRef(false);
@@ -1830,6 +1832,14 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         }
         // The mount's state read may have found no runtime and no usage to show.
         if (sessionIdRef.current) void refreshContextUsage(sessionIdRef.current);
+        if (typeof event.messageEndSeq === "number" && typeof event.runtimeId === "string") {
+          const seen = messageEndSeqRef.current;
+          messageEndSeqRef.current = { runtimeId: event.runtimeId, seq: event.messageEndSeq };
+          // A message that ended while no stream reached this tab exists only in the saved history.
+          if (seen?.runtimeId === event.runtimeId && seen.seq < event.messageEndSeq && sessionIdRef.current) {
+            void loadSession(sessionIdRef.current);
+          }
+        }
         break;
       }
       case "agent_start":
@@ -1943,6 +1953,10 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         break;
       }
       case "message_end": {
+        // The count moves with every announced message, whether or not this run still shows it.
+        if (typeof event.messageEndSeq === "number" && messageEndSeqRef.current) {
+          messageEndSeqRef.current = { ...messageEndSeqRef.current, seq: event.messageEndSeq };
+        }
         // Same late-event guard: after reconcile finished this run,
         // loadSession already loaded this message from the session file —
         // appending it again would duplicate it.

@@ -75,6 +75,7 @@ import type {
 import { createHeadlessExtensionUiHost, DEFAULT_CUSTOM_UI_COLUMNS, DEFAULT_CUSTOM_UI_ROWS } from "./custom-ui-terminal";
 import { adaptExtensionRender, createViewScope, type ExtensionViewComponent } from "./extension-node-view";
 import { findLiveCacheMiss } from "./cache-miss-markers";
+import { isSystemMessageEvent } from "./agent-event-wire";
 import { TRANSCRIPT_NOTICES_KEY } from "./transcript-notices";
 import { isWorkerWorkspacePath } from "./worker-workspace";
 import { isBlockingExtensionUiRequest } from "./extension-ui-request";
@@ -440,6 +441,10 @@ export class AgentSessionWrapper {
   // The latest update of the assistant reply in progress, replayed to new
   // listeners so a client that joins mid-reply catches up at once.
   private activeMessageEvent: AgentEvent | null = null;
+  // Messages this wrapper has announced with `message_end` that the browser shows, in order.
+  // A client that reconnects compares the count against the last one it saw, to learn whether
+  // a message ended while no stream reached it.
+  private messageEndCount = 0;
   // Stop could not unwind the run: the idle timer must still reap it.
   private forceShutdownOnIdle = false;
   // The armed idle timer is the forced cleanup Stop scheduled.
@@ -694,6 +699,11 @@ export class AgentSessionWrapper {
     return [...this.pendingUiRequests.keys()];
   }
 
+  /** How many displayed messages have ended; every connecting client reads it in the same synchronous step as its subscription. */
+  messageEndSeq(): number {
+    return this.messageEndCount;
+  }
+
   /** How many blocking dialogs wait behind the one on screen; a connecting client starts from this count. */
   queuedExtensionUiCount(): number {
     return this.uiDialogQueue.length;
@@ -755,7 +765,7 @@ export class AgentSessionWrapper {
         this.activeMessageEvent = null;
       }
       event = this.trackActiveToolEvent(event);
-      if (event.type === "message_end") event = this.withCacheMissMarker(event);
+      if (event.type === "message_end") event = this.withCacheMissMarker(this.withMessageEndSeq(event));
       this.trackStreamingMessageEvent(event);
       if (IDLE_RESET_EVENT_TYPES.has(event.type)) this.resetIdleTimer();
       this.emit(event);
@@ -1122,6 +1132,12 @@ export class AgentSessionWrapper {
       }
     }
     return event;
+  }
+
+  /** A displayed `message_end` carrying its place in the count, so a client sees a message it missed as a gap. */
+  private withMessageEndSeq(event: AgentEvent): AgentEvent {
+    if (isSystemMessageEvent(event)) return event;
+    return { ...event, messageEndSeq: ++this.messageEndCount };
   }
 
   /**
