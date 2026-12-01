@@ -16,7 +16,8 @@ whether to run a tool call.
 
 ## What requires trust
 
-Only resources omp *executes*:
+Resources omp *executes*, and project settings that make omp read a file outside
+the project:
 
 | Kind | Paths |
 | --- | --- |
@@ -24,6 +25,7 @@ Only resources omp *executes*:
 | Hooks | the `hooks/` directory and `hooks.json` under each of those config roots |
 | Custom tools | the `tools/` directory under each of those config roots |
 | MCP servers | `mcp.json`, `.mcp.json`, `.omp/.mcp.json`, `.omp/mcp.json`, `.pi/mcp.json`, `.claude/.mcp.json`, `.claude/mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.windsurf/mcp_config.json`, and MCP entries in `.gemini/settings.json` |
+| Prompt template paths | a `systemPromptTemplates` entry in `.omp/settings.json` or `.omp/config.yml` that is not inside the checkout or the agent folder. `~` expands to the home folder and links are followed. A path with `..`, one that does not exist, and a value that is not a string count as outside |
 
 The inventory also checks extension entries in `.omp/config.yml` and
 `.omp/config.yaml`, and extensions, packages, enabled plugins and hooks in
@@ -46,7 +48,13 @@ template is rendered over the context omp already puts in the prompt and does no
 run code. Gating them would also be a boundary in name only — a project carrying
 nothing but `.omp/APPEND_SYSTEM.md` never requires trust in the first place.
 
-A project with none of the executable resources above never sees a prompt:
+The `systemPromptTemplates` setting differs: omp reads the file it names and
+sends the text to the model provider, and a project's settings file can name any
+path the server can read. omp-frond therefore treats an entry outside the checkout
+and the agent folder as a resource that requires trust. Templates inside either
+folder do not. See [ADR 0003](adr/0003-gate-project-code-before-agent-start.md).
+
+A project with none of the resources above never sees a prompt:
 `requiresTrust` is false. Empty tool directories do not count.
 
 ## What the gate actually does
@@ -67,6 +75,8 @@ allow the worker to start or continue a live agent for the chat.
 In restricted mode, omp-frond skips project executable discovery and hands
 `createAgentSession`:
 
+- `settings` — the user's settings without the project layer, so a project's
+  `systemPromptTemplates` and every other project setting are ignored
 - `preloadedExtensionPaths` — extensions discovered using user settings
 - `preloadedCustomToolPaths` — user-level tools, excluding project tools
 - `mcp.enableProjectConfig: false` — the SDK does not load MCP servers from

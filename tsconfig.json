@@ -50,6 +50,7 @@
     "src-tauri/server/lib",
     "src-tauri/server/worker",
     "src-tauri/server/next.config.ts",
+    "src-tauri/server/.next",
     "demo"
   ]
 }

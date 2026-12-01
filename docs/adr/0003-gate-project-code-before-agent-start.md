@@ -15,3 +15,7 @@ omp-frond inventories paths for project custom tools, extensions, hooks and MCP 
 ## consequences
 
 An empty executable-resource directory and a project with data-only skills, rules or prompts do not trigger a prompt. The worker does not carry forward old path-keyed trust as authorization for a wider repository. A permanent allow authorizes new or changed resources in that repository and its linked worktrees; the dialog names this scope before the user chooses it.
+
+## amendment, 2026-12-01
+
+The gate also covers one project setting that is data, not code. `systemPromptTemplates` in a project's `.omp/settings.json` or `.omp/config.yml` makes omp read a file and send its text to the model provider, and the file can be anywhere the server can read. omp-frond lists an entry as a project resource (kind `template`) unless its path is inside the repository checkout or the agent folder (`lib/project-resource-inventory.ts`). A project with such an entry then needs a trust decision, and restricted mode drops the project settings layer, so the entry is ignored. This makes the statement in consequences that a project with data-only prompts triggers no prompt untrue for that entry; skills, rules, `SYSTEM.md`, `SYSTEM_TEMPLATE.md`, `APPEND_SYSTEM.md` and `AGENTS.md` still trigger none.

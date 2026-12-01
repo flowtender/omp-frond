@@ -265,7 +265,7 @@ lib/prism-languages.ts                react-syntax-highlighter's `Prism` build i
 lib/project-groups.ts                 Groups session metadata by workspace key to derive recent project lists and per-project running and unread counts for the sidebar.
 lib/project-identity.ts               Builds a normalized, comparison-only key for project paths, case-folded on Windows so equal projects group together.
 lib/project-mcp-listing.ts            Builds a read-only preview of project MCP server configurations, masking secrets and flagging unreadable or unsafe config files for the code map.
-lib/project-resource-inventory.ts     Lists project-local tools, extensions, hooks, and MCP server configurations that could execute code, without reading links that point outside the checkout.
+lib/project-resource-inventory.ts     Lists project tools, extensions, hooks, MCP configs and prompt-template paths outside the checkout and agent folder that need a trust decision, without reading links that point outside the checkout.
 lib/project-settings-file.ts          Writes a project's .omp/config.yml (omp writes only model roles there).
 lib/project-tree.ts                   Projects the session tree into a shallow navigation structure for the client, pruning metadata-only branches and collapsing single-child chains.
 lib/project-trust.ts                  Gates a project's executable resources.

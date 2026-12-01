@@ -224,7 +224,7 @@ async function validatedCwd(req: Request): Promise<{ cwd: string | undefined; ro
 async function addProjectPreviews(project: McpScopeConfig, cwd: string, roots: Set<string>): Promise<void> {
   const folder = realpathSync(cwd);
   const { checkoutRoot } = await resolveProjectTrustRoot(folder);
-  const resources = listProjectExecutableResources(folder, checkoutRoot);
+  const resources = listProjectExecutableResources(folder, checkoutRoot, getAgentDir());
   const preview = readProjectMcpListing(folder, checkoutRoot, resources, roots, getAgentDir());
   const names = new Set(project.servers.map(({ name }) => name));
   for (const server of preview.mcpServers) {

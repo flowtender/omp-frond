@@ -87,7 +87,8 @@ export interface ProjectTrustStatus {
 export type ProjectTrustChoice = "trust-chat" | "distrust-chat" | "always-trust" | "always-distrust";
 
 export interface ProjectExecutableResource {
-  kind: "tool" | "extension" | "hook" | "mcp";
+  /** `template`: `systemPromptTemplates` in a project settings file names a path outside the checkout and the agent folder. */
+  kind: "tool" | "extension" | "hook" | "mcp" | "template";
   /** Path to the source relative to this checkout's root. */
   path: string;
 }

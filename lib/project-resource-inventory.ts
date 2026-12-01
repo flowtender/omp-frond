@@ -1,10 +1,11 @@
-/** Lists project-local tools, extensions, hooks, and MCP server configurations that could execute code, without reading links that point outside the checkout. */
+/** Lists project tools, extensions, hooks, MCP configs and prompt-template paths outside the checkout and agent folder that need a trust decision, without reading links that point outside the checkout. */
 
 import { lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { expandTilde } from "@oh-my-pi/pi-utils";
 import { parse as parseYaml } from "yaml";
 import type { ProjectExecutableResource } from "./api-types";
-import { isPathWithinRoots } from "./path-security";
+import { isExistingPathWithinRoots, isPathWithinRoots } from "./path-security";
 import { readRegularFileText } from "./regular-file";
 
 const CONFIG_DIRS = [".omp", ".pi", ".claude", ".agents", ".codex"];
@@ -22,10 +23,11 @@ function missing(error: unknown): boolean {
   return code === "ENOENT" || code === "ENOTDIR";
 }
 
-/** Only inspect metadata or parse inert configuration. A link out of the checkout is listed, never read. */
-export function listProjectExecutableResources(cwd: string, checkoutRoot: string): ProjectExecutableResource[] {
+/** Only inspect metadata or parse inert configuration. A link out of the checkout is listed, never read. `agentDir` is the one place outside the checkout a project may name a prompt template. */
+export function listProjectExecutableResources(cwd: string, checkoutRoot: string, agentDir: string): ProjectExecutableResource[] {
   const resources: ProjectExecutableResource[] = [];
   const roots = new Set([checkoutRoot]);
+  const templateRoots = new Set([checkoutRoot, agentDir]);
   const add = (kind: ProjectExecutableResource["kind"], path: string) => {
     resources.push({ kind, path: relative(checkoutRoot, path) });
   };
@@ -61,7 +63,20 @@ export function listProjectExecutableResources(cwd: string, checkoutRoot: string
     }
   }
 
-  function config(path: string, kind: "extension" | "hook" | "mcp", keys: readonly string[], yaml = false): void {
+  /** omp reads `systemPromptTemplates` paths as absolute or `~/`; a path not provably inside `templateRoots` (missing, `..`, escaping link) counts as outside. */
+  function namesTemplateOutsideRoots(data: Record<string, unknown>): boolean {
+    const templates = data.systemPromptTemplates;
+    if (templates === null || typeof templates !== "object" || Array.isArray(templates)) return false;
+    return Object.values(templates).some((path) => typeof path !== "string" || !isExistingPathWithinRoots(expandTilde(path), templateRoots));
+  }
+
+  function config(
+    path: string,
+    kind: ProjectExecutableResource["kind"],
+    keys: readonly string[],
+    yaml = false,
+    extra?: (data: Record<string, unknown>) => boolean,
+  ): void {
     const realPath = target(kind, path);
     if (!realPath) return;
     try {
@@ -72,7 +87,7 @@ export function listProjectExecutableResources(cwd: string, checkoutRoot: string
       const hasEntries = (value: unknown) => value != null && typeof value === "object" && Object.keys(value).length > 0;
       const vscode = data.mcp as { servers?: unknown } | undefined;
       if (keys.some((key) => hasEntries(data[key])) ||
-        (kind === "mcp" && hasEntries(vscode?.servers))) add(kind, path);
+        (kind === "mcp" && hasEntries(vscode?.servers)) || extra?.(data)) add(kind, path);
     } catch {
       // Unknown or malformed executable configuration does not imply permission to load it.
       add(kind, path);
@@ -92,6 +107,8 @@ export function listProjectExecutableResources(cwd: string, checkoutRoot: string
     }
     config(join(dir, ".omp", "config.yml"), "extension", ["extensions"], true);
     config(join(dir, ".omp", "config.yaml"), "extension", ["extensions"], true);
+    config(join(dir, ".omp", "config.yml"), "template", [], true, namesTemplateOutsideRoots);
+    config(join(dir, ".omp", "settings.json"), "template", [], false, namesTemplateOutsideRoots);
     for (const base of [".omp", ".pi", ".claude"]) {
       const path = join(dir, base, "settings.json");
       config(path, "extension", ["extensions", "packages", "enabledPlugins"]);

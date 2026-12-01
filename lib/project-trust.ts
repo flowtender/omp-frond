@@ -69,7 +69,7 @@ export function isProjectOpeningId(value: unknown): value is string {
 export async function getProjectTrustStatus(cwd: string, agentDir: string): Promise<ProjectTrustAssessment> {
   const folder = canonicalFolder(cwd);
   const { projectRoot, checkoutRoot } = await resolveProjectTrustRoot(folder);
-  const resources = listProjectExecutableResources(folder, checkoutRoot);
+  const resources = listProjectExecutableResources(folder, checkoutRoot, agentDir);
   const requiresTrust = resources.length > 0;
   let decision: boolean | null;
   try {
