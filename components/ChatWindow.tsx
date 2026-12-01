@@ -1343,7 +1343,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
           >
             <button
               type="button"
-              className={`chat-scroll-to-bottom${showScrollToBottom && !pendingScrollRestore ? " is-visible" : ""}`}
+              className={`chat-scroll-to-bottom${showScrollToBottom && !pendingScrollRestore && (autoFollowPaused || promptAnchorActive) ? " is-visible" : ""}`}
               title={t("chat.scrollToLatest")}
               aria-label={t("chat.scrollToLatest")}
               onClick={resumeAutoFollow}
