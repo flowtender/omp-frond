@@ -16,6 +16,11 @@ Mobile keyboard, audio, composer run states, the file tree, source view, uploads
 - `ModelSelector` re-measures its trigger when `<html>` changes its `style` or `data-keyboard-open` attribute, and on window and `visualViewport` `resize` and `scroll`. It places its panel with `visualViewport.offsetTop`, `height` and `width`.
 - Bottom-fixed mobile UI sits inside `--app-viewport-height`, not at `bottom: 0`: `.sidebar-container` and `.right-panel-container` are pinned to the top with that height (`app/globals.css`), `AppShell` sizes its root to it, and `.sidebar-sheet-layer` (`app/sidebar-menu.css`) is a layer of that height with the sheet at its bottom.
 
+## Screen wake lock
+
+- `ChatWindow` calls `useScreenWakeLock(agentRunning)` (`hooks/useScreenWakeLock.ts`), so the screen stays on while the shown session's run is under way and is released when the run ends or the window unmounts. The hook uses `navigator.wakeLock.request("screen")`, which keeps the screen on but not the CPU or network.
+- Browsers release the lock whenever the page is hidden; the hook requests it again on `visibilitychange` while the page is visible and the run continues. A browser without the API, or one that refuses the request, leaves the screen to its normal timeout.
+
 ## Completion sound
 
 - `hooks/useAudio.ts` stores the toggle in `localStorage` as `omp-sound-enabled` and reuses one `AudioContext`. `AppShell` owns the hook, so a chime can play for a session whose `ChatWindow` is not mounted.

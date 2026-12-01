@@ -499,6 +499,7 @@ hooks/usePromptCacheIndicator.ts   Prompt-cache marker settings (localStorage).
 hooks/useProviderUsage.ts          A React hook that polls the server each minute for the subscription usage report of the active model's provider account.
 hooks/usePythonFormat.ts           A React hook module that stores the user's Python formatting preference in local storage, syncs it across browser tabs, and reports which formatters the server has installed.
 hooks/useResizablePanel.ts         A React hook that makes a panel resizable by pointer drag or keyboard, clamping its width to window limits and persisting the user's choice in local storage.
+hooks/useScreenWakeLock.ts         React hook that keeps the screen on while `active` is true and the page is visible, re-requesting the lock after the browser drops it.
 hooks/useScrollDebug.ts            Logs scroll faults to the console, with the code that last wrote the scroll offset, when `localStorage["omp-frond:scroll-debug"]` is "1".
 hooks/useScrollbarVisibility.ts    React hook that shows a scrollable element's scrollbar on hover or scroll and hides it after a short delay.
 hooks/useSessionEventNotices.ts    Which session-event lines the chat draws (localStorage).

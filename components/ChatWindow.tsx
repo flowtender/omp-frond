@@ -44,6 +44,7 @@ import { selectHasStreamingContent, selectIsStreaming, useStreamingSelector } fr
 import { useDragDrop } from "@/hooks/useDragDrop";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useScrollbarVisibility } from "@/hooks/useScrollbarVisibility";
+import { useScreenWakeLock } from "@/hooks/useScreenWakeLock";
 import type { SessionStatsInfo, ToolEntry } from "@/lib/omp-types";
 import { GoalBar } from "./GoalBar";
 import type { AppUpdateResponse } from "@/lib/api-types";
@@ -310,6 +311,9 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     if (!agentRunning || !holdAudio) return;
     return holdAudio();
   }, [agentRunning, holdAudio]);
+  // The screen stays on while this session's run is under way, so it can be
+  // watched without touching the phone; the lock is released when the run ends.
+  useScreenWakeLock(agentRunning);
   const [quotedSelection, setQuotedSelection] = useState<{
     text: string;
     top: number;
