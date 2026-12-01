@@ -1,7 +1,5 @@
 # Contributing to omp-frond
 
-[中文](./docs/CONTRIBUTING.zh-CN.md)
-
 This repository contains omp-frond, a browser front end for the [omp (oh-my-pi)](https://github.com/can1357/oh-my-pi) coding agent.
 
 ## Where a change belongs

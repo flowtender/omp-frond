@@ -19,7 +19,7 @@ Frond builds on the OMP adaptation in [ddallabenetta/omp-web](https://github.com
 | [Docker](docker.md) | Building this checkout and sharing the OMP data directory |
 | [Workers](workers.md) | The SDK worker: supervision, restarts, external and restricted workers |
 | [Terminal](terminal.md) | Terminal panel, its subprocess boundary, touch extra keys, theme and font size |
-| [Worktrees](worktrees.md) / [简体中文](worktrees.zh-CN.md) | Project and worktree behavior |
+| [Worktrees](worktrees.md) | Project and worktree behavior |
 | [Project trust](project-trust.md) | Browser-specific trust decisions for executable project resources |
 | [Internationalization](i18n.md) | UI language support and translation contributions |
 
@@ -52,12 +52,3 @@ Verified behavior of each area of the code. Each file names the files and symbol
 ## Architecture decisions
 
 Decisions and their reasons are listed in the [ADR index](adr/README.md).
-
-## Translated entry points
-
-- [简体中文](README.zh-CN.md)
-- [日本語](README.ja.md)
-- [Русский](README.ru.md)
-- [简体中文贡献指南](CONTRIBUTING.zh-CN.md)
-
-The English README and SDK maintenance guide are the canonical fork instructions.
