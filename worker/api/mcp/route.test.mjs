@@ -126,6 +126,26 @@ test("names with spaces and omp's own optional keys save, and malformed values d
   assert.equal((await save([{ name: "two  spaces", config }])).status, 400);
 });
 
+test("a save beyond the read limits is refused and leaves the previous file intact and readable", async (t) => {
+  const { cwd, path } = await fixture(t);
+  const save = (servers) => PUT(request(cwd, "PUT", { scope: "project", servers }));
+  const named = (count) => Array.from({ length: count }, (_, index) => ({ name: `s${index}`, config: { command: "node" } }));
+  assert.equal((await save(named(1))).status, 200);
+  const before = await readFile(path, "utf8");
+
+  const tooMany = await save(named(201));
+  assert.equal(tooMany.status, 400);
+  assert.match((await tooMany.json()).error, /at most 200/);
+  const tooBig = await save([{ name: "big", config: { command: "node", args: ["x".repeat(1024 * 1024)] } }]);
+  assert.equal(tooBig.status, 400);
+  assert.match((await tooBig.json()).error, /exceed/);
+
+  assert.equal(await readFile(path, "utf8"), before);
+  assert.equal((await (await GET(request(cwd))).json()).project.error, undefined);
+  assert.equal((await save(named(200))).status, 200);
+  assert.equal((await (await GET(request(cwd))).json()).project.error, undefined);
+});
+
 test("inherited object property names are not manifest entries or config fields", async (t) => {
   const { cwd, path } = await fixture(t);
   const save = (servers) => PUT(request(cwd, "PUT", { scope: "project", servers }));

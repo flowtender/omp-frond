@@ -317,6 +317,8 @@ export async function PUT(req: Request) {
     if (!Array.isArray(body.servers)) throw new Error("servers must be an array");
     const servers = body.servers.map(validateServer);
     if (new Set(servers.map(({ name }) => name)).size !== servers.length) throw new Error("MCP server names must be unique");
+    // The next read of this file refuses more than these limits, so a save beyond them would leave the scope unreadable.
+    if (servers.length > MAX_SERVERS) throw new Error(`An MCP config holds at most ${MAX_SERVERS} servers.`);
 
     const path = configPath(scope, cwd);
     // Refuses a target outside the allowed folders before the lock file is created beside it.
@@ -338,7 +340,9 @@ export async function PUT(req: Request) {
         $schema: existing.$schema ?? "https://raw.githubusercontent.com/can1357/oh-my-pi/main/packages/coding-agent/src/config/mcp-schema.json",
         mcpServers: Object.fromEntries(restoredServers.map(({ name, config }) => [name, config])),
       };
-      writePrivateFileAtomicSync(path, `${JSON.stringify(document, null, 2)}\n`);
+      const text = `${JSON.stringify(document, null, 2)}\n`;
+      if (Buffer.byteLength(text) > MAX_BYTES) throw new Error(`The MCP config would exceed ${MAX_BYTES} bytes.`);
+      writePrivateFileAtomicSync(path, text);
       // The SDK caches config file text for the life of the process; sessions started or reconnected later must read this write.
       invalidateFsCache(path);
     });
