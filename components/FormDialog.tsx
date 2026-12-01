@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { ExtensionMoreHint } from "./ExtensionMoreHint";
+import { MermaidBlock } from "./MermaidBlock";
 import type { FormBlock, FormChoiceField, FormDialogForm, FormDialogState, FormField, FormSpan, FormTextField } from "@/lib/form-dialog-types";
 
 type FormRequest = {
@@ -68,6 +69,7 @@ function Spans({ spans }: { spans: FormSpan[] }) {
         if (span.style === "code") return <code key={spanIndex} style={{ fontFamily: "var(--font-mono)", background: "var(--bg-subtle)", padding: "0 3px", borderRadius: 3 }}>{lines}</code>;
         if (span.style === "strong") return <strong key={spanIndex}>{lines}</strong>;
         if (span.style === "em") return <em key={spanIndex}>{lines}</em>;
+        if (span.style === "mark") return <mark key={spanIndex} className="rounded-sm bg-accent/20 text-text">{lines}</mark>;
         return <span key={spanIndex}>{lines}</span>;
       })}
     </>
@@ -98,6 +100,8 @@ function BlockView({ block, mediaPath, renderField }: { block: FormBlock; mediaP
     }
     case "pre":
       return <pre style={{ margin: 0, padding: "8px 10px", overflowX: "auto", background: "var(--bg-subtle)", borderRadius: 6, fontFamily: "var(--font-mono)", fontSize: 11.5 }}>{block.text}</pre>;
+    case "mermaid":
+      return <MermaidBlock code={block.source} defaultPreview />;
     case "table":
       return (
         <div className="markdown-table-wrap">

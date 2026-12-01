@@ -69,6 +69,7 @@ test("the session list merges saved sessions with running ones, is never cached 
   globalThis.__ompSessions = new Map([[liveId, {
     isAlive: () => true,
     isRunning: () => true,
+    isAwaitingInput: () => false,
     sessionId: liveId,
     runtimeId: "runtime:live-list",
     sessionFile: join(dir, "not-written.jsonl"),

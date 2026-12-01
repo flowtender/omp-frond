@@ -63,7 +63,7 @@ async function readSource(src: string, cwd: string, signal?: AbortSignal): Promi
     if (Number(response.headers.get("content-length") ?? 0) > MAX_MEDIA_BYTES) throw new Error(TOO_LARGE);
     return new Uint8Array(await response.arrayBuffer());
   }
-  const path = resolveReadPath(src, cwd);
+  const path = await resolveReadPath(src, cwd);
   if (!isWorkerWorkspacePath(path)) throw new Error("Image is outside this worker's workspace");
   const file = Bun.file(path);
   if (file.size > MAX_MEDIA_BYTES) throw new Error(TOO_LARGE);

@@ -5,7 +5,7 @@
  * client can import them without pulling the SDK into the bundle.
  */
 
-export type FormSpanStyle = "code" | "strong" | "em";
+export type FormSpanStyle = "code" | "strong" | "em" | "mark";
 
 /** A run of inline text; `"\n"` inside `text` is a hard line break. */
 export interface FormSpan {
@@ -63,6 +63,7 @@ export type FormBlock =
   | { kind: "text"; spans: FormSpan[]; heading: boolean }
   | { kind: "list"; items: FormSpan[][]; ordered: boolean }
   | { kind: "pre"; text: string }
+  | { kind: "mermaid"; source: string }
   | { kind: "table"; rows: FormSpan[][][]; headerRows: number }
   /** An `<img>` or inline `<svg>`, fetched from the session's form-media route by `index`. */
   | { kind: "media"; index: number; alt: string }

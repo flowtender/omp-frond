@@ -1,6 +1,6 @@
 /** EnabledModels resolution shared by UI and startup. */
 
-import { CLI_THINKING_LEVELS } from "@oh-my-pi/pi-coding-agent/thinking/levels";
+import { parseCliThinkingLevel } from "@oh-my-pi/pi-coding-agent/thinking/levels";
 import type { ConfiguredThinkingLevel } from "@oh-my-pi/pi-coding-agent/utils/render-utils";
 import type { ModelRegistry, Settings } from "@oh-my-pi/pi-coding-agent";
 import { resolveModelScope, type ScopedModel } from "@oh-my-pi/pi-coding-agent/config/model-resolver";
@@ -50,8 +50,6 @@ function matchesModel(
   return model.provider === ref.provider && model.id === ref.modelId;
 }
 
-const THINKING_LEVEL_SUFFIXES = new Set<ConfiguredThinkingLevel>(CLI_THINKING_LEVELS);
-
 function hasGlob(pattern: string): boolean {
   return pattern.includes("*") || pattern.includes("?") || pattern.includes("[");
 }
@@ -60,7 +58,7 @@ function isSuppressibleUnmatchedGlob(pattern: string): boolean {
   if (!hasGlob(pattern)) return false;
   const colonIndex = pattern.lastIndexOf(":");
   return colonIndex < 0
-    || THINKING_LEVEL_SUFFIXES.has(pattern.slice(colonIndex + 1) as ConfiguredThinkingLevel);
+    || parseCliThinkingLevel(pattern.slice(colonIndex + 1)) !== undefined;
 }
 
 function exactReferenceMatches(pattern: string, models: readonly Model<Api>[]): Model<Api>[] {
@@ -86,7 +84,7 @@ function assertNoAmbiguousExactPatterns(
     if (matches.length === 0) {
       const colonIndex = pattern.lastIndexOf(":");
       const suffix = colonIndex >= 0 ? pattern.slice(colonIndex + 1) : "";
-      if (THINKING_LEVEL_SUFFIXES.has(suffix as ConfiguredThinkingLevel)) {
+      if (parseCliThinkingLevel(suffix) !== undefined) {
         matches = exactReferenceMatches(pattern.slice(0, colonIndex), models);
       }
     }
