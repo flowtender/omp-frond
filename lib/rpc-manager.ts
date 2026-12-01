@@ -48,6 +48,7 @@ import { resolveSessionSystemPrompts } from "./session-system-prompt";
 import { readDefaultModelRole } from "./model-roles";
 import { getOmpRuntime, getSettingsForCwd } from "./omp-runtime";
 import { isMcpReconnectCommand } from "./mcp-command";
+import { readMcpStatus, restartMcpServer } from "./mcp-status";
 import { isPathWithinRoots } from "./path-security";
 import { assertPromptCacheLossConfirmed, livePromptCacheReport } from "./prompt-cache";
 import type { PromptCacheChange, PromptCacheReport } from "./prompt-cache-shared";
@@ -56,7 +57,7 @@ import { persistExplicitStartupPreferences } from "./startup-preferences";
 import type { SlashCommandInfo } from "./omp-types";
 import { markModelsSeen } from "./seen-models";
 import { modelRef } from "./enabled-models-runtime";
-import type { AgentSessionLike, ExtensionUiContextLike, ModelLike, ToolInfo } from "./omp-types";
+import type { AgentSessionLike, ExtensionUiContextLike, McpManagerLike, ModelLike, ToolInfo } from "./omp-types";
 import { GoalModeController } from "./goal-mode";
 import { formDataFromState, loadFormMedia, parseFormDialogState, prepareFormDialog, type FormDialogAnswer, type FormMediaSource } from "./form-dialog";
 import type {
@@ -395,6 +396,8 @@ type AgentSessionWrapperOptions = {
   /** Session never announces completion (its work is not operator-facing). */
   suppressCompletionNotifications?: boolean;
   projectTrusted?: boolean;
+  /** The MCP manager the SDK created for this session; absent when MCP is disabled or the session shares one. */
+  mcpManager?: McpManagerLike;
 };
 
 export class AgentSessionWrapper {
@@ -461,6 +464,7 @@ export class AgentSessionWrapper {
   private readonly onAgentRunComplete?: (sessionId: string, sessionName: string | undefined) => void;
   private readonly suppressCompletionNotifications: boolean = false;
   readonly projectTrusted: boolean;
+  private readonly mcpManager?: McpManagerLike;
   private projectPolicyLeases = 0;
   private extensionsBound = false;
   private extensionBindingPromise: Promise<void> | null = null;
@@ -504,6 +508,7 @@ export class AgentSessionWrapper {
     this.onAgentRunComplete = asOptions.onAgentRunComplete;
     this.suppressCompletionNotifications = asOptions.suppressCompletionNotifications ?? false;
     this.projectTrusted = asOptions.projectTrusted ?? false;
+    this.mcpManager = asOptions.mcpManager;
     this.subagents = new RpcSubagentRegistry(eventBus as EventBus, (frame) => {
       const event = frame as unknown as AgentEvent;
       this.rememberSubagentFrame(event);
@@ -1911,6 +1916,19 @@ export class AgentSessionWrapper {
         return { success: true, errors: await this.reconnectMcpServers() };
       }
 
+      case "get_mcp_status": {
+        return readMcpStatus(this.mcpManager);
+      }
+
+      case "restart_mcp_server": {
+        // Reconnecting one server drops its in-flight calls and can change the tool list.
+        if (this.isSessionRunningForReplacement()) {
+          throw new Error("Wait for the current response to finish before reconnecting an MCP server.");
+        }
+        this.confirmPromptCacheLoss({ kind: "reload" }, command.confirmCacheLoss === true);
+        return restartMcpServer(this.mcpManager, command.name as string);
+      }
+
       case "extension_ui_response": {
         this.resolveExtensionUiResponse(command as ExtensionUiResponse);
         return null;
@@ -3276,7 +3294,7 @@ export async function startRpcSession(
       // omp's own applier, so a prompt file goes through the same templates the
       // CLI renders it with instead of overwriting the whole system prompt.
       applyResolvedSystemPromptInputs(sessionOptions, undefined, systemPrompts.appendPrompt);
-      const { session: inner, eventBus, setToolUIContext } = await createAgentSession(sessionOptions);
+      const { session: inner, eventBus, setToolUIContext, mcpManager } = await createAgentSession(sessionOptions);
 
       const persistedPreferences = await persistExplicitStartupPreferences(
         runtime.settings,
@@ -3296,7 +3314,7 @@ export async function startRpcSession(
 
       const session = inner as unknown as AgentSessionLike;
 
-      const wrapper = new AgentSessionWrapper(session, { eventBus, projectTrusted });
+      const wrapper = new AgentSessionWrapper(session, { eventBus, projectTrusted, mcpManager });
       wrapper.bindToolUiContext(
         setToolUIContext as unknown as (uiContext: ExtensionUiContextLike, hasUI: boolean) => void,
       );

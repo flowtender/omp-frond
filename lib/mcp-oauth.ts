@@ -13,7 +13,7 @@ import {
   type FoundMcpServer,
 } from "@oh-my-pi/pi-coding-agent/mcp/oauth-reauth";
 import { getProjectDir } from "@oh-my-pi/pi-utils";
-import { SECRET_MASK, urlSecretParts } from "./mcp-secrets";
+import { redactSecrets, urlSecretParts } from "./mcp-secrets";
 
 export interface McpServerSelector {
   name: string;
@@ -42,10 +42,6 @@ async function findServer(selector: McpServerSelector): Promise<FoundMcpServer> 
   return found;
 }
 
-function redact(text: string, secrets: readonly string[]): string {
-  return secrets.reduce((masked, secret) => (secret ? masked.split(secret).join(SECRET_MASK) : masked), text);
-}
-
 /**
  * Runs omp's OAuth sign-in for one server. `onAuth` receives the authorization address to open in the user's browser;
  * `nextPastedInput` supplies the address the browser was then redirected to. Messages leave redacted of the server
@@ -67,7 +63,7 @@ export async function signInMcpServer(options: McpServerSelector & {
       signal: options.signal,
       cwd: options.cwd,
       onAuth: (info) => options.onAuth({ url: info.url, instructions: info.instructions }),
-      onProgress: (message) => options.onProgress(redact(message, secrets)),
+      onProgress: (message) => options.onProgress(redactSecrets(message, secrets)),
       onManualCodeInput: async (signal) => {
         const pasted = await options.nextPastedInput(signal);
         const trimmed = pasted.trim();
@@ -80,7 +76,7 @@ export async function signInMcpServer(options: McpServerSelector & {
   } catch (error) {
     if (error instanceof MCPOAuthCancelledError) return { status: "cancelled" };
     const message = error instanceof Error ? error.message : String(error);
-    return { status: "error", message: redact(message, secrets) };
+    return { status: "error", message: redactSecrets(message, secrets) };
   }
 }
 

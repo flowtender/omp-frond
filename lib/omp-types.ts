@@ -164,6 +164,34 @@ export interface ExtensionUiContextLike {
   setToolsExpanded(expanded: boolean): void;
 }
 
+/** What omp-frond reads of an MCP server's config to find the values an error message may quote. */
+export interface McpServerConfigLike {
+  command?: string;
+  args?: readonly string[];
+  url?: string;
+  env?: Readonly<Record<string, string>>;
+  headers?: Readonly<Record<string, string>>;
+  oauth?: { clientSecret?: string };
+}
+
+export interface McpServerSummaryLike {
+  name: string;
+  transport: "stdio" | "http" | "sse";
+  status: "connected" | "connecting" | "disconnected";
+  /** Registry names of the server's tools, sorted. */
+  tools: string[];
+  /** Newest connect failure, unmasked. */
+  error?: string;
+}
+
+/** Structural view of the `MCPManager` that `createAgentSession()` returns for a session that owns its MCP connections. */
+export interface McpManagerLike {
+  listServers(): McpServerSummaryLike[];
+  getServerConfig(name: string): McpServerConfigLike | undefined;
+  getBuiltinDrops(): ReadonlyMap<string, { reason: string }>;
+  restartServer(name: string): Promise<McpServerSummaryLike>;
+}
+
 /**
  * Structural view of omp's `AgentSession`, narrowed to what omp-frond drives.
  *

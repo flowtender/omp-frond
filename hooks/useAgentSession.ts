@@ -2875,7 +2875,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           if (!commands || !bareMcpOpensSettings(commands)) return { handled: false };
           if (opensSettings) {
             onOpenSettings?.("mcp");
-            if (settingsCommand) addNotice({ type: "warning", message: "Sign in, sign out and reconnect for MCP servers are in Settings › MCP." });
+            if (settingsCommand) addNotice({ type: "warning", message: "Sign in and sign out for MCP servers are in Settings › MCP. Reconnect is in the MCP panel on the chat toolbar." });
             return complete({ handled: true, action: "openSettings" });
           }
           if (!sid) return complete({ handled: true, error: "No active session" });

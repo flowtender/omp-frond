@@ -577,7 +577,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
             : section === "models" ? <ModelsConfig embedded onClose={close} onModelsChanged={onModelsChanged} enabledModels={enabledModels} />
             : section === "roles" ? <ModelRolesConfig cwd={cwd ?? null} scope={scopedRoot ? "project" : "global"} onScopeChange={setScope} session={runtimeId ?? sessionId} openingId={openingId} onClose={close} onRolesChanged={rolesChanged} />
             : section === "themes" ? renderThemeSection()
-            : section === "mcp" ? <McpSettings cwd={cwd} sessionId={sessionId} runtimeId={runtimeId} openingId={openingId} onRuntimeIdentity={onRuntimeIdentity} onReloaded={onReloaded} />
+            : section === "mcp" ? <McpSettings cwd={cwd} sessionId={sessionId} openingId={openingId} />
             : section === "optimizations" ? <OptimizationsSettings />
             : section === "access" ? <AccessConfig />
             : renderGenericSettings()}
@@ -587,8 +587,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
   );
 }
 
-function McpSettings({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, onReloaded }: { cwd?: string | null; sessionId?: string | null; runtimeId?: string; openingId?: string;
-  onRuntimeIdentity?: RuntimeSessionBinding["onIdentity"]; onReloaded?: (runtimeId: string | null) => void }) {
+function McpSettings({ cwd, sessionId, openingId }: { cwd?: string | null; sessionId?: string | null; openingId?: string }) {
   const [data, setData] = useState<McpConfigResponse | null>(null);
   const [scope, setScope] = useState<"user" | "project">("user");
   const [selected, setSelected] = useState(0);
@@ -598,7 +597,6 @@ function McpSettings({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, 
   const [saving, setSaving] = useState(false);
   const [toggling, setToggling] = useState<string | null>(null);
   const [authNote, setAuthNote] = useState<string | null>(null);
-  const sessionReload = useSessionReload({ sessionId, runtimeId, openingId, onRuntimeIdentity, onReloaded, command: "reload_mcp" });
 
   const load = useCallback(async () => {
     try {
@@ -618,16 +616,15 @@ function McpSettings({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, 
   const server = currentScope?.servers[selected] ?? null;
   useEffect(() => { setName(server?.name ?? ""); setJson(server ? JSON.stringify(server.config, null, 2) : ""); }, [server]);
   const canSignIn = Boolean(server?.config.url) && server?.config.type !== "stdio";
-  const reconnectChat = sessionReload.reload;
   const oauth = useMcpOAuth(
     { name: server?.name ?? "", scope, cwd, sessionId, openingId },
-    useCallback(() => { void load().then(reconnectChat); }, [load, reconnectChat]),
+    useCallback(() => { void load(); }, [load]),
   );
   useEffect(() => { setAuthNote(null); }, [server?.name, scope]);
   const signOut = async () => {
     const result = await oauth.signOut();
     setAuthNote(result.message);
-    if (result.ok) { await load(); await reconnectChat(); }
+    if (result.ok) await load();
   };
 
   const updateServers = (servers: McpScopeConfig["servers"]) => {
@@ -657,7 +654,6 @@ function McpSettings({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, 
       const result = await response.json() as { error?: string };
       if (!response.ok || result.error) throw new Error(result.error ?? `HTTP ${response.status}`);
       await load();
-      await sessionReload.reload();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -678,7 +674,6 @@ function McpSettings({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, 
       const result = await response.json() as { error?: string };
       if (!response.ok || result.error) throw new Error(result.error ?? `HTTP ${response.status}`);
       await load();
-      await sessionReload.reload();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -702,10 +697,9 @@ function McpSettings({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, 
 
   return (
     <div className={styles.scrollContent}>
-      {sessionReload.dialog}
       <header className={styles.contentHeader}>
         <h2 className={styles.contentTitle}>MCP servers</h2>
-        <p className={styles.contentDescription}>Edit native OMP MCP configuration files by scope and enable or disable their servers. Values that may contain credentials are redacted; leave a redaction unchanged to keep the stored value.</p>
+        <p className={styles.contentDescription}>Edit native OMP MCP configuration files by scope and enable or disable their servers. Values that may contain credentials are redacted; leave a redaction unchanged to keep the stored value. Changes apply to chats started afterwards; an open chat&apos;s servers, with their status and Reconnect, are in the MCP panel on its toolbar.</p>
       </header>
       <div className={styles.settingsBody}>
         {!data ? <div className={styles.empty}>{error ?? "Loading MCP configuration…"}</div> : (
@@ -758,7 +752,6 @@ function McpSettings({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, 
                       <div className={styles.mcpAuthActions}>
                         <button type="button" className={styles.secondaryButton} disabled={oauth.working} onClick={oauth.start}>Sign in</button>
                         <button type="button" className={styles.secondaryButton} disabled={oauth.working} onClick={() => void signOut()}>Sign out</button>
-                        {sessionId && <button type="button" className={styles.secondaryButton} disabled={oauth.working} title="Reconnect this chat's MCP servers" onClick={() => void reconnectChat()}>Reconnect</button>}
                       </div>
                       {authNote && <div className={styles.saveState}>{authNote}</div>}
                       <McpOAuthStatus oauth={oauth} />

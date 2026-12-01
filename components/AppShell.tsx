@@ -21,6 +21,7 @@ import { OmpUpdateIndicator } from "./OmpUpdateIndicator";
 import { BranchNavigator, hasSessionBranches } from "./BranchNavigator";
 import { SystemPromptPanel } from "./SystemPromptPanel";
 import { ToolDefinitionsPanel } from "./ToolDefinitionsPanel";
+import { McpStatusPanel } from "./McpStatusPanel";
 import { TerminalPanel } from "./TerminalPanel";
 import { newTerminalTab, restoreTerminalTabs, TERMINAL_TABS_KEY, type TerminalTab } from "./terminal-tab-state";
 import { useTheme } from "@/hooks/useTheme";
@@ -396,7 +397,7 @@ export function AppShell() {
   const hideCost = providerUsage !== null && !showCostWithUsage;
 
   // Single active panel — only one dropdown open at a time
-  const [activeTopPanel, setActiveTopPanel] = useState<"branches" | "system" | "tools" | "session" | "language" | null>(null);
+  const [activeTopPanel, setActiveTopPanel] = useState<"branches" | "system" | "tools" | "mcp" | "session" | "language" | null>(null);
   const [topPanelPos, setTopPanelPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   useEffect(() => {
@@ -410,7 +411,7 @@ export function AppShell() {
   }, [rightPanelFullWidth]);
 
   const toggleTopPanel = useCallback((
-    panel: "branches" | "system" | "tools" | "session" | "language",
+    panel: "branches" | "system" | "tools" | "mcp" | "session" | "language",
     keepMobileToolbarOpen = false,
   ) => {
     if (isMobile) setSidebarOpen(false);
@@ -1724,6 +1725,43 @@ export function AppShell() {
           </svg>
           {!mobile && <span>{translate("tools.label")}</span>}
         </button>
+        <button
+          type="button"
+          onClick={() => toggleTopPanel("mcp", mobile)}
+          disabled={mobile && !showChat}
+          title={translate("mcp.title")}
+          aria-label={translate("mcp.title")}
+          aria-pressed={activeTopPanel === "mcp"}
+          style={{
+            display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+            width: mobile ? TOP_BAR_ICON_BUTTON_SIZE : undefined,
+            height: "100%", padding: mobile ? 0 : "0 12px",
+            background: activeTopPanel === "mcp" ? "var(--bg-selected)" : "none",
+            border: "none",
+            borderTop: activeTopPanel === "mcp" ? "2px solid var(--accent)" : "2px solid transparent",
+            borderRight: "1px solid var(--border)",
+            cursor: mobile && !showChat ? "not-allowed" : "pointer",
+            color: activeTopPanel === "mcp" ? "var(--text)" : "var(--text-muted)",
+            opacity: mobile && !showChat ? 0.45 : 1,
+            fontSize: 11, whiteSpace: "nowrap", transition: "color 0.1s, background 0.1s",
+          }}
+          onMouseEnter={(event) => {
+            if (mobile && !showChat) return;
+            event.currentTarget.style.color = "var(--text)";
+          }}
+          onMouseLeave={(event) => {
+            event.currentTarget.style.color = activeTopPanel === "mcp" ? "var(--text)" : "var(--text-muted)";
+          }}
+          data-mobile-toolbar-action={mobile ? "mcp" : undefined}
+        >
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }} aria-hidden="true">
+            <path d="M9 2v6" />
+            <path d="M15 2v6" />
+            <path d="M6 8h12v4a6 6 0 0 1-12 0z" />
+            <path d="M12 18v4" />
+          </svg>
+          {!mobile && <span>{translate("mcp.label")}</span>}
+        </button>
       </div>
     );
   };
@@ -2333,6 +2371,19 @@ export function AppShell() {
                   loading={systemInfoLoading}
                   tools={systemTools}
                   translate={translate}
+                />
+              )}
+              {activeTopPanel === "mcp" && (
+                <McpStatusPanel
+                  key={selectedSession?.id ?? "new"}
+                  sessionId={selectedSession?.id}
+                  runtimeId={selectedSession?.runtimeId}
+                  openingId={projectOpeningId}
+                  onRuntimeIdentity={handleRuntimeIdentity}
+                  onOpenSettings={() => {
+                    setActiveTopPanel(null);
+                    openSettingsSection("mcp");
+                  }}
                 />
               )}
               {activeTopPanel === "session" && (

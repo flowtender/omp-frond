@@ -15,6 +15,11 @@
 
 export const SECRET_MASK = "•••";
 
+/** `text` with every non-empty entry of `secrets` replaced by {@link SECRET_MASK}, for messages that may quote what a mask hid. */
+export function redactSecrets(text: string, secrets: readonly string[]): string {
+  return secrets.reduce((masked, secret) => (secret ? masked.split(secret).join(SECRET_MASK) : masked), text);
+}
+
 /** Words that name a credential wherever they appear in a name: `OPENAI_API_KEY`, `x-api-key`, `accessToken`. */
 const SECRET_WORDS = new Set([
   "key",
