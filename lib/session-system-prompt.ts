@@ -1,16 +1,20 @@
-/** SYSTEM.md / APPEND_SYSTEM.md resolution per session cwd. */
+/** APPEND_SYSTEM.md / TITLE_SYSTEM.md resolution per session cwd. */
 
 import { findConfigFile } from "@oh-my-pi/pi-coding-agent/config";
-import { resolvePromptInput } from "@oh-my-pi/pi-coding-agent/system-prompt";
+import { discoverTitleSystemPromptFile, resolvePromptInput } from "@oh-my-pi/pi-coding-agent/system-prompt";
 
 /**
- * `SYSTEM.md` / `APPEND_SYSTEM.md` resolution for omp-frond sessions.
+ * `APPEND_SYSTEM.md` / `TITLE_SYSTEM.md` resolution for omp-frond sessions.
  *
- * The `omp` CLI resolves both files before it creates a session — project-local
+ * The `omp` CLI resolves these files before it creates a session — project-local
  * first (`.omp/`), then user-level (the agent dir) — and hands the text to
- * `createAgentSession` as `customSystemPrompt` / `appendSystemPrompt`.
+ * `createAgentSession` as `appendSystemPrompt` / `titleSystemPrompt`.
  * omp-frond builds its own session options in `lib/rpc-manager.ts`, so a browser
  * session used to silently drop every prompt file the same user gets in the terminal.
+ *
+ * `SYSTEM.md` and `SYSTEM_TEMPLATE.md` are not resolved here: omp's `buildSystemPrompt`
+ * discovers them from the session cwd when the caller passes no explicit prompt, with the
+ * CLI's precedence (project over user, literal over template) and ancestor walk-up.
  *
  * The lookup itself is omp's own `findConfigFile`, not a re-implementation, so
  * the config roots and their precedence cannot drift from the CLI's. Two things
@@ -28,10 +32,10 @@ import { resolvePromptInput } from "@oh-my-pi/pi-coding-agent/system-prompt";
  */
 
 export interface ResolvedSessionSystemPrompts {
-  /** `SYSTEM.md` text, rendered through omp's custom system prompt template. */
-  systemPrompt: string | undefined;
   /** `APPEND_SYSTEM.md` text, appended to the rendered system prompt. */
   appendPrompt: string | undefined;
+  /** `TITLE_SYSTEM.md` text, used instead of omp's bundled prompt for automatic session titles. */
+  titlePrompt: string | undefined;
 }
 
 /**
@@ -47,13 +51,13 @@ function discoverPromptFile(fileName: string, cwd: string): string | undefined {
 /**
  * Resolve the prompt files a session started in `cwd` should carry.
  *
- * Both fields are `undefined` when no file exists, which keeps the session on
+ * Every field is `undefined` when no file exists, which keeps the session on
  * omp's default prompt.
  */
 export async function resolveSessionSystemPrompts(cwd: string): Promise<ResolvedSessionSystemPrompts> {
-  const [systemPrompt, appendPrompt] = await Promise.all([
-    resolvePromptInput(discoverPromptFile("SYSTEM.md", cwd), "system prompt"),
+  const [appendPrompt, titlePrompt] = await Promise.all([
     resolvePromptInput(discoverPromptFile("APPEND_SYSTEM.md", cwd), "append system prompt"),
+    resolvePromptInput(discoverTitleSystemPromptFile(cwd), "title system prompt"),
   ]);
-  return { systemPrompt, appendPrompt };
+  return { appendPrompt, titlePrompt };
 }

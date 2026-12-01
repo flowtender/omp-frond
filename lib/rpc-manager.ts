@@ -3219,7 +3219,7 @@ export async function startRpcSession(
         };
       }
 
-      // `SYSTEM.md` / `APPEND_SYSTEM.md`, resolved against this session's cwd the
+      // `APPEND_SYSTEM.md` / `TITLE_SYSTEM.md`, resolved against this session's cwd the
       // way the CLI resolves them against its own (lib/session-system-prompt.ts).
       const systemPrompts = await resolveSessionSystemPrompts(sessionCwd);
 
@@ -3245,10 +3245,11 @@ export async function startRpcSession(
         ...(initial.thinkingLevel ? { thinkingLevel: initial.thinkingLevel } : {}),
         ...(initial.scopedModels.length > 0 ? { scopedModels: initial.scopedModels } : {}),
         ...(untrusted ?? {}),
+        ...(systemPrompts.titlePrompt ? { titleSystemPrompt: systemPrompts.titlePrompt } : {}),
       };
       // omp's own applier, so a prompt file goes through the same templates the
       // CLI renders it with instead of overwriting the whole system prompt.
-      applyResolvedSystemPromptInputs(sessionOptions, systemPrompts.systemPrompt, systemPrompts.appendPrompt);
+      applyResolvedSystemPromptInputs(sessionOptions, undefined, systemPrompts.appendPrompt);
       const { session: inner, eventBus, setToolUIContext } = await createAgentSession(sessionOptions);
 
       const persistedPreferences = await persistExplicitStartupPreferences(
