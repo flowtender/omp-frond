@@ -53,7 +53,7 @@ export function withTabOpen(
  * The session the URL's `?session=` asked for, or null (none, or one this tab
  * remembered). When that session is gone, nothing takes its place: the
  * project the sidebar then adopts does not restore its last open session, as
- * a project switch does, nor put that session in the URL (#1168). A gone
+ * a project switch does, nor put that session in the URL. A gone
  * session that only this tab remembered falls back as a fresh tab does.
  */
 export function linkedSessionId(navigation: InitialNavigation): string | null {

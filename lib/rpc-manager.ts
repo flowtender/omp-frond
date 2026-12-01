@@ -1167,7 +1167,7 @@ export class AgentSessionWrapper {
     clearTimeout(this.idleTimer);
     // A resolved timeout of 0 disables idle shutdown, but a run that Stop could
     // not unwind is still reaped after the default delay; otherwise it stays
-    // running until the server restarts (#656).
+    // running until the server restarts.
     const timeoutMs = SESSION_IDLE_TIMEOUT_MS
       || (this.forceShutdownOnIdle ? DEFAULT_SESSION_IDLE_TIMEOUT_MS : 0);
     this.forcedIdleTimerArmed = timeoutMs !== 0 && this.forceShutdownOnIdle;
@@ -1345,7 +1345,7 @@ export class AgentSessionWrapper {
           if (this.isDuplicatePromptSubmission(message) || this.isQueuedText(message)) {
             return { deduplicated: true };
           }
-          // Scoped SDK settings cannot watch files yet; remove this refresh after #16 (#17).
+          // Scoped SDK settings cannot watch files yet, so refresh them here.
           await this.inner.settings.reloadFromDisk();
           // A turn the operator asked for means the next continuation is wanted,
           // and supersedes one already scheduled.
@@ -1561,7 +1561,7 @@ export class AgentSessionWrapper {
         const { provider, modelId, role } = command as { provider: string; modelId: string; role?: string };
         // As pi's /model, which refreshes before listing: re-read the saved
         // definitions even for a known id, so reselecting a model applies a
-        // saved edit of it (#1273). A failed offline refresh keeps the cache.
+        // saved edit of it. A failed offline refresh keeps the cache.
         await this.inner.modelRegistry.refresh("offline").catch(() => undefined);
         // modelRegistry.find() takes (provider, modelId) as two arguments — passing a
         // pre-joined "provider/modelId" selector leaves modelId undefined and throws
@@ -1831,7 +1831,7 @@ export class AgentSessionWrapper {
 
       case "reload": {
         // A reload invalidates the extension ctx the running turn still holds,
-        // and the turn dies at its next extension hook (#1172). pi refuses too.
+        // and the turn dies at its next extension hook. pi refuses too.
         if (this.isSessionRunningForReplacement()) {
           throw new Error("Wait for the current response to finish before reloading.");
         }

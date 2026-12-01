@@ -123,7 +123,7 @@ test("multi-root metadata chains use their user previews and assistant represent
   assert.deepEqual(topLevel.map((n) => compressChain(n).node.entry.id), ["a1", "a2"]);
 });
 
-// --- #509 regression: recursive tree consumption overflowed the stack on a
+// --- regression: recursive tree consumption overflowed the stack on a
 // linear session (depth == entry count). The iterative rewrite must survive a
 // chain far deeper than V8's call-stack limit.
 

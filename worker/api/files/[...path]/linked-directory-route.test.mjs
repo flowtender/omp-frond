@@ -43,7 +43,7 @@ function allowLink(linkPath, target) {
   return request("POST", linkPath, "allow-link", { target });
 }
 
-// A project that gathers other folders through links, as in #748:
+// A project that gathers other folders through links:
 // hub/linked and hub/second lead outside the roots, hub/alias -> hub/inner.
 function createHub(t) {
   const hub = path.join(base, `hub-${t.name.replace(/\W+/g, "-")}`);

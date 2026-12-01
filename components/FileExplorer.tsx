@@ -260,7 +260,7 @@ export function TreeNode({
   const [allowingLink, setAllowingLink] = useState(false);
   const [allowLinkError, setAllowLinkError] = useState<string | null>(null);
   // A link leading outside the project is refused until the operator allows
-  // its target, so it asks for that instead of listing (#748).
+  // its target, so it asks for that instead of listing.
   const pendingLinkTarget = node.outsideLinkTarget && node.outsideLinkTarget !== allowedLinkTarget
     ? node.outsideLinkTarget
     : null;
@@ -1068,7 +1068,7 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
   }, [cwd, refreshKey, treeRefreshKey, showHidden]);
 
   // Files changed outside pi-web (an editor, a terminal) show up once the
-  // window is back in front (#1144).
+  // window is back in front.
   useEffect(() => {
     const refresh = () => setTreeRefreshKey((key) => key + 1);
     window.addEventListener("focus", refresh);

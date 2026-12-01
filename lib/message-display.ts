@@ -28,7 +28,7 @@ export interface ThinkingPiece {
 /**
  * Cuts a long thinking text at the first line break past each
  * THINKING_PIECE_CHARS characters, so the expanded block lays it out piece
- * by piece (#1196). The line break at a cut is left out: the block boundary
+ * by piece. The line break at a cut is left out: the block boundary
  * stands in for it. One that ends an empty line is never a cut. A piece with
  * no line break by twice THINKING_PIECE_CHARS is cut there, losing nothing
  * and never splitting a surrogate pair. A cut depends only on the text
@@ -159,7 +159,7 @@ export function countToolCallBlocks(blocks: AssistantContentBlock[]): number {
  * Process details start collapsed only above a real answer: text or an image in
  * the answer the turn shows (null when it shows none). Under an error or
  * truncation notice alone they stay open, since text the turn wrote before its
- * last tool call sits in them and would be hidden (#906).
+ * last tool call sits in them and would be hidden.
  */
 export function collapsesProcessDetails(answer: AssistantMessage | null): boolean {
   return (answer?.content ?? []).some((block) => (

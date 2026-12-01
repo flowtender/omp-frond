@@ -5,8 +5,8 @@
  * hardcoded id list. Anthropic and GitHub Copilot (and kimi-coding, openrouter,
  * radius, xai) declare both an API key and OAuth; hardcoding them as "OAuth
  * only" hid them from the API-key endpoint, while the OAuth endpoint separately
- * excluded Anthropic, so a configured Anthropic account appeared in neither list
- * (#309). Which providers are dual-auth is a property of the SDK's provider
+ * excluded Anthropic, so a configured Anthropic account appeared in neither list.
+ * Which providers are dual-auth is a property of the SDK's provider
  * definitions and changes between releases — read it from `auth`, never assume
  * it from an id.
  *

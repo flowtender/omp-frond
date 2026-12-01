@@ -673,7 +673,7 @@ export function ModelErrorBanner({ error }: { error?: string | null }) {
   return <ModelNoticeBanner tone="error" title={t("chat.modelError")} body={error} />;
 }
 
-/** True when the selected model is known to accept image input (#584). Unknown modality info never blocks the user. */
+/** True when the selected model is known to accept image input. Unknown modality info never blocks the user. */
 export function modelSupportsImageInput(
   model: { provider: string; modelId: string } | null | undefined,
   modelList: { id: string; name: string; provider: string; input?: string[] }[] | undefined
@@ -684,7 +684,7 @@ export function modelSupportsImageInput(
   return entry.input.includes("image");
 }
 
-/** Surfaces `enabledModels` patterns that matched nothing, so a typo is visible (#307). */
+/** Surfaces `enabledModels` patterns that matched nothing, so a typo is visible. */
 export function ModelScopeWarningBanner({ warnings }: { warnings?: string[] }) {
   const { t } = useI18n();
   if (!warnings || warnings.length === 0) return null;
@@ -1209,7 +1209,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
   const canQueueStreamingMessage = hasInputText || attachedImages.length > 0;
   const stackedComposer = stacksComposerLayout(compact, isMobile, isStreaming);
   // Warn when images are attached but the selected model is known not to accept
-  // image input (#584), including a resolved default. Unknown models stay silent.
+  // image input, including a resolved default. Unknown models stay silent.
   const showImageUnsupportedWarning = (
     attachedImages.length > 0
     && !modelSupportsImageInput(model, modelList)

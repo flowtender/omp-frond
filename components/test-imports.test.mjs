@@ -4,7 +4,7 @@ import test from "node:test";
 
 // On Windows jiti is expected to resolve "@/x" (no extension) to a path with
 // backslashes and "@/x.ts" or "../x.ts" to one with forward slashes, and it
-// loads the module once per string (#1211). A test that shares state with a
+// loads the module once per string. A test that shares state with a
 // component through one of these modules (the I18n context, the draft store)
 // must import it as the components do, "@/<path>", or it writes to a copy the
 // component never reads.

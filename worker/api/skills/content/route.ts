@@ -41,7 +41,7 @@ export async function GET(req: Request) {
     if (document !== null) {
       const refuse = (status: number, error: string) => Response.json({ error }, { status });
       // The client sends a normalized path. A `..` after a link names one file
-      // to path.join() and realpath, another to the filesystem (#748).
+      // to path.join() and realpath, another to the filesystem.
       if (path.isAbsolute(document) || /[\\:\0]/.test(document) || document.split("/").includes("..")) {
         return refuse(400, "Document path must stay inside the skill folder");
       }

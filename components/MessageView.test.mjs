@@ -77,7 +77,7 @@ test("server rendering shows the thinking preview without revealing its full con
   assert.match(html, /3s/);
 });
 
-test("renders long expanded thinking in pieces and short thinking as one text node (#1196)", () => {
+test("renders long expanded thinking in pieces and short thinking as one text node", () => {
   const contentOf = (text) => renderToStaticMarkup(React.createElement(ThinkingText, { text }));
   const piecesOf = (thinking) => {
     const content = contentOf(thinking);
@@ -105,7 +105,7 @@ test("shows deferred thinking previews without loading the full content", () => 
   assert.match(html, /aria-expanded="false"/);
 });
 
-test("keys an assistant message's blocks by their place, not the entry id (#1184)", () => {
+test("keys an assistant message's blocks by their place, not the entry id", () => {
   // A message of the running turn gets its entry id when the file is read again.
   // A block keyed by it remounted then: open thinking closed, a tool output's
   // scroll went back to the top. ThinkingBlock drops what it loaded for another id.
@@ -967,7 +967,7 @@ test("does not collapse incomplete skill-looking user text", () => {
   assert.doesNotMatch(html, /aria-expanded/);
 });
 
-test("shows every line of pasted plain text in a user message (#680)", () => {
+test("shows every line of pasted plain text in a user message", () => {
   const lines = [
     "第1题（看门狗）",
     "嵌入式系统中，看门狗（WatchDog）的基本工作原理是（ ）",
@@ -1332,7 +1332,7 @@ test("keeps the registered name where no result names the server and tool", (t) 
   assert.match(textOf(html), /mcp__docs_v2__search_pages\{\}/);
 });
 
-test("collapses the compaction summary to its title and token count, as pi's TUI does (#1026)", () => {
+test("collapses the compaction summary to its title and token count, as pi's TUI does", () => {
   const summary = "## Goal\n\nShip the parser fix.\n\n<read-files>\nlib/read.ts\n</read-files>\n\n<modified-files>\nlib/changed.ts\n</modified-files>";
   const message = {
     role: "custom",

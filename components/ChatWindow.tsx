@@ -307,7 +307,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     [messages, displayOptions, noticeVisibility],
   );
   // While this session's run is under way its chime may come with the phone
-  // locked, where a suspended context cannot start again (#1157).
+  // locked, where a suspended context cannot start again.
   useEffect(() => {
     if (!agentRunning || !holdAudio) return;
     return holdAudio();
@@ -433,8 +433,8 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     ));
     // No `removeAllRanges()` here: inserting focuses the composer, and that
     // focus already collapses the page's selection. Calling it afterwards also
-    // clears the composer's own selection and drops its caret to offset 0
-    // (#1319), so the quote would be typed in front of instead of after.
+    // clears the composer's own selection and drops its caret to offset 0,
+    // so the quote would be typed in front of instead of after.
     closeQuotedSelection();
   }, [chatInputRef, quotedSelection, closeQuotedSelection, t]);
 
@@ -1189,7 +1189,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
           ref={scrollContainerRef}
           data-chat-transcript-scroll=""
           // The message list is the one place long output has to be dragged through,
-          // so it shows its scrollbar instead of hiding it behind the minimap (#788).
+          // so it shows its scrollbar instead of hiding it behind the minimap.
           // A stable gutter keeps the centred column from shifting when a short
           // session grows past one screen.
           className="scrollbar-subtle min-w-0 flex-1 overflow-x-hidden overflow-y-auto pt-4 [scrollbar-gutter:stable_both-edges]"
@@ -1506,7 +1506,7 @@ function NoticeShelf({ notices, floating = false, onPauseChange }: { notices: No
               style={{ padding: `${NOTICE_TEXT_PADDING_Y_PX}px 0`, minWidth: 0, maxWidth: "100%", maxHeight: NOTICE_TEXT_MAX_HEIGHT_PX, overflowY: "auto", scrollbarWidth: "thin", whiteSpace: "pre-line", wordBreak: "break-word" }}
             >
               {splitNoticeText(notice.message).map((part, partIndex) => part.kind === "art" ? (
-                // A terminal QR code or bar (#755): every space kept, rows touching, and a
+                // A terminal QR code or bar: every space kept, rows touching, and a
                 // font stack whose first font has the blocks too (the bundled Noto subset
                 // has none, so spaces and blocks would come from fonts of different widths).
                 <span
@@ -1594,7 +1594,7 @@ function ExtensionDialog({
   const [collapsed, setCollapsed] = useState(false);
   // Dialogs open at the historical width and grow only when their own content cannot
   // fit (a code block or table that would scroll sideways), so no extension has to ask
-  // for room. The maximize button is the user's own override for this dialog (#947).
+  // for room. The maximize button is the user's own override for this dialog.
   const dialogRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [fitWidth, setFitWidth] = useState<number | null>(null);

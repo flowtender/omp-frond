@@ -49,7 +49,7 @@ test("a busy reconciliation refreshes context usage without settling the run", a
   await pending;
   assert.deepEqual(state.writes, [usage(100)]);
   assert.equal(state.context.agentRunningRef.current, true);
-  // Status reads leave out the system prompt, nearly all of the state (#1302).
+  // Status reads leave out the system prompt, nearly all of the state.
   assert.equal(state.requests[0].url, "/api/agent/a?systemPrompt=0");
 });
 

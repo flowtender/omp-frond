@@ -4,7 +4,7 @@ import type { AgentMessage, CustomMessage } from "./types";
 import { userMessageKey } from "./prompt-recovery";
 
 /**
- * React keys of the chat's messages (#1184). A message read from the session
+ * React keys of the chat's messages. A message read from the session
  * file is keyed by its entry id. One added during a run (the sent prompt, each
  * `message_end`) has no id until the file is read again, so it is keyed by its
  * place after the last loaded entry: appends and older pages prepended leave

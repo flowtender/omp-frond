@@ -96,7 +96,7 @@ test("opens non-file markdown links in a safe new tab", () => {
   assert.doesNotMatch(html, /\snode=/);
 });
 
-test("opens desktop app links like other external links (#1108)", () => {
+test("opens desktop app links like other external links", () => {
   for (const props of [{}, { onOpenFile: undefined }]) {
     const html = renderMarkdown("[note](obsidian://open?vault=notes)", props);
 

@@ -92,7 +92,7 @@ type AutoNameStatus =
 
 const TOP_BAR_ICON_BUTTON_SIZE = 36;
 const LANGUAGE_MENU_WIDTH = 176;
-// pi's built-in tools that never change a file; any other tool may (#1144).
+// pi's built-in tools that never change a file; any other tool may.
 const READ_ONLY_TOOL_NAMES: Record<string, true> = { read: true, grep: true, glob: true };
 const TOOL_END_REFRESH_MS = 1000;
 
@@ -834,7 +834,7 @@ export function AppShell() {
     setSystemInfoLoading(false);
     setActiveTopPanel(null);
     if (currentProject !== newProject) {
-      // Keep #281's project isolation, but park each workspace's file tabs
+      // Keep the project isolation, but park each workspace's file tabs
       // instead of discarding them so they return when the user switches back.
       changeFileWorkspace(currentProject, newProject);
       // Restore the workspace we switched to: its last open session, or keep
@@ -948,7 +948,7 @@ export function AppShell() {
     setActiveTopPanel(null);
     if (isMobile) setSidebarOpen(false);
     router.replace(`?cwd=${encodeURIComponent(cwd)}`, { scroll: false });
-    // The fresh composer takes the caret once it renders (#1313), unless the
+    // The fresh composer takes the caret once it renders, unless the
     // move came from the new-session bar, whose control keeps focus instead
     // (newSessionBarFocusRef), or a phone would raise the keyboard for it.
     // A dialog still open over the page (Ctrl+Alt+N under Settings) keeps it.
@@ -1138,8 +1138,8 @@ export function AppShell() {
     setExplorerRefreshKey((k) => k + 1);
   }, []);
 
-  // A run's writes show in the file tree as they happen, not only when it ends
-  // (#1144): at most one refresh a second, after any tool but the read-only ones.
+  // A run's writes show in the file tree as they happen, not only when it ends:
+  // at most one refresh a second, after any tool but the read-only ones.
   const toolEndRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handleToolEnd = useCallback((toolName: string) => {
     if (READ_ONLY_TOOL_NAMES[toolName] === true || toolEndRefreshTimerRef.current) return;

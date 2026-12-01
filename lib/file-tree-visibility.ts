@@ -7,7 +7,7 @@ import { projectGitEnvironment } from "../bin/child-environment";
 // Which directory entries the file tree lists.
 //
 // Inside a Git work tree the repository decides: an entry is hidden only when
-// Git ignores it, so a tracked `build/` or `dist/` stays browsable (#677).
+// Git ignores it, so a tracked `build/` or `dist/` stays browsable.
 // Where Git has no view of a directory, a fixed list of conventionally
 // generated names stands in for a .gitignore. `.git` and Finder's `.DS_Store`
 // are hidden either way, as in VS Code's default excludes.

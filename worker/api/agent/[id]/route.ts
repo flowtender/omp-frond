@@ -96,7 +96,7 @@ export async function GET(
     const state = await session.send({ type: "get_state" });
     // `?systemPrompt=0` drops the system prompt from the reply: status reads
     // (usage poll, stream connect, settle and reconcile) never show it, and it
-    // is nearly all of the payload in a large project (#1302).
+    // is nearly all of the payload in a large project.
     if (new URL(req.url).searchParams.get("systemPrompt") === "0" && state && typeof state === "object") {
       const copy = { ...(state as Record<string, unknown>) };
       delete copy.systemPrompt;

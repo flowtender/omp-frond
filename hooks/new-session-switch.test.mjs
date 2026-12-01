@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { createJiti } from "jiti";
 
 // A fresh composer's first send, with the user switching to another session at
-// each step of its startup (#1146). Switching unmounts the composer, which
+// each step of its startup. Switching unmounts the composer, which
 // closes its event stream; the prompt must still reach the new session.
 const shimPath = fileURLToPath(new URL("./__fixtures__/react-hook-shim.mjs", import.meta.url));
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true, alias: { react: shimPath } });

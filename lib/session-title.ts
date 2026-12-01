@@ -35,7 +35,7 @@ export function findFirstUserMessage(messages: readonly AgentMessage[]): string 
 
 /**
  * Text to base a session title on: the first user turn, or — after a full
- * compaction replaced the history — the compaction summary (upstream #381).
+ * compaction replaced the history — the compaction summary.
  */
 export function findFirstTitleSource(messages: readonly AgentMessage[]): string | undefined {
   const userText = findFirstUserMessage(messages);

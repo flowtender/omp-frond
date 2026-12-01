@@ -75,7 +75,7 @@ export function ModelSelector({
   const [filter, setFilter] = useState("");
   const locked = disabled || busy;
   // Options arrive in pi's /model order (orderSelectorModels()); never re-sort
-  // them, or a models.json provider loses the order its file gives (#783).
+  // them, or a models.json provider loses the order its file gives.
   const filteredOptions = filterModelOptions(options, filter);
   const showFilter = options.length > MODEL_FILTER_THRESHOLD;
   const modelsByProvider: { provider: string; options: ModelSelectorOption[] }[] = [];

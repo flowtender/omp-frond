@@ -522,7 +522,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   // before the tool_execution_end event lands with the final result.
   const [activeToolResults, setActiveToolResults] = useState<Map<string, ToolResultMessage>>(() => new Map());
   // The history entry the composer is rewriting (edit-and-resend). A pending
-  // edit lives with the session's draft, so it survives a remount (#1146).
+  // edit lives with the session's draft, so it survives a remount.
   const [editEntryId, setEditEntryId] = useState(() => {
     const sid = session?.id;
     if (sid && !getDraft(sid)) setPendingHistoryEdit(sid, null);
@@ -2374,7 +2374,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         }
         // Switching sessions unmounts this composer and closes its stream. The
         // prompt still goes out, so the new session runs and gets its sidebar
-        // row instead of losing the submitted text (#1146).
+        // row instead of losing the submitted text.
         if (cancelled) return;
         if (sessionHookMountedRef.current) {
           await ensureEventsConnected(sid).catch((error) => {

@@ -26,7 +26,7 @@ function styles(html, role) {
 
 test("overflowing tabs keep the whole 36px bar: the strip has no scrollbar", () => {
   // The app's 10px (6px on touch) scrollbar took its height out of the 36px
-  // bar: 36px tabs were clipped (#1225), stretched ones squeezed to 26px.
+  // bar: 36px tabs were clipped, stretched ones squeezed to 26px.
   const html = renderTabBar(12);
   assert.match(html, /<div role="tablist" class="tabbar-scroll"/);
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");

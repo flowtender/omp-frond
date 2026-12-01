@@ -431,7 +431,7 @@ function UserMessageView({ message, live, cwd, onOpenFile, entryId, onFork, fork
   const [copied, setCopied] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
-  // Session files can hold `\r\n` or lone `\r` line endings (#680). Chrome renders
+  // Session files can hold `\r\n` or lone `\r` line endings. Chrome renders
   // a lone `\r` as a space even in the pre-wrap command-args and raw-text views.
   // Copy uses this text too; the session file keeps the original endings.
   const content = (
@@ -925,7 +925,7 @@ function AssistantMessageView({
 
   const outputBlocks = (
     <div className="flex flex-col gap-2">
-      {/* Keep block state when a reconciled message gets a saved entry id (#1184). */}
+      {/* Keep block state when a reconciled message gets a saved entry id. */}
       {blockItems.map((item) => hasToolHandoff && item.block.type === "toolCall" ? null : renderBlock(item))}
     </div>
   );
@@ -1216,7 +1216,7 @@ export function ThinkingBlock({ block, duration, sessionId, entryId, blockIndex 
   const [loading, setLoading] = useState(block.deferred === true);
   const [error, setError] = useState<string | null>(null);
   // The block outlives a change of entry id (a message of this run gets its id
-  // when the file is read again, #1184): what was loaded for another entry goes.
+  // when the file is read again): what was loaded for another entry goes.
   const loadKey = `${sessionId}:${entryId}:${blockIndex}`;
   const [loadedKey, setLoadedKey] = useState(loadKey);
   if (loadedKey !== loadKey) {

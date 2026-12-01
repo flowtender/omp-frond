@@ -28,7 +28,7 @@ const HEARTBEAT_INTERVAL_MS = 30_000;
  *
  * Measured before this: a single 24 MB command with a client that stopped
  * reading left 22.7 MB queued here, and that memory only comes back with a GC
- * this app never triggers (issue #923).
+ * this app never triggers.
  *
  * The limit also has to absorb what a healthy client on a slow link has in
  * flight: one `read` of an image emits its base64 in the tool result's

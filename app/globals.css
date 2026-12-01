@@ -498,7 +498,7 @@ html[data-keyboard-open] .terminal-extra-keys {
 }
 
 /* The file panel's tab strip hides its scrollbar: a scrollbar takes its height
-   out of the 36px bar and squeezes the tabs (#1225). A wheel, a swipe or the
+   out of the 36px bar and squeezes the tabs. A wheel, a swipe or the
    arrow keys scroll it, and TabBar keeps the active tab in view. */
 .tabbar-scroll {
   scrollbar-width: none;
@@ -3818,7 +3818,7 @@ span.token.table {
     display: none !important;
   }
   /* Except while its model picker is open: the picker's filter is the field
-     the keyboard is for, and hiding its row would hide the picker (#1271).
+     the keyboard is for, and hiding its row would hide the picker.
      Its own rule, so a browser without :has() drops only this one. */
   html[data-keyboard-open] .chat-input-controls:not(:has(.model-selector [role="listbox"])) {
     display: none !important;

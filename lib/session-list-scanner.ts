@@ -2,7 +2,7 @@
 // Normal listings rescan only new/changed files; summary listings reuse whatever
 // the index already holds and fall back to header/stat metadata for the files
 // that changed, which a later normal listing hydrates. A file that only grew
-// since its last scan is parsed from where that scan stopped (#1259).
+// since its last scan is parsed from where that scan stopped.
 // ponytail: size/mtime fingerprints miss same-size edits with restored mtime,
 // and the resume check compares only the inode, the header line and the bytes
 // before the resume offset: an in-place edit that keeps all three (same-length,

@@ -66,7 +66,7 @@ export function TabBar({ tabs, activeTabId, onSelectTab, onCloseTab }: Props) {
       className="tabbar-scroll"
       style={{
         // The scrollbar is hidden (globals.css): it would take its height out
-        // of the 36px bar, squeezing the tabs or clipping their tops (#1225).
+        // of the 36px bar, squeezing the tabs or clipping their tops.
         display: "flex",
         alignItems: "stretch",
         background: "var(--bg-panel)",

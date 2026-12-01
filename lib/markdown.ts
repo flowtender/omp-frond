@@ -13,7 +13,7 @@ import remarkMath from "remark-math";
 import type { Plugin } from "unified";
 import type { Extension } from "micromark-util-types";
 
-// Link schemes of desktop apps that open a note, a file or a meeting (#1108).
+// Link schemes of desktop apps that open a note, a file or a meeting.
 // A fixed list, not "any scheme but javascript:": the text comes from the model
 // and from repository files, and OS handlers such as ms-msdt: or search-ms:
 // have been exploited through a clicked link.
@@ -103,7 +103,7 @@ export function jumpToMarkdownFragment(event: MarkdownFragmentClick): void {
  * `(?<![notAfter])`: a match starts with `opener` and must not follow any
  * character of `notAfter`. Safari only parses lookbehind from 16.4, and one
  * regex literal it cannot parse fails the whole script chunk, which left iOS
- * 16.2 on a blank page (#753). The sticky `pattern` is tried at each `opener`
+ * 16.2 on a blank page. The sticky `pattern` is tried at each `opener`
  * in turn, the order in which the lookbehind version tries start positions.
  */
 function replaceNotPrecededBy(
@@ -465,7 +465,7 @@ function isLikelyMathExpression(value: string): boolean {
 // `---` becomes an <hr> and the closing `---` turns the YAML into a setext heading).
 // singleTilde:false requires ~~double~~ tildes for strikethrough. A single `~`
 // is the standard CJK numeric-range separator (e.g. "5~7U", "100~200倍"), and
-// GFM's default single-tilde strikethrough silently mangled such ranges (#385).
+// GFM's default single-tilde strikethrough silently mangled such ranges.
 const remarkGfmOptions = { singleTilde: false } as const;
 
 // GFM autolink literals (`https://…`, `www.…`) stop only at whitespace, and the
@@ -584,7 +584,7 @@ export const markdownRemarkPlugins: ReactMarkdownOptions["remarkPlugins"] = [
   remarkCurrencySafeMath,
 ];
 
-// User messages keep every typed line break, as the TUI shows them (#680). The
+// User messages keep every typed line break, as the TUI shows them. The
 // `.markdown-user-message p` pre-wrap rule only reaches paragraphs, so a soft
 // break in a tight list item ("1. question\nA. option") or a heading collapsed
 // into a space, and Chrome renders a lone `\r` as a space even under pre-wrap.

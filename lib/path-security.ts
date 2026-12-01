@@ -41,7 +41,7 @@ export function resolveRealRoots(roots: Set<string>): Set<string> {
  * Whether `target` has a `..` segment. Node's realpathSync collapses `..`
  * before it follows links, while the filesystem applies it after, so
  * `root/link/..` authorizes as `root` but opens the directory holding the
- * link's target, outside the roots (#748). A backslash separates segments only
+ * link's target, outside the roots. A backslash separates segments only
  * in Windows paths; elsewhere it is part of a file name.
  */
 export function hasParentDirectorySegment(target: string): boolean {

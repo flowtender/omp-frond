@@ -57,7 +57,7 @@ async function attach(files, { cwd = "/project", response } = {}) {
   return calls;
 }
 
-test("the attach button sends picked files down the chat drop path (#1101)", async () => {
+test("the attach button sends picked files down the chat drop path", async () => {
   const mixed = await attach([photo, report, log], {
     response: { status: 207, data: { uploaded: ["report.pdf"], skipped: ["server.log"] } },
   });
@@ -77,7 +77,7 @@ test("the attach button sends picked files down the chat drop path (#1101)", asy
   assert.deepEqual(imagesOnly.notices, []);
 });
 
-test("without a working directory, picked files behave like a drop there (#1101)", async () => {
+test("without a working directory, picked files behave like a drop there", async () => {
   const calls = await attach([photo, report], { cwd: null });
   assert.deepEqual(calls.images, [photo]);
   assert.deepEqual(calls.uploads, []);

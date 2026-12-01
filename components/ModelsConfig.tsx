@@ -1887,7 +1887,7 @@ export function ModelsConfig({ onClose, embedded = false, onModelsChanged, enabl
       for (const discoveredModel of discovered) {
         if (existingIds.has(discoveredModel.id)) continue;
         existingIds.add(discoveredModel.id);
-        // Keeps the capabilities the upstream published (#856).
+        // Keeps the capabilities the upstream published.
         models.push({ ...discoveredModel });
       }
       return { ...prev, providers: { ...(prev.providers ?? {}), [providerName]: { ...provider, models } } };

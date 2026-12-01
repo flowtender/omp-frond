@@ -6,7 +6,7 @@ import { createJiti } from "jiti";
 // The tabs layout's markup (the desktop setting's other choice; phones),
 // rendered. useFilesPlacement's server snapshot is always "below", so the
 // sidebar is rendered from a copy of SessionSidebar.tsx whose placement
-// import is rewritten to a fixture that answers "tab". Upstream (#1211)
+// import is rewritten to a fixture that answers "tab". Upstream
 // aliases the hook's absolute path instead, which works under `node --test`;
 // under `bun test` jiti applies `alias` only to specifiers tsconfig paths
 // does not resolve, and "@/hooks/…" always resolves, so the alias could

@@ -576,7 +576,7 @@ const rawWindowCap = (tail: number) => Math.max(MIN_RAW_WINDOW_ENTRIES, tail * 6
  * Extract the ancestor chain from `leafId` back toward the root, capped at
  * `tail` visible entries (most-recent first after the final reverse).
  * Iterative: a linear session's chain length equals its entry count, so a
- * recursive walk would overflow the stack (#509, #555). The result is a valid
+ * recursive walk would overflow the stack. The result is a valid
  * prefix of the active branch — older history loads on demand via pagination.
  */
 export function sliceActiveBranch(
@@ -676,7 +676,7 @@ function turnAnchorShape(entry: SessionEntry): Parameters<typeof isMessageGroupA
 
 /**
  * Turns on the branch above `oldest`, the first entry of a page: the anchors
- * the chat would group by (#791). The minimap numbers loaded turns from it, so
+ * the chat would group by. The minimap numbers loaded turns from it, so
  * a turn keeps its number as older pages load.
  */
 function countTurnsBefore(entries: SessionEntry[], oldest: SessionEntry): number {
@@ -712,7 +712,7 @@ export const CONTEXT_DEFAULT_TAIL = 300;
  * History pages retain the original branch order, including compacted
  * messages: the compaction divider renders where it fired and older pages
  * stream in via `before` (`tail` + `excludeLeaf`). A `tail` window bounds
- * conversion and transfer for deep sessions (#509, #555).
+ * conversion and transfer for deep sessions.
  */
 export function buildSessionContext(
   entries: SessionEntry[],

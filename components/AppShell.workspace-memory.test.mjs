@@ -142,7 +142,7 @@ async function mountShell({ url = "/", mobile = false, routes = () => undefined 
 
 const clearDrafts = (...keys) => keys.forEach((key) => draftStore.clearDraft(key));
 
-test("a linked session that is gone gets no other session in its place (#1168)", async (t) => {
+test("a linked session that is gone gets no other session in its place", async (t) => {
   const lastOpen = { id: "p1-last", cwd: "/p1", projectKey: "/p1" };
   const otherLastOpen = { id: "p2-last", cwd: "/p2", projectKey: "/p2" };
 
@@ -401,7 +401,7 @@ test("the bar of the new composer shows the bar's own move until the sidebar rep
   }
 });
 
-test("a new session puts the caret in the fresh composer on desktop only (#1313)", async () => {
+test("a new session puts the caret in the fresh composer on desktop only", async () => {
   const desktop = await mountShell({ url: "/?cwd=%2Fp1", routes: validates("/p1") });
   try {
     await desktop.cwdChange("/p1");

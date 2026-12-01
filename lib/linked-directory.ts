@@ -40,8 +40,8 @@ function enclosesProjectOrHome(target: string, realRoots: Set<string>): boolean 
 /**
  * Add `outsideLinkTarget` to the listed directories that lead outside the
  * roots. The file routes authorize the resolved path, so such a link is listed
- * but everything beneath it is refused until the operator allows its target
- * (#748). The listed directory was itself authorized after resolving links, so
+ * but everything beneath it is refused until the operator allows its target.
+ * The listed directory was itself authorized after resolving links, so
  * only an entry that is a directory through stat alone (a link, a junction, or
  * an entry on a filesystem without type information) can lead outside.
  */

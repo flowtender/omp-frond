@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 // "Ask here" inserts the quote and leaves the caret at its end so the question
 // is typed after it. `window.getSelection().removeAllRanges()` clears the
-// focused textarea's selection too and drops the caret to offset 0 (#1319).
+// focused textarea's selection too and drops the caret to offset 0.
 test("asking about a selection in the current chat keeps the caret at the quote's end", async () => {
   // Upstream keeps a second ChatWindow in its demo app; the fork ships only
   // the real one, so the loop covers whichever copies exist.

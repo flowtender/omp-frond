@@ -11,7 +11,7 @@ import { resolvePromptInput } from "@oh-my-pi/pi-coding-agent/system-prompt";
  * (`~/.omp/agent/`, …) — and hands the text to `createAgentSession` as
  * `customSystemPrompt` / `appendSystemPrompt`. omp-frond builds its own session
  * options in `lib/rpc-manager.ts`, so a browser session used to silently drop
- * every prompt file the same user gets in the terminal (issue #28).
+ * every prompt file the same user gets in the terminal.
  *
  * The lookup itself is omp's own `findConfigFile`, not a re-implementation, so
  * the config roots and their precedence cannot drift from the CLI's. Two things

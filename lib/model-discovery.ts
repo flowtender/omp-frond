@@ -6,7 +6,7 @@ type EffortLevel = typeof EFFORT_LEVELS[number];
 export interface DiscoveredModel {
   id: string;
   name?: string;
-  // Capabilities the upstream list publishes, as models.json fields (#856).
+  // Capabilities the upstream list publishes, as models.json fields.
   reasoning?: true;
   thinkingLevelMap?: Partial<Record<EffortLevel, string | null>>;
   contextWindow?: number;

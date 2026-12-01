@@ -15,7 +15,7 @@ const { ChatInput, ModelErrorBanner, ModelScopeWarningBanner, RUN_END_CLICK_GUAR
 const { isBareMcpCommand } = await jiti.import("@/lib/mcp-command");
 const { ModelSelector } = await jiti.import("./ModelSelector.tsx");
 // As ChatInput.tsx imports it: on Windows jiti loads "@/lib/draft-store.ts"
-// as a second copy, and ChatInput would never see the drafts set here (#1211).
+// as a second copy, and ChatInput would never see the drafts set here.
 const { clearDraft, getDraft, mergeRestoredSubmissionDraft, mergeRestoredSubmissionText, rekeyDraft, setDraft } = await jiti.import("@/lib/draft-store");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 
@@ -385,7 +385,7 @@ test("renders the compact composer with the standard Send button and no session 
   assert.doesNotMatch(html, /type="file"|Attach files/);
 });
 
-test("the attach button takes any file when the chat handles them, and images only otherwise (#1101)", () => {
+test("the attach button takes any file when the chat handles them, and images only otherwise", () => {
   const render = (props) => renderToStaticMarkup(
     React.createElement(I18nProvider, null, React.createElement(ChatInput, {
       onSend() {}, onAbort() {}, isStreaming: false, ...props,
@@ -402,7 +402,7 @@ test("the attach button takes any file when the chat handles them, and images on
   assert.match(fileInput(render({})), /accept="image\/\*"/);
 });
 
-test("picked files go to the chat's attach handler, or attach as images without one (#1101)", () => {
+test("picked files go to the chat's attach handler, or attach as images without one", () => {
   const photo = new File(["x"], "photo.png", { type: "image/png" });
   const report = new File(["x"], "report.pdf", { type: "application/pdf" });
   const pick = (context) => {

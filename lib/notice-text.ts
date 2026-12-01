@@ -10,8 +10,8 @@ const BLOCK_ELEMENT_RE = /[▀-▟]/;
 
 /**
  * Splits an extension notice into prose and the runs of lines drawn with block
- * characters, such as a `qrcode-terminal` QR code sent through `ctx.ui.notify()`
- * (#755). Those only line up on a terminal grid: every space kept, one monospace
+ * characters, such as a `qrcode-terminal` QR code sent through `ctx.ui.notify()`.
+ * Those only line up on a terminal grid: every space kept, one monospace
  * font for spaces and blocks alike, no gap between rows. The toast's prose styling
  * collapses runs of spaces and spaces its lines apart. Joining the parts' text
  * gives back the message; the line breaks around a run stay in the prose.

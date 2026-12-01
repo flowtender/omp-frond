@@ -139,7 +139,7 @@ export interface WorktreeListing {
  * project only at the top of a checkout. A subdirectory's listing names the
  * repository's checkouts under the subdirectory's own identity, so taking
  * them would give a session of the repository root that subdirectory's key,
- * and the shell would close it as a project switch (#1289).
+ * and the shell would close it as a project switch.
  */
 export function projectForCwd(
   cwd: string,

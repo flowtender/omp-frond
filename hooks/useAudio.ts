@@ -49,7 +49,7 @@ export function useAudio() {
   // autoplay policy suspends it (contexts created outside user gestures
   // start in "suspended" state and produce no sound). It is suspended while
   // idle, never closed: a running context holds an audio output stream open
-  // even when silent (an Android AudioMix wake lock, #1157), and WebKit lets
+  // even when silent (an Android AudioMix wake lock), and WebKit lets
   // a context resume without a gesture only once it has started in one. Each
   // send's unlock resumes it briefly, so a gesture keeps re-establishing that,
   // and a hold keeps it running while the shown session's run is under way.
