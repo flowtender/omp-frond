@@ -369,8 +369,8 @@
 .primaryButton, .dangerButton { height: 33px; padding: 0 13px; border: 0; border-radius: 7px; background: var(--accent); color: var(--bg); cursor: pointer; font: 700 11px var(--font-mono); }
 .dangerButton { border: 1px solid var(--border); background: transparent; color: var(--danger); }
 .primaryButton:disabled { cursor: wait; opacity: .5; }
-.secondaryButton { height: 33px; padding: 0 13px; border: 1px solid var(--border); border-radius: 7px; background: transparent; color: var(--text); cursor: pointer; font: 700 11px var(--font-mono); }
-.secondaryButton:hover:not(:disabled) { background: var(--bg-hover); }
+.secondaryButton { height: 33px; padding: 0 13px; border: 1px solid var(--text-dim); border-radius: 7px; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); cursor: pointer; font: 700 11px var(--font-mono); }
+.secondaryButton:hover:not(:disabled) { border-color: var(--text-muted); background: color-mix(in srgb, var(--text) 16%, transparent); }
 .secondaryButton:disabled { cursor: wait; opacity: .5; }
 .mcpAuth { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
 .mcpAuthActions { display: flex; flex-wrap: wrap; gap: 8px; }

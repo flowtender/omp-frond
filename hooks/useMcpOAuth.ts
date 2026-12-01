@@ -123,6 +123,7 @@ export function useMcpOAuth(target: McpOAuthTarget, onSuccess: () => void): McpO
       const response = await fetch(url, { method: "DELETE" });
       const body = await response.json().catch(() => ({})) as { cleared?: boolean; error?: string };
       if (!response.ok) return { ok: false, message: body.error ?? `Server error ${response.status}` };
+      setState({ phase: "idle" });
       return { ok: true, message: body.cleared ? `Signed ${target.name} out.` : `${target.name} had no stored sign-in.` };
     } catch (caught) {
       return { ok: false, message: caught instanceof Error ? caught.message : "Network error" };

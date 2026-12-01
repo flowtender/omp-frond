@@ -201,3 +201,22 @@ test("a server is listed as signed in only while a credential is stored for its 
   assert.deepEqual(await signedIn(), { linked: true, other: false, local: undefined });
   assert.doesNotMatch(JSON.stringify(await (await GET(request(cwd))).json()), /must-not-leak/);
 });
+
+test("a server stops being listed as signed in once its sign-in is removed", async (t) => {
+  const { DELETE } = await import("./oauth/route.ts");
+  const { cwd } = await fixture(t);
+  const path = join(agent, "mcp.json");
+  t.after(() => rm(path, { force: true }));
+  const { getOmpRuntime } = await import("../../../lib/omp-runtime.ts");
+  const { authStorage } = await getOmpRuntime();
+  const url = "https://sign-out.example.invalid/mcp";
+  await writeFile(path, JSON.stringify({ mcpServers: { linked: { type: "http", url } } }));
+  const [id] = mcpOAuthCredentialIdsForServerUrl(url);
+  await authStorage.credentials.set(id, { type: "oauth", access: "a", refresh: "r", expires: Date.now() + 3_600_000 });
+  const listed = async () => (await (await GET(request(cwd))).json()).user.servers[0].signedIn;
+  assert.equal(await listed(), true);
+  const params = new URLSearchParams({ name: "linked", scope: "user" });
+  const response = await DELETE(new Request(`http://localhost/api/mcp/oauth?${params}`, { method: "DELETE", headers: { host: "localhost" } }));
+  assert.deepEqual(await response.json(), { cleared: true });
+  assert.equal(await listed(), false);
+});

@@ -62,6 +62,11 @@ test("a sign-in streams its sign-in address, takes the pasted redirect address, 
     headers: { ...headers, "content-type": "application/json" },
     body: JSON.stringify({ token, code: "late" }),
   }))).status, 404, "a finished sign-in no longer takes input");
+  const { GET: listServers } = await import("../route.ts");
+  const listed = async () => (await (await listServers(new Request("http://localhost/api/mcp", { headers }))).json()).user.servers.find((server) => server.name === "docs").signedIn;
+  assert.equal(await listed(), true, "a finished sign-in is listed as signed in");
+  assert.deepEqual(await (await DELETE(new Request(url({ name: "docs", scope: "user" }), { method: "DELETE", headers }))).json(), { cleared: true });
+  assert.equal(await listed(), false, "a signed-out server is no longer listed as signed in");
 });
 
 test("a project server cannot be signed out while its project is untrusted", async () => {
