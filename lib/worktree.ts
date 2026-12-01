@@ -127,6 +127,11 @@ export function inferRemovedWorktree(cwd: string): ProjectInfo | null {
   return { projectRoot: realPathOrSelf(repoRoot), branch: basename(cwd), isWorktree: true, isTopLevel: true };
 }
 
+/** `cwd` while it exists; the repo a removed worktree branched from when that can be inferred; otherwise `cwd`. */
+export function cwdOrInferredRepo(cwd: string): string {
+  return existsSync(cwd) ? cwd : inferRemovedWorktree(cwd)?.projectRoot ?? cwd;
+}
+
 /**
  * Resolve a cwd's project identity with stale-while-revalidate caching.
  *
@@ -385,12 +390,7 @@ export async function removeWorktree(cwd: string, worktreePath: string, force = 
  * deliberately not matched: offering a single force there would just fail.
  */
 export function worktreeRemovalRequiresForce(message: string): boolean {
-  return worktreeHasUncommittedFiles(message) || /containing submodules/i.test(message);
-}
-
-/** The refusal is about modified or untracked files, not initialized submodules. */
-export function worktreeHasUncommittedFiles(message: string): boolean {
-  return /contains modified or untracked files|is dirty/i.test(message);
+  return /contains modified or untracked files|is dirty|containing submodules/i.test(message);
 }
 
 function extractGitError(error: unknown): string {

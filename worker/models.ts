@@ -13,7 +13,7 @@ import {
 import { resolveVisibleModels, selectInitialModelScope } from "@/lib/model-scope";
 import { listModelRoles, readDefaultModelRole } from "@/lib/model-roles";
 import { getAllowedFileRoots, isExistingFilePathAllowed } from "@/lib/file-access";
-import { inferRemovedWorktree } from "@/lib/worktree";
+import { cwdOrInferredRepo } from "@/lib/worktree";
 import { getOmpRuntime, getSettingsForCwd } from "@/lib/omp-runtime";
 import { getSetting } from "@/lib/omp-settings";
 import type { WorkerModelsResult } from "./protocol";
@@ -105,10 +105,7 @@ export async function readModelsForCwd(requestedCwd: string | null): Promise<Wor
   // A removed worktree (a finished subagent's) infers back to the repo it
   // branched from, so its session lists the models that repo answers. The
   // fallback grants nothing: the repo must already be an allowed root.
-  const resolved = resolve(requestedCwd || process.cwd());
-  const cwd = existsSync(resolved)
-    ? resolved
-    : inferRemovedWorktree(resolved)?.projectRoot ?? resolved;
+  const cwd = cwdOrInferredRepo(resolve(requestedCwd || process.cwd()));
 
   let cwdStat;
   try {

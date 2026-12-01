@@ -1,7 +1,7 @@
 /** Git worktrees. */
 
 import { existsSync } from "fs";
-import { addWorktree, listWorktrees, removeWorktree, resolveProject } from "@/lib/worktree";
+import { addWorktree, cwdOrInferredRepo, listWorktrees, removeWorktree, resolveProject, worktreeRemovalRequiresForce } from "@/lib/worktree";
 import { allowFileRoot, getAllowedFileRoots, isExistingFilePathAllowed, isFilePathAllowed } from "@/lib/file-access";
 import { projectIdentityKey } from "@/lib/project-identity";
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";
@@ -28,19 +28,20 @@ export async function GET(req: Request) {
     if (!cwd) {
       return Response.json({ error: "cwd is required" }, { status: 400 });
     }
-    const denied = await checkCwdAllowed(cwd);
+    // A removed worktree's cwd (a finished subagent's) lists its repository's
+    // worktrees instead; the repository must itself be an allowed root.
+    const repoCwd = cwdOrInferredRepo(cwd);
+    const denied = await checkCwdAllowed(repoCwd);
     if (denied) return denied;
 
-    const project = await resolveProject(cwd);
+    const project = await resolveProject(repoCwd);
     if (!isWorkerWorkspacePath(project.projectRoot)) {
       return Response.json({ error: "Project root is outside this worker's workspace" }, { status: 403 });
     }
     let worktrees: Awaited<ReturnType<typeof listWorktrees>> = [];
     let isGit = true;
     try {
-      // For a removed-worktree cwd (session of a deleted worktree), fall back
-      // to the inferred project root so the switcher still shows the project.
-      worktrees = await listWorktrees(existsSync(cwd) ? cwd : project.projectRoot);
+      worktrees = await listWorktrees(repoCwd);
     } catch {
       isGit = false;
     }
@@ -122,7 +123,7 @@ export async function DELETE(req: Request) {
     const message = error instanceof Error ? error.message : String(error);
     // git refuses to remove dirty worktrees without --force; surface that so
     // the UI can offer a force-remove confirmation.
-    const dirty = /contains modified or untracked files|is dirty/i.test(message);
+    const dirty = worktreeRemovalRequiresForce(message);
     return Response.json({ error: message, dirty }, { status: dirty ? 409 : 400 });
   }
 }
