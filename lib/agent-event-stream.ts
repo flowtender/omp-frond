@@ -1,4 +1,4 @@
-/** Opens a server-sent events stream for one agent session, applying backpressure, coalescing tool updates, and closing when the session shuts down. */
+/** Opens a server-sent events stream for one agent session, applying backpressure, coalescing tool updates and reply deltas, and closing when the session shuts down. */
 
 import { toClientAgentEvent, type AgentEventLike } from "./agent-event-wire";
 import { acquireSessionLivenessLease } from "./session-liveness";
@@ -45,6 +45,40 @@ let lastBackpressureLogAt = 0;
  * inside the window reaches the client as one event per tool call.
  */
 export const TOOL_UPDATE_COALESCE_MS = 150;
+
+/**
+ * How long reply text deltas wait to be joined. A model emits one per token or
+ * less, often faster than a browser paints, so the deltas of one block inside
+ * the window reach the client as one. Any other event flushes the held delta
+ * first, so order is kept.
+ */
+export const REPLY_DELTA_COALESCE_MS = 40;
+
+const JOINABLE_DELTA_TYPES: Record<string, true> = { text_delta: true, thinking_delta: true, toolcall_delta: true };
+
+interface ReplyDeltaFields {
+  type: string;
+  contentIndex: number;
+  delta: string;
+}
+
+/** The block event of a `message_update` whose text can be joined to the next one on the same block. */
+function replyDeltaOf(event: AgentEventLike): ReplyDeltaFields | null {
+  if (event.type !== "message_update") return null;
+  const block = event.assistantMessageEvent as Partial<ReplyDeltaFields> | undefined;
+  return block && typeof block.type === "string" && Object.hasOwn(JOINABLE_DELTA_TYPES, block.type)
+    && typeof block.contentIndex === "number" && typeof block.delta === "string"
+    ? block as ReplyDeltaFields
+    : null;
+}
+
+/** `next` joined onto `held` when it extends the same block with the same kind of delta; otherwise null. */
+function mergeReplyDeltas(held: AgentEventLike, next: AgentEventLike): AgentEventLike | null {
+  const first = replyDeltaOf(held);
+  const second = replyDeltaOf(next);
+  if (!first || !second || first.type !== second.type || first.contentIndex !== second.contentIndex) return null;
+  return { type: "message_update", assistantMessageEvent: { ...first, delta: first.delta + second.delta } };
+}
 
 /**
  * Whether a later event repairs this one if it is dropped. A `tool_execution_update`
@@ -116,6 +150,9 @@ export function createAgentEventStream<Session extends AgentEventStreamSession>(
       // Latest `tool_execution_update` per tool call id, waiting for the flush.
       const pendingToolUpdates = new Map<unknown, AgentEventLike>();
       let toolUpdateTimer: ReturnType<typeof setTimeout> | null = null;
+      // The reply delta waiting for the flush, which joins the deltas that follow it on the same block.
+      let pendingReplyDelta: AgentEventLike | null = null;
+      let replyDeltaTimer: ReturnType<typeof setTimeout> | null = null;
 
       // "error": hard-terminate the response (SSE client sees a broken
       // stream and reconnects). Used when a client stops consuming: a graceful
@@ -129,6 +166,8 @@ export function createAgentEventStream<Session extends AgentEventStreamSession>(
         clearInterval(heartbeat ?? undefined);
         clearTimeout(toolUpdateTimer ?? undefined);
         pendingToolUpdates.clear();
+        clearTimeout(replyDeltaTimer ?? undefined);
+        pendingReplyDelta = null;
         unsubscribe?.();
         unsubscribe = null;
         if (abortHandler) req.signal.removeEventListener("abort", abortHandler);
@@ -181,12 +220,35 @@ export function createAgentEventStream<Session extends AgentEventStreamSession>(
         pendingToolUpdates.clear();
         for (const update of updates) encode(update, { droppable: true });
       };
+      const flushReplyDelta = () => {
+        clearTimeout(replyDeltaTimer ?? undefined);
+        replyDeltaTimer = null;
+        const pending = pendingReplyDelta;
+        pendingReplyDelta = null;
+        if (pending) encode(pending);
+      };
+      /** Holds a reply delta for the window, joining it to the one already held when they extend the same block. */
+      const coalesceReplyDelta = (event: AgentEventLike): boolean => {
+        const merged = pendingReplyDelta && mergeReplyDeltas(pendingReplyDelta, event);
+        if (merged) {
+          pendingReplyDelta = merged;
+          return true;
+        }
+        if (!replyDeltaOf(event)) return false;
+        flushReplyDelta();
+        pendingReplyDelta = event;
+        replyDeltaTimer = setTimeout(flushReplyDelta, REPLY_DELTA_COALESCE_MS);
+        return true;
+      };
       const sendClientEvent = (clientEvent: AgentEventLike) => {
         if (clientEvent.type === "tool_execution_update") {
           pendingToolUpdates.set(clientEvent.toolCallId, clientEvent);
           toolUpdateTimer ??= setTimeout(flushToolUpdates, TOOL_UPDATE_COALESCE_MS);
           return;
         }
+        if (coalesceReplyDelta(clientEvent)) return;
+        // Everything else goes out after the reply text held back before it.
+        flushReplyDelta();
         // The end supersedes a partial result still waiting here, and the client
         // would treat one arriving after the end as a tool that is running again.
         // agent_end does the same for any tool call whose end never came.
