@@ -750,8 +750,14 @@ function McpSettings({ cwd, sessionId, openingId }: { cwd?: string | null; sessi
                   {canSignIn && (
                     <div className={styles.mcpAuth}>
                       <div className={styles.mcpAuthActions}>
-                        <button type="button" className={styles.secondaryButton} disabled={oauth.working} onClick={oauth.start}>Sign in</button>
-                        <button type="button" className={styles.secondaryButton} disabled={oauth.working} onClick={() => void signOut()}>Sign out</button>
+                        <button type="button" className={styles.secondaryButton} data-pending={oauth.working} disabled={oauth.working} onClick={oauth.start}>{oauth.working ? "Signing in…" : "Sign in"}</button>
+                        {oauth.working && (
+                          <button type="button" className={styles.stopButton} onClick={oauth.cancel}>
+                            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true"><rect x="1.5" y="1.5" width="7" height="7" rx="1.5" fill="currentColor" /></svg>
+                            Cancel
+                          </button>
+                        )}
+                        {server.signedIn && <button type="button" className={styles.secondaryButton} disabled={oauth.working} onClick={() => void signOut()}>Sign out</button>}
                       </div>
                       {authNote && <div className={styles.saveState}>{authNote}</div>}
                       <McpOAuthStatus oauth={oauth} />

@@ -1,6 +1,6 @@
 "use client";
 
-/** Shows the step an MCP server's OAuth sign-in waits on, with a Cancel button. */
+/** Shows the step an MCP server's OAuth sign-in waits on, with a box for the redirected address. */
 
 import { useState } from "react";
 import type { McpOAuth } from "@/hooks/useMcpOAuth";
@@ -12,9 +12,6 @@ export function McpOAuthStatus({ oauth }: { oauth: McpOAuth }) {
   const [address, setAddress] = useState("");
   const { state } = oauth;
   if (state.phase === "idle") return null;
-  const cancel = oauth.working
-    ? <button type="button" onClick={oauth.cancel} style={{ alignSelf: "flex-start", fontSize: 11 }}>Cancel</button>
-    : null;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       {state.phase === "starting" && <p style={{ ...TEXT_STYLE, color: "var(--text-muted)" }}>Contacting the server…</p>}
@@ -42,7 +39,6 @@ export function McpOAuthStatus({ oauth }: { oauth: McpOAuth }) {
           {state.pasted && <p style={{ ...TEXT_STYLE, color: "var(--text-muted)" }}>Sent. If nothing happens, the address did not belong to this sign-in; copy it again.</p>}
         </>
       )}
-      {cancel}
     </div>
   );
 }

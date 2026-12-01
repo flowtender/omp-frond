@@ -8,6 +8,8 @@ Settings edits configuration files and signs servers in and out; it never reads 
 
 For a remote server (one with a `url`) the editor also shows **Sign in** and **Sign out**; see [OAuth sign-in](#oauth-sign-in). Saves, toggles, sign-in and sign-out apply to chats opened afterwards.
 
+For a remote server (one with a `url`) that is saved, the editor also shows **Sign in**, which stays highlighted as **Signing in…** with a red **Cancel** beside it while a sign-in is pending, and **Sign out**, shown only while `GET /api/mcp` reports `signedIn` for the server (a credential is stored for its `auth` block or URL; the credential is never returned). See [OAuth sign-in](#oauth-sign-in). Saves, toggles, sign-in and sign-out apply to chats opened afterwards.
+
 The trust dialog can open over Settings. See [Settings dialog stack](client.md#settings-dialog-stack) for focus and Escape behavior.
 
 [`worker/api/mcp/route.ts`](../../worker/api/mcp/route.ts) serves `/api/mcp`:

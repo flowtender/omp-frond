@@ -2,7 +2,7 @@
 
 import { existsSync, mkdirSync, realpathSync } from "fs";
 import { dirname, join } from "path";
-import { getAgentDir } from "@oh-my-pi/pi-coding-agent";
+import { type AuthStorage, getAgentDir } from "@oh-my-pi/pi-coding-agent";
 import { invalidate as invalidateFsCache } from "@oh-my-pi/pi-coding-agent/capability/fs";
 import { validateServerConfig } from "@oh-my-pi/pi-coding-agent/mcp/config";
 import { setMcpServerEnabled, validateServerName } from "@oh-my-pi/pi-coding-agent/mcp/config-writer";
@@ -15,6 +15,8 @@ import { readProjectMcpListing } from "@/lib/project-mcp-listing";
 import { listProjectExecutableResources } from "@/lib/project-resource-inventory";
 import { resolveProjectTrustRoot } from "@/lib/worktree";
 import { writePrivateFileAtomicSync } from "@/lib/atomic-file";
+import { isMcpServerSignedIn } from "@/lib/mcp-oauth";
+import { getOmpRuntime } from "@/lib/omp-runtime";
 import type { McpConfigResponse, McpScopeConfig, McpServerConfig, McpServerEntry } from "@/lib/settings-api";
 
 const REDACTED_VALUE = "••••••••";
@@ -163,6 +165,14 @@ function applyEffectiveEnabledState(response: McpConfigResponse, document: McpDo
   }
 }
 
+/** Marks the editable servers that have a stored OAuth sign-in; reads the credentials, never returns them. */
+function applySignedInState(scope: McpScopeConfig, document: McpDocument, authStorage: AuthStorage): void {
+  for (const server of scope.servers) {
+    const config = server.editable === false ? undefined : ownServer(document, server.name);
+    if (config && typeof config.url === "string") server.signedIn = isMcpServerSignedIn(authStorage, config as Parameters<typeof isMcpServerSignedIn>[1]);
+  }
+}
+
 /** A manifest entry, never a property inherited from `Object.prototype` such as `toString`. */
 function ownServer(document: McpDocument, name: string): McpServerConfig | undefined {
   return document.mcpServers && Object.hasOwn(document.mcpServers, name) ? document.mcpServers[name] : undefined;
@@ -258,12 +268,13 @@ export async function GET(req: Request) {
   try {
     const { cwd, roots } = await validatedCwd(req);
     const user = readScope("user", undefined, roots);
-    const response: McpConfigResponse = {
-      user: user.scope,
-      project: cwd ? readScope("project", cwd, roots).scope : null,
-    };
+    const project = cwd ? readScope("project", cwd, roots) : null;
+    const response: McpConfigResponse = { user: user.scope, project: project?.scope ?? null };
     if (cwd && response.project) await addProjectPreviews(response.project, cwd, roots);
     applyEffectiveEnabledState(response, user.document);
+    const { authStorage } = await getOmpRuntime();
+    applySignedInState(user.scope, user.document, authStorage);
+    if (project) applySignedInState(project.scope, project.document, authStorage);
     return Response.json(response);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

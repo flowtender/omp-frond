@@ -3,7 +3,7 @@
 import type { AuthStorage } from "@oh-my-pi/pi-coding-agent";
 import { expandEnvVarsDeep } from "@oh-my-pi/pi-coding-agent/discovery/helpers";
 import { updateMCPServer } from "@oh-my-pi/pi-coding-agent/mcp/config-writer";
-import { mcpOAuthCredentialIdsForServerUrl, removeManagedMcpOAuthCredential, removeManagedMcpOAuthCredentials } from "@oh-my-pi/pi-coding-agent/mcp/oauth-credentials";
+import { lookupMcpOAuthCredential, mcpOAuthCredentialIdsForServerUrl, removeManagedMcpOAuthCredential, removeManagedMcpOAuthCredentials } from "@oh-my-pi/pi-coding-agent/mcp/oauth-credentials";
 import {
   findMcpServerForAuth,
   MCPOAuthCancelledError,
@@ -95,4 +95,9 @@ export async function signOutMcpServer(options: McpServerSelector & { authStorag
     && await removeManagedMcpOAuthCredentials(authStorage, mcpOAuthCredentialIdsForServerUrl(expanded.url));
   if (auth) await updateMCPServer(found.filePath, options.name, stripMcpOAuthAuth(found.config));
   return { cleared: Boolean(removedLinked || removedByUrl || auth) };
+}
+
+/** Whether a sign-in is stored for the server, bound by its `auth` block or by its URL. */
+export function isMcpServerSignedIn(authStorage: AuthStorage, config: FoundMcpServer["config"]): boolean {
+  return lookupMcpOAuthCredential(authStorage, config) !== undefined;
 }

@@ -13,6 +13,7 @@ const agent = join(root, "agent");
 process.env.PI_CODING_AGENT_DIR = agent;
 await mkdir(agent);
 const { GET, PUT, PATCH } = await import("./route.ts");
+const { mcpOAuthCredentialIdsForServerUrl, removeManagedMcpOAuthCredential } = await import("@oh-my-pi/pi-coding-agent/mcp/oauth-credentials");
 test.after(async () => { await rm(root, { recursive: true, force: true }); });
 
 async function fixture(t) {
@@ -184,4 +185,19 @@ test("a save waits for another writer that holds the SDK's config lock", async (
   });
   assert.equal((await saved).status, 200);
   assert.match(await readFile(path, "utf8"), /late/);
+});
+
+test("a server is listed as signed in only while a credential is stored for its URL", async (t) => {
+  const { cwd, path } = await fixture(t);
+  const { getOmpRuntime } = await import("../../../lib/omp-runtime.ts");
+  const { authStorage } = await getOmpRuntime();
+  const url = "https://signed-in.example.invalid/mcp";
+  await writeFile(path, JSON.stringify({ mcpServers: { linked: { type: "http", url }, other: { type: "http", url: "https://other.example.invalid/mcp" }, local: { command: "node" } } }));
+  const signedIn = async () => Object.fromEntries((await (await GET(request(cwd))).json()).project.servers.map((server) => [server.name, server.signedIn]));
+  assert.deepEqual(await signedIn(), { linked: false, other: false, local: undefined });
+  const [id] = mcpOAuthCredentialIdsForServerUrl(url);
+  await authStorage.credentials.set(id, { type: "oauth", access: "token-must-not-leak", refresh: "refresh-must-not-leak", expires: Date.now() + 3_600_000 });
+  t.after(() => removeManagedMcpOAuthCredential(authStorage, id));
+  assert.deepEqual(await signedIn(), { linked: true, other: false, local: undefined });
+  assert.doesNotMatch(JSON.stringify(await (await GET(request(cwd))).json()), /must-not-leak/);
 });

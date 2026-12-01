@@ -96,6 +96,8 @@ export interface McpServerEntry {
   config: McpServerConfig;
   enabled: boolean;
   editable?: boolean;
+  /** Whether an OAuth credential is stored for the server; set for servers this panel can edit. */
+  signedIn?: boolean;
   source?: {
     path: string;
     provider: string;

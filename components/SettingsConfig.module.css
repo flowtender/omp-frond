@@ -374,6 +374,11 @@
 .secondaryButton:disabled { cursor: wait; opacity: .5; }
 .mcpAuth { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
 .mcpAuthActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.secondaryButton[data-pending="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.secondaryButton[data-pending="true"]:disabled { opacity: 1; }
+.stopButton { height: 33px; padding: 0 13px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(239, 68, 68, .3); border-radius: 7px; background: rgba(239, 68, 68, .08); color: #ef4444; cursor: pointer; font: 700 11px var(--font-mono); }
+.stopButton:hover { background: rgba(239, 68, 68, .16); }
+.draftNotice { margin: -5px 0 10px; color: var(--warning); font: 10px var(--font-mono); }
 .empty { height: 100%; display: grid; place-items: center; padding: 30px; color: var(--text-dim); font: 12px/1.6 var(--font-mono); text-align: center; }
 
 @media (max-width: 760px) {
