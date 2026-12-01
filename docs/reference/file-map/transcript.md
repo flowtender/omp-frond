@@ -48,11 +48,12 @@ components/ImagePreview.tsx                A React component that wraps children
 components/ModelTokenFlow.tsx              Draws a request's model row of the token flow, with live token estimate, rate and wire spark while its reply streams.
 components/OmpUpdateIndicator.tsx          A client-side React indicator that shows an OMP update badge and a dialog with changelog, install, and copy-command actions.
 components/SessionSearch.tsx               A React sidebar component that runs debounced full-text searches over sessions and renders the matching results as selectable rows.
-components/SparkOutline.tsx                Renders the animated SVG border spark that orbits the model icon while a reply streams.
+components/SparkOutline.tsx                Renders the ring that a spinning light orbits around the model icon while a reply streams.
 components/StreamingTranscript.tsx         Appends the reply still streaming to the chat transcript as its last message, so it renders through the same rows and keys as when it commits.
 components/TranscriptGrowth.tsx            Fades and slides newly arrived transcript content in once per key, staggering tool outputs.
+components/WireDraw.tsx                    Draws a live token-flow rail in with compositor-only scale and opacity animations on overlay pieces, while the real rail stays hidden until the draw ends.
+components/WireSpark.tsx                   Animates a bead and its trail along a token-flow wire rail using translate and opacity keyframes sampled from the rail's path.
 hooks/useSnapshotLines.ts                  Provides the transcript's file-line lookup to tool cards, so a streaming edit can show the lines it replaces.
-hooks/useTokenDisplay.ts                   React hook that persists and subscribes to the user's token display mode (flow, text, or off) via localStorage.
 lib/diff-syntax.ts                         Tokenizes split-view diff hunks into syntax-highlighted old and new source fragments, and gates highlighting by total patch size.
 lib/file-links.ts                          Resolves local file hrefs and click events into normalized filesystem paths, keeping in-app previews for Frond's HTTP origin.
 lib/i18n/types.ts                          内置的可用界面语言。

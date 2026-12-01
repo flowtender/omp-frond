@@ -216,10 +216,6 @@ export function useTokenFlowConnections(
           updatePath(wire?.querySelector('[data-flow-rail="input"]'), drawing.inputRail);
           updatePath(wire?.querySelector('[data-flow-rail="output"]'), drawing.outputRail);
           updatePath(wire?.querySelector("[data-flow-arrow]"), drawing.arrowPath);
-          if (element.hasAttribute("data-flow-live")) {
-            updatePath(wire?.querySelector('[data-flow-spark="input"]'), drawing.inputRail);
-            updatePath(wire?.querySelector('[data-flow-spark="output"]'), drawing.outputRail);
-          }
           continue;
         }
         const path = wire?.querySelector<SVGPathElement>("path");

@@ -50,5 +50,7 @@ lib/tab-session.ts                 Per-tab "open session" memory.
 lib/tool-call-expansion.ts         Counts failed tool calls and their nested child failures, and remembers which tool-call cards the user has expanded across remounts.
 lib/tool-execution-progress.ts     Extracts the latest non-empty text line from a tool's partial result, normalized and truncated to 500 characters, for displaying live execution progress.
 lib/types.ts                       Shared TypeScript types.
+lib/wire-draw.ts                   Splits a wire rail's path data into straight and curved pieces with the share of the rail's length each covers, so a draw-in can reveal them one by one.
+lib/wire-spark.ts                  Samples a wire path into points and builds the translate and opacity keyframes that carry a spark's beads along it.
 lib/worker-control.ts              Connects to the local worker launcher over HTTP to list and restart the workers it supervises, bypassing proxies so the bearer token stays local.
 ```

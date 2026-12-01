@@ -880,15 +880,22 @@ html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark
   display: none;
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
   z-index: 1;
   pointer-events: none;
-  fill: none;
-  stroke: var(--session-ink);
-  stroke-width: 2;
-  stroke-linecap: round;
   filter: drop-shadow(0 0 3px var(--session-ink));
+}
+/* A static ring-shaped mask over a spinning conic gradient: the orbit animates only a transform, and the mask is rasterized once. */
+.token-flow-model-spark-ring {
+  position: absolute;
+  inset: 0;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect x='1' y='1' width='34' height='34' rx='7' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect x='1' y='1' width='34' height='34' rx='7' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+/* Twice the ring's width so the spin never exposes a corner. */
+.token-flow-model-spark-beam {
+  position: absolute;
+  inset: -50%;
+  background: conic-gradient(transparent 0 86%, var(--session-ink));
 }
 /* One colour per kind of card, mixed from the theme so it follows light and dark without borrowing the warning or danger meanings. */
 .chat-tool-card, .shell-output-preview { --tool-ink: color-mix(in oklch, var(--accent) 55%, var(--success)); }
@@ -941,12 +948,37 @@ html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark
 .chat-card-waves > span:nth-child(2) { --wave-phase: .25; }
 .chat-card-waves > span:nth-child(3) { --wave-phase: .5; }
 .chat-card-waves > span:nth-child(4) { --wave-phase: .75; }
-.token-flow-model-spark rect {
-  width: calc(100% - 2px);
-  height: calc(100% - 2px);
-  rx: 8px;
-  stroke-dasharray: 12 88;
+/* The overlay that draws a live wire in: pieces of the rail that scale or fade in on the compositor while the real rail waits, hidden, underneath. */
+.token-flow-draw { position: absolute; inset: 0; pointer-events: none; }
+.token-flow-draw-line {
+  position: absolute;
+  left: 0;
+  top: -.625px;
+  height: 1.25px;
+  border-radius: 1px;
+  background: var(--token-flow-line);
+  transform-origin: 0 50%;
+}
+.token-flow-draw-curve {
+  position: absolute;
+  overflow: visible;
+  fill: none;
+  stroke: var(--token-flow-line);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+}
+/* A bead of light centred on its own origin, so a translate puts it exactly on the wire. */
+.token-flow-spark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--bead-size);
+  height: var(--bead-size);
+  margin: calc(var(--bead-size) / -2) 0 0 calc(var(--bead-size) / -2);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--session-ink) 35%, transparent);
   opacity: 0;
+  pointer-events: none;
 }
 .transcript-user-bubble { min-width: 0; }
 /* Keep even a short bubble's rounded corner clear of the 75% rail. */
@@ -1229,13 +1261,6 @@ html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark
 }
 
 /* Live actions use the existing rails and borders; the transcript text never moves independently. */
-[data-flow-spark] {
-  opacity: 0;
-  stroke: var(--session-ink);
-  stroke-width: 4;
-  stroke-dasharray: 24 100;
-  filter: drop-shadow(0 0 3px var(--session-ink));
-}
 
 [data-flow-live] .token-flow-model,
 .token-flow-handoff-icon[data-chat-tool-state="running"] {
@@ -1263,8 +1288,8 @@ html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark
   :where([data-chat-animations]) :is(.chat-card-bloom, .chat-card-waves, .token-flow-model-spark) {
     display: block;
   }
-  :where([data-chat-animations]) .token-flow-model-spark rect {
-    animation: chat-card-orbit calc(1.9 * var(--chat-animation-duration)) linear infinite;
+  :where([data-chat-animations]) .token-flow-model-spark-beam {
+    animation: chat-spark-orbit calc(1.9 * var(--chat-animation-duration)) linear infinite;
   }
   :where([data-chat-animations]) .chat-card-bloom > span {
     animation: chat-card-bloom calc(1.5 * var(--chat-animation-duration)) ease-out;
@@ -1303,21 +1328,13 @@ html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark
   }
   :where([data-chat-animations]) [data-flow-live]:not([data-flow-input-drawn]) [data-flow-rail="input"][d],
   :where([data-chat-animations]) [data-flow-live="output"][data-flow-input-drawn] [data-flow-rail="output"][d] {
-    stroke-dasharray: 100 101;
-    animation: chat-wire-draw var(--chat-animation-duration) ease-out both;
+    animation: chat-wire-draw var(--chat-animation-duration) linear both;
   }
   :where([data-chat-animations]) [data-flow-live]:not([data-flow-live="output"][data-flow-input-drawn]) :is([data-flow-rail="output"], [data-flow-arrow]) {
     visibility: hidden;
   }
   :where([data-chat-animations]) [data-flow-live="output"][data-flow-input-drawn] [data-flow-arrow][d] {
     animation: chat-wire-arrow 0s var(--chat-animation-duration) both;
-  }
-  :where([data-chat-animations]) [data-flow-live="waiting"][data-flow-input-drawn] [data-flow-spark="input"],
-  :where([data-chat-animations]) [data-flow-live="output"][data-flow-input-drawn] [data-flow-spark="output"] {
-    animation: chat-wire-cast calc(2 * var(--chat-animation-duration)) linear infinite;
-  }
-  :where([data-chat-animations]) [data-flow-live="output"] [data-flow-spark="output"] {
-    animation-delay: var(--chat-animation-duration);
   }
 
   :where([data-chat-animations]) [data-chat-arrival] { position: relative; }
@@ -1363,9 +1380,9 @@ html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark
   :where([data-chat-animations]) .chat-attention { animation: chat-attention-ring var(--chat-animation-duration) ease-out; }
 }
 
-@keyframes chat-card-orbit {
-  from { opacity: 1; stroke-dashoffset: 0; }
-  to { opacity: 1; stroke-dashoffset: -100; }
+@keyframes chat-spark-orbit {
+  from { transform: rotate(0); }
+  to { transform: rotate(360deg); }
 }
 
 @keyframes chat-card-bloom {
@@ -1399,21 +1416,15 @@ html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark
   to { opacity: 0; transform: translateY(0); }
 }
 
+/* The rail stays hidden while the overlay draws it, then replaces the overlay. */
 @keyframes chat-wire-draw {
-  from { stroke-dashoffset: 101; }
-  to { stroke-dashoffset: 0; }
+  from, 99.9% { visibility: hidden; }
+  to { visibility: visible; }
 }
 
 @keyframes chat-wire-arrow {
   from { opacity: 0; }
   to { opacity: 1; }
-}
-
-@keyframes chat-wire-cast {
-  from { opacity: 0; stroke-dashoffset: 24; }
-  9% { opacity: 1; }
-  41% { opacity: 1; }
-  50%, to { opacity: 0; stroke-dashoffset: -100; }
 }
 
 @keyframes chat-edge-impact {

@@ -6,3 +6,4 @@
 - [0004 — render the streaming reply through the transcript](0004-render-the-streaming-reply-through-the-transcript.md)
 - [0005 — keep conversation ownership with shared workers](0005-keep-conversation-ownership-with-shared-workers.md)
 - [0006 — delegate MCP runtime to omp](0006-delegate-mcp-runtime-to-omp.md)
+- [0007 — animate only on the compositor](0007-animate-only-on-the-compositor.md)

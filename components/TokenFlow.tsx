@@ -7,6 +7,8 @@ import type { AgentUsage } from "@/lib/types";
 import { ProviderIcon, modelIconProviders } from "./ProviderIcon";
 import { CacheGlyph } from "./CacheGlyph";
 import { SparkOutline } from "./SparkOutline";
+import { WireDraw } from "./WireDraw";
+import { WireSpark } from "./WireSpark";
 
 type TokenTotals = Pick<AgentUsage, "input" | "output" | "cacheRead" | "cacheWrite">;
 
@@ -29,9 +31,11 @@ export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, 
         <path data-flow-rail="input" pathLength="100" onAnimationEnd={live ? () => setInputDrawn(true) : undefined} />
         <path data-flow-rail="output" pathLength="100" />
         <path data-flow-arrow="" />
-        {live && <path data-flow-spark="input" pathLength="100" />}
-        {live === "output" && <path data-flow-spark="output" pathLength="100" />}
       </svg>
+      {live && !inputDrawn && <WireDraw rail="input" />}
+      {live === "output" && inputDrawn && <WireDraw rail="output" />}
+      {live === "waiting" && inputDrawn && <WireSpark rail="input" />}
+      {live === "output" && inputDrawn && <WireSpark rail="output" delay={1} />}
       <InputCounts usage={usage} />
       <ModelMark icon={modelIconProviders(provider, model).at(-1)} title={modelName} active={Boolean(live)} />
       <OutputCounts usage={usage} estimatedOutput={estimatedOutput} />

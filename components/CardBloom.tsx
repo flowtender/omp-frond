@@ -3,11 +3,10 @@
 import { useContext, useLayoutEffect, useRef, useState, type AnimationEvent } from "react";
 import { ChatAnimationsContext } from "@/hooks/useChatAnimations";
 import { portRails } from "@/hooks/useTokenFlowConnections";
+import { WIRE_SPARK_ARRIVAL, WIRE_SPARK_EVENT } from "@/lib/wire-spark";
 
 const BLOOM_PORT = { user: "input", tool: "input", reply: "output", thought: "output" } as const;
-/** Where in one `chat-wire-cast` duration the spark's head reaches the end of the wire: it travels 100 units while the dash offset runs from 24 to -100. */
-const CAST_ARRIVAL = 100 / 124;
-/** The pulse takes the first 1.05 of each 2-duration cast period, the same pulse the stylesheet plays once. */
+/** The pulse takes the first 1.05 of each 2-duration spark period, the same pulse the stylesheet plays once. */
 const PULSE_FRAMES: Keyframe[] = [
   { opacity: 0.85, transform: "translate(-50%, -50%) scale(.15)", easing: "ease-out" },
   { opacity: 0, transform: "translate(-50%, -50%) scale(1)", offset: 0.525 },
@@ -20,26 +19,22 @@ function followWireSpark(layout: Element, pulse: Element, duration: number) {
   let stopped = false;
   const attach = () => {
     if (animation || stopped) return;
-    const cast = layout.querySelector('[data-flow-live] [data-flow-spark="output"]')?.getAnimations()
-      .find((candidate) => (candidate as CSSAnimation).animationName === "chat-wire-cast");
+    const cast = layout.querySelector('[data-flow-live] [data-flow-spark="output"]')?.getAnimations()[0];
     if (!cast) return;
-    // The spark's animation delays its first pass by one duration; its arrival in that pass is CAST_ARRIVAL later.
-    const pulses = pulse.animate(PULSE_FRAMES, { duration: 2 * duration, delay: duration * (1 + CAST_ARRIVAL), iterations: Infinity });
+    // The spark's animation delays its first pass by one duration; it reaches the wire's end WIRE_SPARK_ARRIVAL of a 2-duration period later.
+    const pulses = pulse.animate(PULSE_FRAMES, { duration: 2 * duration, delay: duration * (1 + 2 * WIRE_SPARK_ARRIVAL), iterations: Infinity });
     animation = pulses;
     void cast.ready.then(() => { pulses.startTime = cast.startTime; });
     cast.addEventListener("cancel", stop, { once: true });
   };
-  const onStart = (event: Event) => {
-    if ((event as globalThis.AnimationEvent).animationName === "chat-wire-cast") attach();
-  };
   function stop() {
     stopped = true;
-    layout.removeEventListener("animationstart", onStart);
+    layout.removeEventListener(WIRE_SPARK_EVENT, attach);
     const iteration = animation?.effect?.getComputedTiming().currentIteration;
     if (iteration == null) animation?.cancel();
     else animation?.effect?.updateTiming({ iterations: iteration + 1 });
   }
-  layout.addEventListener("animationstart", onStart);
+  layout.addEventListener(WIRE_SPARK_EVENT, attach);
   attach();
   return stop;
 }

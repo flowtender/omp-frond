@@ -20,7 +20,7 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [Settings panels](file-map/settings-panels.md), 10 files named, 8 by imports
 - [Session sidebar](file-map/sidebar.md), 17 files named, 12 by imports
 - [Subagents and background jobs](file-map/subagents.md), 5 files: omp's task tool runs subagents.
-- [Transcript rendering](file-map/transcript.md), 33 files named, 26 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
+- [Transcript rendering](file-map/transcript.md), 33 files named, 27 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
 
 ## Areas no reference doc covers
 
@@ -29,12 +29,12 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [bin: other](file-map/bin-other.md), 4 files
 - [components: other](file-map/components-other.md), 30 files
 - [components: Sidebar*](file-map/components-sidebar.md), 3 files
-- [hooks: other](file-map/hooks-other.md), 9 files
+- [hooks: other](file-map/hooks-other.md), 10 files
 - [lib: eval-*](file-map/lib-eval.md), 3 files
 - [lib: extension-*](file-map/lib-extension.md), 3 files
 - [lib: file-*](file-map/lib-file.md), 3 files
 - [lib: model-*](file-map/lib-model.md), 4 files
-- [lib: other](file-map/lib-other.md), 48 files
+- [lib: other](file-map/lib-other.md), 50 files
 - [lib: project-*](file-map/lib-project.md), 3 files
 - [lib: session-*](file-map/lib-session.md), 6 files
 - [lib: terminal-*](file-map/lib-terminal.md), 3 files
