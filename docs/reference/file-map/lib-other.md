@@ -3,6 +3,7 @@
 Files that no reference doc names, grouped by directory and filename prefix. Back to the [file map](../file-map.md).
 
 ```
+lib/animation-clock.ts             Starts follower animations on a leader animation's clock once the leader is ready, and leaves them on their own clocks if the leader is cancelled first.
 lib/animation-queue.ts             Serializes animation steps so each starts only after the previous one settles or is cancelled, for UI callers.
 lib/api-types.ts                   Declares the TypeScript types shared between the omp-frond web UI and its API for MCP, skill, and project trust settings.
 lib/app-update.ts                  Compares stable semver strings and builds GitHub release URLs for pi-web app update checks.

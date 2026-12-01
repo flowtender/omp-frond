@@ -32,7 +32,6 @@ components/ModelContextWindow.tsx            A numeric text input for overriding
 components/enabled-models-helpers.ts         Pure helper functions that filter enabled-model rows and derive bulk and per-provider toggle state for the models settings UI.
 components/models-config-helpers.ts          Form-state helpers for the models config panel: model cost draft parsing, compat flag updates, header row serialization, and tracking of provider and model renames so enabled-model references can follow them on save.
 lib/model-catalog.ts                         Derives model metadata and price recommendations for catalog lookups by matching provider, base URL, and consensus across catalog entries.
-lib/model-discovery-auth.ts                  Resolves the API key, headers, base URL, and protocol needed to query a provider's model list, using omp's built-in catalog or a temporary models config.
 lib/models-cache.ts                          Caches per-working-directory model listings, including thinking levels and role assignments, with a 60-second expiry and in-flight load deduplication.
 lib/open-external.ts                         In a Tauri desktop webview, window.open(url, "_blank") opens a new webview window instead of a system browser tab, which would silently break OAuth login.
 lib/provider-usage-types.ts                  Client-safe shape of GET /api/provider-usage: the subscription quota of the account behind the current session's model, as omp's status line shows it.
@@ -41,7 +40,6 @@ worker/api/auth/api-key/[provider]/route.ts  GET/POST/DELETE Provider API key st
 worker/api/auth/login/[provider]/route.ts    POST/GET OAuth/device-code SSE | POST manual code.
 worker/api/auth/logout/[provider]/route.ts   POST OAuth logout.
 worker/api/auth/providers/route.ts           GET OAuth + API-key provider lists for the Models panel.
-worker/api/display-settings/route.ts         GET Serves the web client's display preferences, such as whether thinking blocks and cache-miss markers appear, after checking the request and working-directory path.
 worker/api/model-roles/route.ts              GET/PUT Omp's modelRoles record (candidates follow enabledModels).
 worker/api/models-config/discover/route.ts   POST Fetch a configured provider's upstream model list.
 worker/api/models-config/route.ts            GET/PUT — read/write ~/.omp/agent/models.yml.
