@@ -3,23 +3,112 @@
 How omp-frond exposes omp's tool settings and extension surfaces to the browser.
 
 ## Tool settings and tool pins
-There are no tool presets. Settings › OMP settings › Tools edits omp's own
-Tools tab. Like every omp settings page and Model roles, it carries its own
-Global / This project toggle (`components/SettingsScopeToggle.tsx`) at the top of the page:
-global writes `<agent dir>/config.yml`, project writes
-`<cwd>/.omp/config.yml`, which wins in that project. Pages with a config of their own (UI, Models, Themes, MCP, Optimizations, Skills, Plugins, Access) have no toggle. Tool names can still be passed at session
-creation (`POST /api/agent/new` → `toolNames[]`) or with `set_tools`; the
-browser sends neither. When tools are fully disabled (`toolNames = []`),
-`rpc-manager.ts` passes `toolNames: []` with `restrictToolNames: true` and runs
-the session as Chat only (inherited from pi-web, with no browser control).
+**Settings › OMP settings › Tools** edits omp's own Tools page, not a session's
+tool list. The **Global / This project** toggle in
+[`SettingsConfig`](../../components/SettingsConfig.tsx) selects `<agent dir>/config.yml`
+or `<cwd>/.omp/config.yml`. [`GET /api/settings?project=…`](../../worker/api/settings/route.ts)
+returns effective values and flags project overrides. **use global** removes one
+override; **Reset page to global** removes the overrides on the current page.
+Both use `DELETE /api/settings?project=…&path=…` with one or more `path` parameters.
+See [Settings panels](settings-panels.md#navigation-and-scope) for scope and
+reload behavior, and for selecting PowerShell through omp's `shellPath`. Frond
+has no separate PowerShell switch and does not edit a `defaultTools` list.
+
+### Session API
+
+- `POST /api/agent/new` accepts `toolNames`; `POST /api/agent/[id]` accepts
+  `{ "type": "set_tools", "toolNames": [...] }`. A pin accepts only `read`, `bash`,
+  `edit`, `write`, `grep` and `glob` (`PRESET_FULL`), removing duplicates. `[]`
+  is a pin for **Chat only**, not a missing value. Omitting `toolNames` on
+  `set_tools` clears the pin and returns to omp's configured selection.
+- [`session-tool-selection.ts`](../../lib/session-tool-selection.ts) stores pins
+  as append-only `custom` entries of type `pi-web:tool-selection`. The latest
+  valid version-1 entry wins; `{ "version": 1, "cleared": true }` retracts earlier
+  pins. `startRpcSession` saves a startup request only if there is no effective
+  pin, so opening a saved chat cannot overwrite its existing selection.
+- [`setRpcSessionTools`](../../lib/rpc-manager.ts) refuses changes while the
+  session is running. Clearing the pin or crossing the Chat-only boundary
+  rebuilds the wrapper; otherwise `setActiveToolSelection` updates it in place.
+  For an offline saved chat the worker records the change before starting it.
+  On startup and live changes, `withExtensionTools` adds registered tools
+  outside `PRESET_FULL` to explicit nonempty lists. Only an empty pin passes
+  `toolNames: []` with `restrictToolNames: true` to the SDK at startup; restricting
+  nonempty lists at registration time would filter out extension tools.
+- The browser has no session preset picker and sends neither `toolNames` on
+  startup nor `set_tools`. [`session-composer.ts`](../../lib/session-composer.ts)
+  still returns snapshot labels from [`tool-presets.ts`](../../lib/tool-presets.ts):
+  `configured` for an unpinned restored chat, `none` for an empty list,
+  `read-only` for `read`/`grep`/`glob`, `full` for the full list, and `default`
+  for `read`/`bash`/`edit`/`write` or an unmatched nonempty list. Live snapshots
+  classify the SDK's active declarations; `toolNames` separately reports the
+  saved pin or `null`.
+
+### Chat only and the system prompt
+
+[`rpc-manager.ts`](../../lib/rpc-manager.ts) sets `agent.state.systemPrompt = []`
+when starting Chat only. `beginExtensionBinding` reapplies the clear after binding;
+the RPC `reload` and built-in plugin reload paths also reapply it. This clears
+the current state, not omp's base prompt: the SDK can put its generated prompt
+back when preparing a model turn. The extension command-context reload does
+not reapply the clear.
+
+`get_state` waits for extension binding and joins the agent's prompt blocks
+with newlines for the System panel. If the joined string is empty, the handler
+falls back to the session getter. In the current SDK that getter returns the
+same block array, so Chat only can return `[]` rather than `""`.
+
+## Inspecting a chat's tools
+
+- Bare `/tools` in the composer sends `execute_slash_command`, not a model
+  prompt. The worker's `buildToolsMarkdown` report lists current declarations
+  followed by tools mounted as commands, and
+  [`ToolReportDialog`](../../components/ToolReportDialog.tsx) displays it. It works
+  in a saved chat after a worker restart: the command opens the saved session
+  if needed and generates a fresh report. Neither the command nor the report
+  becomes a transcript entry or an item in the composer's input history.
+- `get_tools` returns `name`, `description`, and `active` for each registered
+  tool. `active` means **enabled**, not necessarily declared to the model:
+  `declarationHidden: true` marks an enabled tool missing from the top-level
+  declarations. The top-bar
+  [Tools panel](../../components/ToolDefinitionsPanel.tsx) lists only
+  `active && !declarationHidden`. The RPC does not supply parameter schemas or
+  prompt guidelines. See [MCP](mcp.md) for MCP naming and presentation.
+- Live tool timers use the worker's start timestamp. See
+  [Tool events and cards](transcript.md#tool-events-and-cards) for active-tool
+  snapshots, reconnect behavior, and why nested calls are excluded.
+
+## Extension status and widgets
+
+- [`ExtensionStatusBar`](../../components/ExtensionStatusBar.tsx) renders
+  `ctx.ui.setStatus(key, text)` as cells below the composer, sorted by key.
+  Empty visible text is omitted for plain cells, which retain ANSI styling.
+  A key with the `command:` prefix becomes a button only when the trimmed
+  suffix starts with `/` and has more than one character. The button uses the
+  ANSI-stripped, whitespace-collapsed label or falls back to the command.
+  Thus `setStatus("command:/mode toggle", "Build")` sends `/mode toggle` through
+  the chat's send handler. Command cells are disabled while the chat is busy.
+- The entire command cell is the hit target. With a coarse pointer,
+  [`app/globals.css`](../../app/globals.css) makes the status line at least
+  44 CSS pixels tall when there is a command cell and gives widget triggers
+  the same height. Without a command cell the widget triggers stay 35 pixels tall.
+- `ctx.ui.setWidget` accepts lines or a factory that the worker renders to
+  lines. The worker retains status and widget snapshots in `get_state`.
+  [`ExtensionWidgets`](../../components/ExtensionWidgets.tsx) puts widget
+  triggers and status cells in one horizontally scrolling row. A trigger
+  with content opens a single panel above the row; the first widget with two
+  or three lines starts expanded if present at mount. Placement shows as an
+  arrow, not a different panel location. A change to an existing widget's lines
+  highlights its trigger until updates have been idle for 1.1 seconds.
+  Passing `undefined` removes a status or widget by key.
 
 ## Project trust is omp-frond's own
-omp has no trust store — it runs a repository's extensions because you ran it
-there. A browser tab is not that decision, so `lib/project-trust.ts` keeps a
-store in `~/.omp/agent/omp-frond-trusted-projects.json` and, for an untrusted
-project, filters project-local entries out of omp's discovered extension and
-custom-tool paths and disables MCP. Skills and rules are data and always load.
-See `docs/project-trust.md`.
+We handle trust differently from omp. omp has no trust store — it runs a
+repository's extensions because you ran it there. A browser tab is not that 
+decision, so
+[`lib/project-trust.ts`](../../lib/project-trust.ts) keeps its own decisions.
+An untrusted opening skips project-local executable resources and project MCP
+configuration, not user MCP servers. Skills and rules are data and still load.
+See [Project trust](../project-trust.md) and [MCP](mcp.md).
 
 ## Plugins and skills
 - `/api/plugins` lists and toggles the legacy `packages` key in the agent directory's `settings.json` and the project's `settings.json` (`.omp/`, falling back to `.pi/`). Disabling a package replaces its four resource lists with empty arrays. Enabling removes those empty arrays and keeps other keys such as `autoload`; it cannot restore overwritten filters. The [Settings panels reference](settings-panels.md#shared-controls) describes how the group switch avoids overwriting them.
