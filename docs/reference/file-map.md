@@ -24,7 +24,6 @@ app/api/workers/route.ts               GET The workers new conversations can sta
 worker/api/agent/[id]/bash-output/route.ts                    GET Serves session-referenced bash output temp files over GET, either inline with a size cap or as a streamed attachment download.
 worker/api/agent/[id]/events/route.ts                         GET SSE stream.
 worker/api/agent/[id]/form-media/[token]/[index]/route.ts     GET A picture of an open ask form.
-worker/api/agent/[id]/lease/route.ts                          POST POST endpoint that renews an agent's selected-session SSE liveness leases and returns the renewed count.
 worker/api/agent/[id]/route.ts                                POST/GET State | POST any command.
 worker/api/agent/new/route.ts                                 POST Starts a new agent session in a working directory and sends its first message.
 worker/api/agent/running/route.ts                             GET Currently-running session ids + live prompt-cache statuses.
