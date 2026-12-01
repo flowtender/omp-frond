@@ -70,7 +70,7 @@ Restart omp-frond after repair.
 
 ## Theme and font size
 
-- The sun or moon button in the terminal header switches the terminals between dark (default) and light, apart from the app theme. `lib/terminal-theme.ts` stores the choice in `localStorage` under `pi-web:terminal-theme`; `useTerminalTheme()` shares it among all open terminals and applies another tab's choice on the `storage` event.
+- The sun or moon button in the terminal header switches the terminals between dark (default) and light, apart from the app theme. `lib/terminal-theme.ts` stores the choice in `localStorage` under `frond:terminal-theme`; `useTerminalTheme()` shares it among all open terminals and applies another tab's choice on the `storage` event.
 - A change sets `terminal.options.theme` on the live xterm instead of recreating it, so the shell and its event stream continue. `.terminal-panel[data-terminal-theme="light"]` overrides the panel's `--terminal-*` CSS variables in `app/globals.css`; `--terminal-bg` must equal the `background` of each palette in `TERMINAL_XTERM_THEMES`.
 - The terminal has no font-size setting. `terminalFontSize()` in `hooks/useChatAppearance.ts` derives it from the chat font size: the chat size minus the chat default plus `TERMINAL_FONT_SIZE_DEFAULT` (13). The chat range of 12 to 24 px gives 11 to 23 px. A change sets `terminal.options.fontSize` on the live xterm and calls `fitAndResize`; the refit's `onResize` sends the new columns and rows to the PTY, as a window resize does.
 

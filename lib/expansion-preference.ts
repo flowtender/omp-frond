@@ -11,8 +11,8 @@ const defaults: Record<ExpansionKind, ExpansionMode> = {
   process: "automatic",
   compaction: "collapsed",
 };
-const eventName = "pi-expansion-preference-changed";
-const storageKey = (kind: ExpansionKind) => `pi-expansion-${kind}`;
+const eventName = "frond-expansion-preference-changed";
+const storageKey = (kind: ExpansionKind) => `frond-expansion-${kind}`;
 
 function validMode(kind: ExpansionKind, value: string | null): value is ExpansionMode {
   return value === "expanded" || value === "collapsed"
@@ -26,7 +26,7 @@ export function getExpansionPreference(kind: ExpansionKind): ExpansionMode {
     const value = window.localStorage.getItem(storageKey(kind));
     if (validMode(kind, value)) return value;
     if (kind === "thinking" && value === null) {
-      return window.localStorage.getItem("pi-thinking-expanded") === "true" ? "expanded" : "collapsed";
+      return window.localStorage.getItem("frond-thinking-expanded") === "true" ? "expanded" : "collapsed";
     }
   } catch {}
   return defaults[kind];

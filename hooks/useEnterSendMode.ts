@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 
 export type EnterSendMode = "enter" | "ctrlEnter";
 
-export const ENTER_SEND_MODE_STORAGE_KEY = "pi-enter-send-mode";
+export const ENTER_SEND_MODE_STORAGE_KEY = "frond-enter-send-mode";
 export const ENTER_SEND_MODE_DEFAULT: EnterSendMode = "enter";
 
 function readStoredMode(): EnterSendMode {

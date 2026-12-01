@@ -127,7 +127,7 @@ export async function GET(
     mkdirSync(tempDir, { recursive: true });
 
     const sessionBase = basename(filePath, ".jsonl");
-    const fileName = `pi-session-${sessionBase}.html`;
+    const fileName = `frond-session-${sessionBase}.html`;
     const outputPath = join(tempDir, `${randomUUID()}.html`);
 
     try {

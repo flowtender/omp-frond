@@ -17,7 +17,7 @@ import {
 } from "./session-ui-state-shared";
 
 // The sidebar's pins, archive, project order and project names
-// (`lib/session-ui-state-shared.ts` has the rules) in `pi-web-session-state.json`
+// (`lib/session-ui-state-shared.ts` has the rules) in `frond-session-state.json`
 // beside pi's own files. It holds what the user chose, so unlike the session
 // index it is never rebuilt: writes are serialized in-process, locked against
 // other processes, replaced atomically, and a file that cannot be parsed is
@@ -28,7 +28,7 @@ const MAX_BYTES = 4 * 1024 * 1024;
 const KNOWN_KEYS = new Set(["version", "revision", "sessions", "projects", "projectOrder", "projectNames", "__proto__"]);
 
 // Route handlers are bundled separately and hot reload re-evaluates modules; globalThis keeps one queue per process.
-const QUEUE_KEY: symbol = Symbol.for("pi-web:session-ui-state-write-queue");
+const QUEUE_KEY: symbol = Symbol.for("frond.sessionUiStateWriteQueue");
 
 /**
  * About three seconds of retries in all, as for `mcp.json`: writes are
@@ -90,7 +90,7 @@ function copyState(state: SessionUiState): SessionUiState {
 }
 
 export function getSessionUiStatePath(agentDir = getAgentDir()): string {
-  return join(agentDir, "pi-web-session-state.json");
+  return join(agentDir, "frond-session-state.json");
 }
 
 type Parsed = { ok: true; state: SessionUiState; raw: Record<string, unknown> } | { ok: false };

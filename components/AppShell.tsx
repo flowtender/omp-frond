@@ -139,7 +139,7 @@ export function AppShell() {
   const [quoteSelectionEnabled, setQuoteSelectionEnabled] = useState(false);
   useEffect(() => {
     try {
-      setQuoteSelectionEnabled(localStorage.getItem("pi-quote-selection-enabled") === "true");
+      setQuoteSelectionEnabled(localStorage.getItem("frond-quote-selection-enabled") === "true");
     } catch {
       // Browser storage is best-effort.
     }
@@ -147,7 +147,7 @@ export function AppShell() {
   const handleQuoteSelectionChange = useCallback((enabled: boolean) => {
     setQuoteSelectionEnabled(enabled);
     try {
-      localStorage.setItem("pi-quote-selection-enabled", String(enabled));
+      localStorage.setItem("frond-quote-selection-enabled", String(enabled));
     } catch {
       // Keep the current page usable when storage is unavailable.
     }

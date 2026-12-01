@@ -7,7 +7,7 @@ import { getLocalePlugin, getSupportedLocales, resolveBrowserLocale } from "@/li
 import { translateMessage } from "@/lib/i18n/format";
 import type { Locale, LocalePlugin, TranslationParams } from "@/lib/i18n/types";
 
-const LOCALE_STORAGE_KEY = "pi-locale";
+const LOCALE_STORAGE_KEY = "frond-locale";
 const defaultLocale: Locale = "en";
 
 interface I18nContextValue {

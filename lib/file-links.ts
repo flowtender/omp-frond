@@ -1,4 +1,4 @@
-/** Resolves local file hrefs and click events into normalized filesystem paths, keeping in-app previews for Pi Web's HTTP origin. */
+/** Resolves local file hrefs and click events into normalized filesystem paths, keeping in-app previews for Frond's HTTP origin. */
 
 interface LocalFileClickEvent {
   defaultPrevented: boolean;
@@ -10,7 +10,7 @@ interface LocalFileClickEvent {
 }
 
 export function shouldOpenLocalFileInApp(event: LocalFileClickEvent): boolean {
-  // Browsers block file:// navigation from Pi Web's HTTP origin, so the
+  // Browsers block file:// navigation from Frond's HTTP origin, so the
   // platform primary modifier must use the same in-app preview as a plain click.
   return !event.defaultPrevented
     && event.button === 0

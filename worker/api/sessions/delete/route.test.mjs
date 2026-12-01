@@ -141,8 +141,8 @@ test("deletes a project's sessions in one request, keeping a run and re-pointing
   assert.deepEqual(result.missing, ["gone-elsewhere"]);
   for (const path of [a, b]) assert.equal(existsSync(path), false, path);
   for (const path of [keepRoot, keepFork, running]) assert.equal(existsSync(path), true, path);
-  for (const id of ["del-a", "del-b"]) assert.equal(existsSync(join(dir, "pi-web-drafts", `${id}.json`)), false, `${id} draft`);
-  assert.equal(existsSync(join(dir, "pi-web-drafts", "keep-root.json")), true);
+  for (const id of ["del-a", "del-b"]) assert.equal(existsSync(join(dir, "frond-drafts", `${id}.json`)), false, `${id} draft`);
+  assert.equal(existsSync(join(dir, "frond-drafts", "keep-root.json")), true);
   // The running session was left alone; the idle one was shut down before its file went.
   assert.deepEqual(shutdowns, ["del-b"]);
   assert.ok(globalThis.__ompSessions.has("run-x"));

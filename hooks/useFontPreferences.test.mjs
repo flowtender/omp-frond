@@ -63,7 +63,7 @@ test("weight edits preserve font names, notify consumers and reset one font atom
     [fonts.FONT_STORAGE_KEYS.ui]: "Georgia",
     [fonts.FONT_STORAGE_KEYS.mono]: "Menlo",
     [fonts.FONT_STORAGE_KEYS.monoWeight]: "600",
-    "pi-chat-content-font-size": "18",
+    "frond-chat-content-font-size": "18",
   } });
   let notifications = 0;
   const stop = store.subscribeFontPreferences(() => notifications++);
@@ -87,7 +87,7 @@ test("weight edits preserve font names, notify consumers and reset one font atom
   assert.equal(store.stored.has(fonts.FONT_STORAGE_KEYS.uiWeight), false);
   assert.equal(store.useFontPreferences().mono, "Menlo");
   assert.equal(store.useFontPreferences().monoWeight, 600);
-  assert.equal(store.stored.get("pi-chat-content-font-size"), "18");
+  assert.equal(store.stored.get("frond-chat-content-font-size"), "18");
   store.setFontWeight("mono", 400);
   assert.equal(store.applied.has("--font-mono-weight"), false);
   assert.equal(store.stored.has(fonts.FONT_STORAGE_KEYS.monoWeight), false);

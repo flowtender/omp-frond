@@ -15,7 +15,7 @@ import { parseNpmSource } from "./npm-source";
  * `app/api/plugins` route still speaks that shape. omp 18 has no package list
  * at all: its `Settings` knows `extensions` and `disabledExtensions` but
  * nothing about package sources, and it migrates `settings.json` into
- * `config.yml` on first start. So omp-frond keeps pi-web's storage contract —
+ * `config.yml` on first start. So omp-frond keeps pi's storage contract —
  * the `packages` key of `<agentDir>/settings.json`, plus the project's own
  * settings file for the project scope — and changes it through the same locked
  * read-modify-write the other settings keys use, so an `omp` run and a panel

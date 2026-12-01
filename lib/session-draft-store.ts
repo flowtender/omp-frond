@@ -11,7 +11,7 @@ import {
 } from "./session-draft-shared";
 import { SESSION_ID_PATTERN } from "./session-ui-state-shared";
 
-// One JSON file per saved session under <agentDir>/pi-web-drafts/. Every write
+// One JSON file per saved session under <agentDir>/frond-drafts/. Every write
 // bumps `revision`; clearing writes an empty record instead of deleting the
 // file so revisions never move backwards and clients can tell a clear apart
 // from a session that never had a draft.
@@ -19,7 +19,7 @@ import { SESSION_ID_PATTERN } from "./session-ui-state-shared";
 // Reads and writes are synchronous, so a read-modify-write cannot interleave
 // with another request in this process.
 
-const DRAFTS_DIR_NAME = "pi-web-drafts";
+const DRAFTS_DIR_NAME = "frond-drafts";
 
 const parsedCache = new Map<string, { stamp: string; record: StoredSessionDraft }>();
 

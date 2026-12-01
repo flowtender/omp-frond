@@ -46,7 +46,7 @@ function toModelRef(model: Model<Api>, thinkingLevel?: string): ModelRoleModelRe
 /**
  * The `default` role as a plain model reference.
  *
- * Session startup uses this the way pi-web used `settings.defaultModel`: as the
+ * Session startup uses this the way the pi UI this fork started from used `settings.defaultModel`: as the
  * preferred model when the browser did not pick one explicitly.
  */
 export function readDefaultModelRole(settings: Settings): { provider: string; modelId: string } | undefined {

@@ -1,4 +1,4 @@
-/** Filters and reshapes agent session events into the slimmer payloads the pi-web browser client receives over the wire. */
+/** Filters and reshapes agent session events into the slimmer payloads the Frond browser client receives over the wire. */
 
 import type { AgentSessionEvent as JsonAgentSessionEvent } from "@oh-my-pi/pi-coding-agent";
 import { withoutContentSignatures, withoutMessageSignatures } from "./message-signatures";
@@ -140,7 +140,7 @@ export function isSystemMessageEvent(event: AgentEventLike): boolean {
     && event.message.role === "system";
 }
 
-/** Apply pi-web's event filters plus Pi 0.84's message_update projection. */
+/** Apply Frond's event filters plus Pi 0.84's message_update projection. */
 export function toClientAgentEvent(
   event: AgentEventLike,
 ): AgentEventLike | ClientMessageUpdateEvent | null {

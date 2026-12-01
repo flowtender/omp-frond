@@ -15,7 +15,7 @@ import type { SessionInfo } from "./types";
  * Stored in localStorage; best-effort (silently ignored when unavailable).
  */
 
-const STORAGE_KEY = "pi-web:last-open-by-workspace";
+const STORAGE_KEY = "frond:last-open-by-workspace";
 
 interface StorageLike {
   getItem(key: string): string | null;
@@ -102,7 +102,7 @@ export function workspaceKeyOf(session: {
 
 // A single per-tab continuation survives refresh without aliasing history in
 // other tabs. Explicit session selection clears it before opening history.
-const CONTINUATION_KEY = "pi-web:active-runtime";
+const CONTINUATION_KEY = "frond:active-runtime";
 
 function getTabStorage(): StorageLike | null {
   if (typeof window === "undefined") return null;

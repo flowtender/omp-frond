@@ -20,10 +20,10 @@ export type FontPreferences = Record<FontKind, string> & Record<`${FontKind}Weig
 export const FONT_FAMILY_MAX_LENGTH = 500;
 export const FONT_WEIGHT_DEFAULT: FontWeight = 400;
 export const FONT_STORAGE_KEYS: Record<keyof FontPreferences, string> = {
-  ui: "pi-ui-font-family",
-  mono: "pi-mono-font-family",
-  uiWeight: "pi-ui-font-weight",
-  monoWeight: "pi-mono-font-weight",
+  ui: "frond-ui-font-family",
+  mono: "frond-mono-font-family",
+  uiWeight: "frond-ui-font-weight",
+  monoWeight: "frond-mono-font-weight",
 };
 export const DEFAULT_FONT_PREFERENCES: FontPreferences = {
   ui: "", mono: "", uiWeight: FONT_WEIGHT_DEFAULT, monoWeight: FONT_WEIGHT_DEFAULT,

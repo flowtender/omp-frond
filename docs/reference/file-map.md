@@ -119,7 +119,7 @@ bin/worker-supervisor.js  Starts, restarts and stops the local SDK worker and th
 lib/agent-client.ts                   Typed fetch helper for /api/agent commands.
 lib/agent-event-connection.ts         Manages a single EventSource to an agent session, including the readiness handshake, timeouts, and passive reconnect scheduling for the client.
 lib/agent-event-stream.ts             Opens a server-sent events stream for one agent session, applying backpressure, coalescing tool updates, and closing on shutdown or client backlog.
-lib/agent-event-wire.ts               Filters and reshapes agent session events into the slimmer payloads the pi-web browser client receives over the wire.
+lib/agent-event-wire.ts               Filters and reshapes agent session events into the slimmer payloads the Frond browser client receives over the wire.
 lib/allowed-roots.ts                  Stores directory roots in global memory so the file browser can access them alongside session-derived roots across hot reloads.
 lib/animation-queue.ts                Serializes animation steps so each starts only after the previous one settles or is cancelled, for UI callers.
 lib/ansi.ts                           Parses ANSI escape sequences into styled text segments and normalizes terminal-rendered panel lines for React display.
@@ -171,7 +171,7 @@ lib/file-dirent.ts                    Resolves whether a directory entry is a di
 lib/file-explorer-state.ts            Persists the file explorer's open or closed state in browser local storage, defaulting to open when storage is unavailable.
 lib/file-fuzzy.ts                     Pure helpers for the chat input's @ file autocomplete.
 lib/file-language.ts                  HTML and Markdown also enable FileViewer's preview; templates use markup instead.
-lib/file-links.ts                     Resolves local file hrefs and click events into normalized filesystem paths, keeping in-app previews for Pi Web's HTTP origin.
+lib/file-links.ts                     Resolves local file hrefs and click events into normalized filesystem paths, keeping in-app previews for Frond's HTTP origin.
 lib/file-paths.ts                     Client/server path encoding helpers.
 lib/file-tree-expansion.ts            How many folders' open directories the file tree keeps in page memory.
 lib/file-tree-visibility.ts           Decides which directory entries the file tree lists, using Git ignore rules or a fixed name list outside Git.
@@ -301,7 +301,7 @@ lib/session-file-references-core.ts   Decides whether a session's entries author
 lib/session-file-references.ts        Checks whether a file path or bash output path is referenced in a session's stored entries, returning false on any error or invalid session.
 lib/session-fork-name.ts              Builds the display name for a forked session copy, pairing a shortened source title with a random hex suffix so the copy can be told apart in the sidebar tree.
 lib/session-fork.ts                   Writes a session fork to disk as a named copy of a session's branch, beside the source, without starting an agent.
-lib/session-links.ts                  Links that open a session or a fresh composer of this Pi Web, and the click rule that keeps an ordinary session-link click inside the page.
+lib/session-links.ts                  Links that open a session or a fresh composer of this Frond, and the click rule that keeps an ordinary session-link click inside the page.
 lib/session-list-scanner.ts           Cache session-list metadata without building the SDK's unused allMessagesText.
 lib/session-liveness.ts               Maintains per-session liveness leases and a global provider registry that keeps browser-selected sessions from being idle-evicted.
 lib/session-notifications.ts          Decides whether a finished run or a blocking extension request raises a browser notification, and what it says.

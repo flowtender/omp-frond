@@ -68,7 +68,7 @@ async function models(cwd) {
 
 test("a removed worktree is listed from the repo it branched from", async () => {
   // A finished subagent run: its worktree is gone, its session still names it as the cwd.
-  const removed = join(`${repo}-worktrees`, "pi-web-agent-abc");
+  const removed = join(`${repo}-worktrees`, "frond-agent-abc");
 
   const fromRemoved = await models(removed);
   const fromRepo = await models(repo);
@@ -83,7 +83,7 @@ test("a removed worktree is listed from the repo it branched from", async () => 
 test("the repo a removed worktree falls back to is authorized as any other cwd", async () => {
   // A repo no session and no `allowFileRoot()` ever named.
   const unknown = await initRepo("unknown");
-  const denied = await models(join(`${unknown}-worktrees`, "pi-web-agent-abc"));
+  const denied = await models(join(`${unknown}-worktrees`, "frond-agent-abc"));
   assert.equal(denied.status, 403);
   assert.deepEqual(denied.body, { error: "Access denied" });
 

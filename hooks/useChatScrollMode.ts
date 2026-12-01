@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 
 export type ChatScrollMode = "follow" | "anchor";
 
-export const CHAT_SCROLL_MODE_STORAGE_KEY = "pi-chat-scroll-mode";
+export const CHAT_SCROLL_MODE_STORAGE_KEY = "frond-chat-scroll-mode";
 export const CHAT_SCROLL_MODE_DEFAULT: ChatScrollMode = "follow";
 
 function readStoredMode(): ChatScrollMode {

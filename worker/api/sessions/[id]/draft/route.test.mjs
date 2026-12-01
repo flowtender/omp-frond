@@ -67,7 +67,7 @@ function put(id, body, headers = HEADERS) {
 }
 
 function draftFile(id) {
-  return join(agentDir, "pi-web-drafts", `${id}.json`);
+  return join(agentDir, "frond-drafts", `${id}.json`);
 }
 
 test("a saved session without a draft reads as revision 0, empty", async () => {
@@ -129,7 +129,7 @@ test("requests are refused for an untrusted host, a non-JSON body, an invalid id
 
 test("a corrupt draft file is reported and never overwritten", async () => {
   const id = await createSession();
-  await mkdir(join(agentDir, "pi-web-drafts"), { recursive: true });
+  await mkdir(join(agentDir, "frond-drafts"), { recursive: true });
   await writeFile(draftFile(id), "{broken");
 
   assert.equal((await get(id)).status, 500);

@@ -2836,7 +2836,7 @@ export class AgentSessionWrapper {
 
 declare global {
   var __ompSessions: Map<string, AgentSessionWrapper> | undefined;
-  // Legacy pi-web integration names: alias handles for the same maps, kept
+  // Legacy `__pi*` names: alias handles for the same maps, kept
   // pointing at the live runtime-identity registry (never a second registry).
   var __piSessions: Map<string, AgentSessionWrapper> | undefined;
   var __piStartLocks: Map<string, Promise<{ session: AgentSessionWrapper; realSessionId: string }>> | undefined;
@@ -2848,7 +2848,7 @@ declare global {
 
 function getRegistry(): Map<string, AgentSessionWrapper> {
   if (!globalThis.__ompSessions) {
-    // A previous module generation under the pi-web name may already own the map.
+    // A previous module generation under the legacy name may already own the map.
     globalThis.__ompSessions = globalThis.__piSessions ?? new Map();
   }
   for (const session of globalThis.__ompSessions.values()) {

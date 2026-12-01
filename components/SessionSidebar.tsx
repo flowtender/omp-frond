@@ -32,7 +32,6 @@ import {
   type SidebarRow,
 } from "@/lib/session-tree";
 import {
-  forgetRetiredSidebarKeys,
   loadArchiveCollapsed,
   loadFilesCollapsed,
   loadGroupExpansion,
@@ -768,8 +767,7 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
   // Browser storage is unavailable during server rendering. Restore the
   // sidebar preferences after hydration: read in a state initializer, a saved
   // Files tab would make the first client render differ from the server's
-  // HTML (a hydration error, and the server markup thrown away). The group
-  // choices load before the retired keys go: the old ones move to v2 then.
+  // HTML (a hydration error, and the server markup thrown away).
   useEffect(() => {
     const tab = loadSidebarTab();
     if (tab !== "sessions") setSidebarTab(tab);
@@ -780,7 +778,6 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
     if (archiveFolds.length > 0) setArchiveCollapsed(archiveFolds);
     if (loadFilesCollapsed()) setFilesCollapsed(true);
     if (loadShowIgnoredFiles()) setShowIgnoredFiles(true);
-    forgetRetiredSidebarKeys();
   }, []);
 
   const loadSessions = useCallback(async (showLoading = false, force = false, summary = false): Promise<void> => {
@@ -2090,7 +2087,7 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
     setMenu({ kind: "row", row, anchor, opener });
   }, []);
 
-  // Right-click: an extension listening for the downstream event (a pi-web
+  // Right-click: an extension listening for the downstream event (an embedding
   // integration) claims the row first; only an unclaimed event opens the
   // built-in menu. A transient row has nothing to offer, so the browser's own
   // menu stays.

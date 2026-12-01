@@ -11,7 +11,7 @@
 
 ## Worker copy and HTTP contract
 
-`writeSessionDraft()` in `lib/session-draft-store.ts` writes `{ revision, value, images }` to `<agentDir>/pi-web-drafts/<id>.json` with `writePrivateFileAtomicSync()`. The worker reads the previous revision and writes the next one synchronously, without a lockfile; requests in the same process cannot interleave those steps. A missing file reads as an empty draft at revision `0`. A clear writes an empty record at the next revision. The store caches up to 16 parsed records and checks the file stamp before reusing one.
+`writeSessionDraft()` in `lib/session-draft-store.ts` writes `{ revision, value, images }` to `<agentDir>/frond-drafts/<id>.json` with `writePrivateFileAtomicSync()`. The worker reads the previous revision and writes the next one synchronously, without a lockfile; requests in the same process cannot interleave those steps. A missing file reads as an empty draft at revision `0`. A clear writes an empty record at the next revision. The store caches up to 16 parsed records and checks the file stamp before reusing one.
 
 `worker/api/sessions/[id]/draft/route.ts` serves `GET` and `PUT` at `/api/sessions/[id]/draft` with `Cache-Control: no-store`:
 

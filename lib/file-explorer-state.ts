@@ -1,6 +1,6 @@
 /** Persists the file explorer's open or closed state in browser local storage, defaulting to open when storage is unavailable. */
 
-const EXPLORER_OPEN_STORAGE_KEY = "pi-web:file-explorer:open";
+const EXPLORER_OPEN_STORAGE_KEY = "frond:file-explorer:open";
 
 interface StorageLike {
   getItem(key: string): string | null;

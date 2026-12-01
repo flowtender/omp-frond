@@ -3,7 +3,7 @@
 type SettingsDetailSection = "skills" | "plugins" | "mcp" | "models";
 export type OmpSettingsShortcut = "models" | "mcp";
 
-const STORAGE_KEY = "pi-web:settings-navigation";
+const STORAGE_KEY = "frond:settings-navigation";
 
 interface StorageLike {
   getItem(key: string): string | null;

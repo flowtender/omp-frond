@@ -25,7 +25,7 @@ const { resetSessionUiStateCacheForTests } = await jiti.import("../../../../lib/
 const { refreshDirsFromEnv } = await jiti.import("@oh-my-pi/pi-utils");
 refreshDirsFromEnv();
 
-const statePath = path.join(agentDir, "pi-web-session-state.json");
+const statePath = path.join(agentDir, "frond-session-state.json");
 const JSON_HEADERS = { host: "localhost", "Content-Type": "application/json" };
 
 function post(body, headers = JSON_HEADERS) {
@@ -194,7 +194,7 @@ test("a corrupt file is kept as a backup and the state starts over", async () =>
     const next = await okState(await post({ action: "set", ids: ["a"], pinned: true }));
     assert.deepEqual(Object.keys(next.sessions), ["a"]);
     assert.equal(next.revision, 2);
-    const backups = (await readdir(agentDir)).filter((name) => name.startsWith("pi-web-session-state.json.corrupt-"));
+    const backups = (await readdir(agentDir)).filter((name) => name.startsWith("frond-session-state.json.corrupt-"));
     assert.equal(backups.length, 1);
     assert.equal(await readFile(path.join(agentDir, backups[0]), "utf8"), "{\"version\":1,\"sessions\":");
     for (const backup of backups) await rm(path.join(agentDir, backup));

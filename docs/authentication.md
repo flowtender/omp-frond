@@ -95,7 +95,7 @@ delay runs, every login attempt, including one with the right password, answers
 `429` with `Retry-After` in whole seconds, `Cache-Control: no-store` and no
 session cookie. Successful logins do not reset the failure counter. A restart of
 the web server resets it; the counter lives on `globalThis` under
-`Symbol.for("pi-web:auth-throttle")`, so a hot reload keeps it.
+`Symbol.for("frond.authThrottle")`, so a hot reload keeps it.
 
 `POST /api/web-access/login` checks the delay after the content-type check and
 before it reads the body, then checks again after the body is read and validated,
