@@ -34,6 +34,7 @@ worker/api/auth/api-key/[provider]/route.ts                   GET/POST/DELETE Pr
 worker/api/auth/login/[provider]/route.ts                     POST/GET OAuth/device-code SSE | POST manual code.
 worker/api/auth/logout/[provider]/route.ts                    POST OAuth logout.
 worker/api/auth/providers/route.ts                            GET OAuth + API-key provider lists for the Models panel.
+worker/api/blobs/[hash]/route.ts                              GET Serves an image from omp's content-addressed blob directory, checked by byte sniffing and a size cap.
 worker/api/cwd/browse/route.ts                                GET/POST Serves the directory-browsing API that lists readable subfolders within the worker workspace and creates new child folders on request.
 worker/api/cwd/validate/route.ts                              POST Validate/select a cwd.
 worker/api/default-cwd/route.ts                               POST Create ~/omp-cwd-YYYYMMDD.
@@ -131,6 +132,7 @@ lib/ask-display.ts                    The shape of an ask result's questions and
 lib/atomic-file.ts                    Writes files atomically via a temp file and rename, with an option to force owner-only permissions for credentials.
 lib/auth-throttle.ts                  Global exponential backoff for password authentication failures.
 lib/bash-output.ts                    Provides safe, size-limited reading of saved bash output log files, rejecting symlinks and paths outside the temp directory.
+lib/blob-images.ts                    Maps images that omp stored in its content-addressed blob directory to `/api/blobs/<hash>` URLs and reads them back with a sniffed MIME type.
 lib/bounded-form-data.ts              Parses multipart request bodies into FormData while enforcing a byte limit on the full wire payload, including chunked requests.
 lib/browser-notifications.ts          Provides browser notification delivery for extension UI requests, via service worker or page notifications with fallback.
 lib/cache-miss-markers.ts             Omp's cache-miss marker per assistant entry (history routes + live message_end).
