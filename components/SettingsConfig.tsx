@@ -11,6 +11,7 @@ import { PluginsConfig } from "./PluginsConfig";
 import { AccessConfig } from "./AccessConfig";
 import { SettingsScopeToggle } from "./SettingsScopeToggle";
 import { UiSettings } from "./UiSettings";
+import type { ToolEntry } from "@/lib/omp-types";
 import { OptimizationsSettings } from "./OptimizationsSettings";
 import { SearchableSelect } from "./SearchableSelect";
 import { PlugGlyph } from "./PlugGlyph";
@@ -53,6 +54,8 @@ interface SettingsConfigProps {
   onRequestProjectTrust?: () => void;
   quoteSelectionEnabled: boolean;
   onQuoteSelectionChange: (enabled: boolean) => void;
+  /** The active session's tools, for per-tool settings. */
+  tools: ToolEntry[] | null;
   onClose: () => void;
   onModelsChanged?: () => void;
   onReloaded?: (runtimeId: string | null) => void;
@@ -302,7 +305,7 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, initialSection = "ui", projectTrust, onRequestProjectTrust, quoteSelectionEnabled, onQuoteSelectionChange, onClose, onModelsChanged, onReloaded }: SettingsConfigProps) {
+export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, initialSection = "ui", projectTrust, onRequestProjectTrust, quoteSelectionEnabled, onQuoteSelectionChange, tools, onClose, onModelsChanged, onReloaded }: SettingsConfigProps) {
   const { t } = useI18n();
   const [selectedSection, setSection] = useState<SettingsSection>(initialSection);
   const section = !cwd && CORE_SECTIONS.some((item) => item.id === selectedSection && item.requiresCwd) ? "ui" : selectedSection;
@@ -577,7 +580,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
           )}
           {searching ? renderGenericSettings()
             : projectSectionVisible ? null
-            : section === "ui" ? <UiSettings quoteSelectionEnabled={quoteSelectionEnabled} onQuoteSelectionChange={onQuoteSelectionChange} />
+            : section === "ui" ? <UiSettings quoteSelectionEnabled={quoteSelectionEnabled} onQuoteSelectionChange={onQuoteSelectionChange} tools={tools} />
             : section === "models" ? <ModelsConfig embedded onClose={close} onModelsChanged={onModelsChanged} enabledModels={enabledModels} />
             : section === "roles" ? <ModelRolesConfig cwd={cwd ?? null} scope={scopedRoot ? "project" : "global"} onScopeChange={setScope} session={runtimeId ?? sessionId} openingId={openingId} onClose={close} onRolesChanged={rolesChanged} />
             : section === "themes" ? renderThemeSection()

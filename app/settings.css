@@ -1474,6 +1474,40 @@
   gap: 4px 16px;
 }
 
+.settings-expansion-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.settings-expansion-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.settings-expansion-toggle:hover,
+.settings-expansion-toggle:focus-visible {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.settings-expansion-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-left: 26px;
+}
+
 .settings-chat-range-option {
   padding: 0;
 }

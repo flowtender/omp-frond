@@ -2,7 +2,7 @@
 
 /** Renders browser settings for appearance, animations, input, tool display, notifications, and language. */
 
-import { useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import {
   CHAT_CONTENT_WIDTH_DEFAULT,
@@ -28,7 +28,11 @@ import { setPromptCacheIndicatorSettings, usePromptCacheIndicatorSettings } from
 import { setSessionEventNoticeSettings, useSessionEventNoticeSettings } from "@/hooks/useSessionEventNotices";
 import { SESSION_EVENT_NOTICE_KINDS } from "@/lib/session-event-notice-settings";
 import { MAX_INFERRED_CACHE_TIMEOUT_MINUTES, type PromptCacheIndicatorSource, type PromptCacheIndicatorStyle } from "@/lib/prompt-cache-shared";
-import { setExpansionPreference, useExpansionPreference, type ExpansionKind, type ExpansionMode } from "@/lib/expansion-preference";
+import { setAllToolExpansionPreferences, setExpansionPreference, setToolExpansionPreference, useExpansionPreference, useToolExpansionPreference, useToolExpansionPreferences, type ExpansionKind, type ExpansionMode } from "@/lib/expansion-preference";
+import type { ToolEntry } from "@/lib/omp-types";
+import { ThinkingIcon } from "./ThinkingIcon";
+import { ToolBlockIcon } from "./ToolBlockIcon";
+import { CollapseBracesIcon, RecycleIcon } from "./SettingsIcons";
 import { setToolDisplayPreference, useToolDisplayPreference, type ToolDisplayPreference } from "@/hooks/useToolDisplayPreference";
 import { setPythonFormatSettings, useInstalledPythonFormatters, usePythonFormatSettings } from "@/hooks/usePythonFormat";
 import { PYTHON_FORMATTERS, type InstalledPythonFormatters, type PythonFormatterChoice } from "@/lib/python-format-shared";
@@ -47,28 +51,79 @@ const PROMPT_CACHE_STYLES: { value: PromptCacheIndicatorStyle; label: string }[]
   { value: "gradient", label: "settings.promptCacheStyleGradient" },
 ];
 
-const EXPANSION_OPTIONS: { kind: ExpansionKind; label: string; modes: ExpansionMode[] }[] = [
-  { kind: "thinking", label: "settings.expansionThinking", modes: ["collapsed", "expanded"] },
-  { kind: "tools", label: "settings.expansionTools", modes: ["collapsed", "expanded", "failed"] },
-  { kind: "process", label: "settings.expansionProcess", modes: ["automatic", "collapsed", "expanded"] },
-  { kind: "compaction", label: "settings.expansionCompaction", modes: ["collapsed", "expanded"] },
-];
+const TOOL_EXPANSION_MODES: ExpansionMode[] = ["failed", "expanded", "collapsed"];
 
-function ExpansionSetting({ kind, label, modes }: typeof EXPANSION_OPTIONS[number]) {
+function ExpansionRow({ name, icon, label, modes, value, onSelect, leading }: {
+  name: string;
+  icon: ReactNode;
+  label: string;
+  modes: ExpansionMode[];
+  /** Null leaves every mode unselected. */
+  value: ExpansionMode | null;
+  onSelect: (mode: ExpansionMode) => void;
+  leading?: ReactNode;
+}) {
   const { t } = useI18n();
-  const value = useExpansionPreference(kind);
   return (
-    <div className="settings-chat-option settings-chat-switch-option settings-expansion-option" role="radiogroup" aria-label={t(label)}>
-      <span>{t(label)}</span>
+    <div className="settings-chat-option settings-chat-switch-option settings-expansion-option" role="radiogroup" aria-label={label}>
+      <span className="settings-expansion-label">
+        {leading}
+        {icon}
+        <span>{label}</span>
+      </span>
       <div className="settings-send-mode-options">
         {modes.map((mode) => (
           <label key={mode} className="settings-send-mode-option">
-            <input type="radio" name={`expansion-${kind}`} value={mode} checked={value === mode} onChange={() => setExpansionPreference(kind, mode)} className="sr-only" />
+            <input type="radio" name={`expansion-${name}`} value={mode} checked={value === mode} onChange={() => onSelect(mode)} className="sr-only" />
             <span className="settings-send-mode-label">{t(`settings.expansionMode.${mode}`)}</span>
           </label>
         ))}
       </div>
     </div>
+  );
+}
+
+function ExpansionSetting({ kind, label, modes, icon }: { kind: ExpansionKind; label: string; modes: ExpansionMode[]; icon: ReactNode }) {
+  const { t } = useI18n();
+  const value = useExpansionPreference(kind);
+  return <ExpansionRow name={kind} icon={icon} label={t(label)} modes={modes} value={value} onSelect={(mode) => setExpansionPreference(kind, mode)} />;
+}
+
+function ToolExpansionRow({ toolName }: { toolName: string }) {
+  const value = useToolExpansionPreference(toolName);
+  return <ExpansionRow name={`tool-${toolName}`} icon={<ToolBlockIcon toolName={toolName} isError={false} />} label={toolName} modes={TOOL_EXPANSION_MODES} value={value} onSelect={(mode) => setToolExpansionPreference(toolName, mode)} />;
+}
+
+/** The "all tools" row stays visible; its caret shows a row per loaded tool. */
+function ToolExpansionSettings({ tools }: { tools: ToolEntry[] | null | undefined }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const names = useMemo(() => (tools ?? []).filter((tool) => tool.active).map((tool) => tool.name).sort(), [tools]);
+  const modes = useToolExpansionPreferences(names);
+  const fallback = useExpansionPreference("tools");
+  const shared = modes.length === 0 ? fallback : modes.every((mode) => mode === modes[0]) ? modes[0] : null;
+  const label = t("settings.expansionToolsAll");
+  return (
+    <>
+      <ExpansionRow
+        name="tools-all"
+        icon={<ToolBlockIcon toolName="" isError={false} />}
+        label={label}
+        modes={TOOL_EXPANSION_MODES}
+        value={shared}
+        onSelect={setAllToolExpansionPreferences}
+        leading={
+          <button type="button" className="settings-expansion-toggle" aria-expanded={open} aria-label={t("settings.expansionToolsList")} onClick={() => setOpen(!open)}>
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: open ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>
+              <polyline points="3.5 2 6.5 5 3.5 8" />
+            </svg>
+          </button>
+        }
+      />
+      {open && (names.length === 0
+        ? <p className="settings-general-description">{t("settings.expansionToolsNone")}</p>
+        : <div className="settings-expansion-tools">{names.map((name) => <ToolExpansionRow key={name} toolName={name} />)}</div>)}
+    </>
   );
 }
 
@@ -117,9 +172,11 @@ function PythonFormatSetting({ installed }: { installed: InstalledPythonFormatte
 interface UiSettingsProps {
   quoteSelectionEnabled: boolean;
   onQuoteSelectionChange: (enabled: boolean) => void;
+  /** The active session's tools, listed for per-tool expansion; null when no session is open. */
+  tools: ToolEntry[] | null;
 }
 
-export function UiSettings({ quoteSelectionEnabled, onQuoteSelectionChange }: UiSettingsProps) {
+export function UiSettings({ quoteSelectionEnabled, onQuoteSelectionChange, tools }: UiSettingsProps) {
   const { locale, setLocale, supportedLocales, t } = useI18n();
   const { width: chatContentWidth, setWidth: setChatContentWidth, fontSize, setFontSize } = useChatAppearance();
   const chatAnimations = useChatAnimationsPreference();
@@ -403,7 +460,10 @@ export function UiSettings({ quoteSelectionEnabled, onQuoteSelectionChange }: Ui
       <section className="settings-general-section">
         <h3 className="settings-general-heading">{t("settings.chat")}</h3>
         <div className="settings-chat-options">
-          {EXPANSION_OPTIONS.map((option) => <ExpansionSetting key={option.kind} {...option} />)}
+          <ExpansionSetting icon={<ThinkingIcon active={false} />} label="settings.expansionThinking" kind="thinking" modes={["collapsed", "expanded"]} />
+          <ToolExpansionSettings tools={tools} />
+          <ExpansionSetting icon={<CollapseBracesIcon />} label="settings.expansionProcess" kind="process" modes={["automatic", "collapsed", "expanded"]} />
+          <ExpansionSetting icon={<RecycleIcon />} label="settings.expansionCompaction" kind="compaction" modes={["collapsed", "expanded"]} />
           <div className="settings-chat-option settings-chat-switch-option">
             <span>{t("settings.quoteSelection")}</span>
             <ConfigSwitch

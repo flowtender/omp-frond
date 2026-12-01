@@ -2844,6 +2844,7 @@ export function AppShell() {
         onRequestProjectTrust={openProjectTrustDialog}
         quoteSelectionEnabled={quoteSelectionEnabled}
         onQuoteSelectionChange={handleQuoteSelectionChange}
+        tools={systemTools}
         onClose={() => setSettingsConfigSection(null)}
         onModelsChanged={() => setModelsRefreshKey((key) => key + 1)}
         onReloaded={(runtimeId) => {
