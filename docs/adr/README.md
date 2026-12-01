@@ -7,3 +7,4 @@
 - [0005 — keep conversation ownership with shared workers](0005-keep-conversation-ownership-with-shared-workers.md)
 - [0006 — delegate MCP runtime to omp](0006-delegate-mcp-runtime-to-omp.md)
 - [0007 — animate only on the compositor](0007-animate-only-on-the-compositor.md)
+- [0008 — apply MCP config edits to new chats only](0008-apply-mcp-config-edits-to-new-chats-only.md)
