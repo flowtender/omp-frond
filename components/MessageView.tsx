@@ -1061,7 +1061,9 @@ function AssistantMessageView({
                 </span>
               )))}
           </TokenFlowHandoff>
-          <div className="flex flex-col gap-2">{toolBlocks.map(renderBlock)}</div>
+          {toolBlocks.some(({ block }) => !(isCallPart && pairedToolCalls?.has(block.toolCallId))) && (
+            <div className="token-flow-tool-cards flex flex-col gap-2">{toolBlocks.map(renderBlock)}</div>
+          )}
         </>
       )}
 

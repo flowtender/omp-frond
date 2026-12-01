@@ -1091,6 +1091,10 @@ html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark
   margin-block: 2px;
 }
 
+/* A running call's cards share the handoff's box; once finished, each result row sits one message margin below it.
+   The same margin above the cards keeps the wire from the tool icons the same length in both states. */
+.transcript-flow-layout .token-flow-tool-cards { margin-top: 8px; }
+
 /* The open-fold toggle sits on the incoming wire, on whichever rail that is. */
 .token-flow-handoff:is([data-token-handoff="process"], [data-token-handoff="process-end"]) .token-flow-handoff-icons {
   grid-area: auto;
