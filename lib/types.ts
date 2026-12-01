@@ -213,6 +213,21 @@ export interface BackgroundJob {
   status: "running" | "completed" | "failed" | "cancelled";
 }
 
+export type TodoStatus = "pending" | "in_progress" | "completed" | "abandoned";
+
+export interface TodoItem {
+  content: string;
+  status: TodoStatus;
+  details?: string;
+  notes?: string[];
+}
+
+/** omp's todo list: named phases of tasks. */
+export interface TodoPhase {
+  name: string;
+  tasks: TodoItem[];
+}
+
 
 /**
  * Prompt and tool loadout carried by the session transcript (Pi >= 0.86). The

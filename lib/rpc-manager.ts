@@ -69,6 +69,7 @@ import type {
   SessionMessageEntry,
   SessionEntry,
   SubagentSnapshot,
+  TodoPhase,
 } from "./types";
 import { createHeadlessExtensionUiHost, DEFAULT_CUSTOM_UI_COLUMNS, DEFAULT_CUSTOM_UI_ROWS } from "./custom-ui-terminal";
 import { adaptExtensionRender, createViewScope, type ExtensionViewComponent } from "./extension-node-view";
@@ -179,6 +180,9 @@ const IDLE_RESET_EVENT_TYPES = new Set([
   "auto_compaction_end",
   "compaction_end",
 ]);
+
+/** Events after which omp's todo list may have changed; omp raises no event of its own for it. */
+const TODO_CHECK_EVENT_TYPES: Record<string, true> = { message_end: true, tool_execution_end: true, agent_end: true };
 
 const MAX_SUBAGENT_HISTORY = 128;
 
@@ -473,6 +477,7 @@ export class AgentSessionWrapper {
   // The SDK registry removes terminal entries after emitting their lifecycle frame.
   // Keep a bounded per-session copy so state requests can still expose history.
   private readonly subagentHistory = new Map<string, SubagentSnapshot>();
+  private lastTodoPhasesJson = "[]";
   private goalModeController: GoalModeController | null = null;
   private _alive = true;
 
@@ -522,6 +527,23 @@ export class AgentSessionWrapper {
 
   private backgroundJobsEvent(): AgentEvent {
     return { type: "background_jobs", jobs: this.getBackgroundJobs() };
+  }
+
+  private getTodoPhases(): TodoPhase[] {
+    return this.inner.getTodoPhases?.() ?? [];
+  }
+
+  private todoPhasesEvent(): AgentEvent {
+    return { type: "todo_phases", phases: this.getTodoPhases() };
+  }
+
+  private emitTodoPhasesIfChanged(): void {
+    if (!this.inner.getTodoPhases) return;
+    const event = this.todoPhasesEvent();
+    const json = JSON.stringify(event.phases);
+    if (json === this.lastTodoPhasesJson) return;
+    this.lastTodoPhasesJson = json;
+    this.emit(event);
   }
 
   private rememberSubagentSnapshot(snapshot: SubagentSnapshot): void {
@@ -719,6 +741,7 @@ export class AgentSessionWrapper {
       this.trackStreamingMessageEvent(event);
       if (IDLE_RESET_EVENT_TYPES.has(event.type)) this.resetIdleTimer();
       this.emit(event);
+      if (TODO_CHECK_EVENT_TYPES[event.type]) this.emitTodoPhasesIfChanged();
       if (event.type === "agent_end" && event.isTerminal !== false) this.notifyAgentRunCompleteIfIdle();
       if (RUNNING_STATE_EVENT_TYPES.has(event.type)) notifyRunningChange();
       void this.goalMode.handleSessionEvent(event).catch((error) => {
@@ -1192,6 +1215,7 @@ export class AgentSessionWrapper {
   onEvent(listener: EventListener): () => void {
     this.listeners.push(listener);
     if (this.inner.asyncJobManager) listener(this.backgroundJobsEvent());
+    if (this.inner.getTodoPhases) listener(this.todoPhasesEvent());
     for (const event of this.pendingUiRequests.values()) listener(event);
     for (const event of this.activeToolEvents.values()) listener(event);
     if (this.activeMessageEvent) listener(this.activeMessageEvent);
@@ -1515,6 +1539,7 @@ export class AgentSessionWrapper {
           extensionWidgets: this.getExtensionWidgets(),
           subagents: this.getSubagentSnapshots(),
           backgroundJobs: this.getBackgroundJobs(),
+          todoPhases: this.getTodoPhases(),
           goal: this.goalMode.getStatus(),
         };
       }

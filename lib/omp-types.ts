@@ -15,7 +15,7 @@ import type { GoalModeState } from "@oh-my-pi/pi-coding-agent/goals/state";
 import type { FormDialogAnswer } from "./form-dialog";
 import type { Goal } from "@oh-my-pi/pi-coding-agent/tools/details/goal";
 import type { PromptCacheStatus } from "@oh-my-pi/pi-coding-agent/modes/view-model/status-line/host";
-import type { ExtensionAskDialogQuestion, ExtensionAskDialogResult } from "./types";
+import type { ExtensionAskDialogQuestion, ExtensionAskDialogResult, TodoPhase } from "./types";
 
 
 export interface ContextUsage {
@@ -225,6 +225,8 @@ export interface AgentSessionLike {
   readonly isBashRunning: boolean;
   readonly asyncJobManager?: Pick<AsyncJobManagerApi, "getRunningJobs" | "onJobsChanged">;
   getAsyncJobSnapshot?(): AsyncJobSnapshot | null;
+  /** omp's live todo list; absent on SDKs without a todo tracker. */
+  getTodoPhases?(): TodoPhase[];
   setModel(model: ModelLike, role?: string, options?: { selector?: string; thinkingLevel?: string; persist?: boolean }): Promise<{ switched: boolean }>;
   resolveRoleModel(role: string): ModelLike | undefined;
   resolveRoleModelWithThinking(role: string): { model: ModelLike | undefined; thinkingLevel?: string; explicitThinkingLevel: boolean };

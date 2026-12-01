@@ -1350,7 +1350,7 @@ export function TranscriptToolResult({ result, call, requestTime, cwd, live }: {
     <TranscriptBlock className="transcript-message" data-transcript-port="input">
       {call ? <ToolCallBlock block={call} result={result} cwd={cwd} arrived={live}
         duration={duration !== undefined && duration >= TOOL_DURATION_MIN_MS ? duration : undefined} />
-        : <TranscriptGrowth toolArrival={live} entranceKey={`result:${result.toolCallId}`} data-chat-tool-state={live ? result.isError ? "failed" : "done" : undefined}>
+        : <TranscriptGrowth toolArrival={live} entranceKey={`result:${result.toolCallId}`} data-tool-call-id={result.toolCallId} data-chat-tool-state={live ? result.isError ? "failed" : "done" : undefined}>
           <ToolCard callId={result.toolCallId} toolName={result.toolName ?? "tool"} isError={Boolean(result.isError)} spark={live}>
             {() => <>
               <pre className="max-h-80 overflow-auto whitespace-pre-wrap">{getMessageText(result.content)}</pre>
@@ -1388,7 +1388,7 @@ function ToolCallBlock(props: ToolCallBlockProps) {
   const failed = toolCallFailureCount(block, result) > 0;
   return (
     <TranscriptGrowth toolArrival={toolArrival || arrived} entranceKey={`${arrived ? "result" : "call"}:${block.toolCallId}`}
-      data-chat-tool-state={toolMotion(liveTiming, arrived, failed)}>
+      data-tool-call-id={block.toolCallId} data-chat-tool-state={toolMotion(liveTiming, arrived, failed)}>
       <ToolCallBody {...props} hasFailure={failed} />
     </TranscriptGrowth>
   );
@@ -1939,7 +1939,7 @@ function isTodoPreviewStatus(value: unknown): value is TodoPreviewStatus {
   return value === "pending" || value === "in_progress" || value === "completed" || value === "abandoned" || value === "blocked";
 }
 
-function TodoChecklistPreview({ phases }: { phases: TodoPreviewPhase[] }) {
+export function TodoChecklistPreview({ phases }: { phases: TodoPreviewPhase[] }) {
   const totalTasks = phases.reduce((sum, phase) => sum + phase.tasks.length, 0);
   const completedTasks = phases.reduce(
     (sum, phase) => sum + phase.tasks.filter((task) => task.status === "completed").length,

@@ -23,7 +23,7 @@ type SubagentTranscriptResult = {
   entries: Array<{ id?: string; type?: string; message?: AgentMessage }>;
 };
 
-function isSubagentActive(subagent: SubagentSnapshot): boolean {
+export function isSubagentActive(subagent: SubagentSnapshot): boolean {
   return subagent.status === "pending" || subagent.status === "running";
 }
 
@@ -243,7 +243,7 @@ function SubagentDetail({
   );
 }
 
-function SubagentRow({ subagent, selected, onSelect }: { subagent: SubagentSnapshot; selected: boolean; onSelect: () => void }) {
+function SubagentRow({ subagent, selected, onSelect, onHover }: { subagent: SubagentSnapshot; selected: boolean; onSelect: () => void; onHover?: (row: HTMLElement | null) => void }) {
   const { t } = useI18n();
   const progress = subagent.progress;
   const active = isSubagentActive(subagent);
@@ -254,6 +254,10 @@ function SubagentRow({ subagent, selected, onSelect }: { subagent: SubagentSnaps
       type="button"
       role="listitem"
       onClick={onSelect}
+      onMouseEnter={(event) => onHover?.(event.currentTarget)}
+      onMouseLeave={() => onHover?.(null)}
+      onFocus={(event) => onHover?.(event.currentTarget)}
+      onBlur={() => onHover?.(null)}
       title={subagentTitle(subagent, subagent.id)}
       style={{
         display: "grid",
@@ -284,7 +288,7 @@ function SubagentRow({ subagent, selected, onSelect }: { subagent: SubagentSnaps
   );
 }
 
-export function SubagentPanel({ sessionId, runtimeId, onRuntimeIdentity, cwd, subagents, backgroundJobs }: { sessionId: string | null; runtimeId?: string; onRuntimeIdentity?: RuntimeSessionBinding["onIdentity"]; cwd?: string; subagents: SubagentSnapshot[]; backgroundJobs: BackgroundJob[] }) {
+export function SubagentPanel({ sessionId, runtimeId, onRuntimeIdentity, cwd, subagents, backgroundJobs, onRowHover }: { sessionId: string | null; runtimeId?: string; onRuntimeIdentity?: RuntimeSessionBinding["onIdentity"]; cwd?: string; subagents: SubagentSnapshot[]; backgroundJobs: BackgroundJob[]; onRowHover?: (subagent: SubagentSnapshot | null, row: HTMLElement | null) => void }) {
   const { t } = useI18n();
   const [collapsed, setCollapsed] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -310,6 +314,7 @@ export function SubagentPanel({ sessionId, runtimeId, onRuntimeIdentity, cwd, su
   return (
     <aside
       className="subagent-panel"
+      data-detail={selected ? "" : undefined}
       aria-label={title}
       style={{
         display: "flex",
@@ -346,13 +351,13 @@ export function SubagentPanel({ sessionId, runtimeId, onRuntimeIdentity, cwd, su
               {running.length > 0 && (
                 <div role="list" aria-label={t("subagents.running")}>
                   <div style={{ padding: "0 7px 4px", color: "var(--accent)", fontSize: 9, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase" }}>{t("subagents.running")}</div>
-                  {running.map((subagent) => <SubagentRow key={subagent.id} subagent={subagent} selected={false} onSelect={() => setSelectedId(subagent.id)} />)}
+                  {running.map((subagent) => <SubagentRow key={subagent.id} subagent={subagent} selected={false} onSelect={() => setSelectedId(subagent.id)} onHover={(row) => onRowHover?.(row && subagent, row)} />)}
                 </div>
               )}
               {finished.length > 0 && (
                 <div role="list" aria-label={t("subagents.history")} style={{ marginTop: running.length > 0 ? 8 : 0, paddingTop: running.length > 0 ? 8 : 0, borderTop: running.length > 0 ? "1px solid var(--border)" : "none" }}>
                   <div style={{ padding: "0 7px 4px", color: "var(--text-dim)", fontSize: 9, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase" }}>{t("subagents.history")}</div>
-                  {finished.map((subagent) => <SubagentRow key={subagent.id} subagent={subagent} selected={false} onSelect={() => setSelectedId(subagent.id)} />)}
+                  {finished.map((subagent) => <SubagentRow key={subagent.id} subagent={subagent} selected={false} onSelect={() => setSelectedId(subagent.id)} onHover={(row) => onRowHover?.(row && subagent, row)} />)}
                 </div>
               )}
               {backgroundJobs.length > 0 && (

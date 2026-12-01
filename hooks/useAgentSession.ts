@@ -14,6 +14,7 @@ import type {
   SessionInfo,
   SessionTreeNode,
   SubagentSnapshot,
+  TodoPhase,
   ToolResultMessage,
   UserMessage,
 } from "@/lib/types";
@@ -179,6 +180,7 @@ type AgentStateResponse = {
   queuedMessages?: { steering?: string[]; followUp?: string[] } | null;
   subagents?: SubagentSnapshot[];
   backgroundJobs?: BackgroundJob[];
+  todoPhases?: TodoPhase[];
   goal?: GoalStatusInfo | null;
 };
 
@@ -586,6 +588,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const [queuedMessages, setQueuedMessages] = useState<QueuedMessages>({ steering: [], followUp: [] });
   const [subagents, setSubagents] = useState<SubagentSnapshot[]>([]);
   const [backgroundJobs, setBackgroundJobs] = useState<BackgroundJob[]>([]);
+  const [todoPhases, setTodoPhases] = useState<TodoPhase[]>([]);
 
   const eventSourceRef = useRef<EventSource | null>(null);
   const eventSourceSessionIdRef = useRef<string | null>(null);
@@ -882,6 +885,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         if (followRuntimeState(liveState, sid, requestedRuntimeId)) return null;
         if (!agentState.running && liveState?.sessionId) runtimeIdRef.current = null;
         setBackgroundJobs(liveState?.backgroundJobs ?? []);
+        setTodoPhases(liveState?.todoPhases ?? []);
         if (liveState) {
           if (liveState.contextUsage !== undefined) setContextUsage(liveState.contextUsage ?? null);
           if (liveState.promptCache !== undefined) setPromptCache(liveState.promptCache ?? null);
@@ -1519,6 +1523,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         sid = sessionIdRef.current ?? sid;
         setSubagents((current) => mergeSubagentSnapshots(current, state?.subagents ?? []));
         setBackgroundJobs(state?.backgroundJobs ?? []);
+        setTodoPhases(state?.todoPhases ?? []);
         const promptActive = Boolean(
           data.running
           && state
@@ -2127,6 +2132,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       }
       case "background_jobs":
         setBackgroundJobs(event.jobs as BackgroundJob[]);
+        break;
+      case "todo_phases":
+        setTodoPhases(event.phases as TodoPhase[]);
         break;
       case "subagent_lifecycle": {
         const payload = event.payload as {
@@ -3529,7 +3537,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     retryInfo, contextUsage, promptCache, systemPrompt, forkingEntryId,
     isCompacting, compactError, compactResult, currentModel, displayModel, modelSwitching, sessionStats, autoCompactionEnabled,
     slashCommands, slashCommandsLoading, queuedMessages, subagents,
-    backgroundJobs,
+    backgroundJobs, todoPhases,
     notices: noticeState.visible, extensionDialog, queuedExtensionDialogs, extensionCustomUi, hiddenCustomViews, extensionStatuses, extensionWidgets, respondToExtensionUi, sendExtensionCustomInput,
     addNotice,
     setNoticePaused: setPausedNoticeId,

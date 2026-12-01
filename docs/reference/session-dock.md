@@ -1,0 +1,21 @@
+# Session dock
+
+[`SessionDock`](../../components/SessionDock.tsx) shows the todo list, subagents and background jobs of the selected session over the chat column. [`AppShell`](../../components/AppShell.tsx) mounts it inside `.chat-session-column`, which is its positioning and measuring box. [`ChatWindow`](../../components/ChatWindow.tsx) hands `subagents`, `backgroundJobs` and `todoPhases` up through `onSubagentsChange`, `onBackgroundJobsChange` and `onTodoPhasesChange`, and clears them on unmount.
+
+## Todo data
+
+- `AgentSessionWrapper` in [`lib/rpc-manager.ts`](../../lib/rpc-manager.ts) reads omp's list with `AgentSession.getTodoPhases()`. omp raises no event when the list changes, so the wrapper compares the serialized list after each `message_end`, `tool_execution_end` and `agent_end` and emits `{ type: "todo_phases", phases }` only when it differs.
+- Subscribing replays the current list when the SDK session has `getTodoPhases`, and `get_state.todoPhases` carries it. [`useAgentSession`](../../hooks/useAgentSession.ts) replaces its `todoPhases` from the event and from both state reads.
+- A saved session with no live runtime has no todo list: its state read returns 404 and opening an idle chat opens no event stream (see [sessions](sessions.md)).
+- [`rpc-manager-shutdown.test.mjs`](../../lib/rpc-manager-shutdown.test.mjs) covers the change detection, the replay and `get_state`.
+
+## Layout
+
+- The dock is floating when the margin each side of the transcript, `(column width − chat content width) / 2`, is at least `FLOAT_MARGIN_PX`. The content width is the user's setting from [`useChatAppearance`](../../hooks/useChatAppearance.ts). The margin allowance covers the 288 px panel, its gaps and the 36 px minimap strip. Otherwise, and on every mobile viewport, the dock uses edge drawers.
+- Floating: the todo checklist ([`TodoChecklistPreview`](../../components/MessageView.tsx), the card the transcript shows too) sits in the left margin. [`SubagentPanel`](../../components/SubagentPanel.tsx) sits in the right margin with running and finished subagents and background jobs. Both stay in place while the transcript scrolls.
+- Drawers: the todo slides in from the left edge and the subagent panel from the right edge. Each keeps a tab visible at the edge (todo progress, running activity count). Tapping the tab toggles the drawer, dragging it pulls the drawer open or closed and releases past 35 % open. The backdrop, the close button and Escape close it. A closed drawer is `inert`. Only one drawer is open at a time.
+- Switching between floating and drawers remounts the subagent panel, which closes an open subagent detail.
+
+## Link to the spawning card
+
+[`useSpawnLink`](../../hooks/useSpawnLink.ts) runs while a floating subagent row is hovered or focused. It looks up the transcript element whose `data-tool-call-id` equals the subagent's `parentToolCallId`, sets `data-dock-linked` on it (an outline in `app/globals.css`) and measures a connector from the card to the row, drawn as the dock's `.session-dock-link` SVG. It re-measures on scroll and resize. When the card is outside the viewport or not mounted, only the row highlight remains. `ToolCallBlock` and `TranscriptToolResult` in [`MessageView`](../../components/MessageView.tsx) set `data-tool-call-id`. Background jobs carry no tool call id and are not linked.

@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useGlobalKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { SessionSidebar, type SelectSessionOptions, type SessionSidebarControl } from "./SessionSidebar";
 import { ProjectPermissionsIcon } from "./SidebarIcons";
-import { SubagentPanel } from "./SubagentPanel";
+import { SessionDock } from "./SessionDock";
 import { ChatWindow } from "./ChatWindow";
 import { NewSessionContextBar, type NewSessionContextControl } from "./NewSessionContextBar";
 import type { ChatScrollPosition } from "@/lib/chat-scroll-position";
@@ -73,7 +73,7 @@ import {
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
 } from "@/lib/panel-layout";
-import type { BackgroundJob, BlockingExtensionUiRequest, SessionInfo, SessionTreeNode, SubagentSnapshot } from "@/lib/types";
+import type { BackgroundJob, BlockingExtensionUiRequest, SessionInfo, SessionTreeNode, SubagentSnapshot, TodoPhase } from "@/lib/types";
 import type { ProjectTrustChoice, ProjectTrustResponse } from "@/lib/api-types";
 import type { ChatInputHandle } from "./ChatInput";
 import type { AgentEndInfo, NewSessionChoices } from "@/hooks/useAgentSession";
@@ -312,6 +312,7 @@ export function AppShell() {
   const [pendingQuotePrompt, setPendingQuotePrompt] = useState<{ sessionId: string; text: string } | null>(null);
   const topBarRef = useRef<HTMLDivElement>(null);
   const mobileToolbarRef = useRef<HTMLDivElement>(null);
+  const sessionColumnRef = useRef<HTMLDivElement>(null);
   // Branch navigator state — populated by ChatWindow via onBranchDataChange
   const [branchTree, setBranchTree] = useState<SessionTreeNode[]>([]);
   const [branchActiveLeafId, setBranchActiveLeafId] = useState<string | null>(null);
@@ -357,6 +358,7 @@ export function AppShell() {
   const [sessionStats, setSessionStats] = useState<SessionStatsInfo | null>(null);
   const [subagents, setSubagents] = useState<SubagentSnapshot[]>([]);
   const [backgroundJobs, setBackgroundJobs] = useState<BackgroundJob[]>([]);
+  const [todoPhases, setTodoPhases] = useState<TodoPhase[]>([]);
   const [autoNameStatus, setAutoNameStatus] = useState<AutoNameStatus>({ kind: "idle" });
   const autoNameTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeSessionIdRef = useRef<string | null>(selectedSession?.id ?? null);
@@ -1329,7 +1331,6 @@ export function AppShell() {
     />
   ) : null;
   const showChat = selectedSession !== null || effectiveNewSessionCwd !== null;
-  const showSubagentPanel = !isMobile && selectedSession !== null && (subagents.length > 0 || backgroundJobs.length > 0);
   const projectTrustCwd = selectedSession?.cwd ?? effectiveNewSessionCwd;
   // While restoring initial session from URL, don't show the placeholder
   const showPlaceholder = initialSessionRestored && !showChat;
@@ -2541,7 +2542,7 @@ export function AppShell() {
 
         {/* Chat content */}
         <div className="chat-content-layout">
-          <div className="chat-session-column">
+          <div ref={sessionColumnRef} className="chat-session-column">
           {showChat ? (
             <ChatWindow
               key={sessionKey}
@@ -2575,6 +2576,7 @@ export function AppShell() {
               onProviderUsageChange={setProviderUsage}
               onSubagentsChange={setSubagents}
               onBackgroundJobsChange={setBackgroundJobs}
+              onTodoPhasesChange={setTodoPhases}
               onOpenFile={handleOpenLinkedFile}
               onFilesUploaded={handleExplorerRefresh}
               onAskInNewChat={handleAskInNewChat}
@@ -2628,19 +2630,21 @@ export function AppShell() {
               </div>
             )
           ) : null}
-          </div>
-          {showSubagentPanel && (
-            <div className="subagent-column">
-              <SubagentPanel
-                sessionId={selectedSession?.id ?? null}
-                runtimeId={selectedSession?.runtimeId}
-                onRuntimeIdentity={handleRuntimeIdentity}
-                cwd={selectedSession?.cwd ?? effectiveNewSessionCwd ?? undefined}
-                subagents={subagents}
-                backgroundJobs={backgroundJobs}
-              />
-            </div>
+          {selectedSession !== null && (
+            <SessionDock
+              columnRef={sessionColumnRef}
+              todoPhases={todoPhases}
+              activity={{
+                sessionId: selectedSession.id,
+                runtimeId: selectedSession.runtimeId,
+                onRuntimeIdentity: handleRuntimeIdentity,
+                cwd: selectedSession.cwd ?? effectiveNewSessionCwd ?? undefined,
+                subagents,
+                backgroundJobs,
+              }}
+            />
           )}
+          </div>
         </div>
       </div>
 
