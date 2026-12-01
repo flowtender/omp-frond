@@ -12,5 +12,4 @@ hooks/useScrollDebug.ts          Logs scroll faults to the console, with the cod
 hooks/useScrollbarVisibility.ts  React hook that shows a scrollable element's scrollbar on hover or scroll and hides it after a short delay.
 hooks/useSessionUiState.ts       React hook that syncs sidebar session pin, archive, and order state with the server, applying writes optimistically and queueing them in order.
 hooks/useSidebarMotion.ts        Provides the timed phase state and the derived fold and archive-view visibility rules for the sidebar's files-section and archive-view animations.
-hooks/useTheme.ts                Theme state.
 ```

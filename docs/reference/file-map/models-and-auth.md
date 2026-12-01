@@ -29,7 +29,6 @@ No reference doc names these files, but most of the files they import or that im
 
 ```
 components/ModelContextWindow.tsx            A numeric text input for overriding a model's context window in the Models panel draft, showing the currently resolved window as its placeholder.
-components/OAuthPastePanel.tsx               A React panel that shows OAuth sign-in paste instructions and a box for the redirected address or code, with Enter and button submission rules.
 components/enabled-models-helpers.ts         Pure helper functions that filter enabled-model rows and derive bulk and per-provider toggle state for the models settings UI.
 components/models-config-helpers.ts          Form-state helpers for the models config panel: model cost draft parsing, compat flag updates, header row serialization, and tracking of provider and model renames so enabled-model references can follow them on save.
 lib/model-catalog.ts                         Derives model metadata and price recommendations for catalog lookups by matching provider, base URL, and consensus across catalog entries.
