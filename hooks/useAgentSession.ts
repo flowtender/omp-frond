@@ -2063,7 +2063,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         const id = event.toolCallId as string;
         const name = event.toolName as string;
         const partialResult = event.partialResult as Partial<ToolResultMessage> | undefined;
-        const content = name === "bash" || name === "powershell" || name === CODEMODE_TOOL_NAME ? partialResult?.content : undefined;
+        const content = name === "bash" || name === CODEMODE_TOOL_NAME ? partialResult?.content : undefined;
         // Live output for shells; for codemode, the calls its script has made so far.
         const startedAt = event.executionStartedAt;
         if (Array.isArray(content) || typeof startedAt === "number") {

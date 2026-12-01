@@ -4,7 +4,9 @@ import type { SessionEntry, ToolResultMessage } from "./types";
 
 // Only these tools' results authorize paths in their text. Other results can
 // relay text from untrusted sources.
-const CODING_TOOL_NAMES = new Set<string>(["read", "bash", "powershell", "edit", "write", "grep", "find", "ls"]);
+const CODING_TOOL_NAMES = new Set<string>([
+  "read", "bash", "edit", "write", "grep", "find", "glob", "ast_grep", "ast_edit", "lsp",
+]);
 
 // A script store entry (the pinned omp SDK writes none, saved transcripts can hold
 // them): values a script saved, often straight from MCP results.
