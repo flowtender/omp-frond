@@ -16,7 +16,7 @@ type JsonMessageUpdateEvent = Extract<
 >;
 
 type JsonAssistantMessageEvent = JsonMessageUpdateEvent["assistantMessageEvent"];
-type JsonContentBlockEvent = Exclude<JsonAssistantMessageEvent, { type: "start" | "done" | "error" | "image_end" }>;
+type JsonContentBlockEvent = Exclude<JsonAssistantMessageEvent, { type: "start" | "done" | "error" }>;
 type JsonToolCallStartEvent = Extract<JsonAssistantMessageEvent, { type: "toolcall_start" }>;
 type WithoutPartial<Event> = Event extends unknown ? Omit<Event, "partial"> : never;
 
@@ -32,7 +32,7 @@ export type ClientAssistantMessageEvent =
 const CLIENT_BLOCK_EVENT_TYPES: Record<string, true> = {
   text_start: true, text_delta: true, text_end: true,
   thinking_start: true, thinking_delta: true, thinking_end: true,
-  toolcall_start: true, toolcall_delta: true, toolcall_end: true,
+  toolcall_start: true, toolcall_delta: true, toolcall_end: true, image_end: true,
 };
 
 const OMITTED_EVENT_TYPES = new Set([

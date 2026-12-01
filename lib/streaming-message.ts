@@ -119,6 +119,11 @@ function applyDelta(
         toolName: event.toolCall.name,
         input: event.toolCall.arguments,
       }));
+    case "image_end":
+      // The SDK's image block is flat ({ data, mimeType }), the shape `message_end`
+      // and the session file carry; `imageSource()` in MessageView renders both it
+      // and the client's `source` form. No `image_start` or delta precedes it.
+      return updateContentBlock(state, event.contentIndex, () => event.content as unknown as AssistantContentBlock);
     default:
       return state;
   }
