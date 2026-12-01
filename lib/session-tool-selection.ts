@@ -70,7 +70,7 @@ export function appendSessionToolSelection(
   } satisfies SessionToolSelectionData);
 }
 
-/** Retract any earlier pin so the session follows settings.json defaultTools again. */
+/** Retract any earlier pin so omp selects tools without a session override. */
 export function appendClearedSessionToolSelection(sessionManager: SessionManager): void {
   sessionManager.appendCustomEntry(TOOL_SELECTION_TYPE, {
     version: 1,

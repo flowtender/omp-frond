@@ -86,7 +86,6 @@ worker/api/terminal/[id]/events/route.ts                      GET SSE stream.
 worker/api/terminal/[id]/route.ts                             GET/POST/DELETE Session info | POST input/resize | DELETE kill.
 worker/api/terminal/route.ts                                  POST Create a shell terminal session.
 worker/api/theme/route.ts                                     GET Serves the web theme configuration as JSON for a requested working directory, after verifying the request and that the directory lies within allowed file roots.
-worker/api/tools/settings/route.ts                            GET/PUT Serves the Settings API endpoint that reads and toggles the Windows PowerShell tool, which swaps the global default shell between `bash` and `powershell`.
 worker/api/worktrees/route.ts                                 GET/POST/DELETE Git worktrees.
 ```
 
@@ -190,7 +189,7 @@ lib/frontmatter.ts                    Parses YAML frontmatter from Markdown docu
 lib/git-changes.ts                    Builds git status summaries and per-file unified diffs for the code view, resolving each file's own repository.
 lib/git-status.ts                     Parses git porcelain v1 status output into entries and classifies each file as untracked, conflicted, deleted, renamed, added, or modified.
 lib/git-types.ts                      Defines TypeScript types for git file status, repository status responses, and per-file diff results used by the code map.
-lib/global-settings-file.ts           Provides locked read and write access to the global settings.json for keys lacking SettingsManager setters, such as defaultTools.
+lib/global-settings-file.ts           Updates legacy plugin settings in JSON files under a lock.
 lib/goal-mode.ts                      Manages the /goal command for omp-frond, restoring goal mode state and driving continuation turns through GoalRuntime.
 lib/highlight-queue.ts                Prism tokenizes a code fence in the render that shows it: about 5-10 ms per 1,000 characters of TypeScript on a desktop (a 32 KB file takes 180 ms).
 lib/hold-scroll-target.ts             Keeps a scrolled-to element at a fixed offset from the top of its scroller while rows above it mount and change height, until the offset stops moving or the reader scrolls.
@@ -257,7 +256,6 @@ lib/perf.ts                           Optional server-side request timing for sl
 lib/plugin-package-settings.ts        Reads and normalizes the configured plugin package list from user and project settings files, supporting omp-frond's pi-compatible storage.
 lib/plugin-updates.ts                 Checks configured plugin packages for newer npm or git versions and reports each one's update state.
 lib/popup-placement.ts                Computes whether a popup opens above or below its anchor and caps its height to the space available there.
-lib/powershell-settings.ts            Stores and resolves the Windows PowerShell tool toggle in pi's global settings, swapping the bash and powershell shell tools in the default tool list.
 lib/prism-languages.ts                react-syntax-highlighter's `Prism` build imports refractor/all, which registers every Prism language (about 300) when its module is evaluated: ~650 ms of the first render at 4x CPU throttling on every page load, code on…
 lib/project-groups.ts                 Groups session metadata by workspace key to derive recent project lists and per-project running and unread counts for the sidebar.
 lib/project-identity.ts               Builds a normalized, comparison-only key for project paths, case-folded on Windows so equal projects group together.
@@ -467,7 +465,7 @@ components/TranscriptGrowth.tsx        Fades and slides newly arrived transcript
 components/TranscriptNotices.tsx       Renders muted inline notice lines for transcript events such as cache misses and model changes, and translates them into display text.
 components/TranscriptViewportRow.tsx   A React component that virtualizes chat transcript rows by unmounting off-screen content while preserving their height, keeping rows mounted when pinned, focused, or expanded by the reader.
 components/TurnWrittenFiles.tsx        A React client component that shows a popover dialog listing the files a chat turn wrote, letting users open each one in the preview pane.
-components/UiSettings.tsx              Renders the chat UI settings panel, letting users adjust appearance, input behavior, tool display, and PowerShell access.
+components/UiSettings.tsx              Renders browser settings for appearance, input, tool display, notifications, and language.
 components/WorkerPicker.tsx            Client-side picker component that lets users select a worker for a new session and start or restart it, with confirmation prompts when a restart would interrupt a running job or cache.
 components/WorktreeCreateForm.tsx      Renders the inline form where users type a branch name and create a new git worktree, with optional cancel and error display.
 components/enabled-models-helpers.ts   Pure helper functions that filter enabled-model rows and derive bulk and per-provider toggle state for the models settings UI.

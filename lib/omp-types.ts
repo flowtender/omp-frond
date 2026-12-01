@@ -184,7 +184,6 @@ export interface AgentSessionLike {
   readonly settingsManager?: {
     getShellPath?: () => string | undefined;
     setProjectTrusted?: (trusted: boolean) => void;
-    getDefaultTools?: () => string[] | undefined;
   };
   readonly extensionRunner: ExtensionRunnerLike | undefined;
   readonly promptTemplates: readonly PromptTemplateLike[];

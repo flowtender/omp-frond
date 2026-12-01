@@ -1,10 +1,5 @@
 /** Declares the TypeScript types shared between the omp-frond web UI and its API for MCP, skill, and project trust settings. */
 
-export interface ToolSettingsResponse {
-  isWindows: boolean;
-  powerShellEnabled: boolean;
-}
-
 export interface SkillSearchResult {
   package: string;
   installs: string;
@@ -270,9 +265,8 @@ export interface McpServerInfo {
 }
 
 /**
- * Why a route refused a request: `/api/mcp`, `/api/project-trust` or
- * `/api/tools/settings`. Each code is described by its condition, not by the
- * route that added it first, since several routes share most of them; the
+ * Why the MCP or project trust route refused a request. Codes describe their
+ * conditions rather than the route that added them; the
  * status a route answers with is noted where routes differ.
  */
 export type McpRefusalReason =

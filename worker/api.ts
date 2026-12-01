@@ -65,7 +65,6 @@ import * as terminal from "./api/terminal/route";
 import * as terminalSession from "./api/terminal/[id]/route";
 import * as terminalEvents from "./api/terminal/[id]/events/route";
 import * as theme from "./api/theme/route";
-import * as toolSettings from "./api/tools/settings/route";
 import * as worktrees from "./api/worktrees/route";
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] as const;
@@ -187,7 +186,6 @@ route("/api/terminal", terminal);
 route("/api/terminal/[id]", terminalSession);
 route("/api/terminal/[id]/events", terminalEvents);
 route("/api/theme", theme);
-route("/api/tools/settings", toolSettings);
 route("/api/worktrees", worktrees);
 
 export function handleWorkerApi(req: Request): Response | Promise<Response> {

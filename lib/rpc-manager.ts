@@ -3011,9 +3011,8 @@ export interface SetRpcSessionToolsResult {
 
 /**
  * Persist a normal session's tool selection and rebuild when resource policy changes.
- * An undefined requestedToolNames returns the session to pi's configured defaults:
- * the pin is retracted and the session is rebuilt, because the loadout that
- * settings.json defaultTools resolves to is only known once pi builds the session.
+ * With no requested tool names, retract the pin and rebuild with the tools
+ * omp selects for the session without an explicit override.
  */
 export async function setRpcSessionTools(
   sessionId: string,

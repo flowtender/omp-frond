@@ -1,13 +1,9 @@
-/** Provides locked read and write access to the global settings.json for keys lacking SettingsManager setters, such as defaultTools. */
+/** Updates legacy plugin settings in JSON files under a lock. */
 
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAgentDir } from "@oh-my-pi/pi-coding-agent";
 import lockfile from "proper-lockfile";
-
-// Locked read-modify-write of the global `settings.json` for the keys pi's
-// SettingsManager has no setter for (`defaultTools`). The lock is the one
-// SettingsManager takes on the same path, so neither overwrites the other.
 
 export function getGlobalSettingsPath(agentDir = getAgentDir()): string {
   return join(agentDir, "settings.json");
@@ -22,32 +18,6 @@ function parseSettings(path: string): Record<string, unknown> {
   const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
   if (!isRecord(parsed)) throw new Error("Invalid settings.json: expected an object");
   return parsed;
-}
-
-/** The raw `defaultTools` entries, `+name` / `-name` modifiers included; undefined when unset. */
-export function defaultToolEntries(settings: Record<string, unknown>): string[] | undefined {
-  if (settings.defaultTools === undefined) return undefined;
-  if (
-    !Array.isArray(settings.defaultTools)
-    || settings.defaultTools.some((name) => typeof name !== "string")
-  ) {
-    throw new Error("Invalid settings.json: defaultTools must be an array of strings");
-  }
-  return [...settings.defaultTools as string[]];
-}
-
-/** Read the settings under the lock; a missing file reads as `{}` without being created. */
-export async function readGlobalSettings<T>(
-  settingsPath: string,
-  read: (settings: Record<string, unknown>) => T,
-): Promise<T> {
-  if (!existsSync(settingsPath)) return read({});
-  const release = await lockfile.lock(settingsPath, { realpath: false, retries: 10 });
-  try {
-    return read(parseSettings(settingsPath));
-  } finally {
-    await release();
-  }
 }
 
 /**

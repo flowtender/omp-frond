@@ -1,8 +1,8 @@
 "use client";
 
-/** Renders the chat UI settings panel, letting users adjust appearance, input behavior, tool display, and PowerShell access. */
+/** Renders browser settings for appearance, input, tool display, notifications, and language. */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import {
   CHAT_CONTENT_WIDTH_DEFAULT,
@@ -27,9 +27,6 @@ import { setPromptCacheIndicatorSettings, usePromptCacheIndicatorSettings } from
 import { setSessionEventNoticeSettings, useSessionEventNoticeSettings } from "@/hooks/useSessionEventNotices";
 import { SESSION_EVENT_NOTICE_KINDS } from "@/lib/session-event-notice-settings";
 import { MAX_INFERRED_CACHE_TIMEOUT_MINUTES, type PromptCacheIndicatorSource, type PromptCacheIndicatorStyle } from "@/lib/prompt-cache-shared";
-import type { RuntimeSessionBinding } from "@/lib/agent-client";
-import { useSessionReload } from "@/hooks/useSessionReload";
-import type { ToolSettingsResponse } from "@/lib/api-types";
 import { setExpansionPreference, useExpansionPreference, type ExpansionKind, type ExpansionMode } from "@/lib/expansion-preference";
 import { setToolDisplayPreference, useToolDisplayPreference, type ToolDisplayPreference } from "@/hooks/useToolDisplayPreference";
 import { setPythonFormatSettings, useInstalledPythonFormatters, usePythonFormatSettings } from "@/hooks/usePythonFormat";
@@ -117,16 +114,11 @@ function PythonFormatSetting({ installed }: { installed: InstalledPythonFormatte
 }
 
 interface UiSettingsProps {
-  sessionId: string | null;
-  runtimeId?: string;
-  openingId?: string;
-  onRuntimeIdentity?: RuntimeSessionBinding["onIdentity"];
-  onReloaded?: (runtimeId: string | null) => void;
   quoteSelectionEnabled: boolean;
   onQuoteSelectionChange: (enabled: boolean) => void;
 }
 
-export function UiSettings({ sessionId, runtimeId, openingId, onRuntimeIdentity, onReloaded, quoteSelectionEnabled, onQuoteSelectionChange }: UiSettingsProps) {
+export function UiSettings({ quoteSelectionEnabled, onQuoteSelectionChange }: UiSettingsProps) {
   const { locale, setLocale, supportedLocales, t } = useI18n();
   const { width: chatContentWidth, setWidth: setChatContentWidth, fontSize, setFontSize } = useChatAppearance();
   const chatAnimations = useChatAnimationsPreference();
@@ -143,46 +135,8 @@ export function UiSettings({ sessionId, runtimeId, openingId, onRuntimeIdentity,
   const promptCacheIndicator = usePromptCacheIndicatorSettings();
   const sessionEventNotices = useSessionEventNoticeSettings();
   const installedPythonFormatters = useInstalledPythonFormatters();
-  const [shellSettings, setShellSettings] = useState<ToolSettingsResponse | null>(null);
-  const [shellSaving, setShellSaving] = useState(false);
-  const [shellError, setShellError] = useState<string | null>(null);
-  const sessionReload = useSessionReload({ sessionId, runtimeId, openingId, onRuntimeIdentity, onReloaded });
   const [pushRegistering, setPushRegistering] = useState(false);
   const [pushStatus, setPushStatus] = useState<{ kind: "ok" | "error"; message: string } | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void fetch("/api/tools/settings")
-      .then(async (response) => {
-        const data = await response.json() as ToolSettingsResponse & { error?: string };
-        if (!response.ok || data.error) throw new Error(data.error ?? `HTTP ${response.status}`);
-        if (!cancelled) setShellSettings(data);
-      })
-      .catch((cause) => {
-        if (!cancelled) setShellError(cause instanceof Error ? cause.message : String(cause));
-      });
-    return () => { cancelled = true; };
-  }, []);
-
-  const togglePowerShell = async (enabled: boolean) => {
-    setShellSaving(true);
-    setShellError(null);
-    try {
-      const response = await fetch("/api/tools/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled }),
-      });
-      const data = await response.json() as ToolSettingsResponse & { error?: string };
-      if (!response.ok || data.error) throw new Error(data.error ?? `HTTP ${response.status}`);
-      setShellSettings(data);
-      await sessionReload.reload();
-    } catch (cause) {
-      setShellError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      setShellSaving(false);
-    }
-  };
 
   const registerPush = async () => {
     if (pushRegistering) return;
@@ -208,7 +162,6 @@ export function UiSettings({ sessionId, runtimeId, openingId, onRuntimeIdentity,
 
   return (
     <div className="settings-general">
-      {sessionReload.dialog}
       <section className="settings-general-section">
         <h3 className="settings-general-heading">{t("settings.appearance")}</h3>
         <div className="settings-chat-options">
@@ -529,23 +482,6 @@ export function UiSettings({ sessionId, runtimeId, openingId, onRuntimeIdentity,
         </div>
         <p id="settings-files-placement-description" className="settings-general-description">{t("settings.filesPlacementDescription")}</p>
       </section>
-
-      {shellSettings?.isWindows && (
-        <section className="settings-general-section">
-          <h3 className="settings-general-heading">{t("settings.shellTool")}</h3>
-          <p className="settings-general-description">{t("settings.shellToolDescription")}</p>
-          <div className="settings-shell-option">
-            <span>{t("settings.usePowerShell")}</span>
-            <ConfigSwitch
-              checked={shellSettings.powerShellEnabled}
-              loading={shellSaving}
-              label={t("settings.usePowerShell")}
-              onChange={(enabled) => void togglePowerShell(enabled)}
-            />
-          </div>
-          {shellError && <p role="alert" className="settings-general-error">{shellError}</p>}
-        </section>
-      )}
 
       <section className="settings-general-section">
         <h3 className="settings-general-heading">{t("settings.pushPermission")}</h3>
