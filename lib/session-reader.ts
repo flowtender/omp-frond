@@ -23,6 +23,7 @@ import { skillExpansionToCommand } from "./slash-display";
 import { projectIdentityKey } from "./project-identity";
 import { checkSessionMembership, listSessionsIncremental, scanSessionFileInfo, type ScannedSessionInfo } from "./session-list-scanner";
 import { isMessageGroupAnchor } from "./message-display";
+import { blobImageUrl } from "./blob-images";
 import { withoutMessageSignatures } from "./message-signatures";
 
 export { getAgentDir };
@@ -871,7 +872,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function base64ImageInfo(block: unknown): { bytes: number; mime?: string } | null {
+function base64ImageInfo(block: unknown): { bytes: number; data: string; mime?: string } | null {
   if (!isRecord(block) || block.type !== "image") return null;
 
   let data: string | undefined;
@@ -886,7 +887,7 @@ function base64ImageInfo(block: unknown): { bytes: number; mime?: string } | nul
   if (!data) return null;
 
   const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
-  return { bytes: Math.max(0, Math.floor(data.length * 3 / 4) - padding), mime };
+  return { bytes: Math.max(0, Math.floor(data.length * 3 / 4) - padding), data, mime };
 }
 
 function omitToolResultBase64Images(message: AgentMessage): AgentMessage {
@@ -895,15 +896,17 @@ function omitToolResultBase64Images(message: AgentMessage): AgentMessage {
   let omitted = 0;
   let bytes = 0;
   const mimes = new Set<string>();
-  const content = message.content.filter((block) => {
+  const content = message.content.flatMap((block) => {
     const image = base64ImageInfo(block);
-    if (!image) return true;
+    if (!image) return [block];
+    const url = image.data && blobImageUrl(image.data, image.mime);
+    if (url) return [{ type: "image" as const, source: { type: "url" as const, url } }];
     omitted += 1;
     bytes += image.bytes;
     if (image.mime) mimes.add(image.mime);
-    return false;
+    return [];
   });
-  if (omitted === 0) return message;
+  if (omitted === 0) return { ...message, content };
 
   const mimeText = mimes.size > 0 ? `: ${[...mimes].join(", ")}` : "";
   content.push({
