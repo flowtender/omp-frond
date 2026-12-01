@@ -9,11 +9,9 @@ would open a second SQLite handle on `~/.omp/agent/agent.db` and split
 `credential_disabled` events. Per-project settings come from
 `settings.cloneForCwd(cwd)`, never from a second `Settings.init()`.
 
-Anything that mutates credentials or `models.yml` must call
-`refreshOmpRuntime()` as well as `invalidateModelsCache()`: it reloads the shared
-registry in place, which live sessions hold. `invalidateOmpRuntime()` replaces the
-whole runtime and strands those sessions on the old registry, so reserve it for
-changes the registry cannot reload (plugins).
+`createRuntime()` refreshes the registry with `online-if-uncached`, or `offline` when `PI_OFFLINE` has a non-empty value. After credentials or `models.yml` change, the write routes call `refreshOmpRuntime()` (`refresh("offline")`) and `invalidateModelsCache()`. Live sessions keep the shared registry, so the routes refresh it in place. `invalidateOmpRuntime()` replaces the runtime; reserve it for changes the registry cannot reload, such as plugin changes.
+
+`GET /api/models` reads the registry without creating an agent session. Session creation passes that same registry into the SDK; the SDK processes provider registrations queued during extension loading before its session model resolution (`src/sdk.ts`). The listing therefore does not run `session_start` to discover providers.
 
 ## Model roles are the model selector
 omp assigns a model per scope of work (`default`, `smol`, `slow`, `vision`,
@@ -24,38 +22,58 @@ record; `GET /api/models` ships the resolved table so `ChatInput` can list roles
 above the flat model list, and `set_role_model` switches the session **and
 records the role** so the transcript matches what `/model` writes in the TUI.
 
-An explicit model pick in the browser is persisted as `modelRoles.default`
-(`lib/startup-preferences.ts`), which is the same slot the TUI writes.
+`GET /api/model-roles` builds candidates with `listRoleModelPool()` in `lib/model-roles.ts`: visible chat models plus available non-chat runners, filtered by each role's SDK eligibility rules. `ModelRoleRows` keeps a resolved assignment visible even if filtering excludes it from the candidates. In Settings › Model roles › Current roles, each pick writes the selected global or project layer with `PUT /api/model-roles`. A null selector clears that layer's assignment. The route returns 400 for a project write without `cwd`.
 
-Settings › Model roles edits both the live role setup and omp's model presets
-(`modelPresets.<name>`).
-Role candidates follow the Models tab's `enabledModels` filters for chat models;
-non-chat runners stay listed (omp's `scopedRolePool`).
-See [cache-loss confirmation for preset activation](prompt-cache.md#model-preset-activation)
-for when Activate asks before switching the open chat.
+### Startup choices, stars and restored chats
+
+- When Frond creates a new `AgentSession`, `persistExplicitStartupPreferences()` in `lib/startup-preferences.ts` saves an explicit model that the SDK actually selected as the global `modelRoles.default`. It saves explicit reasoning separately in `defaultThinkingLevel`: `auto` as chosen, or the effective concrete level when the model supports thinking or resolves to a non-`off` level. Mid-chat `set_model` and `set_thinking_level` record changes in the session without requesting SDK settings persistence.
+- The model and reasoning ★ actions in `useAgentSession` write the global `default` role through `PUT /api/model-roles`, then offer the choice to the current chat. The model star preserves the saved `:level` suffix; the reasoning star writes that suffix on the default model (or the displayed model if there is no default). `worker/models.ts` supplies `savedDefaultThinkingLevel` from the effective role selector's suffix, not from the resolved effort on the current request. `ChatInput` offers no star on `auto`. The role write does not check `enabledModels` or reject a global write shadowed by a project role: it returns the roles as resolved for `cwd` after writing.
+- `ChatInput` keeps the reasoning menu available while a response streams. The pinned SDK's `pi-agent-core` passes a `getReasoning` callback from `src/agent.ts` and reads it for each provider call in `src/agent-loop.ts`. A change applies to the next call, not the response already streaming.
+- `readRestoredComposer()` in `lib/session-composer.ts` builds the saved chat's `SessionComposerSnapshot` from its branch selection and tool pin. When a model or reasoning selection is missing, it uses omp's default model and reasoning resolvers rather than treating an assistant reply's model as a selection or missing reasoning as an explicit `off`. `readLiveComposer()` reads the model and levels from the session and uses the last recorded model role (or `default` if a model exists). `ChatInput` marks the source: `app/globals.css` uses muted labels for `restored` and normal text for `live`.
+- While streaming or switching models, `ChatInput` sets `data-shimmer` from the snapshot's resolved omp motion setting. `chat-composer-shimmer` in `app/globals.css` uses the session accent or theme accent for `classic` and the danger colour for `kitt`; it runs only with chat animations enabled and no reduced-motion preference.
+
+### Model presets
+
+- `ModelRolesConfig` groups `modelPresets.<name>` by defining layer (global, project, overlay or runtime). The active dot marks the first preset by name that omp's `findActiveModelPreset()` finds with identical effective role assignments and, if the preset specifies one, the same default thinking level. **Save current as preset** captures the effective roles and thinking level; `POST /api/model-presets` refuses an existing name with 409.
+- A preset opens as a draft. `ModelRoleRows` shows **Saved** (the preset selector) and **Now** (the current role selector). **Apply** writes the draft, omitting `defaultThinkingLevel` when it is set to **Unchanged**. The preset routes write global `config.yml` through `cfgModelPresets.setEntry()` or the SDK's delete helper. Presets defined in other layers can be activated but not edited or deleted through these routes (409).
+- **Activate** uses the selected global or project layer. The panel disables activation for an active, invalid or dirty preset, or while another activation runs. `activateModelPreset()` replaces the target layer's role setup, clearing roles the preset omits from that layer. It writes `defaultThinkingLevel` to the same layer if the preset specifies it. A project activation without `cwd` returns 400; an unavailable preset default model returns 409. The route re-reads effective settings after the write, and `findPresetShadows()` reports differences from the preset and their source.
+- When activation also switches the chat, `apply_model_roles` in `lib/rpc-manager.ts` reloads the session's settings from disk, resolves the `default` role with `resolveRoleModelWithThinking()` and calls `setModel()`. `defaultRoleThinkingLevel()` chooses the role's explicit level first, then the preset level, then the configured default; an absent or `inherit` result makes no separate reasoning change. See [cache-loss confirmation for preset activation](prompt-cache.md#model-preset-activation) for the choices before the write.
 
 ## `enabledModels` scoping
-The `enabledModels` setting uses omp's `--models` syntax: globs against
-`provider/modelId` or a bare `modelId`, fuzzy matching for non-glob patterns, and
-an optional `:thinkingLevel` suffix. Never compare those patterns as literal
-strings — `lib/model-scope.ts` delegates to the SDK's `resolveModelScope()` so
-omp-frond and the TUI agree on the visible model list, and falls back to all
-available models when patterns resolve to nothing. Diagnostics are produced by
-re-resolving each pattern alone, because omp's resolver drops unmatched patterns
-silently.
+`enabledModels` takes omp's `--models` patterns: globs against `provider/modelId` or the bare id, fuzzy matches, role aliases and optional `:thinkingLevel` pins. `resolveVisibleModels()` in `lib/model-scope.ts` delegates to the SDK's `resolveModelScope()` with project settings, and Frond shows all available chat models if the patterns resolve to none. `lib/enabled-models-runtime.ts` resolves patterns individually for switch membership and unmatched diagnostics. `compareModelEntries()` in `worker/models.ts` orders the chat selector by name, then provider and id; `ModelSelector` groups the result by provider in first-appearance order.
 
-Settings › Models edits it through `/api/models/enabled` only, as a minimal edit
-of the stored patterns ([ADR 0002](../adr/0002-edit-enabled-models-with-minimal-pattern-edits.md)): writes go to the
-global `config.yml` through the shared `Settings`, a project value or a
-path-scoped global entry makes the switches read-only, and models first seen
-since the last look are tagged "new" until switched or prompted with.
+- Settings › Models sends edit intents to `/api/models/enabled`; the browser does not compose patterns. `lib/enabled-models.ts` preserves unmatched entries and unrelated patterns, expanding only the affected patterns when a model is switched off and preserving their concrete pins ([ADR 0002](../adr/0002-edit-enabled-models-with-minimal-pattern-edits.md)). Rebuilding the list from `getAvailable()` would flatten globs and pins and drop references for signed-out providers. `resolveProviderGlobs()` tries `provider/*` and then `provider/**`, accepting a glob only when it matches exactly the intended provider's models. Bun's `*` stops at `/`; `**` as a path segment can cross it. Both can match another provider's bare model id.
+- The worker writes only global `config.yml`. A project `enabledModels` value or path-scoped entries in the global list make the controls read-only; the write route returns 409 with `project-scope` or `path-scoped` respectively. An attempt to switch off the last enabled model returns 409 with `last-model`. `EnabledModelsBanner` displays the settings path, enabled/total count and unmatched count; the unmatched explanation is in the banner's tooltip.
+- `prune` removes unmatched patterns that do not name a non-chat runner, and `clear` removes the setting. After saving `models.yml`, `ModelsConfig` sends `resync` with the model and provider renames and the providers that were fully enabled. `savedModelIdsRef` tracks saved ids in the draft's slots through adds, deletes and provider renames so `collectModelRenames()` can identify an edited id. `resyncAfterModelsConfigSave()` rewrites models before providers, constrains provider-prefixed patterns that would over-match bare ids, then restores full enablement for previously fully enabled providers.
+- `ModelsConfig` renders a provider-wide `EnabledModelsProviderSwitch` only for providers configured in `models.yml`. The switch is on only when all of that provider's chat models are enabled. `EnabledModelsProviderSwitchNote` displays why the switch is disabled, including when the provider has no models in the runtime. The switch references the note via `aria-describedby`. Other providers have per-model switches in `EnabledModelsSection`.
+- `groupEnabledModelRows()` in `lib/enabled-models-presentation.ts` groups role-assigned or recently used models above the divider using omp's model-browser ordering; this changes no patterns. `runnerProviders` lists available non-chat runners separately, without switches in `EnabledModelsOtherKinds`.
+
+### New-model markers
+
+`reconcileSeenModels()` in `lib/seen-models.ts` stores provider ids and model references in `<agent dir>/omp-frond-seen-models.json`. The enabled-models GET can write this baseline: the first view of a provider records all its currently available models as seen, so signing in never marks its whole list new. A missing or unreadable record starts a fresh baseline. Later arrivals for known providers carry `isNew` and contribute to `newTotal`, which `SettingsConfig` surfaces on the Models tab. A successful model or provider switch marks the affected available models seen in the enabled-models route, and `AgentSessionWrapper` marks the current model seen when it admits a prompt.
+
+## Context windows and applying model edits
+
+`ModelContextWindow` edits `providers[provider].modelOverrides[modelId].contextWindow` in the shared `models.yml` draft; blank removes the override, and the placeholder shows the current registry value. `withContextWindowOverride()` in `lib/model-context.ts` removes empty containers. `parseContextWindow()` accepts digits representing a safe positive integer from the field, but an existing numeric value only needs to be finite and positive. The editor marks invalid text and names the model; the save route maps `ContextWindowError` from `normalizeContextWindowOverrides()` to 400. If omp cannot load a custom models file, its registry reports the error and drops the file's custom contributions. A context-window override changes omp's accounting, not the provider's limit.
+
+Saving refreshes the shared registry, not the model object already bound to a chat. To apply an edit explicitly, reselect that model in the chat: `ChatInput` supplies `onReselect` to `ModelSelector`, and `set_model` refreshes the registry offline before lookup, ignoring a failed refresh. It skips rebinding a deeply equal definition and keeps the current reasoning level on a same-id edit, subject to the model's supported levels (`off` if the edit removes reasoning support).
+
+Frond's composer `/reload` command calls the SDK's `AgentSession.reload()`. For a saved session, the method reopens the same file and rebinds the model if the saved selector resolves in the registry. If it does not resolve, the session keeps its current model.
+
+## Subscription usage
+
+`GET /api/provider-usage` takes the provider, model and session. `fetchProviderUsage()` in `lib/provider-usage.ts` reads `authStorage.usage.reports()` and the session's `authStorage.oauth.identity()`. `summarizeProviderUsage()` filters usage windows by provider and active account when known, prefers model-specific limits to provider-wide limits and untiered limits within each scope, and identifies 5-hour and 7-day windows by id or duration. It also reports available banked resets and their expiries. The SDK caches usage reports for about five minutes with jitter; `useProviderUsage()` polls the worker once a minute while the tab is visible.
+
+`ProviderUsageStats` renders a compact readout such as `5h 36% 4h · 7d 19% 5d ↺1`. When a summary exists, `AppShell` and `ChatWindow` hide the stats-bar and message cost displays unless the browser preference `omp-show-cost-with-usage` is on (`useShowCostWithUsage`). When no summary exists, cost stays visible.
 
 ## Auth and model config
 - Credentials live in omp's SQLite `agent.db` via `AuthStorage`, not in `auth.json`. Writes go through `authStorage.set()` / `remove()` / `logout()` so the CLI and omp-frond share one store and one lock.
 - Provider listing is capability-driven: `lib/provider-listing-runtime.ts` folds the catalog (`@oh-my-pi/pi-catalog`), the login registry (`@oh-my-pi/pi-ai/oauth`) and stored credential types into the flat shape `lib/provider-listing.ts` expects, so a dual-auth provider appears exactly once. A login whose `storeCredentialsAs` differs from its id is keyed by the id the catalog uses. A login that stores a plain API key (`login "api-key"` or `result "api-key"` in the auth rules, read through `authPolicyFor`) is listed as an API-key provider with `supportsLogin`; only logins that store an OAuth credential appear under Subscriptions. `components/ProviderLogin.tsx` runs the login stream for both detail views.
-- `GET /api/models/enabled` returns `providers` (chat models, with switches) and `runnerProviders` (the provider's non-chat models: judge, search, image…, read-only). omp keeps non-chat models out of `enabledModels` and always offers them to roles, so they have no switch; `EnabledModelsOtherKinds` lists them.
 - OAuth flows are streamed by `GET /api/auth/login/[provider]` through `authStorage.login()`; `onAuth`/`onPrompt`/`onManualCodeInput` become browser input requests with short-lived tokens stored in `globalThis.__ompLoginCallbacks`.
 - Disconnecting and signing in are mutually exclusive. `lib/provider-login-sessions.ts` registers every running login stream per provider (`beginProviderLogin`). `DELETE /api/auth/api-key/[provider]` and `POST /api/auth/logout/[provider]` remove credentials through `removeProviderCredentials`, which refuses new logins for that provider, aborts and revokes running ones, waits for them to settle (5 s at most), then deletes. Aborting the SDK flow does not undo a credential it is already storing, so a login revoked after that wait removes its own result and reports `cancelled`. In `components/ModelsConfig.tsx` Disconnect is disabled while a sign-in runs (Cancel comes first) and Sign in is disabled while a removal runs.
 - API-key status endpoints must never return the raw key.
 - `models.yml` is YAML: `/api/models-config` parses whichever of `models.yml` / `models.yaml` / `models.json` exists and always writes back `models.yml`.
-- A header value in `models.yml` that names an environment variable is written as the **bare name** (`X-Token: MY_VAR`), not `$MY_VAR`.
+- To read an environment variable in a `models.yml` header, use its **bare name** (`X-Token: MY_VAR`). The SDK's `resolveConfigValue()` looks up that exact name and substitutes its value only when it is nonempty. An unset or empty variable leaves `MY_VAR` as literal text; the SDK does not interpolate `$MY_VAR`.
+- `ModelsConfig.refreshProviderAccess()` refreshes both API-key and subscription lists from one `/api/auth/providers` response, and refreshes the enabled-models view. The provider editor leaves an omitted `api` unset; a new custom provider starts with `openai-completions`. The Fetch models route uses the configured protocol, then the resolved provider protocol, then `openai-completions`.
+- A custom model's blank Advanced base URL removes the override; `ModelsConfig` trims its value and uses `model.baseUrl ?? provider.baseUrl` for catalog matching. Model Test sends the provider and model draft to `worker/api/models-config/test/route.ts`, which builds a temporary registry on the shared auth storage and makes a short request using the resolved model. The editor clears the previous result on a draft change and ignores replies for an older request id.
+- `parseDiscoveredModels()` in `lib/model-discovery.ts` copies positive integer limits from unambiguous context-window and output-limit fields and sets `reasoning: true` only for an explicit supported flag. It ignores ambiguous fields such as `max_tokens` and `default_effort`. When an advertised effort list names a known level, the editor's legacy `thinkingLevelMap` marks unadvertised levels unsupported, includes explicit `xhigh`/`max` entries when advertised, and leaves `off` unmapped. The pinned omp SDK does not consume that field. The Anthropic-compatible model editor likewise writes the legacy `compat.forceAdaptiveThinking` flag; omp uses its catalog compatibility rules to choose adaptive thinking rather than reading that flag.
