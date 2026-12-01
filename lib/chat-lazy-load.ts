@@ -1,5 +1,7 @@
 /** Computes chat scroll position, render-window sizes, and paging limits for lazily loaded conversation history. */
 
+import type { AssistantMessage } from "./types";
+
 export const VISIBLE_PAGE_SIZE = 50;
 // Server-side entry cap for one upward page (`/context?before=…&tail=…`).
 // Bounded pages keep long-session paging from shipping the whole branch.
@@ -112,4 +114,33 @@ export function getPromptAnchorSpacerHeight(
   return Math.max(0,
     Math.ceil(clampedTargetTop) + clientHeight - Math.max(0, contentEnd),
   );
+}
+
+// Gap kept above a reply's first line; matches the prompt-anchor offset.
+export const CHAT_REPLY_TOP_INSET = 16;
+
+/**
+ * Whether a streaming reply is a finished-looking text reply. `stopReason` is not set while streaming, so the signal
+ * is the content: no tool call (a turn that continues into tools is not final) and the last block is text. An
+ * explicit stop reason other than "stop" (e.g. "toolUse") also means the turn continues.
+ */
+export function isFinalTextReply(message: Pick<AssistantMessage, "content" | "stopReason">): boolean {
+  if (message.stopReason !== undefined && message.stopReason !== "stop") return false;
+  const { content } = message;
+  if (content.some((block) => block.type === "toolCall")) return false;
+  const last = content.at(-1);
+  return last?.type === "text" && last.text.trim() !== "";
+}
+
+/**
+ * Whether following the tail should stop because the reply's top has reached the top of the viewport. `replyTop` is the
+ * top of the reply's last rendered part relative to the viewport top, measured as if scrolled to the tail. Short
+ * replies stay in view while following, and non-final replies are expected to resume with tools before they get tall.
+ */
+export function shouldPauseFollowAtReplyTop(
+  message: Pick<AssistantMessage, "content" | "stopReason">,
+  replyTop: number,
+  topInset = CHAT_REPLY_TOP_INSET,
+): boolean {
+  return replyTop <= topInset && isFinalTextReply(message);
 }

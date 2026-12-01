@@ -22,8 +22,8 @@ type TranscriptProps = Omit<ComponentProps<typeof ChatTranscript>, "streamingInd
  */
 export function StreamingTranscript({ store, onCommit, waitingForModel, model, displayOptions, ...props }: TranscriptProps & {
   store: StreamingStore;
-  /** Runs after each visible update is in the DOM. */
-  onCommit: () => void;
+  /** Runs after each visible update is in the DOM, with the live reply (null when none or already committed). */
+  onCommit: (liveReply: AssistantMessage | null) => void;
   waitingForModel: boolean;
   model: { provider: string; modelId: string } | null;
   displayOptions: DisplayOptions;
@@ -31,7 +31,7 @@ export function StreamingTranscript({ store, onCommit, waitingForModel, model, d
   const { messages, transcript, entryIds, messageKeys, noticeVisibility, tokenDisplay } = props;
   const { t } = useI18n();
   const message = usePacedStreamingMessage(store);
-  useLayoutEffect(onCommit, [message, onCommit, waitingForModel]);
+  const last = messages.at(-1);
   const waitingMessage = useMemo<AssistantMessage>(() => ({
     role: "assistant",
     content: [],
@@ -39,9 +39,9 @@ export function StreamingTranscript({ store, onCommit, waitingForModel, model, d
     model: model?.modelId ?? t("chat.waitingModel"),
   }), [model, t]);
 
-  const last = messages.at(-1);
   const alreadyCommitted = message !== null && last?.role === "assistant" && last.timestamp === message.timestamp;
   const streaming = alreadyCommitted ? null : message;
+  useLayoutEffect(() => onCommit(streaming), [streaming, onCommit, waitingForModel]);
   const visible = waitingForModel || (streaming !== null && (streaming.content.length > 0 || tokenDisplay === "flow"));
   const liveMessage = visible ? streaming ?? waitingMessage : null;
   noteStreamedBlocks(liveMessage?.timestamp, liveMessage?.content.length ?? 0);

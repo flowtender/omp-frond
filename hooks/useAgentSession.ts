@@ -5,6 +5,7 @@
 import { useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo, useReducer } from "react";
 import type {
   AgentMessage,
+  AssistantMessage,
   BackgroundJob,
   BlockingExtensionUiRequest,
   CustomMessage,
@@ -31,7 +32,7 @@ import { rememberSessionContinuation, clearSessionContinuation } from "@/lib/wor
 import { getDraft, holdStoredDraft, restoreDraftSubmission } from "@/lib/draft-store";
 import { carryMessageKeys, messageRenderKeys } from "@/lib/message-keys";
 import { userMessageKey } from "@/lib/prompt-recovery";
-import { isScrollAtTail, shouldShowScrollToLatest } from "@/lib/chat-lazy-load";
+import { CHAT_REPLY_TOP_INSET, isFinalTextReply, isScrollAtTail, shouldPauseFollowAtReplyTop, shouldShowScrollToLatest } from "@/lib/chat-lazy-load";
 import { createScrollFollower } from "@/lib/scroll-follow";
 import { useScrollDebug } from "./useScrollDebug";
 import { isNestedToolExecutionEvent } from "@/lib/tool-execution-events";
@@ -3155,6 +3156,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   setAutoFollowRef.current = setAutoFollow;
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior | "follow" = "smooth") => {
+    // Callers gate on a render-time copy of the follow state; the ref is current.
+    if (behavior === "follow" && !completionScrollAllowedRef.current) return;
     stickToTailRef.current = true;
     const container = scrollContainerRef.current;
     if (!container) return;
@@ -3164,6 +3167,27 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     }
     tailFollower.cancel();
     container.scrollTo({ top: container.scrollHeight, behavior });
+  }, [tailFollower]);
+
+  // Once per reply: a resumed follow is not paused again by the same reply.
+  const replyTopPausedRef = useRef<{ timestamp: number | undefined } | null>(null);
+  // Stops following when a final text reply grows until its top meets the viewport top, leaving the reader at its start.
+  const pauseFollowAtReplyTop = useCallback((reply: AssistantMessage | null) => {
+    if (!reply || !completionScrollAllowedRef.current || !isFinalTextReply(reply)) return;
+    const paused = replyTopPausedRef.current;
+    if (paused && paused.timestamp === reply.timestamp) return;
+    const container = scrollContainerRef.current;
+    const parts = container?.querySelectorAll<HTMLElement>("[data-message-role=\"assistant\"]");
+    const part = parts?.item(parts.length - 1);
+    if (!container || !part) return;
+    const absTop = part.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+    const tailScrollTop = Math.max(0, container.scrollHeight - container.clientHeight);
+    if (!shouldPauseFollowAtReplyTop(reply, absTop - tailScrollTop)) return;
+    replyTopPausedRef.current = { timestamp: reply.timestamp };
+    stickToTailRef.current = false;
+    tailFollower.cancel();
+    setAutoFollowRef.current(false);
+    container.scrollTo({ top: Math.max(0, absTop - CHAT_REPLY_TOP_INSET), behavior: "instant" });
   }, [tailFollower]);
 
   // Jump to a search hit or branch row: the clicked message becomes the top
@@ -3575,7 +3599,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     // Present only while a history edit is pending.
     cancelEdit: editEntryId ? cancelEdit : undefined,
     handleThinkingLevelChange, handleSetDefaultModel, handleSetDefaultThinkingLevel, loadTools, loadSlashCommands, setActiveLeafId, setData, setMessages, loadContext,
-    scrollToBottom, scrollUserMsgToTop, scrollToMessage,
+    scrollToBottom, scrollUserMsgToTop, scrollToMessage, pauseFollowAtReplyTop,
     dispatch, setAgentRunning, setForkingEntryId,
     bashRunning, pendingBash,
     // Subscriptions
