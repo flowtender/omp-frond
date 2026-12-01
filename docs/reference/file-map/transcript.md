@@ -54,6 +54,7 @@ components/TranscriptGrowth.tsx            Fades and slides newly arrived transc
 components/WireDraw.tsx                    Draws a live token-flow rail in with compositor-only scale and opacity animations on overlay pieces, while the real rail stays hidden until the draw ends.
 components/WireSpark.tsx                   Animates a bead and its trail along a token-flow wire rail using translate and opacity keyframes sampled from the rail's path.
 hooks/useSnapshotLines.ts                  Provides the transcript's file-line lookup to tool cards, so a streaming edit can show the lines it replaces.
+hooks/useTokenDisplay.ts                   React hook that persists and subscribes to the user's token display mode (flow, text, or off) via localStorage.
 lib/diff-syntax.ts                         Tokenizes split-view diff hunks into syntax-highlighted old and new source fragments, and gates highlighting by total patch size.
 lib/file-links.ts                          Resolves local file hrefs and click events into normalized filesystem paths, keeping in-app previews for Frond's HTTP origin.
 lib/i18n/types.ts                          内置的可用界面语言。

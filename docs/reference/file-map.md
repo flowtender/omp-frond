@@ -13,31 +13,32 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [Tools, project trust, plugins, skills and the ask form](file-map/extensions-and-tools.md), 21 files named, 10 by imports: How omp-frond exposes omp's tool settings and extension surfaces to the browser.
 - [MCP settings and session connections](file-map/mcp.md), 15 files named, 3 by imports: Settings edits configuration files and signs servers in and out; it never reads or reconnects an open chat.
 - [Models, roles and credentials](file-map/models-and-auth.md), 18 files named, 20 by imports: How omp-frond shares omp's runtime, model roles, model filters and provider credentials.
-- [Prompt cache](file-map/prompt-cache.md), 10 files named, 16 by imports: Frond displays omp's estimate of whether the next request can reuse the provider's prompt cache.
+- [Prompt cache](file-map/prompt-cache.md), 10 files named, 6 by imports: Frond displays omp's estimate of whether the next request can reuse the provider's prompt cache.
 - [Server-side access and process behavior](file-map/server.md), 19 files named, 27 by imports: Password access, file access, git child processes, worktrees and HTTP proxying.
 - [Session dock](file-map/session-dock.md), 8 files: SessionDock shows the todo list, subagents and background jobs of the selected session over the chat column.
 - [Sessions, transcripts and live events](file-map/sessions.md), 22 files named, 8 by imports: Behavior of the session lifecycle, forking and branching, transcript reading, the event stream, polling and compaction.
 - [Settings panels](file-map/settings-panels.md), 10 files named, 8 by imports
 - [Session sidebar](file-map/sidebar.md), 18 files named, 12 by imports
 - [Subagents and background jobs](file-map/subagents.md), 5 files: omp's task tool runs subagents.
-- [Transcript rendering](file-map/transcript.md), 33 files named, 27 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
+- [Transcript rendering](file-map/transcript.md), 33 files named, 28 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
 
 ## Areas no reference doc covers
 
 - [app: other](file-map/app-other.md), 4 files
 - [app/api: other](file-map/app-api-other.md), 4 files
 - [bin: other](file-map/bin-other.md), 4 files
-- [components: other](file-map/components-other.md), 28 files
+- [components: other](file-map/components-other.md), 29 files
 - [components: Sidebar*](file-map/components-sidebar.md), 3 files
-- [hooks: other](file-map/hooks-other.md), 14 files
+- [hooks: other](file-map/hooks-other.md), 18 files
+- [hooks: useSession*](file-map/hooks-usesession.md), 3 files
 - [lib: eval-*](file-map/lib-eval.md), 3 files
 - [lib: extension-*](file-map/lib-extension.md), 3 files
 - [lib: file-*](file-map/lib-file.md), 3 files
 - [lib: model-*](file-map/lib-model.md), 5 files
 - [lib: omp-*](file-map/lib-omp.md), 3 files
-- [lib: other](file-map/lib-other.md), 49 files
+- [lib: other](file-map/lib-other.md), 51 files
 - [lib: project-*](file-map/lib-project.md), 3 files
-- [lib: session-*](file-map/lib-session.md), 6 files
+- [lib: session-*](file-map/lib-session.md), 7 files
 - [lib: terminal-*](file-map/lib-terminal.md), 3 files
 - [lib/i18n/messages](file-map/lib-i18n-messages.md), 3 files
 - [worker: other](file-map/worker-other.md), 1 file

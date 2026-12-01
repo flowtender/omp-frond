@@ -23,6 +23,7 @@ lib/goal-mode.ts                   Manages the /goal command for omp-frond, rest
 lib/hold-scroll-target.ts          Keeps a scrolled-to element at a fixed offset from the top of its scroller while rows above it mount and change height, until the offset stops moving or the reader scrolls.
 lib/i18n/registry.ts               Registers the built-in English, Simplified Chinese, and Traditional Chinese locale plugins and resolves browser language preferences to a supported locale.
 lib/initial-navigation.ts          Parses the URL's cwd, session, and sidebar parameters into an initial navigation state, and applies per-tab session memory after mount to avoid hydration mismatches.
+lib/inline-tool-display.ts         Parses shell tool-dispatch metadata and derives inline display targets and result summaries for chat tool calls, including GitNexus impact risk.
 lib/json-response.ts               Builds JSON HTTP responses for API handlers, gzip-compressing bodies of at least 1 KB when the client accepts gzip.
 lib/jsonc.ts                       JSON with comments and trailing commas, as hand-edited config files use it (pi's `models.json`, VS Code's and Zed's settings, `opencode.jsonc`, and the snippets people paste from them).
 lib/lazy.ts                        Wraps `compute` so it runs on the first call and later calls return that result.
@@ -33,6 +34,7 @@ lib/npm-source.ts                  Parses npm-prefixed pi package source strings
 lib/panel-layout.ts                Defines width constants and clamping rules that keep the sidebar, right panel, and chat area sized within the viewport.
 lib/perf.ts                        Optional server-side request timing for slow-path diagnosis.
 lib/popup-placement.ts             Computes whether a popup opens above or below its anchor and caps its height to the space available there.
+lib/push-client.ts                 Client-side Web Push subscription.
 lib/quoted-selection.ts            Builds a Markdown block quote from selected text, prefixed by an intro line and followed by a question.
 lib/read-tool-display.ts           Builds a preview of a read tool's output, extracting URL envelope metadata or markdown and row-prefix formatting for display.
 lib/regular-file.ts                Reads the text of a regular file without blocking on FIFOs or devices, enforcing an optional size limit for synchronous server reads.
