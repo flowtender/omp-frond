@@ -128,7 +128,8 @@ export function createAgentEventStream<Session extends AgentEventStreamSession>(
         }
       };
       cancelStream = cleanup;
-      releaseLease = acquireSessionLivenessLease(sessionId).release;
+      const lease = acquireSessionLivenessLease(sessionId);
+      releaseLease = lease.release;
 
       const backlogLimitBytes = resolveBacklogLimitBytes();
       let droppedEvents = 0;
@@ -248,7 +249,11 @@ export function createAgentEventStream<Session extends AgentEventStreamSession>(
       }
       req.signal.addEventListener("abort", abortHandler, { once: true });
 
-      heartbeat = setInterval(() => enqueueText(":\n\n"), HEARTBEAT_INTERVAL_MS);
+      // The open stream shows a browser is watching, so each heartbeat extends the lease.
+      heartbeat = setInterval(() => {
+        lease.renew();
+        enqueueText(":\n\n");
+      }, HEARTBEAT_INTERVAL_MS);
 
       // Force the response headers through without claiming that the agent is
       // ready. The client waits for the later `connected` data event.

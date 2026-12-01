@@ -3,7 +3,6 @@
 const SESSION_LIVENESS_PROTOCOL_VERSION = 1;
 export const SESSION_LIVENESS_REGISTRY_KEY = "@agegr/pi-web/session-liveness/v1";
 export const SESSION_LIVENESS_LEASE_TTL_MS = 90_000;
-const SESSION_LIVENESS_LEASES_KEY = "@agegr/pi-web/session-liveness-leases/v1";
 
 export interface SessionLivenessProvider {
   name: string;
@@ -29,13 +28,10 @@ export interface SessionLivenessLease {
 }
 
 interface LeaseRecord extends SessionLivenessLease {
-  sessionId: string;
   expiresAt: number;
   released: boolean;
   timer: ReturnType<typeof setTimeout> | null;
 }
-
-type LeaseStore = Map<string, Set<LeaseRecord>>;
 
 function assertNonEmptyString(value: unknown, field: string): asserts value is string {
   if (typeof value !== "string" || value.trim().length === 0) {
@@ -115,18 +111,8 @@ function getRegistry(): SessionLivenessRegistry {
 
 const registry = getRegistry();
 
-function getLeaseStore(): LeaseStore {
-  const store = globalThis as Record<PropertyKey, unknown>;
-  const key = Symbol.for(SESSION_LIVENESS_LEASES_KEY);
-  const existing = store[key];
-  if (existing instanceof Map) return existing as LeaseStore;
-  const leases: LeaseStore = new Map();
-  store[key] = leases;
-  return leases;
-}
-
 function scheduleLeaseExpiry(lease: LeaseRecord): void {
-  if (lease.timer) clearTimeout(lease.timer);
+  clearTimeout(lease.timer ?? undefined);
   lease.timer = setTimeout(() => {
     if (!lease.released && lease.expiresAt <= Date.now()) lease.release();
     else if (!lease.released) scheduleLeaseExpiry(lease);
@@ -137,7 +123,6 @@ function scheduleLeaseExpiry(lease: LeaseRecord): void {
 
 /** Keep one selected browser session alive while its lease is being renewed. */
 export function acquireSessionLivenessLease(sessionId: string): SessionLivenessLease {
-  const leases = getLeaseStore();
   const providerRelease = registerSessionLivenessProvider({
     name: "pi-web-selected-session",
     sessionId,
@@ -146,11 +131,8 @@ export function acquireSessionLivenessLease(sessionId: string): SessionLivenessL
   const release = () => {
     if (lease.released) return;
     lease.released = true;
-    if (lease.timer) clearTimeout(lease.timer);
+    clearTimeout(lease.timer ?? undefined);
     providerRelease();
-    const sessionLeases = leases.get(sessionId);
-    sessionLeases?.delete(lease);
-    if (sessionLeases?.size === 0) leases.delete(sessionId);
   };
   const renew = () => {
     if (lease.released) return;
@@ -158,34 +140,14 @@ export function acquireSessionLivenessLease(sessionId: string): SessionLivenessL
     scheduleLeaseExpiry(lease);
   };
   const lease: LeaseRecord = {
-    sessionId,
     expiresAt: Date.now() + SESSION_LIVENESS_LEASE_TTL_MS,
     released: false,
     timer: null,
     renew,
     release,
   };
-  const sessionLeases = leases.get(sessionId) ?? new Set<LeaseRecord>();
-  sessionLeases.add(lease);
-  leases.set(sessionId, sessionLeases);
   scheduleLeaseExpiry(lease);
   return lease;
-}
-
-/** Renew every live browser lease for a session; expired leases are ignored. */
-export function renewSessionLivenessLeases(sessionId: string): number {
-  const leases = getLeaseStore().get(sessionId);
-  if (!leases) return 0;
-  let renewed = 0;
-  for (const lease of [...leases]) {
-    if (lease.released || lease.expiresAt <= Date.now()) {
-      lease.release();
-      continue;
-    }
-    lease.renew();
-    renewed += 1;
-  }
-  return renewed;
 }
 
 /**
