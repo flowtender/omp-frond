@@ -121,7 +121,7 @@ lib/activity-bus.ts                   Fans changes to session activity (running,
 lib/activity-client.ts                Shares one /api/events stream per tab among every component watching an activity topic, reconnecting when the set of topics changes.
 lib/agent-client.ts                   Typed fetch helper for /api/agent commands.
 lib/agent-event-connection.ts         Manages a single EventSource to an agent session, including the readiness handshake, timeouts, and passive reconnect scheduling for the client.
-lib/agent-event-stream.ts             Opens a server-sent events stream for one agent session, applying backpressure, coalescing tool updates, and closing when the session shuts down.
+lib/agent-event-stream.ts             Opens a server-sent events stream for one agent session, applying backpressure, coalescing tool updates and reply deltas, and closing when the session shuts down.
 lib/agent-event-wire.ts               Filters and reshapes agent session events into the slimmer payloads the Frond browser client receives; server-only, since it imports the SDK.
 lib/allowed-roots.ts                  Stores directory roots in global memory so the file browser can access them alongside session-derived roots across hot reloads.
 lib/animation-queue.ts                Serializes animation steps so each starts only after the previous one settles or is cancelled, for UI callers.
