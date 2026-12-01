@@ -2,6 +2,7 @@
 
 import { useContext, useLayoutEffect, useRef } from "react";
 import { ChatAnimationsContext } from "@/hooks/useChatAnimations";
+import { followClock } from "@/lib/animation-clock";
 import { wireDrawPieces, wireDrawTime, type WirePiece } from "@/lib/wire-draw";
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
@@ -55,7 +56,7 @@ export function WireDraw({ rail }: { rail: "input" | "output" }) {
         return element.animate(frames, { duration: duration * (wireDrawTime(piece.end) - start), delay: duration * start, fill: "both" });
       });
       // A redrawn rail keeps the progress of the draw already under way.
-      void drawing.ready.then(() => { for (const animation of animations) animation.startTime = drawing.startTime; });
+      followClock(drawing, animations);
     };
     const finish = () => {
       finished = true;

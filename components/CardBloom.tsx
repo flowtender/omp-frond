@@ -2,6 +2,7 @@
 
 import { useContext, useLayoutEffect, useRef, useState, type AnimationEvent } from "react";
 import { ChatAnimationsContext } from "@/hooks/useChatAnimations";
+import { followClock } from "@/lib/animation-clock";
 import { portRails } from "@/hooks/useTokenFlowConnections";
 import { WIRE_SPARK_ARRIVAL, WIRE_SPARK_EVENT } from "@/lib/wire-spark";
 
@@ -24,7 +25,7 @@ function followWireSpark(layout: Element, pulse: Element, duration: number) {
     // The spark's animation delays its first pass by one duration; it reaches the wire's end WIRE_SPARK_ARRIVAL of a 2-duration period later.
     const pulses = pulse.animate(PULSE_FRAMES, { duration: 2 * duration, delay: duration * (1 + 2 * WIRE_SPARK_ARRIVAL), iterations: Infinity });
     animation = pulses;
-    void cast.ready.then(() => { pulses.startTime = cast.startTime; });
+    followClock(cast, [pulses]);
     cast.addEventListener("cancel", stop, { once: true });
   };
   function stop() {
