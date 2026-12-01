@@ -21,9 +21,9 @@
 
 The single-session `DELETE` route and `deleteSessions()` in `lib/session-delete.ts` call `forgetSessionDrafts()` after removing the session files. Draft cleanup failures are logged; a removed draft file, unlike an empty record, resets the revision to `0` if the id is reused.
 
-## Polling and concurrent edits
+## Stream updates and concurrent edits
 
-- `getSessionDraftSync()` in `lib/session-draft-sync.ts` keeps one `SessionDraftSync` per saved session in the browser so pending saves survive composer remounts. `useSharedSessionDraft()` in `hooks/useSharedSessionDraft.ts` requests a refresh on attach and checks every 2.5 s while the tab is visible. The sync coalesces edits behind a 400 ms save timer and schedules a 5 s retry on save failure. Once detached, the sync reads from the local draft store. When detached and clean, `settle()` drops its held server snapshot and `attach()` reloads that snapshot from the local store.
+- `getSessionDraftSync()` in `lib/session-draft-sync.ts` keeps one `SessionDraftSync` per saved session in the browser so pending saves survive composer remounts. `useSharedSessionDraft()` in `hooks/useSharedSessionDraft.ts` requests a refresh on attach, then watches the `composer-draft` topic of the [activity stream](sidebar.md#activity-stream) and requests another refresh when the frame names a revision above `SessionDraftSync.knownRevision`. The sync coalesces edits behind a 400 ms save timer and schedules a 5 s retry on save failure. Once detached, the sync reads from the local draft store. When detached and clean, `settle()` drops its held server snapshot and `attach()` reloads that snapshot from the local store.
 - When the first full read returns, `receive()` keeps local text or images if present, or if the draft differs from the snapshot taken when the read started. A clear during that read counts as a change. Otherwise it adopts the worker draft.
 - After the first read, `refresh()` skips polling while the local draft differs from the last snapshot the browser saw or saved. `receive()` also discards a response if the draft became dirty during the read, a save is in flight, or the revision is not newer. The worker does not merge concurrent edits: the last `PUT` wins. A `404` retires that browser sync and stops its polling and saves.
 

@@ -3,6 +3,7 @@
 import { mkdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAgentDir } from "@oh-my-pi/pi-coding-agent";
+import { publishActivity } from "./activity-bus";
 import { writePrivateFileAtomicSync } from "./atomic-file";
 import {
   type SharedSessionDraft,
@@ -99,7 +100,26 @@ export function writeSessionDraft(
   mkdirSync(dirname(path), { recursive: true });
   writePrivateFileAtomicSync(path, `${JSON.stringify(record)}\n`);
   parsedCache.delete(path);
+  draftRevisions().set(sessionId, record.revision);
+  publishActivity("composer-draft");
   return record;
+}
+
+declare global {
+  var __ompDraftRevisions: Map<string, number> | undefined;
+}
+
+// On globalThis so a Next.js hot reload keeps the revisions the connected streams last sent.
+function draftRevisions(): Map<string, number> {
+  return (globalThis.__ompDraftRevisions ??= new Map());
+}
+
+/**
+ * Revisions of the drafts written since this process started, by session id. A client that
+ * needs the full draft polls its route; this only tells it which sessions to poll.
+ */
+export function getWrittenDraftRevisions(): Record<string, number> {
+  return Object.fromEntries([...draftRevisions()].sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
 /** Deletes the unsent drafts of deleted sessions; ids that are not session ids are skipped. */
@@ -108,6 +128,7 @@ export function forgetSessionDrafts(sessionIds: Iterable<string>, agentDir: stri
     if (!SESSION_ID_PATTERN.test(sessionId)) continue;
     const path = draftPath(sessionId, agentDir);
     parsedCache.delete(path);
+    if (draftRevisions().delete(sessionId)) publishActivity("composer-draft");
     try {
       unlinkSync(path);
     } catch (error) {

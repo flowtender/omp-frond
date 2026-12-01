@@ -4,6 +4,7 @@ import { mkdirSync, renameSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAgentDir } from "@oh-my-pi/pi-coding-agent";
 import lockfile from "proper-lockfile";
+import { publishActivity } from "./activity-bus";
 import { writePrivateFileAtomicSync } from "./atomic-file";
 import { serializeByKey } from "./key-serializer";
 import { readRegularFileText } from "./regular-file";
@@ -232,6 +233,7 @@ function editState(
       };
       writePrivateFileAtomicSync(path, JSON.stringify(document, null, 2) + "\n");
       noteRevision(path, next.revision);
+      publishActivity("ui-state");
       try {
         const stats = statSync(path);
         cache().reads.set(path, { mtimeMs: stats.mtimeMs, size: stats.size, ino: stats.ino, state: copyState(next) });

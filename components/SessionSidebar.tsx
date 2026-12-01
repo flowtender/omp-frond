@@ -322,7 +322,6 @@ type ArchiveDeleteScope = "all" | "old";
 
 const UNREAD_SESSIONS_STORAGE_KEY = "omp-frond:unread-session-ids";
 const LAST_CUSTOM_CWD_STORAGE_KEY = "omp-frond:last-custom-cwd";
-const RUNNING_SESSIONS_POLL_MS = 2500;
 const SESSION_DETAILS_HYDRATION_DELAY_MS = 750;
 const INITIAL_SUMMARY_WAIT_MS = 15_000;
 /** "Archive sessions older than 7 days" in a project's menu. */
@@ -577,7 +576,7 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
   const [fileManagerError, setFileManagerError] = useState<string | null>(null);
   const [runningSessionIds, setRunningSessionIds] = useState<Set<string>>(() => new Set());
   const [awaitingInputSessionIds, setAwaitingInputSessionIds] = useState<Set<string>>(() => new Set());
-  // Live sessions report through the running poll; the rest are read off their transcripts.
+  // Live sessions report through the prompt-cache topic; the rest are read off their transcripts.
   const [livePromptCaches, setLivePromptCaches] = useState<PromptCacheReports>({});
   const [savedPromptCaches, setSavedPromptCaches] = useState<PromptCacheReports>({});
   const promptCacheSource = usePromptCacheIndicatorSettings().source;
@@ -933,85 +932,46 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
+  // The server pushes each change of the catalogue, the pins and archive, and the prompt caches.
   useEffect(() => {
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let controller: AbortController | null = null;
+    let latestListVersion: number | null = null;
+    let recheckTimer: ReturnType<typeof setTimeout> | undefined;
 
-    const clearTimer = () => {
-      if (timer) clearTimeout(timer);
-      timer = null;
-    };
-
-    const schedule = () => {
-      clearTimer();
-      if (stopped || document.visibilityState !== "visible") return;
-      timer = setTimeout(() => void poll(), RUNNING_SESSIONS_POLL_MS);
-    };
-
-    const poll = async () => {
-      if (stopped || document.visibilityState !== "visible") return;
-      const current = new AbortController();
-      controller?.abort();
-      controller = current;
-      try {
-        const res = await fetch("/api/agent/running", {
-          cache: "no-store",
-          signal: current.signal,
-        });
-        if (!res.ok) return;
-        const data = await res.json() as {
-          sessionListVersion: number;
-          sessionIdsByRuntimeId?: Record<string, string>;
-          completionNotificationSuppressedSessionIds?: string[];
-          sessionUiStateRevision?: number | null;
-          livePromptCaches?: PromptCacheReports;
-        };
-        if (stopped || controller !== current) return;
-        listedRuntimeIdsRef.current = data.sessionIdsByRuntimeId ?? listedRuntimeIdsRef.current;
-        currentSuppressedCompletionSessionIdsRef.current = new Set(
-          data.completionNotificationSuppressedSessionIds ?? [],
-        );
-        setLivePromptCaches((previous) => keepSamePromptCacheReports(previous, data.livePromptCaches ?? {}));
-        // Pins and archive changed in another window: reload them.
-        noteUiRevision(data.sessionUiStateRevision);
-        const summaryStartedAt = initialSummaryStartedAtRef.current;
-        const summaryInFlight = summaryStartedAt !== null && Date.now() - summaryStartedAt < INITIAL_SUMMARY_WAIT_MS;
-        if (!summaryInFlight && data.sessionListVersion !== sessionListVersionRef.current) {
-          // Reuse the invalidated cache; forcing a scan would change the version again.
-          await loadSessions();
-        }
-      } catch {
-        // Keep the last known state; the next visible-tab poll retries.
-      } finally {
-        if (controller === current) controller = null;
-        schedule();
-      }
-    };
-
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        void poll();
+    // A list fetch already running owns the first summary; a stalled one gets this reload once the wait is over.
+    const reconcileList = () => {
+      recheckTimer = undefined;
+      if (latestListVersion === null || latestListVersion === sessionListVersionRef.current) return;
+      const summaryStartedAt = initialSummaryStartedAtRef.current;
+      const remainingWait = summaryStartedAt === null ? 0 : INITIAL_SUMMARY_WAIT_MS - (Date.now() - summaryStartedAt);
+      if (remainingWait > 0) {
+        recheckTimer = setTimeout(reconcileList, remainingWait);
         return;
       }
-      clearTimer();
-      controller?.abort();
-      controller = null;
+      // Reuse the invalidated cache; forcing a scan would change the version again.
+      void loadSessions();
     };
 
-    void poll();
-    document.addEventListener("visibilitychange", onVisibilityChange);
+    const stopSessionList = watchActivityTopic("session-list", (frame) => {
+      latestListVersion = frame.sessionListVersion;
+      clearTimeout(recheckTimer);
+      reconcileList();
+    });
+    const stopUiState = watchActivityTopic("ui-state", (frame) => noteUiRevision(frame.sessionUiStateRevision));
+    const stopPromptCache = watchActivityTopic("prompt-cache", (frame) => {
+      setLivePromptCaches((previous) => keepSamePromptCacheReports(previous, frame.livePromptCaches));
+    });
     return () => {
-      stopped = true;
-      clearTimer();
-      controller?.abort();
-      document.removeEventListener("visibilitychange", onVisibilityChange);
+      clearTimeout(recheckTimer);
+      stopSessionList();
+      stopUiState();
+      stopPromptCache();
     };
   }, [loadSessions, noteUiRevision]);
 
   useEffect(() => {
     const stopRunning = watchActivityTopic("running", (frame) => {
       activityStreamAuthoritativeRef.current = true;
+      listedRuntimeIdsRef.current = frame.sessionIdsByRuntimeId;
       setRunningSessionIds((previous) => sameIdsOr(previous, frame.runningSessionIds));
     });
     const stopAwaiting = watchActivityTopic("awaiting", (frame) => {
@@ -1570,7 +1530,7 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
 
   // What both pickers show for this cwd: the project, its worktrees where the
   // files tab offers them (the top of a git checkout), every project. The
-  // tree is rebuilt on every refresh and running poll; the bar above a fresh
+  // tree is rebuilt on every refresh and activity frame; the bar above a fresh
   // composer hears of it only when something it shows changed.
   const newSessionContext = useMemo<NewSessionContext | null>(() => {
     if (!selectedCwd || !selectedProject) return null;

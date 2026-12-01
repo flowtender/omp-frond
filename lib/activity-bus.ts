@@ -1,19 +1,33 @@
-/** Fans changes to session activity (running, awaiting input) out to stream subscribers, sending each only the topics it asked for. */
+/** Fans changes to session activity (running, awaiting input, catalogue, pins, prompt caches, drafts) out to stream subscribers, sending each only the topics it asked for. */
 
-export const ACTIVITY_TOPICS = ["running", "awaiting"] as const;
+import type { PromptCacheReports } from "./prompt-cache-shared";
+
+export const ACTIVITY_TOPICS = ["running", "awaiting", "session-list", "ui-state", "prompt-cache", "composer-draft"] as const;
 export type ActivityTopic = (typeof ACTIVITY_TOPICS)[number];
 
 /**
  * How long a topic coalesces publishes before sending, in ms. Zero sends at once. A topic that changes
  * on every keystroke (a shared composer draft) takes a delay so its subscribers get one frame per window.
  */
-const ACTIVITY_COALESCE_MS: Record<ActivityTopic, number> = { running: 0, awaiting: 0 };
+const ACTIVITY_COALESCE_MS: Record<ActivityTopic, number> = {
+  running: 0,
+  awaiting: 0,
+  "session-list": 0,
+  "ui-state": 0,
+  "prompt-cache": 250,
+  "composer-draft": 500,
+};
 const coalescing = new Map<ActivityTopic, ReturnType<typeof setTimeout>>();
 
 /** The whole state of one topic: a frame replaces what the client held, never patches it. */
 export type ActivityFrame =
-  | { topic: "running"; runningSessionIds: string[] }
-  | { topic: "awaiting"; awaitingInputSessionIds: string[] };
+  | { topic: "running"; runningSessionIds: string[]; sessionIdsByRuntimeId: Record<string, string> }
+  | { topic: "awaiting"; awaitingInputSessionIds: string[] }
+  | { topic: "session-list"; sessionListVersion: number }
+  | { topic: "ui-state"; sessionUiStateRevision: number | null }
+  | { topic: "prompt-cache"; livePromptCaches: PromptCacheReports }
+  /** Revisions of the drafts saved since the server started: the sessions whose draft a client should re-read. */
+  | { topic: "composer-draft"; draftRevisions: Record<string, number> };
 
 type Subscriber = { check(topic: ActivityTopic): void };
 

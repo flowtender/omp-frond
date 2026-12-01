@@ -911,16 +911,18 @@ export function AppShell() {
     invalidateWorkspaceRestore();
     const draftKey = `new:${sessionId}:${cwd}`;
     // Leaving a fresh composer for another cwd parks its draft there, as a
-    // workspace switch does; New in the same cwd still starts empty. The bar
-    // above the composer moves the composer instead: its draft (the live
-    // text, as promoteNewSession takes it) and its model picks go along.
+    // workspace switch does; New in the same cwd keeps the draft in the new
+    // composer. The bar above the composer moves the composer instead: its
+    // draft (the live text, as promoteNewSession takes it) and its model
+    // picks go along.
     const activeDraftKey = activeNewSessionDraftKeyRef.current;
     const activeDraftCwd = newSessionCwd ?? (selectedSession === null ? activeCwd : null);
-    if (options?.carryComposer && selectedSession === null && activeDraftKey) {
+    const carryDraft = selectedSession === null && activeDraftKey && (options?.carryComposer || activeDraftCwd === cwd);
+    if (carryDraft) {
       const input = chatInputRef.current;
       if (input) input.rekeyDraft(activeDraftKey, draftKey);
       else rekeyDraft(activeDraftKey, draftKey);
-      setCarriedNewSessionChoices(newSessionChoicesRef.current);
+      if (options?.carryComposer) setCarriedNewSessionChoices(newSessionChoicesRef.current);
     } else if (activeDraftKey && activeDraftCwd && activeDraftCwd !== cwd) {
       rekeyDraft(activeDraftKey, parkedNewSessionDraftKey(activeDraftCwd));
     }

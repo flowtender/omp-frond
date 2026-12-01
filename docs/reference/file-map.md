@@ -18,7 +18,7 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [Session dock](file-map/session-dock.md), 8 files: SessionDock shows the todo list, subagents and background jobs of the selected session over the chat column.
 - [Sessions, transcripts and live events](file-map/sessions.md), 22 files named, 8 by imports: Behavior of the session lifecycle, forking and branching, transcript reading, the event stream, polling and compaction.
 - [Settings panels](file-map/settings-panels.md), 10 files named, 8 by imports
-- [Session sidebar](file-map/sidebar.md), 17 files named, 12 by imports
+- [Session sidebar](file-map/sidebar.md), 18 files named, 12 by imports
 - [Subagents and background jobs](file-map/subagents.md), 5 files: omp's task tool runs subagents.
 - [Transcript rendering](file-map/transcript.md), 33 files named, 27 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
 

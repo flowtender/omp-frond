@@ -1,5 +1,5 @@
 /**
- * The sidebar's running poll for the session an open chat shows, and what the
+ * The sidebar's running state for the session an open chat shows, and what the
  * chat should do when that changes. Pure, so the rules are testable without
  * React: the hook supplies what this device already knows about the session.
  */

@@ -80,7 +80,7 @@ import { isSystemMessageEvent } from "./agent-event-wire";
 import { TRANSCRIPT_NOTICES_KEY } from "./transcript-notices";
 import { isWorkerWorkspacePath } from "./worker-workspace";
 import { isBlockingExtensionUiRequest } from "./extension-ui-request";
-import { publishActivity, type ActivityFrame, type ActivityTopic } from "./activity-bus";
+import { publishActivity, type ActivityFrame } from "./activity-bus";
 
 // ============================================================================
 // Types
@@ -179,6 +179,9 @@ const RUNNING_STATE_EVENT_TYPES = new Set([
   "compaction_start",
   "compaction_end",
 ]);
+
+// A reply or a warmer refresh moves the session's prompt-cache report.
+const PROMPT_CACHE_EVENT_TYPES = new Set(["message_end", "cache_warming_start", "cache_warming_end"]);
 
 const IDLE_RESET_EVENT_TYPES = new Set([
   "agent_end",
@@ -777,6 +780,7 @@ export class AgentSessionWrapper {
       if (TODO_CHECK_EVENT_TYPES[event.type]) this.emitTodoPhasesIfChanged();
       if (event.type === "agent_end" && event.isTerminal !== false) this.notifyAgentRunCompleteIfIdle();
       if (RUNNING_STATE_EVENT_TYPES.has(event.type)) notifyRunningChange();
+      if (PROMPT_CACHE_EVENT_TYPES.has(event.type)) publishActivity("prompt-cache");
       void this.goalMode.handleSessionEvent(event).catch((error) => {
         console.error(
           "[omp-frond] goal mode failed to handle a session event:",
@@ -3100,28 +3104,42 @@ export async function shutdownWorkerSessions(): Promise<void> {
   await Promise.allSettled(Array.from(getRegistry().values(), (session) => session.shutdown()));
 }
 
+/** Runtime id to the session id its run ended on or now has, alive wrappers included, sorted by runtime id. */
+function getSessionIdsByRuntimeId(): Record<string, string> {
+  const byRuntimeId = new Map<string, string>(globalThis.__ompFinalSessionIds ?? []);
+  for (const session of getRegistry().values()) {
+    if (session.isAlive()) byRuntimeId.set(session.runtimeId, session.sessionId);
+  }
+  return Object.fromEntries([...byRuntimeId].sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
 // Include idle wrappers so a run that changes ID and finishes between polls
 // is attributed to its final transcript rather than its historical ID.
 export function getRpcSessionActivitySnapshot() {
   const runningSessionIds = new Set<string>();
   const awaitingInputSessionIds = new Set<string>();
-  const sessionIdsByRuntimeId: Record<string, string> = Object.fromEntries(globalThis.__ompFinalSessionIds ?? []);
-  const livePromptCaches: Record<string, PromptCacheReport> = {};
   for (const session of getRegistry().values()) {
     if (!session.isAlive()) continue;
-    sessionIdsByRuntimeId[session.runtimeId] = session.sessionId;
     if (session.isRunning()) runningSessionIds.add(session.sessionId);
     if (session.isAwaitingInput()) awaitingInputSessionIds.add(session.sessionId);
-    // No token count: the sidebar shows only whether the cache is warm.
-    const promptCache = livePromptCacheReport(session.inner, 0);
-    if (promptCache) livePromptCaches[session.sessionId] = promptCache;
   }
   return {
     runningSessionIds: [...runningSessionIds],
     awaitingInputSessionIds: [...awaitingInputSessionIds],
-    sessionIdsByRuntimeId,
-    livePromptCaches,
+    sessionIdsByRuntimeId: getSessionIdsByRuntimeId(),
+    livePromptCaches: getLivePromptCaches(),
   };
+}
+
+/** Prompt-cache reports of the alive sessions, idle ones included. No token count: the sidebar shows only whether the cache is warm. */
+export function getLivePromptCaches(): Record<string, PromptCacheReport> {
+  const livePromptCaches: Record<string, PromptCacheReport> = {};
+  for (const session of getRegistry().values()) {
+    if (!session.isAlive()) continue;
+    const promptCache = livePromptCacheReport(session.inner, 0);
+    if (promptCache) livePromptCaches[session.sessionId] = promptCache;
+  }
+  return livePromptCaches;
 }
 
 export function getRunningRpcSessionIds(): string[] {
@@ -3132,8 +3150,9 @@ export function getRunningRpcSessionIds(): string[] {
   return [...ids];
 }
 
-/** The whole current state of one activity topic, sorted so an unchanged set compares equal. */
-export function getActivityFrame(topic: ActivityTopic): ActivityFrame {
+/** The whole current state of one session-activity topic, sorted so an unchanged set compares equal. */
+export function getSessionActivityFrame(topic: "running" | "awaiting" | "prompt-cache"): ActivityFrame {
+  if (topic === "prompt-cache") return { topic, livePromptCaches: getLivePromptCaches() };
   const ids = new Set<string>();
   for (const session of getRegistry().values()) {
     if (!session.isAlive()) continue;
@@ -3141,13 +3160,14 @@ export function getActivityFrame(topic: ActivityTopic): ActivityFrame {
   }
   const sorted = [...ids].sort();
   return topic === "running"
-    ? { topic, runningSessionIds: sorted }
+    ? { topic, runningSessionIds: sorted, sessionIdsByRuntimeId: getSessionIdsByRuntimeId() }
     : { topic, awaitingInputSessionIds: sorted };
 }
 
 /** Tells activity subscribers that some session's running state may have changed. */
 export function notifyRunningChange(): void {
   publishActivity("running");
+  publishActivity("prompt-cache");
 }
 
 /**

@@ -21,6 +21,7 @@ import { sessionPathKey } from "./session-path";
 import { resolveProject, type ProjectInfo } from "./worktree";
 import { skillExpansionToCommand } from "./slash-display";
 import { projectIdentityKey } from "./project-identity";
+import { publishActivity } from "./activity-bus";
 import { checkSessionMembership, listSessionsIncremental, scanSessionFileInfo, type ScannedSessionInfo } from "./session-list-scanner";
 import { isMessageGroupAnchor } from "./message-display";
 import { blobImageUrl } from "./blob-images";
@@ -268,6 +269,7 @@ const SESSION_LIST_CACHE_TTL_MS = 30_000;
 export function invalidateSessionListCache(): void {
   globalThis.__ompSessionListGeneration = (globalThis.__ompSessionListGeneration ?? 0) + 1;
   globalThis.__ompSessionListCache = undefined;
+  publishActivity("session-list");
 }
 
 /** The sessions dir the scanner lists sessions under. */

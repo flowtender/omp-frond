@@ -20,7 +20,7 @@ Settings › UI › Appearance exposes the following controls in `components/UiS
 ## Live reports
 
 - `AgentSessionWrapper.send()` in `lib/rpc-manager.ts` returns `get_state.promptCache` through `livePromptCacheReport()`, which reads the SDK's `getPromptCacheStatus()`. `GET /api/sessions/[id]` also uses that report for a live wrapper.
-- `getRpcSessionActivitySnapshot()` includes reports from alive wrappers, even idle ones, in `livePromptCaches` on `GET /api/agent/running`. `SessionSidebar` overlays those reports on its saved-transcript reports by session id. See [sidebar polling](sidebar.md#list-loading-polling-and-unread-markers) for the poll cadence.
+- `getLivePromptCaches()` collects reports from alive wrappers, even idle ones. The `prompt-cache` topic of the [activity stream](sidebar.md#activity-stream) carries them as `livePromptCaches`, and `GET /api/agent/running` still returns them for the worker restart route. `SessionSidebar` overlays those reports on its saved-transcript reports by session id.
 - `useAgentSession` re-reads `get_state` through `refreshContextUsage()` when the event stream delivers `cache_warming_end`. For an idle live report it schedules the earliest future check: 5 seconds after a scheduled refresh, 5 seconds from now if a refresh is already in flight, or the reported expiry. A new report recalculates the timer.
 
 ## Saved-transcript inference

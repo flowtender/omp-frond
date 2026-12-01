@@ -491,33 +491,36 @@ test("the session-list fetch bypasses the browser cache; only the hydration refr
   assert.match(source, /void loadSessions\(\);/);
 });
 
-test("a fast running poll leaves the first summary alone, but a stalled summary recovers", async () => {
-  const pollStart = source.indexOf("    let stopped = false;", source.indexOf('fetch("/api/agent/running"') - 1000);
-  const pollEnd = source.indexOf("\n  }, [loadSessions, noteUiRevision]);", pollStart);
-  assert.ok(pollStart >= 0 && pollEnd > pollStart);
-  const body = ts.transpile(source.slice(pollStart, pollEnd), { target: ts.ScriptTarget.ES2022 });
+test("a catalogue frame during the first summary waits for it, but a stalled summary recovers", async () => {
+  const start = source.indexOf("    let latestListVersion: number | null = null;");
+  const end = source.indexOf("\n  }, [loadSessions, noteUiRevision]);", start);
+  assert.ok(start >= 0 && end > start);
+  const body = ts.transpile(source.slice(start, end), { target: ts.ScriptTarget.ES2022 });
   let now = 1000;
   let scheduled;
   let loads = 0;
+  const listeners = {};
   const context = {
-    Date: { now: () => now }, AbortController,
-    document: { visibilityState: "visible", addEventListener: noop, removeEventListener: noop },
+    Date: { now: () => now },
     setTimeout: (fn) => { scheduled = fn; return 1; }, clearTimeout: noop,
-    fetch: async () => ({ ok: true, json: async () => ({ sessionListVersion: 1, runningSessionIds: ["running"] }) }),
+    watchActivityTopic: (topic, listener) => { listeners[topic] = listener; return noop; },
     initialSummaryStartedAtRef: { current: now }, INITIAL_SUMMARY_WAIT_MS: 15_000,
     sessionListVersionRef: { current: null },
-    listedRuntimeIdsRef: { current: {} }, currentSuppressedCompletionSessionIdsRef: { current: new Set() },
-    setRunningSessionIds: noop, setAwaitingInputSessionIds: noop, setLivePromptCaches: noop,
+    setLivePromptCaches: noop, keepSamePromptCacheReports: (_, next) => next,
     noteUiRevision: noop, loadSessions: async () => { loads++; },
-    RUNNING_SESSIONS_POLL_MS: 2500,
   };
   vm.runInNewContext(`(function () { ${body} })()`, context);
-  await new Promise((resolve) => setImmediate(resolve));
+  listeners["session-list"]({ topic: "session-list", sessionListVersion: 1 });
   assert.equal(loads, 0);
   now += 15_000;
   scheduled();
-  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(loads, 1);
+  context.sessionListVersionRef.current = 1;
+  context.initialSummaryStartedAtRef.current = null;
+  listeners["session-list"]({ topic: "session-list", sessionListVersion: 1 });
+  assert.equal(loads, 1, "the version the list already holds is not fetched again");
+  listeners["session-list"]({ topic: "session-list", sessionListVersion: 2 });
+  assert.equal(loads, 2);
 });
 
 test("a newly running session does not supersede the initial summary", () => {

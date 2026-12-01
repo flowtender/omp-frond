@@ -1,10 +1,14 @@
-/** Streams session activity topics (running, awaiting input) as server-sent events, sending only the topics the client names. */
+/** Streams session activity topics (running, awaiting input, catalogue version, pins and archive, prompt caches, draft revisions) as server-sent events, sending only the topics the client names. */
 
-import { isActivityTopic, subscribeActivity, type ActivityTopic } from "@/lib/activity-bus";
-import { getActivityFrame } from "@/lib/rpc-manager";
+import { ACTIVITY_TOPICS, isActivityTopic, publishActivity, subscribeActivity, type ActivityTopic } from "@/lib/activity-bus";
+import { getActivityFrame } from "@/lib/activity-frames";
 import { isApiRequestAllowed } from "@/lib/request-security";
 
 const HEARTBEAT_INTERVAL_MS = 30_000;
+
+// Topics whose state changes on disk under another process (the pi CLI adding a session) with no in-process event.
+const DISK_WATCHED_TOPICS: readonly ActivityTopic[] = ["session-list", "ui-state"];
+const DISK_CHECK_INTERVAL_MS = 1_000;
 
 // GET /api/events?topics=running,awaiting - one frame per topic on connect, then one per change.
 export async function GET(req: Request) {
@@ -13,7 +17,7 @@ export async function GET(req: Request) {
   }
   const names = (new URL(req.url).searchParams.get("topics") ?? "").split(",").filter(Boolean);
   if (names.length === 0 || !names.every(isActivityTopic)) {
-    return Response.json({ error: "topics must name one or more of: running, awaiting" }, { status: 400 });
+    return Response.json({ error: `topics must name one or more of: ${ACTIVITY_TOPICS.join(", ")}` }, { status: 400 });
   }
   const topics = new Set<ActivityTopic>(names as ActivityTopic[]);
 
@@ -27,6 +31,7 @@ export async function GET(req: Request) {
         if (closed) return;
         closed = true;
         clearInterval(heartbeat);
+        clearInterval(diskCheck);
         unsubscribe?.();
         req.signal.removeEventListener("abort", abort);
         if (closeController) {
@@ -45,6 +50,10 @@ export async function GET(req: Request) {
       };
       closeStream = cleanup;
       const heartbeat = setInterval(() => enqueue(":\n\n"), HEARTBEAT_INTERVAL_MS);
+      const watched = DISK_WATCHED_TOPICS.filter((topic) => topics.has(topic));
+      const diskCheck = watched.length > 0
+        ? setInterval(() => watched.forEach((topic) => publishActivity(topic)), DISK_CHECK_INTERVAL_MS)
+        : undefined;
       controller.enqueue(encoder.encode(":\n\n"));
       unsubscribe = subscribeActivity(topics, getActivityFrame, (frame) => enqueue(`data: ${JSON.stringify(frame)}\n\n`));
       if (closed) return;

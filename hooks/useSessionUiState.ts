@@ -29,7 +29,7 @@ export interface SessionUiStateApi {
   error: string | null;
   /** GET /api/sessions/ui-state; a response older than a later read or write is ignored. */
   refresh(): Promise<void>;
-  /** Revision from /api/agent/running: refreshes when it differs and no write is in flight. */
+  /** Revision from the activity stream's `ui-state` topic: refreshes when it differs and no write is in flight. */
   noteRevision(revision: number | null | undefined): void;
   /** Optimistic: applied locally at once, then POSTed; resolves to whether the server accepted it. */
   apply(request: SessionUiStateRequest): Promise<boolean>;

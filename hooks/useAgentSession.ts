@@ -196,7 +196,7 @@ export interface UseAgentSessionOptions {
   session: SessionInfo | null;
   openingId?: string;
   newSessionCwd: string | null;
-  /** Reserved hint from the sidebar's running poll; the event stream keeps authority. */
+  /** Reserved hint from the sidebar's running state; the event stream keeps authority. */
   sessionRunning?: boolean;
   /** The shell's draft key for the fresh composer (`new:<id>:<cwd>`). */
   newSessionDraftKey?: string | null;
@@ -3317,10 +3317,10 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // A run another device started appears only in the sidebar's running poll
+  // A run another device started appears only in the sidebar's running state
   // (`sessionRunning`). An idle view opens no stream, because that would start a
-  // wrapper; the poll reports only sessions that already have one, so following
-  // them is safe. A run that starts and ends between two polls leaves no running
+  // wrapper; the running ids cover only sessions that already have one, so following
+  // them is safe. A run that starts and ends between two frames leaves no running
   // state, but it changes the selected row's modified time and message count,
   // which the sidebar's refresh merges into `session`. The decision lives in runHintAction.
   useEffect(() => {

@@ -79,6 +79,11 @@ export class SessionDraftSync {
     if (this.composer === composer) this.composer = null;
   }
 
+  /** The highest draft revision this device has applied or saved; a newer one on the server is worth a refresh. */
+  get knownRevision(): number {
+    return this.known;
+  }
+
   /** Schedules a save of the local draft shortly; repeated calls share one timer. */
   kick(): void {
     this.schedule(this.options.debounceMs);

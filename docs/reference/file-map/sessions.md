@@ -13,14 +13,14 @@ lib/blob-images.ts                     Maps images that omp stored in its conten
 lib/compact-modes.ts                   omp's one-off compaction modes (`session/compact-modes.ts` in the SDK), kept here because the browser cannot bundle the SDK.
 lib/message-signatures.ts              Strips provider signature fields from message content blocks so browser-facing copies omit model-context signatures.
 lib/normalize.ts                       NormalizeToolCalls() — field name mismatch between file format and our types.
-lib/rpc-manager.ts                     AgentSessionWrapper + registry + startRpcSession. (also: mcp, prompt-cache, session-dock, extensions-and-tools, models-and-auth, sidebar, subagents, transcript, client)
+lib/rpc-manager.ts                     AgentSessionWrapper + registry + startRpcSession. (also: mcp, prompt-cache, session-dock, extensions-and-tools, models-and-auth, subagents, transcript, client)
 lib/session-family.ts                  Wraps each session in a family row for the sidebar, sorted by latest activity.
 lib/session-fork-name.ts               Builds the display name for a forked session copy, pairing a shortened source title with a random hex suffix so the copy can be told apart in the sidebar tree.
 lib/session-fork.ts                    Writes a session fork to disk as a named copy of a session's branch, beside the source, without starting an agent.
 lib/session-list-scanner.ts            Cache session-list metadata without building the SDK's unused allMessagesText. (also: sidebar)
 lib/session-reader.ts                  Session listing + path cache + buildSessionContext adapter. (also: sidebar, transcript)
 lib/session-reparent.ts                Rewrites child session files so they point to a new parent, or to none, after their parent session is deleted.
-lib/session-run-hint.ts                The sidebar's running poll for the session an open chat shows, and what the chat should do when that changes.
+lib/session-run-hint.ts                The sidebar's running state for the session an open chat shows, and what the chat should do when that changes.
 lib/session-system-prompt.ts           APPEND_SYSTEM.md / TITLE_SYSTEM.md resolution per session cwd.
 lib/streaming-message.ts               Reduces streaming assistant message events into live partial-reply state, plus an external store for React subscriptions. (also: transcript)
 worker/api/agent/[id]/events/route.ts  GET SSE stream. (also: subagents)

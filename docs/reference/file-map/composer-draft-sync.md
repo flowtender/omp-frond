@@ -3,7 +3,7 @@
 Files that the reference doc [composer-draft-sync.md](../composer-draft-sync.md) names. Back to the [file map](../file-map.md).
 
 ```
-hooks/useSharedSessionDraft.ts           A React hook that keeps a saved session's composer draft synchronized across devices by polling for remote updates and returning a save trigger.
+hooks/useSharedSessionDraft.ts           A React hook that keeps a saved session's composer draft synchronized across devices by re-reading it when the activity stream reports a newer revision, and returns a save trigger.
 lib/draft-store.ts                       Local draft persistence helpers.
 lib/session-delete.ts                    Bulk session deletion for a project group or the archive. (also: sessions)
 lib/session-draft-shared.ts              Client-safe rules of a saved session's shared composer draft.

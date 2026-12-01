@@ -1,11 +1,9 @@
-/** A React hook that keeps a saved session's composer draft synchronized across devices by polling for remote updates and returning a save trigger. */
+/** A React hook that keeps a saved session's composer draft synchronized across devices by re-reading it when the activity stream reports a newer revision, and returns a save trigger. */
 
 import { useCallback, useEffect, useRef } from "react";
+import { watchActivityTopic } from "@/lib/activity-client";
 import type { SharedSessionDraft } from "@/lib/session-draft-shared";
 import { getSessionDraftSync, type SessionDraftComposer } from "@/lib/session-draft-sync";
-
-// How often a visible composer asks the server for a newer draft.
-const POLL_INTERVAL_MS = 2500;
 
 export interface SharedSessionDraftOptions {
   /** The saved session shown in the composer, or null for a new or unsaved session. */
@@ -35,11 +33,12 @@ export function useSharedSessionDraft({ sessionId, readDraft, applyRemoteDraft }
     };
     sync.attach(composer);
     void sync.refresh();
-    const interval = setInterval(() => {
-      if (document.visibilityState === "visible") void sync.refresh();
-    }, POLL_INTERVAL_MS);
+    const stopWatching = watchActivityTopic("composer-draft", (frame) => {
+      const revision = frame.draftRevisions[sessionId];
+      if (revision !== undefined && revision > sync.knownRevision) void sync.refresh();
+    });
     return () => {
-      clearInterval(interval);
+      stopWatching();
       sync.detach(composer);
       // Save what this composer held; the sync reads the draft store once detached.
       sync.kick();
