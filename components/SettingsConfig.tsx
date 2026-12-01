@@ -22,6 +22,7 @@ import type { RuntimeSessionBinding } from "@/lib/agent-client";
 import { useSessionReload } from "@/hooks/useSessionReload";
 import { useMcpOAuth } from "@/hooks/useMcpOAuth";
 import { McpOAuthStatus } from "./McpOAuthStatus";
+import { loadMcpDrafts, mcpDraftProblem, newDraftKey, savedDraftKey, saveMcpDrafts, type McpDraft } from "@/lib/mcp-drafts";
 import type { ProjectTrustStatus } from "@/lib/api-types";
 import { focusModalPanel, listenForPanelEscape } from "@/lib/stacked-dialog";
 import type {
@@ -587,12 +588,22 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
   );
 }
 
+interface McpListItem {
+  /** Identifies the entry across reloads: a saved server by name, an unsaved one by its draft. */
+  key: string;
+  entry: McpServerEntry;
+  /** True for a server that is only a draft and not in the config file yet. */
+  added: boolean;
+}
+
+const NEW_SERVER_JSON = JSON.stringify({ type: "stdio", command: "" }, null, 2);
+const NO_DRAFTS: Record<string, McpDraft> = {};
+
 function McpSettings({ cwd, sessionId, openingId }: { cwd?: string | null; sessionId?: string | null; openingId?: string }) {
   const [data, setData] = useState<McpConfigResponse | null>(null);
   const [scope, setScope] = useState<"user" | "project">("user");
-  const [selected, setSelected] = useState(0);
-  const [json, setJson] = useState("");
-  const [name, setName] = useState("");
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [stored, setStored] = useState<{ key: string; drafts: Record<string, McpDraft> }>({ key: "", drafts: {} });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [toggling, setToggling] = useState<string | null>(null);
@@ -612,20 +623,66 @@ function McpSettings({ cwd, sessionId, openingId }: { cwd?: string | null; sessi
   }, [cwd]);
 
   useEffect(() => { void load(); }, [load]);
+  const draftScope = `${scope}:${scope === "project" ? cwd ?? "" : ""}`;
+  useEffect(() => { setStored((current) => current.key === draftScope ? current : { key: draftScope, drafts: loadMcpDrafts(scope, cwd) }); }, [draftScope, scope, cwd]);
+  const drafts = stored.key === draftScope ? stored.drafts : NO_DRAFTS;
   const currentScope: McpScopeConfig | null = data ? (scope === "user" ? data.user : data.project) : null;
-  const server = currentScope?.servers[selected] ?? null;
-  useEffect(() => { setName(server?.name ?? ""); setJson(server ? JSON.stringify(server.config, null, 2) : ""); }, [server]);
-  const canSignIn = Boolean(server?.config.url) && server?.config.type !== "stdio";
+  const items = useMemo<McpListItem[]>(() => {
+    const saved = (currentScope?.servers ?? []).map((entry, index) => ({
+      key: entry.editable === false ? `external:${index}:${entry.name}` : savedDraftKey(entry.name),
+      entry,
+      added: false,
+    }));
+    const added = Object.entries(drafts).filter(([, draft]) => draft.added).map(([key, draft]) => ({
+      key,
+      entry: { name: draft.name, config: {}, enabled: true, editable: true } as McpServerEntry,
+      added: true,
+    }));
+    return [...saved, ...added];
+  }, [currentScope, drafts]);
+  const item = items.find((candidate) => candidate.key === selectedKey) ?? items[0] ?? null;
+  const server = item?.entry ?? null;
+  const draft = item ? drafts[item.key] : undefined;
+  const savedText = server ? JSON.stringify(server.config, null, 2) : "";
+  const shownName = draft?.name ?? server?.name ?? "";
+  const shownJson = draft?.json ?? savedText;
+  const problem = draft ? mcpDraftProblem(draft.json) : null;
+  const canSignIn = Boolean(item && !item.added && server?.config.url) && server?.config.type !== "stdio";
   const oauth = useMcpOAuth(
     { name: server?.name ?? "", scope, cwd, sessionId, openingId },
     useCallback(() => { void load(); }, [load]),
   );
-  useEffect(() => { setAuthNote(null); }, [server?.name, scope]);
+  useEffect(() => { setAuthNote(null); }, [item?.key, scope]);
   const signOut = async () => {
     const result = await oauth.signOut();
     setAuthNote(result.message);
     if (result.ok) await load();
   };
+
+  // Saved servers that no longer exist have nothing to edit, so their drafts go.
+  useEffect(() => {
+    if (!currentScope) return;
+    const names = new Set(currentScope.servers.map((entry) => savedDraftKey(entry.name)));
+    const kept = Object.fromEntries(Object.entries(drafts).filter(([key, candidate]) => candidate.added || names.has(key)));
+    if (Object.keys(kept).length !== Object.keys(drafts).length) {
+      setStored({ key: draftScope, drafts: kept });
+      saveMcpDrafts(scope, cwd, kept);
+    }
+  }, [currentScope, drafts, draftScope, scope, cwd]);
+
+  const holdDrafts = (next: Record<string, McpDraft>) => {
+    setStored({ key: draftScope, drafts: next });
+    saveMcpDrafts(scope, cwd, next);
+  };
+  const draftsWithout = (key: string) => Object.fromEntries(Object.entries(drafts).filter(([held]) => held !== key));
+  const edit = (patch: Partial<Pick<McpDraft, "name" | "json">>) => {
+    if (!item || server?.editable === false) return;
+    const next = { name: shownName, json: shownJson, ...patch };
+    const unchanged = !item.added && next.name === server!.name && next.json === savedText;
+    const others = draftsWithout(item.key);
+    holdDrafts(unchanged ? others : { ...others, [item.key]: item.added ? { ...next, added: true } : next });
+  };
+  const dropDraft = (key: string) => holdDrafts(draftsWithout(key));
 
   const updateServers = (servers: McpScopeConfig["servers"]) => {
     setData((current) => {
@@ -634,25 +691,22 @@ function McpSettings({ cwd, sessionId, openingId }: { cwd?: string | null; sessi
       return scope === "user" ? { ...current, user: updated } : { ...current, project: updated };
     });
   };
-  const commitDraft = (): Array<Pick<McpServerEntry, "name" | "config">> => {
-    const servers = currentScope?.servers ?? [];
-    const updated = server?.editable === false
-      ? servers
-      : servers.map((item, index) => index === selected
-        ? { ...item, name, config: JSON.parse(json) as McpServerConfig }
-        : item);
-    return updated.filter((item) => item.editable !== false).map(({ name: serverName, config }) => ({ name: serverName, config }));
-  };
   const save = async () => {
-    if (!currentScope) return;
+    if (!currentScope || !item || server?.editable === false) return;
     setSaving(true);
     setError(null);
     try {
-      const servers = commitDraft();
+      const config = JSON.parse(shownJson) as McpServerConfig;
+      const servers = items
+        .filter((other) => !other.added && other.entry.editable !== false)
+        .map((other) => other.key === item.key ? { name: shownName, config } : { name: other.entry.name, config: other.entry.config });
+      if (item.added) servers.push({ name: shownName, config });
       const suffix = cwd ? `?cwd=${encodeURIComponent(cwd)}` : "";
       const response = await fetch(`/api/mcp${suffix}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scope, servers }) });
       const result = await response.json() as { error?: string };
       if (!response.ok || result.error) throw new Error(result.error ?? `HTTP ${response.status}`);
+      dropDraft(item.key);
+      setSelectedKey(savedDraftKey(shownName));
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -684,16 +738,21 @@ function McpSettings({ cwd, sessionId, openingId }: { cwd?: string | null; sessi
     if (!currentScope) return;
     let candidate = "new-server";
     let suffix = 2;
-    while (currentScope.servers.some((item) => item.name === candidate)) candidate = `new-server-${suffix++}`;
-    const next = [...currentScope.servers, { name: candidate, config: { type: "stdio" as const, command: "" }, enabled: true, editable: true }];
-    updateServers(next);
-    setSelected(next.length - 1);
+    while (items.some((other) => other.entry.name === candidate)) candidate = `new-server-${suffix++}`;
+    const key = newDraftKey();
+    holdDrafts({ ...drafts, [key]: { name: candidate, json: NEW_SERVER_JSON, added: true } });
+    setSelectedKey(key);
   };
   const removeServer = () => {
-    if (!currentScope || !server || server.editable === false) return;
-    updateServers(currentScope.servers.filter((_, index) => index !== selected));
-    setSelected(Math.max(0, selected - 1));
+    if (!currentScope || !item || server?.editable === false) return;
+    if (!item.added) updateServers(currentScope.servers.filter((entry) => entry !== item.entry));
+    dropDraft(item.key);
+    setSelectedKey(null);
   };
+
+  const draftNotice = !draft ? null
+    : problem ? `Invalid: ${problem}. Held only in this browser, not in the MCP config; fix it to save.`
+    : "Unsaved draft. Held only in this browser until you save.";
 
   return (
     <div className={styles.scrollContent}>
@@ -706,32 +765,36 @@ function McpSettings({ cwd, sessionId, openingId }: { cwd?: string | null; sessi
           <div className={styles.mcpLayout}>
             <aside className={styles.mcpList}>
               <div className={styles.scopeTabs}>
-                <button type="button" className={styles.scopeButton} data-active={scope === "user"} onClick={() => { setScope("user"); setSelected(0); }}>User · {data.user.servers.length}</button>
-                <button type="button" className={styles.scopeButton} data-active={scope === "project"} disabled={!data.project} onClick={() => { setScope("project"); setSelected(0); }}>Project · {data.project?.servers.length ?? 0}</button>
+                <button type="button" className={styles.scopeButton} data-active={scope === "user"} onClick={() => { setScope("user"); setSelectedKey(null); }}>User · {data.user.servers.length}</button>
+                <button type="button" className={styles.scopeButton} data-active={scope === "project"} disabled={!data.project} onClick={() => { setScope("project"); setSelectedKey(null); }}>Project · {data.project?.servers.length ?? 0}</button>
               </div>
               {currentScope?.error ? <div className={styles.error} style={{ padding: 12 }}>{currentScope.error}</div> : (
                 <div className={styles.serverRows}>
-                  {currentScope?.servers.length ? currentScope.servers.map((item, index) => {
-                    const toggleKey = `${scope}:${item.name}`;
+                  {items.length ? items.map((row) => {
+                    const toggleKey = `${scope}:${row.entry.name}`;
+                    const held = drafts[row.key];
                     return (
-                      <div key={`${item.name}-${item.source?.path ?? index}`} className={styles.serverRow} data-active={selected === index}>
-                        <button type="button" className={styles.serverSelect} title={item.source?.path} onClick={() => setSelected(index)}>
-                          <span className={styles.statusDot} data-off={!item.enabled} />
-                          <span className={styles.serverName}>{item.name}</span>
-                          {item.editable === false && <span className={styles.sourceBadge}>{item.source?.provider ?? "external"}</span>}
+                      <div key={row.key} className={styles.serverRow} data-active={row.key === item?.key}>
+                        <button type="button" className={styles.serverSelect} title={row.entry.source?.path} onClick={() => setSelectedKey(row.key)}>
+                          <span className={styles.statusDot} data-off={!row.entry.enabled} />
+                          <span className={styles.serverName}>{held?.name ?? row.entry.name}</span>
+                          {row.entry.editable === false && <span className={styles.sourceBadge}>{row.entry.source?.provider ?? "external"}</span>}
+                          {held && <span className={styles.sourceBadge}>draft</span>}
                         </button>
-                        <button
-                          type="button"
-                          className={styles.serverToggle}
-                          data-on={item.enabled}
-                          disabled={toggling === toggleKey}
-                          aria-pressed={item.enabled}
-                          aria-label={`${item.enabled ? "Disable" : "Enable"} ${item.name}`}
-                          title={`${item.enabled ? "Disable" : "Enable"} ${item.name}`}
-                          onClick={() => void toggleServer(item)}
-                        >
-                          {toggling === toggleKey ? "…" : item.enabled ? "ON" : "OFF"}
-                        </button>
+                        {!row.added && (
+                          <button
+                            type="button"
+                            className={styles.serverToggle}
+                            data-on={row.entry.enabled}
+                            disabled={toggling === toggleKey}
+                            aria-pressed={row.entry.enabled}
+                            aria-label={`${row.entry.enabled ? "Disable" : "Enable"} ${row.entry.name}`}
+                            title={`${row.entry.enabled ? "Disable" : "Enable"} ${row.entry.name}`}
+                            onClick={() => void toggleServer(row.entry)}
+                          >
+                            {toggling === toggleKey ? "…" : row.entry.enabled ? "ON" : "OFF"}
+                          </button>
+                        )}
                       </div>
                     );
                   }) : <div className={styles.serverListEmpty}>No servers in this scope.</div>}
@@ -743,10 +806,11 @@ function McpSettings({ cwd, sessionId, openingId }: { cwd?: string | null; sessi
               {server ? (
                 <>
                   <div className={styles.editorHeader}>
-                    <input className={styles.textInput} aria-label="Server name" value={name} readOnly={server.editable === false} onChange={(event) => setName(event.target.value)} placeholder="server-name" />
+                    <input className={styles.textInput} aria-label="Server name" value={shownName} readOnly={server.editable === false} onChange={(event) => edit({ name: event.target.value })} placeholder="server-name" />
                     {server.editable !== false && <button type="button" className={styles.dangerButton} onClick={removeServer}>Delete</button>}
                   </div>
                   {server.editable === false && <div className={styles.readOnlyNotice}>Configuration read-only · managed by {server.source?.provider ?? "an external provider"}. Status can be changed from the server list.</div>}
+                  {draftNotice && <div className={styles.draftNotice} role="status">{draftNotice}</div>}
                   {canSignIn && (
                     <div className={styles.mcpAuth}>
                       <div className={styles.mcpAuthActions}>
@@ -770,13 +834,13 @@ function McpSettings({ cwd, sessionId, openingId }: { cwd?: string | null; sessi
                       <pre>{'{\n  "command": "gitnexus",\n  "args": ["mcp"]\n}'}</pre>
                     </div>
                   )}
-                  <textarea id="mcp-server-config" aria-describedby={server.editable !== false ? "mcp-server-config-help" : undefined} className={styles.jsonEditor} value={json} readOnly={server.editable === false} spellCheck={false} onChange={(event) => setJson(event.target.value)} />
+                  <textarea id="mcp-server-config" aria-describedby={server.editable !== false ? "mcp-server-config-help" : undefined} className={styles.jsonEditor} value={shownJson} readOnly={server.editable === false} spellCheck={false} onChange={(event) => edit({ json: event.target.value })} />
                   <div className={styles.editorActions}>
                     <div>
                       {error && <div className={styles.error}>{error}</div>}
                       <div className={styles.saveState}>{server.source?.path ?? currentScope?.path}</div>
                     </div>
-                    {server.editable !== false && <button type="button" className={styles.primaryButton} disabled={saving} onClick={() => void save()}>{saving ? "Saving…" : "Save MCP"}</button>}
+                    {server.editable !== false && <button type="button" className={styles.primaryButton} disabled={saving || problem !== null} onClick={() => void save()}>{saving ? "Saving…" : "Save MCP"}</button>}
                   </div>
                 </>
               ) : <div className={styles.empty}>Add or select an MCP server.</div>}
