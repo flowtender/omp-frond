@@ -22,7 +22,7 @@ import { isBlockingExtensionUiRequest } from "@/lib/browser-notifications";
 import { closeCustomView, hiddenCustomViewCount, pushCustomView, retainCustomViews, topCustomView } from "@/lib/custom-view-stack";
 import { mergeSubagentSnapshots } from "@/lib/subagent-snapshots";
 import { compactCommand, splitCompactArgs, type CompactRequest } from "@/lib/compact-modes";
-import { normalizeStreamingToolCalls, normalizeToolCalls } from "@/lib/normalize";
+import { normalizeToolCalls } from "@/lib/normalize";
 import { TRANSCRIPT_NOTICES_KEY, withTranscriptNotices, type TranscriptNotice } from "@/lib/transcript-notices";
 import { stripAnsi } from "@/lib/ansi";
 import { agentStatusUrl, canApplySessionIdentity, isPromptRejectedError, sendAgentCommand, sendConfirmingCacheLoss, type RuntimeSessionBinding } from "@/lib/agent-client";
@@ -37,10 +37,13 @@ import { useScrollDebug } from "./useScrollDebug";
 import { isNestedToolExecutionEvent } from "@/lib/tool-execution-events";
 import { getToolExecutionProgress } from "@/lib/tool-execution-progress";
 import { CODEMODE_TOOL_NAME, getCodemodeProgress } from "@/lib/codemode-view";
-import type {
-  StreamAction as WireStreamAction,
-  StreamingState as WireStreamingState,
-  StreamingStore,
+import {
+  INITIAL_STREAMING_STATE,
+  createStreamingStore,
+  streamReducer,
+  type ClientAssistantMessageEvent,
+  type StreamAction,
+  type StreamingStore,
 } from "@/lib/streaming-message";
 import type { ContextUsage, GoalStatusInfo, SessionStatsInfo, SlashCommandInfo, ToolEntry } from "@/lib/omp-types";
 import type { ModelRoleAssignment } from "@/lib/api-types";
@@ -80,71 +83,6 @@ type SessionHistoryContext = {
   /** Whole turns above the loaded window. */
   turnsBefore?: number;
 };
-
-interface StreamingState {
-  isStreaming: boolean;
-  streamingMessage: Partial<AgentMessage> | null;
-}
-
-type StreamAction =
-  | { type: "start" }
-  | { type: "update"; message: Partial<AgentMessage> }
-  | { type: "end" }
-  | { type: "reset" };
-
-function streamReducer(state: StreamingState, action: StreamAction): StreamingState {
-  switch (action.type) {
-    case "start":
-      return { isStreaming: true, streamingMessage: null };
-    case "update":
-      return { isStreaming: true, streamingMessage: action.message };
-    case "end":
-    case "reset":
-      return { isStreaming: false, streamingMessage: null };
-    default:
-      return state;
-  }
-}
-
-/**
- * The streaming state outside React: a streamed chunk re-renders only the
- * components that subscribe to it (lib/streaming-message.ts), not the whole
- * chat. The wire-level actions stay omp's own streamReducer actions; the
- * store exposes the same interface lib components subscribe to.
- */
-export interface SessionStreamingStore extends StreamingStore {
-  dispatch(action: StreamAction | WireStreamAction): void;
-}
-
-function createSessionStreamingStore(): SessionStreamingStore {
-  let state: StreamingState = { isStreaming: false, streamingMessage: null };
-  const listeners = new Set<() => void>();
-  return {
-    // omp only ever streams assistant messages (handleAgentEvent drops user
-    // ones before dispatch), so the stored partial is an assistant shape.
-    getState: () => state as WireStreamingState,
-    dispatch(action: StreamAction | WireStreamAction) {
-      const mapped: StreamAction | null = action.type === "snapshot"
-        ? { type: "update", message: action.message }
-        : action.type === "resume"
-          ? { type: "start" }
-          : action.type === "delta"
-            ? null // omp's wire delivers whole messages, not deltas.
-            : action;
-      if (!mapped) return;
-      const next = streamReducer(state, mapped);
-      if (next === state) return;
-      state = next;
-      for (const listener of listeners) listener();
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-  };
-}
 
 interface AgentEvent {
   type: string;
@@ -508,8 +446,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   // Streaming text lives outside React so a chunk re-renders only the rows
   // subscribed to it; this mirror only exists to recompute the live region's
   // size, which decides whether older rows lazy-load their bodies.
-  const streamingStoreRef = useRef<SessionStreamingStore | null>(null);
-  streamingStoreRef.current ??= createSessionStreamingStore();
+  const streamingStoreRef = useRef<StreamingStore | null>(null);
+  streamingStoreRef.current ??= createStreamingStore();
   const streamingStore = streamingStoreRef.current;
   // The latest render, read by history loads so they can carry React keys
   // across reloads without re-creating on every message change.
@@ -530,7 +468,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     if (sid && !getDraft(sid)) setPendingHistoryEdit(sid, null);
     return (sid && pendingHistoryEdits.get(sid)) || null;
   });
-  const [streamState, dispatchStreamReducer] = useReducer(streamReducer, { isStreaming: false, streamingMessage: null });
+  const [streamState, dispatchStreamReducer] = useReducer(streamReducer, INITIAL_STREAMING_STATE);
   // The reducer keeps `streamState` for logic that reacts to streaming
   // transitions; the store is what message rows actually subscribe to.
   const dispatch = useCallback((action: StreamAction) => {
@@ -1985,9 +1923,18 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         // (e.g. SSE data buffered while the tab was frozen, flushed after
         // reconcile) — they would resurrect a ghost streaming bubble.
         if (!agentRunningRef.current) break;
+        // A live update is one block event to apply to the reply so far; a
+        // start, or the replay for a client that joins mid-reply, is the
+        // reply itself.
+        const blockEvent = event.assistantMessageEvent as ClientAssistantMessageEvent | undefined;
+        if (blockEvent) {
+          dispatch({ type: "delta", event: blockEvent });
+          setAgentPhase(null);
+          break;
+        }
         const msg = event.message as AgentMessage | undefined;
         if (msg?.role !== "assistant") break;
-        dispatch({ type: "update", message: normalizeStreamingToolCalls(msg) });
+        dispatch({ type: "snapshot", message: msg });
         setAgentPhase(null);
         break;
       }

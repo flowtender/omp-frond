@@ -2,7 +2,7 @@
 
 import type { AgentSessionEvent as JsonAgentSessionEvent } from "@oh-my-pi/pi-coding-agent";
 import { getStreamingPartialJson } from "@oh-my-pi/pi-ai/utils/block-symbols";
-import { withoutMessageSignatures } from "./message-signatures";
+import { withoutContentSignatures, withoutMessageSignatures } from "./message-signatures";
 import { isNestedToolExecutionEvent } from "./tool-execution-events";
 
 export interface AgentEventLike {
@@ -16,13 +16,24 @@ type JsonMessageUpdateEvent = Extract<
 >;
 
 type JsonAssistantMessageEvent = JsonMessageUpdateEvent["assistantMessageEvent"];
+type JsonContentBlockEvent = Exclude<JsonAssistantMessageEvent, { type: "start" | "done" | "error" | "image_end" }>;
 type JsonToolCallStartEvent = Extract<JsonAssistantMessageEvent, { type: "toolcall_start" }>;
-type JsonToolCallDeltaEvent = Extract<JsonAssistantMessageEvent, { type: "toolcall_delta" }>;
+type WithoutPartial<Event> = Event extends unknown ? Omit<Event, "partial"> : never;
 
+/**
+ * One content-block event of a streaming reply. The SDK attaches the whole reply so
+ * far to each as `partial`; the wire drops it, which is the point of sending deltas.
+ * `toolcall_start` names the call, which the SDK keeps on the partial block only.
+ */
 export type ClientAssistantMessageEvent =
-  | Exclude<JsonAssistantMessageEvent, { type: "toolcall_start" | "toolcall_delta" }>
-  | (JsonToolCallStartEvent & { id?: string; toolName?: string })
-  | (JsonToolCallDeltaEvent & { id?: string; toolName?: string });
+  | WithoutPartial<Exclude<JsonContentBlockEvent, { type: "toolcall_start" }>>
+  | (WithoutPartial<JsonToolCallStartEvent> & { id?: string; toolName?: string });
+
+const CLIENT_BLOCK_EVENT_TYPES: Record<string, true> = {
+  text_start: true, text_delta: true, text_end: true,
+  thinking_start: true, thinking_delta: true, thinking_end: true,
+  toolcall_start: true, toolcall_delta: true, toolcall_end: true,
+};
 
 const OMITTED_EVENT_TYPES = new Set([
   "turn_end",
@@ -113,6 +124,24 @@ function withStreamingToolInput(message: Record<string, unknown>): Record<string
   return content ? { ...message, content } : message;
 }
 
+/** Only the events a reply's blocks are built from reach the browser; `message_end` carries the final reply. */
+function toClientAssistantMessageEvent(event: unknown): ClientAssistantMessageEvent | null {
+  if (!isObject(event) || typeof event.type !== "string" || !Object.hasOwn(CLIENT_BLOCK_EVENT_TYPES, event.type)) return null;
+  const { partial, ...block } = event;
+  if (event.type === "toolcall_start") {
+    const started = isObject(partial) && Array.isArray(partial.content) && typeof event.contentIndex === "number"
+      ? partial.content[event.contentIndex]
+      : undefined;
+    if (isObject(started)) {
+      if (typeof started.id === "string") block.id = started.id;
+      if (typeof started.name === "string") block.toolName = started.name;
+    }
+  } else if (event.type === "toolcall_end") {
+    block.toolCall = withoutContentSignatures(event.toolCall);
+  }
+  return block as unknown as ClientAssistantMessageEvent;
+}
+
 /** A `message_start` / `message_end` for a transcript system message (prompt and tool loadout). */
 export function isSystemMessageEvent(event: AgentEventLike): boolean {
   return (event.type === "message_start" || event.type === "message_end")
@@ -122,7 +151,7 @@ export function isSystemMessageEvent(event: AgentEventLike): boolean {
 
 /**
  * Apply Frond's event filters: signatures stripped from messages, a reply update
- * as the whole message, tool progress slimmed, and `agent_end` reduced to the
+ * as its block event, tool progress slimmed, and `agent_end` reduced to the
  * flags the browser reads.
  */
 export function toClientAgentEvent(event: AgentEventLike): AgentEventLike | null {
@@ -146,11 +175,16 @@ export function toClientAgentEvent(event: AgentEventLike): AgentEventLike | null
   }
 
   if (event.type === "message_update") {
-    // The browser reads `message`; the delta event repeats it and carries the cumulative partial.
+    // A live update is one block event, not the reply so far: resending the whole
+    // reply per chunk made a reply's bytes grow with the square of its length.
+    if (event.assistantMessageEvent !== undefined) {
+      const assistantMessageEvent = toClientAssistantMessageEvent(event.assistantMessageEvent);
+      return assistantMessageEvent ? { type: "message_update", assistantMessageEvent } : null;
+    }
+    // No block event: the whole reply so far, which the session replays to a new
+    // listener so a client that joins mid-reply starts from the same state.
     if (!isObject(event.message)) return null;
-    const { assistantMessageEvent: _delta, ...update } = event;
-    void _delta;
-    return { ...update, message: withoutMessageSignatures(withStreamingToolInput(event.message)) };
+    return { type: "message_update", message: withoutMessageSignatures(withStreamingToolInput(event.message)) };
   }
 
   if (

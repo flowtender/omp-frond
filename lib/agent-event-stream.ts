@@ -17,9 +17,11 @@ const HEARTBEAT_INTERVAL_MS = 30_000;
  * keep enqueueing stays in this process.
  *
  *  - above STREAM_HIGH_WATER_MARK_BYTES we drop events a later event repairs
- *    (reply updates, partial tool output);
+ *    (partial tool output);
  *  - above the backlog limit we terminate the stream instead, so the client
- *    reconnects and re-reads the session.
+ *    reconnects and re-reads the session. A reply's block events cannot be
+ *    dropped, so a client that falls behind on one reaches this limit, and
+ *    `logBacklogOverflow()` reports it every time.
  *
  * Measured before this: a single 24 MB command with a client that stopped
  * reading left 22.7 MB queued here, and that memory only comes back with a GC
@@ -45,14 +47,15 @@ let lastBackpressureLogAt = 0;
 export const TOOL_UPDATE_COALESCE_MS = 150;
 
 /**
- * Whether a later event repairs this one if it is dropped. A `message_update`
- * and a `tool_execution_update` each carry the whole reply or partial result,
- * which the next update, `message_end` or `tool_execution_end` supersedes.
- * Starts and ends are never dropped: the client creates and finalizes messages
- * and tool cards from them.
+ * Whether a later event repairs this one if it is dropped. A `tool_execution_update`
+ * carries the tool's whole partial result, which the next update or
+ * `tool_execution_end` supersedes. A reply's block events are never dropped: each
+ * is one piece of the text, so a missing one would leave the reply wrong with no
+ * sign. Starts and ends are never dropped either, since the client creates and
+ * finalizes messages and tool cards from them.
  */
 function isDroppableEvent(event: AgentEventLike): boolean {
-  return event.type === "tool_execution_update" || event.type === "message_update";
+  return event.type === "tool_execution_update";
 }
 
 function resolveBacklogLimitBytes(): number {
@@ -60,20 +63,28 @@ function resolveBacklogLimitBytes(): number {
   return Number.isFinite(raw) && raw >= 64 * 1024 ? raw : DEFAULT_BACKLOG_LIMIT_BYTES;
 }
 
-function logBackpressure(
+/** A client that stays behind drops updates a later one repairs; reported at most once a minute. */
+function logBackpressure(sessionId: string, queuedBytes: number, droppedEvents: number): void {
+  const now = Date.now();
+  if (now - lastBackpressureLogAt < BACKPRESSURE_LOG_INTERVAL_MS) return;
+  lastBackpressureLogAt = now;
+  console.warn(`[omp-frond] Agent event stream for ${sessionId} is behind (${Math.round(queuedBytes / 1024)} KB queued): dropping updates a later event repairs (${droppedEvents} so far).`);
+}
+
+/** The client reconnects and re-reads the session after this, so it is reported every time, never throttled. */
+function logBacklogOverflow(
   sessionId: string,
   queuedBytes: number,
   limitBytes: number,
   droppedEvents: number,
-  closing: boolean,
+  eventType: string,
+  openForMs: number,
 ): void {
-  const now = Date.now();
-  if (now - lastBackpressureLogAt < BACKPRESSURE_LOG_INTERVAL_MS) return;
-  lastBackpressureLogAt = now;
-  const queued = `${Math.round(queuedBytes / 1024)} KB`;
-  console.warn(closing
-    ? `[omp-frond] Agent event stream for ${sessionId} closed: client backlog ${queued} exceeds ${Math.round(limitBytes / 1024)} KB; it reconnects and re-reads the session.`
-    : `[omp-frond] Agent event stream for ${sessionId} is behind (${queued} queued): dropping updates a later event repairs (${droppedEvents} so far).`);
+  console.error(
+    `[omp-frond] STREAM OVERFLOW: closed the agent event stream for ${sessionId}: client backlog ${Math.round(queuedBytes / 1024)} KB exceeds ${Math.round(limitBytes / 1024)} KB `
+    + `(on a ${eventType} event, ${droppedEvents} updates dropped, stream open ${Math.round(openForMs / 1000)} s). `
+    + "The client reconnects and re-reads the session.",
+  );
 }
 
 function errorMessage(error: unknown): string {
@@ -131,9 +142,10 @@ export function createAgentEventStream<Session extends AgentEventStreamSession>(
       const lease = acquireSessionLivenessLease(sessionId);
       releaseLease = lease.release;
 
+      const openedAt = Date.now();
       const backlogLimitBytes = resolveBacklogLimitBytes();
       let droppedEvents = 0;
-      const enqueueText = (text: string, options?: { droppable?: boolean }) => {
+      const enqueueText = (text: string, options?: { droppable?: boolean; eventType?: string }) => {
         if (closed) return;
         const desiredSize = controller.desiredSize;
         if (desiredSize === null) {
@@ -143,11 +155,11 @@ export function createAgentEventStream<Session extends AgentEventStreamSession>(
         const queuedBytes = STREAM_HIGH_WATER_MARK_BYTES - desiredSize;
         if (options?.droppable && queuedBytes > STREAM_HIGH_WATER_MARK_BYTES) {
           droppedEvents += 1;
-          logBackpressure(sessionId, queuedBytes, backlogLimitBytes, droppedEvents, false);
+          logBackpressure(sessionId, queuedBytes, droppedEvents);
           return;
         }
         if (queuedBytes > backlogLimitBytes) {
-          logBackpressure(sessionId, queuedBytes, backlogLimitBytes, droppedEvents, true);
+          logBacklogOverflow(sessionId, queuedBytes, backlogLimitBytes, droppedEvents, options?.eventType ?? "heartbeat", Date.now() - openedAt);
           cleanup(
             "error",
             new Error(`omp-frond agent event stream closed: client backlog exceeded ${Math.round(backlogLimitBytes / 1024)} KB`),
@@ -160,8 +172,8 @@ export function createAgentEventStream<Session extends AgentEventStreamSession>(
           cleanup(false);
         }
       };
-      const encode = (data: unknown, options?: { droppable?: boolean }) => {
-        enqueueText(`data: ${JSON.stringify(data)}\n\n`, options);
+      const encode = (data: { type?: unknown; [key: string]: unknown }, options?: { droppable?: boolean }) => {
+        enqueueText(`data: ${JSON.stringify(data)}\n\n`, { ...options, eventType: String(data.type) });
       };
       const flushToolUpdates = () => {
         toolUpdateTimer = null;

@@ -6,7 +6,8 @@ import { isBlockingExtensionUiRequest } from "../lib/browser-notifications.ts";
 import { closeCustomView, pushCustomView, retainCustomViews } from "../lib/custom-view-stack.ts";
 import { compactCommand, splitCompactArgs } from "../lib/compact-modes.ts";
 import { mergeSubagentSnapshots } from "../lib/subagent-snapshots.ts";
-import { normalizeStreamingToolCalls, normalizeToolCalls } from "../lib/normalize.ts";
+import { normalizeToolCalls } from "../lib/normalize.ts";
+import { streamReducer } from "../lib/streaming-message.ts";
 import { toClientAgentEvent } from "../lib/agent-event-wire.ts";
 import { userMessageKey } from "../lib/prompt-recovery.ts";
 import { AgentCommandError, isPromptRejectedError } from "../lib/agent-client.ts";
@@ -36,7 +37,7 @@ const callbackNames = [
   "loadSettledPrompt", "waitForPromptSettlement", "handleSend", "executeBash",
   "handleFork", "runHandoff", "handleBuiltinSlashCommand", "setAutoFollow", "scrollToBottom", "resumeAutoFollow",
 ];
-const helperNames = ["streamReducer", "EventStreamConnectionError"];
+const helperNames = ["EventStreamConnectionError"];
 for (const name of callbackNames) assert.ok(callbacks.has(name), `Missing callback: ${name}`);
 for (const name of helperNames) assert.ok(declarations.has(name), `Missing declaration: ${name}`);
 // Compile the real callbacks together so their cross-callback calls, ordering and
@@ -85,7 +86,6 @@ function harness({ sessionId = "a", runtimeId = "runtime:r1", overrides = {} } =
     retainCustomViews,
     pushCustomView,
     normalizeToolCalls,
-    normalizeStreamingToolCalls,
     TRANSCRIPT_NOTICES_KEY,
     withTranscriptNotices,
     userMessageKey,
@@ -175,7 +175,7 @@ function harness({ sessionId = "a", runtimeId = "runtime:r1", overrides = {} } =
     },
     dispatch: (action) => {
       effects.push(["dispatch", action]);
-      state.stream = api.streamReducer(state.stream, action);
+      state.stream = streamReducer(state.stream, action);
     },
     ...overrides,
   };
@@ -244,6 +244,25 @@ test("a live write retains partial arguments for the transcript but a finished w
   assert.deepEqual(h.state.Messages.at(-1).content[0], {
     type: "toolCall", toolCallId: "write-1", toolName: "write", input: finished,
   });
+});
+
+test("a reply grows from block events applied to the message the stream started", async () => {
+  const h = harness();
+  const stream = await openRuntime(h);
+  stream.frame({ type: "agent_start" });
+  stream.frame({ type: "message_start", message: { role: "assistant", content: [] } });
+  for (const assistantMessageEvent of [
+    { type: "text_start", contentIndex: 0 },
+    { type: "text_delta", contentIndex: 0, delta: "Hel" },
+    { type: "text_delta", contentIndex: 0, delta: "lo" },
+  ]) stream.frame({ type: "message_update", assistantMessageEvent });
+
+  assert.deepEqual(h.state.stream.streamingMessage.content, [{ type: "text", text: "Hello" }]);
+
+  // A client that joins mid-reply, or reconnects, gets the reply so far as one snapshot.
+  stream.frame({ type: "message_update", message: { role: "assistant", content: [{ type: "text", text: "Hello wor" }] } });
+  stream.frame({ type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "ld" } });
+  assert.deepEqual(h.state.stream.streamingMessage.content, [{ type: "text", text: "Hello world" }]);
 });
 
 for (const running of [false, true]) {

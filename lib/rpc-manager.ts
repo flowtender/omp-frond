@@ -1140,11 +1140,19 @@ export class AgentSessionWrapper {
   /**
    * Keep the latest update of the assistant reply in progress. A message_update
    * carries the whole message so far, so a client that joins mid-reply needs only
-   * this one event to show what it missed. Cleared when a message ends or the run does.
+   * this one event, replayed as a snapshot, to show what it missed. Cleared when a
+   * message ends or the run does.
    */
   private trackStreamingMessageEvent(event: AgentEvent): void {
     if (event.type === "message_update") this.activeMessageEvent = event;
     else if (event.type === "message_end" || event.type === "agent_end") this.activeMessageEvent = null;
+  }
+
+  /** The reply so far as a message-only update: without the block event a listener would apply twice. */
+  private activeReplySnapshot(event: AgentEvent): AgentEvent {
+    const { assistantMessageEvent: _blockEvent, ...snapshot } = event as AgentEvent & { assistantMessageEvent?: unknown };
+    void _blockEvent;
+    return snapshot as AgentEvent;
   }
 
   private notifyAgentRunCompleteIfIdle(): void {
@@ -1236,7 +1244,7 @@ export class AgentSessionWrapper {
     if (this.inner.getTodoPhases) listener(this.todoPhasesEvent());
     for (const event of this.pendingUiRequests.values()) listener(event);
     for (const event of this.activeToolEvents.values()) listener(event);
-    if (this.activeMessageEvent) listener(this.activeMessageEvent);
+    if (this.activeMessageEvent) listener(this.activeReplySnapshot(this.activeMessageEvent));
     return () => {
       const i = this.listeners.indexOf(listener);
       if (i !== -1) this.listeners.splice(i, 1);

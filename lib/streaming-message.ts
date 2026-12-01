@@ -109,12 +109,7 @@ function applyDelta(
     case "toolcall_delta":
       return updateContentBlock(state, event.contentIndex, (current) => (
         current?.type === "toolCall"
-          ? {
-            ...current,
-            toolCallId: event.id || current.toolCallId,
-            toolName: event.toolName || current.toolName,
-            rawInput: (current.rawInput ?? "") + event.delta,
-          }
+          ? { ...current, rawInput: (current.rawInput ?? "") + event.delta }
           : null
       ));
     case "toolcall_end":

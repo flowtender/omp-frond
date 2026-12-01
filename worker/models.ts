@@ -1,6 +1,5 @@
 /** Builds the model list, default selection, and thinking levels for a working directory, serving the browser's model picker. */
 
-import { existsSync } from "fs";
 import { stat } from "fs/promises";
 import { resolve } from "path";
 import { getSupportedEfforts } from "@oh-my-pi/pi-catalog/model-thinking";
