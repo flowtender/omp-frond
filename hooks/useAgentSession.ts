@@ -44,7 +44,7 @@ import type {
 } from "@/lib/streaming-message";
 import type { ContextUsage, GoalStatusInfo, SessionStatsInfo, SlashCommandInfo, ToolEntry } from "@/lib/omp-types";
 import type { ModelRoleAssignment } from "@/lib/api-types";
-import { bareMcpOpensSettings } from "@/lib/mcp-command";
+import { bareMcpOpensSettings, isMcpReconnectCommand } from "@/lib/mcp-command";
 import type { OmpSettingsShortcut } from "@/lib/settings-navigation";
 import type { RunHint } from "@/lib/session-run-hint";
 import { runHintAction } from "@/lib/session-run-hint";
@@ -486,8 +486,10 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const confirmPromptCacheLossRef = useRef(opts.confirmPromptCacheLoss);
   confirmPromptCacheLossRef.current = opts.confirmPromptCacheLoss;
   /** Sends a cache-breaking command, asking first while the chat's cache is warm; false when the user kept it. */
-  const sendAskingCacheLoss = useCallback((sid: string, command: Record<string, unknown>) => sendConfirmingCacheLoss(
-    (confirmCacheLoss) => sendAgentCommand(sid, confirmCacheLoss ? { ...command, confirmCacheLoss } : command, runtimeIdRef),
+  const sendAskingCacheLoss = useCallback((sid: string, command: Record<string, unknown>, onResult?: (result: unknown) => void) => sendConfirmingCacheLoss(
+    async (confirmCacheLoss) => {
+      onResult?.(await sendAgentCommand(sid, confirmCacheLoss ? { ...command, confirmCacheLoss } : command, runtimeIdRef));
+    },
     (warning) => confirmPromptCacheLossRef.current?.(warning) ?? Promise.resolve(true),
   ), []);
   const chatScrollMode = useChatScrollMode();
@@ -2892,17 +2894,30 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         }
 
         case "mcp": {
-          // Only a bare /mcp, and only when the built-in MCP extension owns it or
-          // nothing does (lib/mcp-command.ts): another extension's /mcp is sent as
-          // before, and so is every subcommand, since `/mcp login`, `logout` and
-          // `reconnect` act on this session's own connections. Returning before
-          // onSend leaves no "/mcp" bubble and no sidebar row for a new chat; a
+          // The built-in's add/remove/rm/enable/disable/reload run on the worker so the
+          // session reconnects once they succeed, after asking while the cache is warm.
+          // Every other subcommand (`login`, `logout`, `reconnect`) acts on this session's
+          // own connections and is sent as before, as is a command another extension
+          // owns (lib/mcp-command.ts). A bare /mcp opens Settings. Returning unhandled
+          // before onSend leaves no "/mcp" bubble and no sidebar row for a new chat; a
           // streaming run is not touched.
-          if (args || !onOpenSettings) return { handled: false };
+          const reconnects = isMcpReconnectCommand(args);
+          if ((args && !reconnects) || (!args && !onOpenSettings)) return { handled: false };
           const commands = await slashCommandsForMcp();
           if (!commands || !bareMcpOpensSettings(commands)) return { handled: false };
-          onOpenSettings("mcp");
-          return complete({ handled: true, action: "openSettings" });
+          if (!reconnects) {
+            onOpenSettings?.("mcp");
+            return complete({ handled: true, action: "openSettings" });
+          }
+          if (!sid) return complete({ handled: true, error: "No active session" });
+          let result: { handled?: boolean; output?: string[] } | undefined;
+          if (!await sendAskingCacheLoss(sid, { type: "execute_slash_command", message: text }, (value) => { result = value as typeof result; })) {
+            return { handled: true };
+          }
+          if (!result?.handled) return { handled: false };
+          const output = result.output?.filter((line) => line.trim()).join("\n\n") ?? "";
+          if (output) appendCommandOutput(output);
+          return output ? { handled: true } : complete({ handled: true, message: "Command completed" });
         }
 
         case "copy": {

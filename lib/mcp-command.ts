@@ -1,4 +1,4 @@
-/** Routes bare `/mcp` to Settings when no third-party command or prompt template owns that name. */
+/** Decides which composer `/mcp` commands the built-in handles: bare `/mcp` opens Settings and reconnecting subcommands run on the worker, unless a third-party command or prompt template owns the name. */
 
 /** Source path accepted for legacy built-in MCP commands. */
 export const MCP_EXTENSION_PATH = "builtin:mcp";
@@ -49,4 +49,13 @@ export function bareMcpOpensSettings(commands: readonly McpCommandCandidate[]): 
     (command.name === MCP_COMMAND_NAME && command.source === "builtin") || isBuiltinMcpCommand(command)
   )) return true;
   return !commands.some((command) => command.name === MCP_COMMAND_NAME);
+}
+
+/** `/mcp` subcommands that change which servers exist or run; the session reconnects after one succeeds. */
+const MCP_RECONNECT_VERBS: Record<string, true> = { add: true, remove: true, rm: true, enable: true, disable: true, reload: true };
+
+/** Whether `/mcp <args>` is one of the subcommands that make the session reconnect its MCP servers. */
+export function isMcpReconnectCommand(args: string): boolean {
+  const verb = args.trim().split(/\s/, 1)[0]?.toLowerCase() ?? "";
+  return Object.hasOwn(MCP_RECONNECT_VERBS, verb);
 }

@@ -21,7 +21,7 @@ import { type ExtensionUISelectItem, getExtensionUISelectOptionLabel } from "@oh
 import { buildAvailableSlashCommands } from "@oh-my-pi/pi-coding-agent/slash-commands/available-commands";
 import { BUILTIN_SLASH_COMMAND_DEFS } from "@oh-my-pi/pi-coding-agent/slash-commands/builtin-registry";
 import { executeAcpBuiltinSlashCommand, type AcpBuiltinSlashCommandResult } from "@oh-my-pi/pi-coding-agent/slash-commands/acp-builtins";
-import { parseSlashCommand, parseSubcommand } from "@oh-my-pi/pi-coding-agent/slash-commands/helpers/parse";
+import { parseSlashCommand } from "@oh-my-pi/pi-coding-agent/slash-commands/helpers/parse";
 import { resolveToCwd } from "@oh-my-pi/pi-coding-agent/tools/path-utils";
 import { initializeExtensions } from "@oh-my-pi/pi-coding-agent/modes/runtime-init";
 import { toWireEvent } from "@oh-my-pi/pi-coding-agent/session/loop-end-wire";
@@ -47,6 +47,7 @@ import { isNestedToolExecutionEvent } from "./tool-execution-events";
 import { resolveSessionSystemPrompts } from "./session-system-prompt";
 import { readDefaultModelRole } from "./model-roles";
 import { getOmpRuntime, getSettingsForCwd } from "./omp-runtime";
+import { isMcpReconnectCommand } from "./mcp-command";
 import { isPathWithinRoots } from "./path-security";
 import { assertPromptCacheLossConfirmed, livePromptCacheReport } from "./prompt-cache";
 import type { PromptCacheChange, PromptCacheReport } from "./prompt-cache-shared";
@@ -187,9 +188,6 @@ const IDLE_RESET_EVENT_TYPES = new Set([
 const TODO_CHECK_EVENT_TYPES: Record<string, true> = { message_end: true, tool_execution_end: true, agent_end: true };
 
 const MAX_SUBAGENT_HISTORY = 128;
-
-/** `/mcp` subcommands that change which servers exist or run; the session reconnects after one succeeds. */
-const MCP_RECONNECT_VERBS: Record<string, true> = { add: true, remove: true, rm: true, enable: true, disable: true, reload: true };
 
 const HANDOFF_ALLOWED_COMMAND_TYPES: Record<string, true> = {
   abort: true,
@@ -1818,6 +1816,10 @@ export class AgentSessionWrapper {
             return { handled: true, output: ["Create the worktree in frond and open it separately, or always trust this repository before moving the chat."] };
           }
         }
+        // A typed reconnecting /mcp command discards the prompt cache like /mcp reload, so it asks first.
+        if (slash?.name === "mcp" && isMcpReconnectCommand(slash.args ?? "") && !this.isSessionRunningForReplacement()) {
+          this.confirmPromptCacheLoss({ kind: "reload" }, command.confirmCacheLoss === true);
+        }
         const result: AcpBuiltinSlashCommandResult = await executeAcpBuiltinSlashCommand(command.message as string, {
           session: this.inner as never,
           sessionManager: this.inner.sessionManager,
@@ -1837,8 +1839,8 @@ export class AgentSessionWrapper {
           },
         });
         if (result === false) return { handled: false, output };
-        const mcpVerb = slash?.name === "mcp" ? parseSubcommand(slash.args ?? "").verb : "";
-        if (!("prompt" in result) && !result.failed && Object.hasOwn(MCP_RECONNECT_VERBS, mcpVerb)) {
+        const reconnects = slash?.name === "mcp" && isMcpReconnectCommand(slash.args ?? "");
+        if (!("prompt" in result) && !result.failed && reconnects) {
           output.push(...await this.reconnectMcpAfterCommand());
         }
         return {

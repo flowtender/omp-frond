@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
-import { bareMcpOpensSettings } from "../lib/mcp-command.ts";
+import { bareMcpOpensSettings, isMcpReconnectCommand } from "../lib/mcp-command.ts";
 
 // A bare /mcp opens Settings › MCP when pi's built-in MCP extension owns it, or
 // when the session has no /mcp at all (lib/mcp-command.ts). These tests
@@ -53,8 +53,11 @@ function deferred() {
   return { promise, resolve };
 }
 
-function hook({ commands = [], pending = null, getCommands = async () => ({ commands: [] }), openSettings = true } = {}) {
-  const calls = { notices: [], opened: [], requests: [], lists: [], errors: [], loading: [] };
+function hook({
+  commands = [], pending = null, getCommands = async () => ({ commands: [] }), openSettings = true,
+  keepCache = false, reply = { handled: true, output: ["MCP servers reconnected."] },
+} = {}) {
+  const calls = { notices: [], opened: [], requests: [], lists: [], errors: [], loading: [], asked: [], output: [] };
   const scope = {
     sessionIdRef: { current: "session-1" },
     // The fork's sendAgentCommand carries the runtime binding alongside the session id.
@@ -63,6 +66,15 @@ function hook({ commands = [], pending = null, getCommands = async () => ({ comm
     addNotice: (notice) => calls.notices.push(notice),
     onOpenSettings: openSettings ? (section) => calls.opened.push(section) : undefined,
     bareMcpOpensSettings,
+    isMcpReconnectCommand,
+    appendCommandOutput: (text) => calls.output.push(text),
+    // The cache-loss question is answered by the user: `keepCache` is the answer "no".
+    sendAskingCacheLoss: async (sid, command, onResult) => {
+      calls.asked.push(command);
+      if (keepCache) return false;
+      onResult(reply);
+      return true;
+    },
     slashCommandsRef: { current: commands },
     slashCommandsLoadRef: { current: pending },
     slashCommandsGenerationRef: { current: 0 },
@@ -202,4 +214,35 @@ test("without a way to open Settings, /mcp is sent", async () => {
   const { run, calls } = hook({ commands: [builtinMcp], openSettings: false });
   assert.deepEqual(await run("/mcp"), { handled: false });
   assert.deepEqual(calls.requests, []);
+});
+
+test("the built-in's reconnecting subcommands run on the worker and print its output", async () => {
+  for (const message of ["/mcp add docs -- node server.js", "/mcp remove docs", "/mcp rm docs", "/mcp enable docs", "/mcp disable docs", "/mcp reload", "/mcp RELOAD"]) {
+    for (const commands of [[builtinMcp], [{ name: "mcp", source: "builtin" }], []]) {
+      const { run, calls } = hook({ commands });
+      assert.deepEqual(await run(message), { handled: true }, message);
+      assert.deepEqual(calls.asked, [{ type: "execute_slash_command", message }], message);
+      assert.deepEqual(calls.output, ["MCP servers reconnected."]);
+      assert.deepEqual(calls.notices, []);
+    }
+  }
+});
+
+test("a reconnecting subcommand of another extension's /mcp is sent as before", async () => {
+  const { run, calls } = hook({ commands: [otherMcp] });
+  assert.deepEqual(await run("/mcp add docs -- node server.js"), { handled: false });
+  assert.deepEqual(calls.asked, []);
+});
+
+test("keeping the warm cache runs nothing and prints nothing", async () => {
+  const { run, calls } = hook({ commands: [builtinMcp], keepCache: true });
+  assert.deepEqual(await run("/mcp reload"), { handled: true });
+  assert.equal(calls.asked.length, 1);
+  assert.deepEqual(calls.output, []);
+  assert.deepEqual(calls.notices, []);
+});
+
+test("a command the worker does not handle falls back to being sent", async () => {
+  const { run } = hook({ commands: [builtinMcp], reply: { handled: false } });
+  assert.deepEqual(await run("/mcp add docs"), { handled: false });
 });
