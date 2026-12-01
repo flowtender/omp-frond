@@ -1,6 +1,6 @@
 /** A collapsible React component that groups a turn's chat messages, model requests, tool calls, and token usage into one expandable transcript fold, with a flow-mode variant that draws the group along a token-flow wire. */
 
-import { useId, useLayoutEffect, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useState, type MouseEvent, type ReactNode } from "react";
 import type { TokenDisplayMode } from "@/hooks/useTokenDisplay";
 import { useExpansionPreference } from "@/lib/expansion-preference";
 import type { CacheMissSummary } from "@/lib/transcript-notices";
@@ -8,7 +8,7 @@ import { formatTurnDuration } from "@/lib/turn-duration";
 import type { AgentUsage } from "@/lib/types";
 import { FoldTokenTotals, TokenFlowFold, TokenFlowHandoff } from "./TokenFlow";
 import { cacheMissSummaryText, TRANSCRIPT_NOTICE_WARNING_COLOR } from "./TranscriptNotices";
-import { useTranscriptFold } from "./useTranscriptFold";
+import { FOLD_DETAILS_MARGIN, useTranscriptFold } from "./useTranscriptFold";
 
 export function ProcessDetailsGroup({ messageCount, requestCount = 0, toolCallCount, failureCount, compaction = false, status, durationMs, cacheMisses, tokenDisplay = "text", usage, missingUsage = false, models = [], defaultExpanded = false, reveal = false, renderDetails, t }: {
   messageCount: number;
@@ -36,11 +36,11 @@ export function ProcessDetailsGroup({ messageCount, requestCount = 0, toolCallCo
   }, [reveal]);
   const collapsed = !expanded && !reveal;
   const {
-    detailsRef, contentRef, summaryRef, openingCoverRef, bracketRef, showDetails, bracketsMoving, measureBrackets,
+    detailsRef, contentRef, summaryRef, openingCoverRef, bracketRef, showDetails, bracketsMoving, measureBrackets, rememberScroll,
   } = useTranscriptFold(collapsed, reveal, tokenDisplay === "flow");
   const details = showDetails ? (
-    <div ref={detailsRef} data-fold-details="" inert={collapsed} style={tokenDisplay === "flow" ? undefined : { marginTop: 8 }}>
-      <div ref={contentRef} className="flow-root">{renderDetails()}</div>
+    <div ref={detailsRef} inert={collapsed} style={tokenDisplay === "flow" ? undefined : { marginTop: collapsed ? 0 : FOLD_DETAILS_MARGIN }}>
+      <div ref={contentRef} className="flow-root" style={{ transformOrigin: "top" }}>{renderDetails()}</div>
     </div>
   ) : null;
   const sizeParts: string[] = [];
@@ -75,7 +75,10 @@ export function ProcessDetailsGroup({ messageCount, requestCount = 0, toolCallCo
   const toggleProps = {
     type: "button" as const,
     "aria-expanded": !collapsed,
-    onClick: () => setManualExpanded(collapsed),
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      rememberScroll(event.currentTarget);
+      setManualExpanded(collapsed);
+    },
     title: collapsed ? t("chat.expandProcess") : t("chat.collapseProcess"),
   };
   const toggle = (
@@ -107,7 +110,7 @@ export function ProcessDetailsGroup({ messageCount, requestCount = 0, toolCallCo
     };
     body = (
       <div className="transcript-process transcript-flow-fold-group" data-transcript-fold={collapsed ? "collapsed" : "expanded"} data-fold-moving={bracketsMoving ? "" : undefined}>
-        <div ref={bracketRef} className="transcript-fold-brackets" aria-hidden="true" />
+        <div ref={bracketRef} className="transcript-fold-brackets" aria-hidden="true"><div className="transcript-fold-bracket-end" /></div>
         {showDetails ? (
           <>
             {measureBrackets && (

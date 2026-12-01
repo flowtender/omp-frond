@@ -1113,7 +1113,7 @@ html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark
 .token-flow-fold-body::before,
 .token-flow-fold-body::after,
 .transcript-fold-brackets::before,
-.transcript-fold-brackets::after {
+.transcript-fold-bracket-end {
   content: "";
   position: absolute;
   left: 0;
@@ -1124,7 +1124,8 @@ html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark
 }
 
 :is(.token-flow-fold-body, .transcript-fold-brackets)::before { top: 0; border-bottom: 0; border-radius: 7px 7px 0 0; }
-:is(.token-flow-fold-body, .transcript-fold-brackets)::after { bottom: 0; border-top: 0; border-radius: 0 0 7px 7px; }
+.token-flow-fold-body::after,
+.transcript-fold-bracket-end { bottom: 0; border-top: 0; border-radius: 0 0 7px 7px; }
 
 .transcript-flow-fold-group { position: relative; padding-block: 24px; }
 .transcript-flow-fold-group > .token-flow-handoff[data-token-handoff^="process"] { margin-block: 0; }

@@ -1,6 +1,7 @@
 /** A React layout hook that draws SVG connector paths between transcript rows, bubbles, and the composer in a token-flow view. */
 
 import { useLayoutEffect, type RefObject } from "react";
+import { FOLD_LAYOUT_EVENT } from "@/lib/fold-motion";
 
 const landmarks = "[data-transcript-port], [data-transcript-gap]";
 const radius = 8;
@@ -160,10 +161,14 @@ export function useTokenFlowConnections(
 
     function layout() {
       layoutFrame = 0;
+      // A fold in motion tilts its rows and shifts the ones below on the compositor, so no box can be measured until it ends.
+      if (!content?.querySelector("[data-fold-moving]")) measure();
+    }
+
+    function measure() {
       if (!content) return;
       // Measure all boxes before touching SVG or inline styles.
       const rows: Row[] = [];
-      const foldClips = new Map<Element, { bottom: number; hidden: boolean }>();
       let previous: Edge | undefined;
       let previousRow: Row | undefined;
       for (const element of content.querySelectorAll<HTMLElement>(landmarks)) {
@@ -178,16 +183,6 @@ export function useTokenFlowConnections(
         const box = block && !element.hasAttribute("data-transcript-block")
           ? element.querySelector("[data-transcript-block]") ?? element : element;
         const bounds = layoutRect(box);
-        const fold = element.closest("[data-fold-moving] > [data-fold-details]");
-        if (fold) {
-          let clip = foldClips.get(fold);
-          if (!clip) {
-            clip = { bottom: layoutRect(fold).bottom,
-              hidden: getComputedStyle(fold.firstElementChild ?? fold).visibility === "hidden" };
-            foldClips.set(fold, clip);
-          }
-          if (clip.hidden || bounds.bottom > clip.bottom + 0.5) continue;
-        }
         if (bounds.height <= 0) continue;
         const edge: Edge = { element, bounds, rail: box === element ? bounds : layoutRect(element), port, block };
         if (previousRow && !(previousRow.port === "handoff" && port === "output")) previousRow.target = edge;
@@ -261,14 +256,17 @@ export function useTokenFlowConnections(
       scroller.addEventListener("scroll", onScroll, { passive: true });
     }
     const mutation = new MutationObserver(schedule);
-    mutation.observe(content, { childList: true, subtree: true, attributeFilter: ["data-transcript-port", "data-transcript-block", "data-transcript-gap"] });
+    mutation.observe(content, { childList: true, subtree: true, attributeFilter: ["data-transcript-port", "data-transcript-block", "data-transcript-gap", "data-fold-moving"] });
     content.addEventListener("load", schedule, true);
+    // A fold that opens measures its final layout before its motion starts, so the wires stay joined to the rows as they move.
+    content.addEventListener(FOLD_LAYOUT_EVENT, measure);
     layout();
     return () => {
       markIncoming(undefined);
       resize.disconnect();
       mutation.disconnect();
       content.removeEventListener("load", schedule, true);
+      content.removeEventListener(FOLD_LAYOUT_EVENT, measure);
       cancelAnimationFrame(layoutFrame);
       scroller?.removeEventListener("scroll", onScroll);
       cancelAnimationFrame(scrollFrame);

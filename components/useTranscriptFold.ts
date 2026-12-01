@@ -1,7 +1,19 @@
-/** Animates the collapse and expand of transcript sections, coordinating height and bracket-sweep transitions for the chat UI. */
+/** Animates the collapse and expand of transcript sections: the content tilts about its top edge while the rows below follow it, with bracket sweeps in flow mode. */
 
 import { useCallback, useContext, useLayoutEffect, useRef, useState } from "react";
 import { ChatAnimationsContext } from "@/hooks/useChatAnimations";
+import { FOLD_LAYOUT_EVENT, FOLD_SAMPLES, foldFollowers, foldOpenShareAt, foldShifts, foldTiltAt, type FoldSweep } from "@/lib/fold-motion";
+
+/** Space between the toggle and the open details in text mode; it collapses away with the fold. */
+export const FOLD_DETAILS_MARGIN = 8;
+
+const SCROLLER = "[data-chat-transcript-scroll]";
+
+interface FoldMotion {
+  animations: Animation[];
+  openShare: () => number;
+  cleanup: () => void;
+}
 
 export function useTranscriptFold(collapsed: boolean, instant: boolean, flow: boolean) {
   const duration = useContext(ChatAnimationsContext);
@@ -11,7 +23,8 @@ export function useTranscriptFold(collapsed: boolean, instant: boolean, flow: bo
   const summaryRef = useRef<HTMLDivElement>(null);
   const openingCoverRef = useRef<HTMLDivElement>(null);
   const previousCollapsed = useRef(collapsed);
-  const heightAnimation = useRef<Animation | null>(null);
+  const motion = useRef<FoldMotion | null>(null);
+  const rememberedScroll = useRef<number | null>(null);
   const bracketRef = useRef<HTMLDivElement>(null);
   const bracketAnimation = useRef<Animation | null>(null);
   const openingCover = useRef<Animation[]>([]);
@@ -19,14 +32,20 @@ export function useTranscriptFold(collapsed: boolean, instant: boolean, flow: bo
   const showDetails = !collapsed || (duration > 0 && retained);
 
   const cancelTransition = useCallback(() => {
-    for (const animation of [heightAnimation.current, bracketAnimation.current, ...openingCover.current]) {
+    for (const animation of [...(motion.current?.animations ?? []), bracketAnimation.current, ...openingCover.current]) {
       if (!animation) continue;
       animation.onfinish = null;
       animation.cancel();
     }
-    heightAnimation.current = null;
+    motion.current?.cleanup();
+    motion.current = null;
     bracketAnimation.current = null;
     openingCover.current = [];
+  }, []);
+
+  /** Call just before a toggle changes the layout: a collapse near the end of the transcript would otherwise pull the scroll offset back. */
+  const rememberScroll = useCallback((from: Element) => {
+    rememberedScroll.current = from.closest(SCROLLER)?.scrollTop ?? null;
   }, []);
 
   useLayoutEffect(() => {
@@ -35,7 +54,8 @@ export function useTranscriptFold(collapsed: boolean, instant: boolean, flow: bo
     if (!collapsed) setRetained(true);
     else if (!duration || instant) setRetained(false);
     const details = detailsRef.current;
-    const previous = heightAnimation.current;
+    const remembered = rememberedScroll.current;
+    rememberedScroll.current = null;
     if (!details || !duration || instant) {
       cancelTransition();
       setBracketsMoving(false);
@@ -43,58 +63,96 @@ export function useTranscriptFold(collapsed: boolean, instant: boolean, flow: bo
     }
     if (!changed) return;
     const content = contentRef.current;
-    const height = content?.getBoundingClientRect().height ?? 0;
+    const height = content?.offsetHeight ?? 0;
     const bracket = flow ? bracketRef.current : null;
     const summary = bracket ? summaryRef.current?.getBoundingClientRect() : undefined;
-    const compactHeight = summary?.height ?? 0;
-    const from = previous?.playState === "running" ? details.getBoundingClientRect().height : collapsed ? height : compactHeight;
-    const to = collapsed ? compactHeight : height;
+    const closedHeight = summary?.height ?? 0;
+    // Both ends of a fold in text mode sit in the same layout slot; only the details' margin differs.
+    const extent = height + (flow ? 0 : FOLD_DETAILS_MARGIN) - closedHeight;
+    const sweep: FoldSweep = { from: motion.current?.openShare() ?? (collapsed ? 1 : 0), to: collapsed ? 0 : 1 };
     cancelTransition();
-    const distance = Math.abs(from - to);
-    if (!bracket && (height === 0 || distance === 0)) {
+    if (!content || (!bracket && (height === 0 || sweep.from === sweep.to))) {
       if (collapsed) setRetained(false);
       return;
     }
     const phaseDuration = duration / 2;
     if (bracket) {
       const compact = `${summary?.width || bracket.offsetWidth}px`;
-      const sweep = bracket.animate([
+      const bracketSweep = bracket.animate([
         { width: compact, offset: 0 },
         { width: "100%", offset: 1 / 3 },
         { width: "100%", offset: 2 / 3 },
         { width: compact, offset: 1 },
       ], { duration: 3 * phaseDuration, easing: "linear" });
-      sweep.currentTime = 0;
+      bracketSweep.currentTime = 0;
       const cover = openingCoverRef.current;
-      if (!collapsed && cover && content) {
+      if (!collapsed && cover) {
         openingCover.current = [
           cover.animate([{ visibility: "visible" }, { visibility: "visible" }], phaseDuration),
           content.animate([{ visibility: "hidden" }, { visibility: "hidden" }], phaseDuration),
         ];
         for (const effect of openingCover.current) effect.currentTime = 0;
       }
-      bracketAnimation.current = sweep;
+      bracketAnimation.current = bracketSweep;
       setBracketsMoving(true);
-      sweep.onfinish = () => {
+      bracketSweep.onfinish = () => {
         bracketAnimation.current = null;
         setBracketsMoving(false);
       };
     }
-    const animation = details.animate([
-      { height: `${from}px`, overflow: "clip" },
-      { height: `${to}px`, overflow: "clip" },
-    ], { delay: bracket ? phaseDuration : 0, duration: bracket ? phaseDuration : phaseDuration * distance / height,
-      easing: "linear", fill: bracket ? "both" : collapsed ? "forwards" : "none" });
-    animation.currentTime = 0;
-    heightAnimation.current = animation;
-    animation.onfinish = () => {
+
+    // An opening fold has its wires drawn for the final layout now, while nothing is tilted or shifted yet. A closing
+    // fold keeps the wires it has: they stay joined because the rows they join move together.
+    if (!collapsed) details.dispatchEvent(new Event(FOLD_LAYOUT_EVENT, { bubbles: true }));
+    // The layout already holds the final state. The content tilts about its top edge and the rows below
+    // slide from where the old layout had them; none of that touches layout, so it stays off the main thread.
+    details.style.height = collapsed ? `${closedHeight}px` : "";
+    const timing: KeyframeAnimationOptions = {
+      delay: bracket ? phaseDuration : 0,
+      duration: bracket ? phaseDuration : phaseDuration * Math.abs(sweep.to - sweep.from),
+      easing: "linear", fill: "both",
+    };
+    const tiltFrame = (progress: number) => ({ transform: `rotateX(${foldTiltAt(sweep, progress) * 180 / Math.PI}deg)` });
+    const tilt = content.animate([tiltFrame(0), tiltFrame(1)], timing);
+    const shifts = foldShifts(sweep, extent, !collapsed);
+    const shiftFrames = shifts.map((shift, i) => ({ transform: `translateY(${shift}px)`, offset: i / FOLD_SAMPLES }));
+    const scroller = details.closest<HTMLElement>(SCROLLER);
+    const followers = scroller ? foldFollowers(details, scroller, Math.abs(extent)) : [];
+    const bracketEnd = bracket?.firstElementChild;
+    if (bracketEnd) followers.push(bracketEnd as HTMLElement);
+    const animations = [tilt, ...followers.map((follower) => follower.animate(shiftFrames, timing))];
+
+    // Collapsing near the end of the transcript shortens the scrollable range at once, which would pull the
+    // scroll offset back; a spacer shrinking in step with the rows keeps the range the old layout had.
+    let spacer: HTMLElement | undefined;
+    if (collapsed && scroller && remembered !== null && scroller.scrollTop < remembered - 0.5) {
+      spacer = document.createElement("div");
+      spacer.setAttribute("aria-hidden", "true");
+      spacer.style.height = `${shifts[0]}px`;
+      scroller.firstElementChild?.append(spacer);
+      scroller.scrollTop = remembered;
+      animations.push(spacer.animate(shiftFrames.map(({ offset }, i) => ({ height: `${Math.max(0, shifts[i])}px`, offset })), timing));
+    }
+    for (const animation of animations) animation.currentTime = 0;
+    motion.current = {
+      animations,
+      openShare: () => foldOpenShareAt(sweep, tilt.effect?.getComputedTiming().progress ?? sweep.to),
+      cleanup: () => {
+        details.style.height = "";
+        spacer?.remove();
+      },
+    };
+    tilt.onfinish = () => {
       if (collapsed) setRetained(false);
-      if (!collapsed) animation.cancel();
-      heightAnimation.current = null;
+      // A collapsed fold keeps its content tilted shut until the details unmount.
+      for (const animation of collapsed ? animations.slice(1) : animations) animation.cancel();
+      if (!collapsed) details.style.height = "";
+      spacer?.remove();
+      motion.current = null;
     };
   }, [collapsed, duration, instant, flow, cancelTransition]);
 
   useLayoutEffect(() => cancelTransition, [cancelTransition]);
 
-  return { detailsRef, contentRef, summaryRef, openingCoverRef, bracketRef, showDetails, bracketsMoving, measureBrackets: flow && duration > 0 };
+  return { detailsRef, contentRef, summaryRef, openingCoverRef, bracketRef, showDetails, bracketsMoving, measureBrackets: flow && duration > 0, rememberScroll };
 }

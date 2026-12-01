@@ -179,6 +179,7 @@ lib/file-types.ts                     Maps file extensions to MIME types and siz
 lib/file-upload-client.ts             Browser upload to /api/files, shared by explorer and chat drops.
 lib/file-upload.ts                    Validates uploaded file names, detects conflicting targets in a directory, and safely replaces existing regular files for upload requests.
 lib/file-viewer-state.ts              Defines the viewer state shape and display mode types, plus a helper choosing the starting display mode for the file viewer.
+lib/fold-motion.ts                    Computes the tilt of a transcript fold's content and the shifts of the rows below it.
 lib/font-preferences.ts               Stores and sanitizes UI and monospace font family and weight preferences, converting them into safe CSS font-family values for the app's styles.
 lib/form-dialog-types.ts              Wire types of the browser form dialog (`ui.formDialog`).
 lib/form-dialog.ts                    Ask form: SDK parse -> browser shape, browser state -> form data, picture loading.
@@ -470,7 +471,7 @@ components/models-config-helpers.ts    Form-state helpers for the models config 
 components/session-catalog-helpers.ts  Merges a refreshed catalogue row into the on-screen session, clearing stale optional fields the spread would keep.
 components/settings-ui-helpers.ts      Filters the rows a group switch would change and builds the reload key for project trust state.
 components/terminal-tab-state.ts       Defines the terminal tab data shape, creates new tabs, and validates saved tab state from storage for the web terminal UI.
-components/useTranscriptFold.ts        Animates the collapse and expand of transcript sections, coordinating height and bracket-sweep transitions for the chat UI.
+components/useTranscriptFold.ts        Animates the collapse and expand of transcript sections: the content tilts about its top edge while the rows below follow it, with bracket sweeps in flow mode.
 ```
 
 ## `hooks/`
