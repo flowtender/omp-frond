@@ -51,11 +51,23 @@ export function bareMcpOpensSettings(commands: readonly McpCommandCandidate[]): 
   return !commands.some((command) => command.name === MCP_COMMAND_NAME);
 }
 
+/** The first word of `/mcp <args>`, lowercased. */
+function mcpVerb(args: string): string {
+  return args.trim().split(/\s/, 1)[0]?.toLowerCase() ?? "";
+}
+
 /** `/mcp` subcommands that change which servers exist or run; the session reconnects after one succeeds. */
 const MCP_RECONNECT_VERBS: Record<string, true> = { add: true, remove: true, rm: true, enable: true, disable: true, reload: true };
 
 /** Whether `/mcp <args>` is one of the subcommands that make the session reconnect its MCP servers. */
 export function isMcpReconnectCommand(args: string): boolean {
-  const verb = args.trim().split(/\s/, 1)[0]?.toLowerCase() ?? "";
-  return Object.hasOwn(MCP_RECONNECT_VERBS, verb);
+  return Object.hasOwn(MCP_RECONNECT_VERBS, mcpVerb(args));
+}
+
+/** `/mcp` subcommands that sign a server in or out or reconnect it; omp's text mode cannot run them for a browser, so Settings › MCP does. */
+const MCP_SETTINGS_VERBS: Record<string, true> = { reauth: true, unauth: true, reconnect: true };
+
+/** Whether `/mcp <args>` is a subcommand whose work Settings › MCP does instead. */
+export function isMcpSettingsCommand(args: string): boolean {
+  return Object.hasOwn(MCP_SETTINGS_VERBS, mcpVerb(args));
 }

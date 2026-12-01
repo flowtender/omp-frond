@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
-import { bareMcpOpensSettings, isMcpReconnectCommand } from "../lib/mcp-command.ts";
+import { bareMcpOpensSettings, isMcpReconnectCommand, isMcpSettingsCommand } from "../lib/mcp-command.ts";
 
 // A bare /mcp opens Settings › MCP when pi's built-in MCP extension owns it, or
 // when the session has no /mcp at all (lib/mcp-command.ts). These tests
@@ -67,6 +67,7 @@ function hook({
     onOpenSettings: openSettings ? (section) => calls.opened.push(section) : undefined,
     bareMcpOpensSettings,
     isMcpReconnectCommand,
+    isMcpSettingsCommand,
     appendCommandOutput: (text) => calls.output.push(text),
     // The cache-loss question is answered by the user: `keepCache` is the answer "no".
     sendAskingCacheLoss: async (sid, command, onResult) => {
@@ -126,13 +127,31 @@ test("with several extensions' mcp:1 / mcp:2, a bare /mcp opens Settings and /mc
   assert.deepEqual(numbered.calls.opened, []);
 });
 
-test("every /mcp subcommand is sent, without asking whose /mcp it is", async () => {
-  for (const message of ["/mcp login docs", "/mcp logout", "/mcp reconnect", "/mcp   login"]) {
+test("an /mcp subcommand omp's text mode owns is sent, without asking whose /mcp it is", async () => {
+  for (const message of ["/mcp login docs", "/mcp logout", "/mcp   login", "/mcp list"]) {
     const { run, calls } = hook({ commands: [] });
     assert.deepEqual(await run(message), { handled: false }, message);
     assert.deepEqual(calls.opened, []);
     assert.deepEqual(calls.requests, []);
   }
+});
+
+test("/mcp reauth, unauth and reconnect open Settings › MCP and say so, without a request", async () => {
+  for (const message of ["/mcp reauth docs", "/mcp unauth docs", "/mcp reconnect docs", "/mcp RECONNECT"]) {
+    const { run, calls } = hook({ commands: [builtinMcp] });
+    assert.deepEqual(await run(message), { handled: true, action: "openSettings" }, message);
+    assert.deepEqual(calls.opened, ["mcp"], message);
+    assert.deepEqual(calls.notices.map((notice) => notice.type), ["warning"], message);
+    assert.deepEqual(calls.requests, [], message);
+    assert.deepEqual(calls.asked, [], message);
+  }
+});
+
+test("another extension's /mcp reauth is sent as before", async () => {
+  const { run, calls } = hook({ commands: [otherMcp] });
+  assert.deepEqual(await run("/mcp reauth docs"), { handled: false });
+  assert.deepEqual(calls.opened, []);
+  assert.deepEqual(calls.notices, []);
 });
 
 test("a command list still loading is awaited, not guessed", async () => {

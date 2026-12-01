@@ -20,6 +20,8 @@ import { useI18n } from "@/hooks/useI18n";
 import { useMobileCloseRequest } from "@/hooks/useMobileCloseRequest";
 import type { RuntimeSessionBinding } from "@/lib/agent-client";
 import { useSessionReload } from "@/hooks/useSessionReload";
+import { useMcpOAuth } from "@/hooks/useMcpOAuth";
+import { McpOAuthStatus } from "./McpOAuthStatus";
 import type { ProjectTrustStatus } from "@/lib/api-types";
 import { focusModalPanel, listenForPanelEscape } from "@/lib/stacked-dialog";
 import type {
@@ -595,6 +597,7 @@ function McpSettings({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, 
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [toggling, setToggling] = useState<string | null>(null);
+  const [authNote, setAuthNote] = useState<string | null>(null);
   const sessionReload = useSessionReload({ sessionId, runtimeId, openingId, onRuntimeIdentity, onReloaded, command: "reload_mcp" });
 
   const load = useCallback(async () => {
@@ -614,6 +617,18 @@ function McpSettings({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, 
   const currentScope: McpScopeConfig | null = data ? (scope === "user" ? data.user : data.project) : null;
   const server = currentScope?.servers[selected] ?? null;
   useEffect(() => { setName(server?.name ?? ""); setJson(server ? JSON.stringify(server.config, null, 2) : ""); }, [server]);
+  const canSignIn = Boolean(server?.config.url) && server?.config.type !== "stdio";
+  const reconnectChat = sessionReload.reload;
+  const oauth = useMcpOAuth(
+    { name: server?.name ?? "", scope, cwd, sessionId, openingId },
+    useCallback(() => { void load().then(reconnectChat); }, [load, reconnectChat]),
+  );
+  useEffect(() => { setAuthNote(null); }, [server?.name, scope]);
+  const signOut = async () => {
+    const result = await oauth.signOut();
+    setAuthNote(result.message);
+    if (result.ok) { await load(); await reconnectChat(); }
+  };
 
   const updateServers = (servers: McpScopeConfig["servers"]) => {
     setData((current) => {
@@ -738,6 +753,17 @@ function McpSettings({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, 
                     {server.editable !== false && <button type="button" className={styles.dangerButton} onClick={removeServer}>Delete</button>}
                   </div>
                   {server.editable === false && <div className={styles.readOnlyNotice}>Configuration read-only · managed by {server.source?.provider ?? "an external provider"}. Status can be changed from the server list.</div>}
+                  {canSignIn && (
+                    <div className={styles.mcpAuth}>
+                      <div className={styles.mcpAuthActions}>
+                        <button type="button" className={styles.secondaryButton} disabled={oauth.working} onClick={oauth.start}>Sign in</button>
+                        <button type="button" className={styles.secondaryButton} disabled={oauth.working} onClick={() => void signOut()}>Sign out</button>
+                        {sessionId && <button type="button" className={styles.secondaryButton} disabled={oauth.working} title="Reconnect this chat's MCP servers" onClick={() => void reconnectChat()}>Reconnect</button>}
+                      </div>
+                      {authNote && <div className={styles.saveState}>{authNote}</div>}
+                      <McpOAuthStatus oauth={oauth} />
+                    </div>
+                  )}
                   <label className={styles.editorLabel} htmlFor="mcp-server-config">Single server configuration</label>
                   {server.editable !== false && (
                     <div className={styles.editorHelp} id="mcp-server-config-help">

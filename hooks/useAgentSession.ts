@@ -47,7 +47,7 @@ import {
 } from "@/lib/streaming-message";
 import type { ContextUsage, GoalStatusInfo, SessionStatsInfo, SlashCommandInfo, ToolEntry } from "@/lib/omp-types";
 import type { ModelRoleAssignment } from "@/lib/api-types";
-import { bareMcpOpensSettings, isMcpReconnectCommand } from "@/lib/mcp-command";
+import { bareMcpOpensSettings, isMcpReconnectCommand, isMcpSettingsCommand } from "@/lib/mcp-command";
 import type { OmpSettingsShortcut } from "@/lib/settings-navigation";
 import type { RunHint } from "@/lib/session-run-hint";
 import { runHintAction } from "@/lib/session-run-hint";
@@ -2847,17 +2847,21 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         case "mcp": {
           // The built-in's add/remove/rm/enable/disable/reload run on the worker so the
           // session reconnects once they succeed, after asking while the cache is warm.
-          // Every other subcommand (`login`, `logout`, `reconnect`) acts on this session's
-          // own connections and is sent as before, as is a command another extension
-          // owns (lib/mcp-command.ts). A bare /mcp opens Settings. Returning unhandled
-          // before onSend leaves no "/mcp" bubble and no sidebar row for a new chat; a
-          // streaming run is not touched.
+          // reauth/unauth/reconnect need a browser sign-in that omp's text mode cannot
+          // run for this page, so they open Settings › MCP, where the buttons do it. Any
+          // other subcommand (`login`, `logout`) is sent as before, as is a command
+          // another extension owns (lib/mcp-command.ts). A bare /mcp opens Settings.
+          // Returning unhandled before onSend leaves no "/mcp" bubble and no sidebar row
+          // for a new chat; a streaming run is not touched.
           const reconnects = isMcpReconnectCommand(args);
-          if ((args && !reconnects) || (!args && !onOpenSettings)) return { handled: false };
+          const settingsCommand = isMcpSettingsCommand(args);
+          const opensSettings = !args || settingsCommand;
+          if ((args && !reconnects && !settingsCommand) || (opensSettings && !onOpenSettings)) return { handled: false };
           const commands = await slashCommandsForMcp();
           if (!commands || !bareMcpOpensSettings(commands)) return { handled: false };
-          if (!reconnects) {
+          if (opensSettings) {
             onOpenSettings?.("mcp");
+            if (settingsCommand) addNotice({ type: "warning", message: "Sign in, sign out and reconnect for MCP servers are in Settings › MCP." });
             return complete({ handled: true, action: "openSettings" });
           }
           if (!sid) return complete({ handled: true, error: "No active session" });
