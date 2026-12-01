@@ -1,0 +1,16 @@
+# Prompt cache
+
+Files that the reference doc [prompt-cache.md](../prompt-cache.md) names. Back to the [file map](../file-map.md).
+
+```
+components/PromptCacheIndicator.tsx        The cache marker (composer + sidebar rows), per the Appearance settings.
+components/UiSettings.tsx                  Renders browser settings for appearance, animations, input, tool display, notifications, and language.
+hooks/usePromptCacheIndicator.ts           Prompt-cache marker settings (localStorage).
+lib/agent-client.ts                        Typed fetch helper for /api/agent commands.
+lib/model-preset-client.ts                 Activates a model preset via the activate API, asking the user before switching an open chat whose warm prompt cache would be lost.
+lib/model-preset-http.ts                   Request helpers shared by the model-presets routes.
+lib/prompt-cache-shared.ts                 Client-safe view of omp's prompt-cache status (the terminal's `cache` marker).
+lib/prompt-cache.ts                        Prompt-cache status for the browser's `cache` marker, from a live session's own warmer or, for a session nobody has open, from its transcript.
+worker/api/agent/[id]/route.ts             POST/GET State | POST any command.
+worker/api/sessions/prompt-cache/route.ts  GET Prompt-cache status of every listed session, read off its transcript.
+```
