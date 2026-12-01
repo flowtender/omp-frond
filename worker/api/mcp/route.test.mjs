@@ -126,6 +126,25 @@ test("names with spaces and omp's own optional keys save, and malformed values d
   assert.equal((await save([{ name: "two  spaces", config }])).status, 400);
 });
 
+test("inherited object property names are not manifest entries or config fields", async (t) => {
+  const { cwd, path } = await fixture(t);
+  const save = (servers) => PUT(request(cwd, "PUT", { scope: "project", servers }));
+  for (const field of ["toString", "constructor", "hasOwnProperty"]) {
+    const response = await save([{ name: "inherited", config: { command: "node", [field]: true } }]);
+    assert.equal(response.status, 400, field);
+    assert.match((await response.json()).error, new RegExp(`unknown property ${field}`));
+  }
+  assert.equal((await save([{ name: "constructor", config: { command: "node" } }])).status, 200);
+  assert.deepEqual(JSON.parse(await readFile(path, "utf8")).mcpServers, { constructor: { command: "node" } });
+
+  await writeFile(path, JSON.stringify({ mcpServers: { real: { command: "node" } } }));
+  const before = await readFile(path, "utf8");
+  for (const name of ["toString", "constructor", "valueOf"]) {
+    await PATCH(request(cwd, "PATCH", { scope: "project", name, enabled: false }));
+    assert.equal(await readFile(path, "utf8"), before, `toggling the inherited name ${name} must not write an entry`);
+  }
+});
+
 test("a save is visible through the SDK's cached config reads", async (t) => {
   const { cwd, path } = await fixture(t);
   await writeFile(path, JSON.stringify({ mcpServers: { before: { command: "node" } } }));

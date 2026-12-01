@@ -163,6 +163,11 @@ function applyEffectiveEnabledState(response: McpConfigResponse, document: McpDo
   }
 }
 
+/** A manifest entry, never a property inherited from `Object.prototype` such as `toString`. */
+function ownServer(document: McpDocument, name: string): McpServerConfig | undefined {
+  return document.mcpServers && Object.hasOwn(document.mcpServers, name) ? document.mcpServers[name] : undefined;
+}
+
 function validateStringRecord(value: unknown, label: string): void {
   if (value === undefined) return;
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${label} must be an object`);
@@ -178,7 +183,7 @@ function validateServer(entry: McpServerEntry): McpServerEntry {
   if (Object.hasOwn(config, "mcpServers")) {
     throw new Error(`${name}: paste only this server's configuration object, not the full mcp.json document. Remove the mcpServers wrapper and server-name key; enter the server name in the name field.`);
   }
-  const unknown = Object.keys(config).find((key) => !SERVER_KEYS[key]);
+  const unknown = Object.keys(config).find((key) => !Object.hasOwn(SERVER_KEYS, key));
   if (unknown) throw new Error(`${name}: unknown property ${unknown}`);
   if (config.enabled !== undefined && typeof config.enabled !== "boolean") throw new Error(`${name}: enabled must be boolean`);
   if (config.timeout !== undefined && (typeof config.timeout !== "number" || !Number.isFinite(config.timeout) || config.timeout < 0)) {
@@ -283,7 +288,7 @@ export async function PATCH(req: Request) {
     const projectPath = cwd ? configPath("project", cwd) : userPath;
     const scopedPath = body.scope === "user" ? userPath : projectPath;
     const scopedDocument = readDocument(body.scope, cwd, roots);
-    const sourcePath = scopedDocument.mcpServers?.[body.name] ? scopedPath : undefined;
+    const sourcePath = ownServer(scopedDocument, body.name) ? scopedPath : undefined;
     // The writer may inspect both files even when the entry belongs to one.
     readDocument("user", undefined, roots);
     if (cwd) readDocument("project", cwd, roots);
@@ -321,7 +326,7 @@ export async function PUT(req: Request) {
     await withFileLock(path, async () => {
       const existing = readDocument(scope, cwd, roots);
       const restoredServers = servers.map(({ name, config }) => {
-        const previous = existing.mcpServers?.[name];
+        const previous = ownServer(existing, name);
         const unknown = previous ? Object.fromEntries(Object.entries(previous).filter(([key]) => !Object.hasOwn(SERVER_KEYS, key))) : {};
         return {
           name,
