@@ -40,9 +40,8 @@ export const portRails = {
 type Port = keyof typeof portRails;
 
 // `rail` is the full-width row the rails are measured on; `bounds` is the box the wire touches vertically.
-type Edge = { bounds: DOMRect; rail: DOMRect; port: Port; block: boolean };
+type Edge = { element: HTMLElement; bounds: DOMRect; rail: DOMRect; port: Port; block: boolean };
 type Row = Edge & {
-  element: HTMLElement;
   source?: Edge;
   target?: Edge;
   foldBody?: DOMRect;
@@ -136,6 +135,15 @@ export function useTokenFlowConnections(
     let composerHandoff: { row: HTMLElement; path: SVGPathElement; base: string; fallback: string } | undefined;
     let scrollFrame = 0;
     let layoutFrame = 0;
+    let incoming: HTMLElement | undefined;
+
+    /** Flags the element the live model row's wire runs into, so its card can time its bloom to the wire's spark. */
+    function markIncoming(next: HTMLElement | undefined) {
+      if (next === incoming) return;
+      incoming?.removeAttribute("data-flow-incoming");
+      next?.setAttribute("data-flow-incoming", "");
+      incoming = next;
+    }
 
     function measureComposerPath(row: DOMRect | undefined) {
       if (!row || !composerWire || !composer || !scroller || !composerPath) return;
@@ -181,13 +189,13 @@ export function useTokenFlowConnections(
           if (clip.hidden || bounds.bottom > clip.bottom + 0.5) continue;
         }
         if (bounds.height <= 0) continue;
-        const edge: Edge = { bounds, rail: box === element ? bounds : layoutRect(element), port, block };
+        const edge: Edge = { element, bounds, rail: box === element ? bounds : layoutRect(element), port, block };
         if (previousRow && !(previousRow.port === "handoff" && port === "output")) previousRow.target = edge;
         if (block) {
           previousRow = undefined;
           previous = edge;
         } else {
-          const row: Row = { ...edge, element, source: previous?.block ? previous : undefined };
+          const row: Row = { ...edge, source: previous?.block ? previous : undefined };
           if (port === "fold") {
             const rectOf = (selector: string) => { const part = element.querySelector(selector); return part ? layoutRect(part) : undefined; };
             row.foldBody = rectOf(".token-flow-fold-body");
@@ -229,6 +237,7 @@ export function useTokenFlowConnections(
           updatePath(path, drawing.path);
         }
       }
+      markIncoming(rows.find((row) => row.element.hasAttribute("data-flow-live"))?.target?.element);
       updatePath(composerPath, composerDrawing);
     }
 
@@ -256,6 +265,7 @@ export function useTokenFlowConnections(
     content.addEventListener("load", schedule, true);
     layout();
     return () => {
+      markIncoming(undefined);
       resize.disconnect();
       mutation.disconnect();
       content.removeEventListener("load", schedule, true);

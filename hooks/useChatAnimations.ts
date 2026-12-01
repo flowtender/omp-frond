@@ -1,6 +1,6 @@
 "use client";
 
-/** Stores the user's chat animation toggle and duration in localStorage and exposes React hooks that return the effective animation length, zero when motion is off or reduced. */
+/** Stores the chat animation toggle, duration and card glow style in localStorage; its hooks return the effective animation length, zero when motion is off or reduced. */
 
 import { createContext, useSyncExternalStore } from "react";
 
@@ -11,6 +11,7 @@ const CHAT_ANIMATION_DURATION_DEFAULT_MS = 800;
 const storageKey = "omp-chat-animations";
 const durationKey = "omp-chat-animation-duration";
 const changeEvent = "omp-chat-animations-changed";
+const glowKey = "omp-chat-card-glow";
 
 /** Duration in milliseconds, or zero when chat motion is disabled. */
 export const ChatAnimationsContext = createContext(0);
@@ -37,7 +38,7 @@ function readDuration(): number {
 
 function subscribe(listener: () => void): () => void {
   const onStorage = (event: StorageEvent) => {
-    if (event.key === storageKey || event.key === durationKey || event.key === null) listener();
+    if (event.key === storageKey || event.key === durationKey || event.key === glowKey || event.key === null) listener();
   };
   window.addEventListener(changeEvent, listener);
   window.addEventListener("storage", onStorage);
@@ -84,4 +85,25 @@ function subscribeToEffectiveMotion(listener: () => void): () => void {
 
 export function useEffectiveChatAnimationDuration(): number {
   return useSyncExternalStore(subscribeToEffectiveMotion, () => readPreference() && !motionQuery().matches ? readDuration() : 0, () => 0);
+}
+
+/** How a card lights up as content arrives: a radial pulse timed to the wire's sparks, or bands of light sliding across it. */
+export const CARD_GLOW_STYLES = ["pulse", "waves"] as const;
+export type CardGlowStyle = (typeof CARD_GLOW_STYLES)[number];
+
+function readGlowStyle(): CardGlowStyle {
+  try {
+    const stored = window.localStorage.getItem(glowKey);
+    return CARD_GLOW_STYLES.find((style) => style === stored) ?? "pulse";
+  } catch {
+    return "pulse";
+  }
+}
+
+export function setCardGlowStyle(style: CardGlowStyle): void {
+  savePreference(glowKey, style);
+}
+
+export function useCardGlowStyle(): CardGlowStyle {
+  return useSyncExternalStore(subscribe, readGlowStyle, () => "pulse");
 }

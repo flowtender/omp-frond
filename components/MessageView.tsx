@@ -12,7 +12,9 @@ import { parseStreamingToolArgs } from "@/lib/streaming-tool-args";
 import { MarkdownBody } from "./MarkdownBody";
 import { ImagePreview } from "./ImagePreview";
 import { ThinkingIcon } from "./ThinkingIcon";
-import { SparkOutline } from "./SparkOutline";
+import { CardBloom } from "./CardBloom";
+import { CardWaves } from "./CardWaves";
+import { useCardGlowStyle } from "@/hooks/useChatAnimations";
 import { getFileIcon } from "./FileIcons";
 import { copyText } from "@/lib/clipboard";
 import { useI18n } from "@/hooks/useI18n";
@@ -850,7 +852,7 @@ function AssistantMessageView({
       time={time} />
   ) : null;
   const isCallPart = transcriptPart?.kind === "call";
-  const toolBlocks = tokenDisplay === "flow" && !isStreaming && (!transcriptPart || isCallPart)
+  const toolBlocks = tokenDisplay === "flow" && (!transcriptPart || isCallPart)
     ? blockItems.filter((item): item is typeof item & { block: ToolCallContent } => item.block.type === "toolCall")
     : undefined;
   const hasToolHandoff = Boolean(toolBlocks?.length);
@@ -1073,6 +1075,7 @@ const playedSparks = new Set<string>();
 const PLAYED_SPARK_LIMIT = 512;
 
 function CardSpark({ kind, active, repeat, sparkKey }: { kind: "user" | "tool" | "reply" | "thought"; active?: boolean; repeat?: boolean; sparkKey?: string }) {
+  const glow = useCardGlowStyle();
   const playable = Boolean(repeat) || !sparkKey || !playedSparks.has(sparkKey);
   const [started, setStarted] = useState(Boolean(active) && playable);
   if (active && playable && !started) setStarted(true);
@@ -1083,7 +1086,7 @@ function CardSpark({ kind, active, repeat, sparkKey }: { kind: "user" | "tool" |
     if (playedSparks.size > PLAYED_SPARK_LIMIT && oldest !== undefined) playedSparks.delete(oldest);
   }, [started, sparkKey]);
   if (!started) return null;
-  return <SparkOutline variant={kind} repeat={repeat} />;
+  return glow === "waves" ? <CardWaves repeat={repeat} /> : <CardBloom kind={kind} repeat={repeat} />;
 }
 
 interface BlockViewProps {

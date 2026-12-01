@@ -1,6 +1,6 @@
 "use client";
 
-/** Renders browser settings for appearance, input, tool display, notifications, and language. */
+/** Renders browser settings for appearance, animations, input, tool display, notifications, and language. */
 
 import { useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
@@ -14,8 +14,8 @@ import {
   useChatAppearance,
 } from "@/hooks/useChatAppearance";
 import {
-  CHAT_ANIMATION_DURATION_MAX_MS, CHAT_ANIMATION_DURATION_MIN_MS,
-  setChatAnimationDuration, setChatAnimations, useChatAnimationDuration, useChatAnimationsPreference,
+  CARD_GLOW_STYLES, CHAT_ANIMATION_DURATION_MAX_MS, CHAT_ANIMATION_DURATION_MIN_MS,
+  setCardGlowStyle, setChatAnimationDuration, setChatAnimations, useCardGlowStyle, useChatAnimationDuration, useChatAnimationsPreference,
 } from "@/hooks/useChatAnimations";
 import { useEnterSendMode, setEnterSendMode } from "@/hooks/useEnterSendMode";
 import { useChatScrollMode, setChatScrollMode } from "@/hooks/useChatScrollMode";
@@ -123,6 +123,7 @@ export function UiSettings({ quoteSelectionEnabled, onQuoteSelectionChange }: Ui
   const { width: chatContentWidth, setWidth: setChatContentWidth, fontSize, setFontSize } = useChatAppearance();
   const chatAnimations = useChatAnimationsPreference();
   const animationDuration = useChatAnimationDuration();
+  const cardGlow = useCardGlowStyle();
   const animationDurationLabel = new Intl.NumberFormat(locale, { style: "unit", unit: "second" }).format(animationDuration / 1000);
   const enterSendMode = useEnterSendMode();
   const chatScrollMode = useChatScrollMode();
@@ -172,33 +173,6 @@ export function UiSettings({ quoteSelectionEnabled, onQuoteSelectionChange }: Ui
           <div className="settings-chat-option settings-chat-switch-option">
             <span>{t("settings.showHeaderLanguageSwitch")}</span>
             <ConfigSwitch checked={showLanguageSwitch} label={t("settings.showHeaderLanguageSwitch")} onChange={headerLanguageSwitch.setVisible} />
-          </div>
-          <div className="settings-chat-option settings-chat-switch-option">
-            <span>{t("settings.chatAnimations")}</span>
-            <ConfigSwitch
-              checked={chatAnimations}
-              label={t("settings.chatAnimations")}
-              describedBy="settings-chat-animations-description"
-              onChange={setChatAnimations}
-            />
-          </div>
-          <p id="settings-chat-animations-description" className="settings-general-description">{t("settings.chatAnimationsDescription")}</p>
-          <div className="settings-chat-option settings-chat-range-option">
-            <div className="settings-chat-range-header">
-              <label htmlFor="settings-chat-animation-duration">{t("settings.chatAnimationDuration")}</label>
-              <output htmlFor="settings-chat-animation-duration">{animationDurationLabel}</output>
-            </div>
-            <input
-              id="settings-chat-animation-duration"
-              type="range"
-              min={CHAT_ANIMATION_DURATION_MIN_MS}
-              max={CHAT_ANIMATION_DURATION_MAX_MS}
-              step={100}
-              value={animationDuration}
-              aria-valuetext={animationDurationLabel}
-              disabled={!chatAnimations}
-              onChange={(event) => setChatAnimationDuration(event.currentTarget.valueAsNumber)}
-            />
           </div>
           <div className="settings-chat-option settings-chat-switch-option" role="radiogroup" aria-label={t("settings.tokenDisplay")}>
             <span>{t("settings.tokenDisplay")}</span>
@@ -299,6 +273,52 @@ export function UiSettings({ quoteSelectionEnabled, onQuoteSelectionChange }: Ui
           ))}
         </div>
         <p id="settings-session-event-notices-description" className="settings-general-description">{t("settings.sessionEventNoticesDescription")}</p>
+      </section>
+
+      <section className="settings-general-section">
+        <h3 className="settings-general-heading">{t("settings.animations")}</h3>
+        <div className="settings-chat-options">
+          <div className="settings-chat-option settings-chat-switch-option">
+            <span>{t("settings.chatAnimations")}</span>
+            <ConfigSwitch
+              checked={chatAnimations}
+              label={t("settings.chatAnimations")}
+              describedBy="settings-chat-animations-description"
+              onChange={setChatAnimations}
+            />
+          </div>
+          <p id="settings-chat-animations-description" className="settings-general-description">{t("settings.chatAnimationsDescription")}</p>
+          <div className="settings-chat-option settings-chat-range-option">
+            <div className="settings-chat-range-header">
+              <label htmlFor="settings-chat-animation-duration">{t("settings.chatAnimationDuration")}</label>
+              <output htmlFor="settings-chat-animation-duration">{animationDurationLabel}</output>
+            </div>
+            <input
+              id="settings-chat-animation-duration"
+              type="range"
+              min={CHAT_ANIMATION_DURATION_MIN_MS}
+              max={CHAT_ANIMATION_DURATION_MAX_MS}
+              step={100}
+              value={animationDuration}
+              aria-valuetext={animationDurationLabel}
+              disabled={!chatAnimations}
+              onChange={(event) => setChatAnimationDuration(event.currentTarget.valueAsNumber)}
+            />
+          </div>
+          <div className="settings-chat-option settings-chat-switch-option" role="radiogroup" aria-label={t("settings.cardGlow")}>
+            <span>{t("settings.cardGlow")}</span>
+            <div className="settings-send-mode-options">
+              {CARD_GLOW_STYLES.map((style) => (
+                <label key={style} className="settings-send-mode-option">
+                  <input type="radio" name="card-glow" value={style} checked={cardGlow === style} disabled={!chatAnimations}
+                    aria-describedby="settings-card-glow-description" onChange={() => setCardGlowStyle(style)} className="sr-only" />
+                  <span className="settings-send-mode-label">{t(`settings.cardGlow.${style}`)}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <p id="settings-card-glow-description" className="settings-general-description">{t("settings.cardGlowDescription")}</p>
+        </div>
       </section>
 
       <section className="settings-general-section">

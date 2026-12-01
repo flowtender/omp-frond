@@ -873,7 +873,10 @@ pre, code {
 }
 /* "No maximum height" setting: every capped scroller inside a tool card or standalone shell result grows with its content. */
 :is(.chat-tool-card, .shell-output-preview)[data-unlimited-height] :not(img, svg, svg *) { max-height: none !important; }
-.chat-card-spark {
+/* The colour live sparks and glows take: the session's accent when the session has one, else the theme accent. */
+.chat-content { --session-ink: var(--session-accent-light, var(--accent)); }
+html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark, var(--accent)); }
+.token-flow-model-spark {
   display: none;
   position: absolute;
   inset: 0;
@@ -882,30 +885,69 @@ pre, code {
   z-index: 1;
   pointer-events: none;
   fill: none;
-  stroke: var(--accent);
+  stroke: var(--session-ink);
   stroke-width: 2;
   stroke-linecap: round;
+  filter: drop-shadow(0 0 3px var(--session-ink));
 }
 /* One colour per kind of card, mixed from the theme so it follows light and dark without borrowing the warning or danger meanings. */
 .chat-tool-card, .shell-output-preview { --tool-ink: color-mix(in oklch, var(--accent) 55%, var(--success)); }
-.chat-card-spark[data-card-spark="thought"] { stroke: var(--warning); }
-.chat-card-spark[data-card-spark="tool"] { stroke: var(--tool-ink); }
-.chat-card-spark[data-card-spark="user"] { stroke: color-mix(in oklch, var(--warning) 50%, var(--success)); }
-.chat-card-spark rect {
+.chat-card-bloom {
+  --bloom-ink: var(--session-ink);
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+/* A half-disc of light centred on the wire's entry point; the card clips the half above its top edge. */
+.chat-card-bloom > span {
+  position: absolute;
+  top: 0;
+  left: var(--bloom-x, 75%);
+  width: min(140%, 560px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklch, var(--bloom-ink) 55%, transparent), transparent);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(.15);
+}
+.chat-card-bloom[data-bloom-synced] > span { animation: none; }
+/* Four translucent bands of the session colour slide across the card on one period, a quarter period apart. Their positions are the real parts of four points a quarter turn apart on a circle: cos t, -sin t, -cos t, sin t. */
+.chat-card-waves {
+  --wave-ink: var(--session-ink);
+  --wave-strength: 14;
+  --wave-period: calc(5 * var(--chat-animation-duration));
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+.chat-card-waves > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 50%;
+  background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--wave-ink) calc(var(--wave-strength) * 1%), transparent), transparent);
+  transform: translateX(-50%);
+}
+/* Each band's `--wave-phase` is its offset as a fraction of the period. */
+.chat-card-waves > span:nth-child(1) { --wave-phase: 0; }
+.chat-card-waves > span:nth-child(2) { --wave-phase: .25; }
+.chat-card-waves > span:nth-child(3) { --wave-phase: .5; }
+.chat-card-waves > span:nth-child(4) { --wave-phase: .75; }
+.token-flow-model-spark rect {
   width: calc(100% - 2px);
   height: calc(100% - 2px);
-  rx: 5px;
+  rx: 8px;
   stroke-dasharray: 12 88;
   opacity: 0;
 }
-/* Wire to wire: each border path carries several sparks launched from the top wire one after another (--run-delay),
-   every one running the whole path at the same speed. */
-.chat-card-spark path {
-  stroke-dasharray: 14 var(--run-length);
-  opacity: 0;
-}
-.token-flow-model-spark { filter: drop-shadow(0 0 3px var(--accent)); }
-.token-flow-model-spark rect { rx: 8px; }
 .transcript-user-bubble { min-width: 0; }
 /* Keep even a short bubble's rounded corner clear of the 75% rail. */
 .transcript-flow-layout .transcript-user-bubble { min-width: calc(25% + 12px); }
@@ -1188,10 +1230,10 @@ pre, code {
 /* Live actions use the existing rails and borders; the transcript text never moves independently. */
 [data-flow-spark] {
   opacity: 0;
-  stroke: var(--accent);
+  stroke: var(--session-ink);
   stroke-width: 4;
   stroke-dasharray: 24 100;
-  filter: drop-shadow(0 0 3px var(--accent));
+  filter: drop-shadow(0 0 3px var(--session-ink));
 }
 
 [data-flow-live] .token-flow-model,
@@ -1213,28 +1255,40 @@ pre, code {
   max-width: var(--chat-content-max-width, 820px);
   margin-inline: auto;
   opacity: 0;
-  background: linear-gradient(90deg, transparent 5%, var(--accent) 50%, transparent 95%);
+  background: linear-gradient(90deg, transparent 5%, var(--session-ink) 50%, transparent 95%);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :where([data-chat-animations]) .chat-card-spark {
+  :where([data-chat-animations]) :is(.chat-card-bloom, .chat-card-waves, .token-flow-model-spark) {
     display: block;
   }
-  :where([data-chat-animations]) .chat-card-spark rect {
-    animation: chat-card-orbit calc(1.9 * var(--chat-animation-duration)) linear;
-  }
-  :where([data-chat-animations]) .chat-card-spark path {
-    animation: chat-card-run calc(var(--chat-animation-duration) * var(--run-speed)) linear;
-    animation-delay: calc(var(--chat-animation-duration) * var(--run-delay));
-  }
-  :where([data-chat-animations]) .chat-card-spark[data-spark-repeat] path {
-    animation-iteration-count: infinite;
-  }
   :where([data-chat-animations]) .token-flow-model-spark rect {
+    animation: chat-card-orbit calc(1.9 * var(--chat-animation-duration)) linear infinite;
+  }
+  :where([data-chat-animations]) .chat-card-bloom > span {
+    animation: chat-card-bloom calc(1.5 * var(--chat-animation-duration)) ease-out;
+  }
+  :where([data-chat-animations]) .chat-card-bloom[data-bloom-repeat] > span {
     animation-iteration-count: infinite;
   }
-  /* A card waits to be scrolled into view, or for earlier tool cards to enter, before its sparks and edge flash start. */
-  :is([data-entrance="unseen"], [data-entrance="queued"]) .chat-card-spark {
+  /* A pass is half a period; the sine-shaped easing makes the back-and-forth motion harmonic. */
+  :where([data-chat-animations]) .chat-card-waves > span {
+    animation: chat-card-wave calc(var(--wave-period) / 2) cubic-bezier(.37, 0, .63, 1) calc(-1 * var(--wave-phase) * var(--wave-period)) infinite alternate;
+  }
+  :where([data-chat-animations]) .chat-card-waves[data-waves="once"] {
+    animation: chat-card-waves-once var(--wave-period) linear;
+  }
+  :where([data-chat-animations]) .chat-card-waves[data-waves="loop"] {
+    animation: chat-card-waves-in var(--chat-animation-duration) ease-out forwards;
+  }
+  :where([data-chat-animations]) .chat-card-waves[data-waves="ending"] {
+    animation: chat-card-waves-out var(--chat-animation-duration) ease-in forwards;
+  }
+  :where([data-chat-animations]) .chat-card-waves[data-waves="done"] {
+    display: none;
+  }
+  /* A card waits to be scrolled into view, or for earlier tool cards to enter, before its bloom and edge flash start. */
+  :is([data-entrance="unseen"], [data-entrance="queued"]) :is(.chat-card-bloom, .chat-card-waves, .token-flow-model-spark) {
     visibility: hidden;
   }
   :is([data-entrance="unseen"], [data-entrance="queued"]),
@@ -1275,7 +1329,7 @@ pre, code {
     inset: 0 0 auto;
     height: 3px;
     opacity: 0;
-    background: linear-gradient(90deg, transparent, var(--chat-motion-ink, var(--accent)) 24% 65%, transparent);
+    background: linear-gradient(90deg, transparent, var(--chat-motion-ink, var(--session-ink)) 24% 65%, transparent);
     animation: chat-edge-impact var(--chat-animation-duration) ease-out;
   }
   :where([data-chat-animations]) [data-chat-arrival="user"]::after { inset-inline-start: 30%; }
@@ -1283,6 +1337,23 @@ pre, code {
   [data-chat-tool-state="done"] { --chat-motion-ink: var(--success); }
   :where([data-chat-animations]) [data-chat-tool-state="failed"] .chat-tool-header::after {
     animation-duration: calc(1.2 * var(--chat-animation-duration));
+  }
+  /* Completion also lights the card's bottom edge: green for done, red for failed, from --chat-motion-ink. */
+  :where([data-chat-animations]) :is([data-chat-tool-state="done"], [data-chat-tool-state="failed"]) .chat-tool-card::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    pointer-events: none;
+    inset: auto 0 0;
+    height: 32px;
+    opacity: 0;
+    background: linear-gradient(to top, color-mix(in oklch, var(--chat-motion-ink) 55%, transparent), transparent);
+    animation: chat-bottom-glow calc(1.5 * var(--chat-animation-duration)) ease-out;
+  }
+  /* A finished card lights up only once its entrance has settled; hidden because a paused animation still shows its first frame. */
+  [data-entrance="playing"] :is(.chat-tool-header, .chat-tool-card)::after {
+    animation-play-state: paused;
+    visibility: hidden;
   }
   :where([data-chat-animations]) [data-chat-arrival="compaction"] [data-token-handoff="compaction"] svg {
     animation: chat-recycle var(--chat-animation-duration) cubic-bezier(.2,.65,.3,1);
@@ -1296,9 +1367,35 @@ pre, code {
   to { opacity: 1; stroke-dashoffset: -100; }
 }
 
-@keyframes chat-card-run {
-  from { opacity: 1; stroke-dashoffset: 14; }
-  to { opacity: 1; stroke-dashoffset: var(--run-end); }
+@keyframes chat-card-bloom {
+  from { opacity: .85; transform: translate(-50%, -50%) scale(.15); }
+  70%, to { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+}
+
+@keyframes chat-card-wave {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(150%); }
+}
+
+@keyframes chat-card-waves-once {
+  0% { opacity: 0; }
+  15%, 75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes chat-card-waves-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes chat-card-waves-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes chat-bottom-glow {
+  from { opacity: .9; transform: translateY(70%); }
+  to { opacity: 0; transform: translateY(0); }
 }
 
 @keyframes chat-wire-draw {

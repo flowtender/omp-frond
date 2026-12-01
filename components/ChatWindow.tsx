@@ -1115,7 +1115,12 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     <div
       className="chat-content relative flex h-full min-w-0 flex-col overflow-hidden"
       data-chat-animations={chatAnimations ? "" : undefined}
-      style={{ paddingBottom: "env(safe-area-inset-bottom)", "--chat-animation-duration": `${animationDuration}ms` } as CSSProperties}
+      style={{
+        paddingBottom: "env(safe-area-inset-bottom)",
+        "--chat-animation-duration": `${animationDuration}ms`,
+        "--session-accent-dark": sessionAccent?.dark,
+        "--session-accent-light": sessionAccent?.light,
+      } as CSSProperties}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}

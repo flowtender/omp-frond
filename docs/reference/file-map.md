@@ -381,6 +381,8 @@ components/AskAnswers.tsx              An ask call's questions over the answers 
 components/AuthSessionGuard.tsx        A client component that polls the session endpoint and redirects expired users to the login page with a return path.
 components/BranchNavigator.tsx         In-session branch switcher.
 components/CacheGlyph.tsx              Database drum used for prompt-cache status and token counts.
+components/CardBloom.tsx               Renders a radial glow that blooms across a chat card from where its wire meets the top edge, timed to the wire's sparks when one feeds the card.
+components/CardWaves.tsx               Renders translucent bands of the session colour that slide back and forth across a chat card.
 components/ChatInput.tsx               Input bar + model/role/thinking/tools/compact controls.
 components/ChatTranscript.tsx          Renders the chat message transcript in React, combining message rows, tool results, token flow, notices, and scroll-anchor behavior for the session view.
 components/ChatWindow.tsx              Chat composition + completion sound wrapper.
@@ -432,6 +434,7 @@ components/ProviderUsageStats.tsx      Renders provider usage windows and free-r
 components/PwaRegistration.tsx         Registers the production service worker and removes leftover ones and their caches in development.
 components/SearchableSelect.tsx        React dropdown component that filters a list of options by search text, supports keyboard navigation, and places its popup above or below the trigger.
 components/SelectorRow.tsx             A menu row component that selects on click and shows a default-marker star or a hover-revealed save-as-default button in its right gutter.
+components/SessionDock.tsx             Floats todo and subagent panels in the transcript's margins, or pulls them in from the screen edges when narrow.
 components/SessionSearch.tsx           A React sidebar component that runs debounced full-text searches over sessions and renders the matching results as selectable rows.
 components/SessionSidebar.tsx          Session tree + FileExplorer.
 components/SessionTree.tsx             A virtualized sidebar tree component that renders session families grouped by project, pinned sessions, and footer links, keeping only scroll position, viewport size, focus, and drag state locally while all other state …
@@ -442,7 +445,7 @@ components/SidebarIcons.tsx            Exports the session sidebar's stroke icon
 components/SidebarMenu.tsx             A portaled popup menu component for the session sidebar that renders as a desktop dropdown or a phone bottom sheet, with item lists, an optional filter field, and keyboard shortcuts.
 components/SidebarToast.tsx            A React component rendering the session sidebar's auto-dismissing one-line toast with optional Undo and View actions, pausing its countdown on hover or focus.
 components/SkillsConfig.tsx            Modal for loaded/search/installable skills.
-components/SparkOutline.tsx            Renders an animated SVG border spark for chat cards: evenly spaced sparks run down both sides between the wires; the model icon's spark orbits.
+components/SparkOutline.tsx            Renders the animated SVG border spark that orbits the model icon while a reply streams.
 components/StreamingTranscript.tsx     Appends the reply still streaming to the chat transcript as its last message, so it renders through the same rows and keys as when it commits.
 components/SubagentPanel.tsx           Renders the detail view for a single subagent, showing its live transcript, status, and progress metrics with a back-navigation control.
 components/SystemPromptPanel.tsx       Renders a scrollable panel that displays a system prompt, or a loading, empty, or prompt-to-load placeholder message.
@@ -458,7 +461,7 @@ components/TranscriptGrowth.tsx        Fades and slides newly arrived transcript
 components/TranscriptNotices.tsx       Renders muted inline notice lines for transcript events such as cache misses and model changes, and translates them into display text.
 components/TranscriptViewportRow.tsx   A React component that virtualizes chat transcript rows by unmounting off-screen content while preserving their height, keeping rows mounted when pinned, focused, or expanded by the reader.
 components/TurnWrittenFiles.tsx        A React client component that shows a popover dialog listing the files a chat turn wrote, letting users open each one in the preview pane.
-components/UiSettings.tsx              Renders browser settings for appearance, input, tool display, notifications, and language.
+components/UiSettings.tsx              Renders browser settings for appearance, animations, input, tool display, notifications, and language.
 components/WorkerPicker.tsx            Client-side picker component that lets users select a worker for a new session and start or restart it, with confirmation prompts when a restart would interrupt a running job or cache.
 components/WorktreeCreateForm.tsx      Renders the inline form where users type a branch name and create a new git worktree, with optional cancel and error display.
 components/enabled-models-helpers.ts   Pure helper functions that filter enabled-model rows and derive bulk and per-provider toggle state for the models settings UI.
@@ -477,7 +480,7 @@ hooks/createLocalSettingsStore.ts  Shared localStorage store behind those per-br
 hooks/useAgentSession.ts           Messages + streaming + SSE + fork/navigate/reconciliation logic.
 hooks/useAskAnswersView.ts         Gives a transcript card the questions and answers of a finished ask call, undefined until the server has read them or when it cannot.
 hooks/useAudio.ts                  Completion sound + browser AudioContext unlock.
-hooks/useChatAnimations.ts         Stores the user's chat animation toggle and duration in localStorage and exposes React hooks that return the effective animation length, zero when motion is off or reduced.
+hooks/useChatAnimations.ts         Stores the chat animation toggle, duration and card glow style in localStorage; its hooks return the effective animation length, zero when motion is off or reduced.
 hooks/useChatAppearance.ts         Provides a React hook that stores and applies chat content width and font size preferences, persisted to localStorage.
 hooks/useChatScrollMode.ts         Stores the chat scroll mode preference, either "follow" or "anchor", persisted in localStorage and shared with React components.
 hooks/useDisplaySettings.ts        A shared client-side store that fetches omp's render-affecting display settings and exposes them to React components.
@@ -509,6 +512,7 @@ hooks/useSharedSessionDraft.ts     A React hook that keeps a saved session's com
 hooks/useShowCostWithUsage.ts      A React hook and persisted setter that let users keep cash cost visible alongside subscription usage.
 hooks/useSidebarMotion.ts          Provides the timed phase state and the derived fold and archive-view visibility rules for the sidebar's files-section and archive-view animations.
 hooks/useSnapshotLines.ts          Provides the transcript's file-line lookup to tool cards, so a streaming edit can show the lines it replaces.
+hooks/useSpawnLink.ts              Marks the transcript card that spawned a hovered subagent and measures a connector from that card to the subagent's row.
 hooks/useStreamingSelector.ts      Provides React hooks that subscribe components to slices of the streaming chat store and pace the reveal of streamed reply text.
 hooks/useStreamingStats.ts         Estimates a streaming reply's token count from its blocks and smooths its tokens-per-second rate while it streams.
 hooks/useTerminalTheme.ts          Terminal's own dark/light choice (localStorage).
