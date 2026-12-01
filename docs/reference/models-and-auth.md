@@ -31,6 +31,8 @@ Settings › Model roles edits both the live role setup and omp's model presets
 (`modelPresets.<name>`).
 Role candidates follow the Models tab's `enabledModels` filters for chat models;
 non-chat runners stay listed (omp's `scopedRolePool`).
+See [cache-loss confirmation for preset activation](prompt-cache.md#model-preset-activation)
+for when Activate asks before switching the open chat.
 
 ## `enabledModels` scoping
 The `enabledModels` setting uses omp's `--models` syntax: globs against
