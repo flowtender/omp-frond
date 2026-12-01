@@ -18,7 +18,7 @@ Frond builds on the OMP adaptation in [ddallabenetta/omp-web](https://github.com
 | [HTTPS](https.md) | Native TLS and reverse proxies |
 | [Docker](docker.md) | Building this checkout and sharing the OMP data directory |
 | [Workers](workers.md) | The SDK worker: supervision, restarts, external and restricted workers |
-| [Terminal](terminal.md) | Terminal panel and its subprocess boundary |
+| [Terminal](terminal.md) | Terminal panel, its subprocess boundary, touch extra keys, theme and font size |
 | [Worktrees](worktrees.md) / [简体中文](worktrees.zh-CN.md) | Project and worktree behavior |
 | [Project trust](project-trust.md) | Browser-specific trust decisions for executable project resources |
 | [Internationalization](i18n.md) | UI language support and translation contributions |
@@ -41,7 +41,7 @@ Verified behavior of each area of the code. Each file names the files and symbol
 | [MCP](reference/mcp.md) | Server configuration, project previews, session connections and tool names |
 | [Server](reference/server.md) | Password access, file access, worktrees, HTTP proxying |
 | [File map](reference/file-map.md) | What the main routes, `lib/` modules, components and hooks are for |
-| [Browser client](reference/client.md) | Audio, old-Safari compatibility, theming |
+| [Browser client](reference/client.md) | Mobile keyboard, audio, composer run states, file tree, uploads, source view and tables, sidebar breakpoint, old-Safari compatibility, theming |
 
 ## Maintenance
 

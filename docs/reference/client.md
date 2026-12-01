@@ -1,11 +1,70 @@
 # Browser client
 
-Audio, old-Safari compatibility and theming.
+Mobile keyboard, audio, composer run states, the file tree, source view, uploads, the sidebar breakpoint, old-Safari compatibility and theming.
+
+## Mobile software keyboard
+
+- `useViewportHeight()` in `hooks/useViewportHeight.ts` writes `visualViewport.height` to `--app-viewport-height` on `<html>` while a field is focused and the visual viewport is more than `KEYBOARD_MIN_HEIGHT_PX` (60) shorter than `innerHeight / visualViewport.scale`. Smaller shrinks are browser toolbars. The hook compares against the zoom-corrected height so iOS auto-zoom and pinch zoom do not count as a keyboard. "Focused field" means a focused `input`, `select`, `textarea` or content-editable element.
+- Any other state removes the property and `data-keyboard-open`, and under `display-mode: standalone` `app/globals.css` defaults the property to `100vh`. Every update also calls `window.scrollTo(0, 0)` when the page is shifted and the viewport scale is within 0.01 of 1.
+- The hook reads the geometry on the next animation frame after `visualViewport` `resize` and `scroll`, and window `resize`, `focusin`, `focusout` and `pageshow`. It also reads it after `compositionstart`, `compositionupdate`, `compositionend`, `input` and `keyup` on a focused field, because an IME candidate bar can resize the keyboard without a `visualViewport` event. Every trigger also starts one chain of re-reads at `SETTLE_DELAYS_MS` (48, 120, 240, 420 and 720 ms); a trigger arriving mid-chain does not restart it. The comment above `SETTLE_DELAYS_MS` gives the WebKit reason.
+- `useViewportHeight()` sets `<html data-keyboard-open>` in the same check. Under `(max-width: 640px), (pointer: coarse) and (max-height: 500px)`, `app/globals.css` then:
+  - hides `.extension-status-shelf`, `.chat-input-controls` and `.new-session-context`;
+  - sets `.chat-content` bottom padding to 0 and `.chat-input-shell` bottom padding to 6 px;
+  - keeps `.chat-input-controls` while it contains an open model picker (`:not(:has(.model-selector [role="listbox"]))`, a rule of its own so a browser without `:has()` drops only that rule).
+- Outside that media query, `html[data-keyboard-open]` still removes the safe-area bottom padding of `.terminal-extra-keys` and `.sidebar-sheet` (`app/sidebar-menu.css`).
+- `components/MobilePwaLayout.test.mjs` asserts that each class the keyboard rules target exists on its component, and that `app/layout.tsx` sets `viewportFit: "cover"`, `interactiveWidget: "resizes-content"` and `statusBarStyle: "default"`.
+- `ModelSelector` re-measures its trigger when `<html>` changes its `style` or `data-keyboard-open` attribute, and on window and `visualViewport` `resize` and `scroll`. It places its panel with `visualViewport.offsetTop`, `height` and `width`.
+- Bottom-fixed mobile UI sits inside `--app-viewport-height`, not at `bottom: 0`: `.sidebar-container` and `.right-panel-container` are pinned to the top with that height (`app/globals.css`), `AppShell` sizes its root to it, and `.sidebar-sheet-layer` (`app/sidebar-menu.css`) is a layer of that height with the sheet at its bottom.
 
 ## Completion sound
-- `hooks/useAudio.ts` stores the toggle in `localStorage` as `omp-sound-enabled` and reuses one `AudioContext`.
-- Browser autoplay policy means sound must be unlocked from a user gesture; `ChatInput` calls the unlock hook from interactive controls, and `ChatWindow` plays the tone from `onAgentEnd`.
-- `ChatWindow` also plays the tone when an extension dialog appears on a clear screen (`extensionDialogChime()` in `lib/extension-dialog-chime.ts`); a dialog that replaces another stays quiet. Both sounds are skipped while the toggle is off.
+
+- `hooks/useAudio.ts` stores the toggle in `localStorage` as `omp-sound-enabled` and reuses one `AudioContext`. `AppShell` owns the hook, so a chime can play for a session whose `ChatWindow` is not mounted.
+- Browser autoplay policy means sound must be unlocked from a user gesture. `ChatWindow` passes `unlockAudio` to `ChatInput` as `onAudioUnlock`, and calls it itself when it sends a quoted selection. `unlockAudio` resumes a suspended context briefly.
+- The context is never closed, because a context created outside a gesture stays silent on Safari. `AUDIO_IDLE_SUSPEND_MS` (1 s) after the last `resume()` settles, the hook suspends the context unless a newer `resume()` or a hold is outstanding. Turning sound off suspends it at once.
+- `ChatWindow` calls `holdAudio()` while its session's `agentRunning` is true and releases the hold when the run ends or the window unmounts. The context stays running during a run, so the chime does not depend on resuming a suspended context.
+- A chime whose `resume()` took longer than `AUDIO_STALE_CHIME_MS` (3 s) is dropped. A chime requested while sound is off, or turned off before the resume settled, is dropped too.
+- Completion chimes come from three places:
+  - `ChatWindow` plays the tone from `onAgentEnd` for a run that was not aborted.
+  - `ChatWindow` plays it when an extension dialog appears on a clear screen (`extensionDialogChime()` in `lib/extension-dialog-chime.ts`); a dialog that replaces another stays quiet.
+  - `SessionSidebar` calls `onBackgroundTaskDone` when the running-session snapshot shows a session other than the selected one finished; `AppShell` plays the tone if sound is on.
+- An aborted run plays no tone and raises no notification. `rpc-manager.ts` sets `lastRunAborted` on a terminal `agent_end` whose `aborted` flag is set or whose last assistant message has `stopReason: "aborted"`, and marks the event and the following `prompt_done` with `aborted: true`. It skips the completion listener that sends the "Task finished" push when `lastRunAborted` is set. `completionNotification()` in `lib/session-notifications.ts` returns null for `aborted`, so `AppShell` shows no browser notification.
+
+## Composer run states
+
+- `data-shimmer` on `.chat-input-controls` carries omp's resolved `display.shimmer` mode (`classic` or `kitt`, or `disabled` when motion effects are off; `lib/session-composer.ts`). `ChatInput` sets it only while the session is streaming or switching models. `.chat-composer-value` and the toolbar model selector then animate with `chat-composer-shimmer`, only inside `[data-chat-animations]` (set by `ChatWindow`) and under `prefers-reduced-motion: no-preference`. `classic` highlights with the composer accent; `kitt` highlights with `--danger` and alternates direction.
+- When a run ends, Compact and the tools button take the place Stop held in the controls row. `ChatInput` ignores a pointer click on them for `RUN_END_CLICK_GUARD_MS` (600 ms) after the run ended (`isRunEndStrayClick()`), so the second click of a double-click on Stop does not land on them. A keyboard activation (`event.detail` 0) is never ignored.
+
+## File tree
+
+- Nothing watches the file system. The explorer (`components/FileExplorer.tsx`) reloads its root, every open folder and git status when `explorerRefreshKey` changes in `AppShell`, and when its own `treeRefreshKey` changes. The triggers are:
+  - a run ends (`handleAgentEnd`);
+  - a tool ends, at most once per `TOOL_END_REFRESH_MS` (1 s), for every tool except those in `READ_ONLY_TOOL_NAMES` (`read`, `grep`, `glob`; `handleToolEnd`);
+  - the window gets focus (`FileExplorer` listens for `focus`);
+  - the sidebar's refresh button (`handleExplorerRefresh`);
+  - an upload that wrote at least one file, from the explorer or the composer (`onFilesUploaded`).
+- A reload keeps the open folders. A collapsed folder that was listed before is marked unlisted and lists again when it is next opened.
+- `createExpandedPathsMemory()` in `lib/file-tree-expansion.ts` keeps each cwd's open folders for the life of the page, for at most `EXPANDED_PATHS_MEMORY_LIMIT` (20) cwds; saving a cwd makes it the most recent and drops the oldest past the limit. A cwd change saves the outgoing set and restores the incoming one; an unmounting explorer saves its set too. Upload highlights, summary, conflict and error reset on a cwd change. A restored folder mounts open and lists itself; a folder that no longer exists is never listed.
+- The sidebar's "Show ignored files" button toggles `showHidden`, saved per browser by `saveShowIgnoredFiles()` in `lib/sidebar-prefs.ts` (`pi-web:sidebar-files-show-ignored`) and restored after hydration. When on, listings request `hidden=1`. `TreeNode` dims an entry whose `hidden` reason is set and inherits the reason inside a hidden directory. Changing the switch reloads open folders at once and marks collapsed ones unlisted. `FileExplorer.hidden-entries.test.mjs` covers the dimming.
+
+## Uploads
+
+- The explorer's Upload button, a file dropped on the explorer, a file dropped on the chat and the composer's attach button all upload through `uploadFiles()` in `lib/file-upload-client.ts` to `POST /api/files/<cwd>?type=upload`.
+- The explorer posts `?type=upload-check` first and asks whether to replace or skip a conflicting name. A file dropped on a folder row goes into that folder; the deepest row under the pointer wins, and a drop anywhere else, file rows included, goes to the cwd. Folders are skipped with a notice.
+- `ChatWindow` uploads non-image files with strategy `skip`, so a chat upload never replaces a file. It inserts an `@` mention for every name the response lists as uploaded or skipped, and warns about skipped names. Images attach to the prompt. Folders are skipped with a notice.
+- The attach button's file input has no `accept` list when `ChatInput` has `onAttachFiles`; it passes the selection to `ChatWindow`, which treats it as a drop. Without `onAttachFiles` it accepts `image/*`.
+
+## Source view and tables
+
+- `GET /api/files/…?type=read` names a file's language with `fileLanguage()` in `lib/file-language.ts` (`FILE_LANGUAGES`, plus `Dockerfile`, `.env` and `Makefile` names) and answers `text` for any other extension. `FileViewer` passes the name to Prism, which renders an unregistered name as plain text without an error.
+- `worker/api/files/[...path]/language-route.test.mjs` pins the table: every value except `text` must be a registered refractor grammar, only `html` and `markdown` languages (extensions `htm`, `html`, `md`, `mdx`) enable Preview and open in it, and `.vue`, `.svelte` and `.astro` use `markup`. `.m` and `.conf` map to nothing and stay `text`: Objective-C and MATLAB share `.m`, and nginx, Apache and tmux configs are not INI.
+- `FileViewer` stops highlighting when the loaded source exceeds `SOURCE_HIGHLIGHT_MAX_LINES` (1,000) lines or `SOURCE_HIGHLIGHT_MAX_CHARS` (32,000) characters, and renders the lightweight view instead, except in diff or preview mode when those apply.
+- The server reads text in chunks of `TEXT_PREVIEW_MAX_BYTES` (256 KiB, `lib/file-types.ts`); the viewer's Load more fetches the next chunk.
+- `.csv` and `.tsv` files (`isDelimitedTablePath()`) open in Preview as `components/DelimitedTable.tsx`, even while only the first chunk is loaded; Source stays available and a restored mode wins. `lib/delimited-table.ts` parses RFC 4180 records leniently: quoted delimiters, `""`, line breaks in quotes, LF and CRLF, a BOM, blank lines skipped. A `.tsv` splits on tabs. A `.csv` takes a comma unless `,`, `;`, tab or `|` splits the first 20 records of the first 64 KiB more consistently (ties go to the earlier candidate). The first record is the header.
+- For a partly loaded file the parser drops a last record that no line break outside quotes ends; it appears when the next chunk loads. `measureColumnWidths()` sizes each column from at most `MEASURE_SAMPLE_ROWS` (500) evenly strided rows, between `MIN_COLUMN_WIDTH` (64) and `MAX_COLUMN_WIDTH` (420) px. `visibleRowRange()` picks the rows to render for the scroll position.
+
+## Sidebar breakpoint
+
+- `useIsMobile()` (`hooks/useIsMobile.ts`) is true at `(max-width: 640px)`, the same breakpoint as `app/globals.css`. When it flips, `AppShell` sets the sidebar closed on mobile and restores `desktopSidebarOpenRef` on desktop. `desktopSidebarOpenRef` starts from the URL's `sidebarCollapsed` and changes only when the sidebar toggle is used on desktop, so drawer toggles, backdrop clicks and toolbar actions on mobile leave it alone.
 
 ## Old Safari (iOS 16.2)
 

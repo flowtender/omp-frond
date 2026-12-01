@@ -60,6 +60,20 @@ On Debian/Ubuntu, install `python3` and `build-essential` first. This forces a
 source build instead of reusing a missing or incompatible prebuilt binary.
 Restart omp-frond after repair.
 
+## Touch extra keys
+
+- `TerminalPanel` shows `TerminalExtraKeys` as the panel's last grid row when `useTerminalExtraKeysVisible()` is true: a `(pointer: coarse)` device in portrait. Because the soft keyboard makes the viewport wider than tall, portrait comes from `screen.orientation.type`, then `window.orientation`, and only then from `innerHeight >= innerWidth`. The terminal grid row sits above the keys, so xterm's `ResizeObserver` refits above them.
+- `TERMINAL_EXTRA_KEY_ROWS` in `lib/terminal-extra-keys.ts` defines two rows: `ESC / - HOME ↑ END PGUP` and `TAB CTRL ALT ← ↓ → PGDN`. The left and right keys show `↓` and `↑` rotated 90°, since the font's latin subset has `↑` and `↓` but no `←` or `→`.
+- The buttons call `preventDefault()` on pointer and mouse down, so the hidden xterm textarea keeps focus and the soft keyboard stays open. Arrow, Page Up and Page Down keys repeat after 400 ms at 50 ms intervals while pressed. `html[data-keyboard-open]` removes the row's safe-area bottom padding.
+- `terminalExtraKeySequence()` turns a key into an escape sequence, using xterm's `applicationCursorKeysMode` for unmodified arrows, Home and End. `TerminalPanel` sends the sequence with `terminal.input(sequence, true)`, the path `onData` takes for typed input, so the same connection and `disableStdin` checks apply.
+- CTRL and ALT are one-shot: a tap arms the modifier, and the next extra key or the next single character typed on the soft keyboard consumes it (`applyTerminalModifiers()` in the `onData` handler).
+
+## Theme and font size
+
+- The sun or moon button in the terminal header switches the terminals between dark (default) and light, apart from the app theme. `lib/terminal-theme.ts` stores the choice in `localStorage` under `pi-web:terminal-theme`; `useTerminalTheme()` shares it among all open terminals and applies another tab's choice on the `storage` event.
+- A change sets `terminal.options.theme` on the live xterm instead of recreating it, so the shell and its event stream continue. `.terminal-panel[data-terminal-theme="light"]` overrides the panel's `--terminal-*` CSS variables in `app/globals.css`; `--terminal-bg` must equal the `background` of each palette in `TERMINAL_XTERM_THEMES`.
+- The terminal has no font-size setting. `terminalFontSize()` in `hooks/useChatAppearance.ts` derives it from the chat font size: the chat size minus the chat default plus `TERMINAL_FONT_SIZE_DEFAULT` (13). The chat range of 12 to 24 px gives 11 to 23 px. A change sets `terminal.options.fontSize` on the live xterm and calls `fitAndResize`; the refit's `onResize` sends the new columns and rows to the PTY, as a window resize does.
+
 ## Environment
 
 The shell inherits the worker's environment
