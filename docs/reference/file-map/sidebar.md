@@ -21,3 +21,21 @@ lib/terminal-theme.ts                  Defines the dark and light xterm color pa
 worker/api/events/route.ts             GET Streams session activity topics (running, awaiting input) as server-sent events, sending only the topics the client names.
 worker/api/sessions/ui-state/route.ts  GET/POST Serves the sidebar's pins, archive, project order and project names, reading and updating them for the session list UI.
 ```
+
+## Related by imports
+
+No reference doc names these files, but most of the files they import or that import them are named above.
+
+```
+components/ProjectWorktreePicker.tsx  A React component that lets users pick a project and git worktree, open menus to switch or create or remove worktrees, and reports the chosen target to its owner.
+components/TabBar.tsx                 Tab bar for open files and terminals.
+hooks/useGroupDrag.ts                 Pointer-driven hook that lets users drag project group headers to reorder groups in the session tree, with long-press activation for touch and pen input.
+hooks/usePrismLanguages.ts            A React hook that loads all Prism syntax languages on demand and reports when highlighters can render colored code.
+hooks/useTerminalTheme.ts             Terminal's own dark/light choice (localStorage).
+lib/clipboard.ts                      Copies a string to the system clipboard, falling back to a hidden textarea where the async Clipboard API is unavailable.
+lib/file-viewer-state.ts              Defines the viewer state shape and display mode types, plus a helper choosing the starting display mode for the file viewer.
+lib/key-serializer.ts                 One promise chain per key, kept on globalThis under `storeKey`: route handlers are bundled separately and hot reload re-evaluates modules, so a module-level map would give each copy its own chain.
+lib/workspace-memory.ts               Stores and restores each workspace's last-open session in browser storage, plus a per-tab session continuation.
+worker/api/agent/running/route.ts     GET Currently-running session ids + live prompt-cache statuses.
+worker/api/theme/route.ts             GET Serves the web theme configuration as JSON for a requested working directory, after verifying the request and that the directory lies within allowed file roots.
+```

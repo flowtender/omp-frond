@@ -11,3 +11,13 @@ lib/session-draft-store.ts               Server store of each saved session's sh
 lib/session-draft-sync.ts                Keeps the composer draft in step with other devices (client).
 worker/api/sessions/[id]/draft/route.ts  GET/PUT Serves a saved session's shared composer draft over GET with revision-based polling and PUT for saving, so every viewing device stays in sync.
 ```
+
+## Related by imports
+
+No reference doc names these files, but most of the files they import or that import them are named above.
+
+```
+components/AccessConfig.tsx          Password lock panel inside the settings modal.
+lib/image-attachments.ts             Validates base64 image attachments for agent messages, enforcing count, MIME type, and a 10MB decoded size limit.
+worker/api/sessions/delete/route.ts  POST Validates and deletes the requested session ids in bulk, keeping running sessions.
+```

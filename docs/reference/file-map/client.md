@@ -24,3 +24,23 @@ lib/session-notifications.ts   Decides whether a finished run or a blocking exte
 lib/sidebar-prefs.ts           Per-browser sidebar preferences: the active tab (sessions or files), the user's explicit project group expand/collapse choices, the archive view's folded projects, whether the pinned section is collapsed, whether the fi… (also: sidebar)
 lib/stacked-dialog.ts          Escape and focus for dialogs that can open above another one, such as the trust dialog opened from Settings › MCP.
 ```
+
+## Related by imports
+
+No reference doc names these files, but most of the files they import or that import them are named above.
+
+```
+components/AuthSessionGuard.tsx     A client component that polls the session endpoint and redirects expired users to the login page with a return path.
+components/DismissButton.tsx        Close button for an inline error or result notice.
+components/FileIcons.tsx            File icon helpers.
+components/FileViewer.tsx           File content in a tab.
+components/ModelPresetSwitcher.tsx  Composer chip that shows the active model preset and lets users switch to another usable preset from a popup menu.
+components/ModelSelector.tsx        A React dropdown component that lets users pick, reselect, clear, or set a default AI model from a provider-grouped, optionally filterable list.
+components/PwaRegistration.tsx      Registers the production service worker and removes leftover ones and their caches in development.
+hooks/useDragDrop.ts                Shared drag/drop state.
+lib/chat-phase-label.ts             Produces the status line shown during an agent turn, choosing a translated label from the current phase and tool activity, with compaction taking precedence.
+lib/file-fuzzy.ts                   Pure helpers for the chat input's @ file autocomplete.
+lib/search-tree.ts                  Converts flat search-result file paths into a sorted, deduplicated directory tree for displaying results.
+lib/text-preview.ts                 Reads a UTF-8-safe chunk of a text file at a given offset for the file preview endpoint, trimming any split multibyte character.
+lib/theme.ts                        The browser only chooses light, dark, or the system's scheme; omp's `theme.light` / `theme.dark` settings choose the palette painted for each (`lib/omp-theme.ts`).
+```

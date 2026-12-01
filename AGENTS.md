@@ -85,7 +85,7 @@ Each kind of fact has one home. Link to it; do not copy it.
 
 ### Finding code
 
-Read `docs/reference/file-map.md` for the area that fits the feature, route or noun you need, then its page under `docs/reference/file-map/` and the files it names. Or search every page (`grep -ri "prompt cache" docs/reference/file-map/`). A file the area's reference doc names is listed under that doc; the rest are grouped by directory and filename prefix.
+Read `docs/reference/file-map.md` for the area that fits the feature, route or noun you need, then its page under `docs/reference/file-map/` and the files it names. Or search every page (`grep -ri "prompt cache" docs/reference/file-map/`). A page lists the files its reference doc names, then under "Related by imports" files no doc names whose imports mostly connect them to those; a file that fits no doc is grouped by directory and filename prefix.
 
 ### File headers
 

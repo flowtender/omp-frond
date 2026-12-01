@@ -2,6 +2,9 @@
 // else a cluster of files that share a directory and a filename prefix.
 export const ROUTE_ROOTS = ["app/api/", "worker/api/"];
 const MIN_CLUSTER_SIZE = 3;
+// Leaving each doc-named file out and guessing its doc from these settings was right for 109 of the 126 files it guessed (any doc naming the file counts).
+const MAX_EVIDENCE_DEGREE = 25;
+const MIN_INFERRED_SHARE = 0.6;
 const SOURCE_EXTENSION = /\.(ts|tsx|js)$/;
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -71,26 +74,57 @@ function ownersOf(path, docs, isUniqueName) {
 }
 
 /**
+ * The doc that owns most of a file's neighbours, when it owns well over half of them. A neighbour counts for less
+ * the more files it touches, and one that touches more than `MAX_EVIDENCE_DEGREE` files (a hub such as the app
+ * shell) says nothing about where its neighbours belong.
+ */
+function inferOwner(neighbours, ownerOfPath, degreeOf) {
+  const weights = new Map();
+  for (const neighbour of neighbours) {
+    const doc = ownerOfPath.get(neighbour);
+    const degree = degreeOf(neighbour);
+    if (doc !== undefined && degree <= MAX_EVIDENCE_DEGREE) weights.set(doc, (weights.get(doc) ?? 0) + 1 / Math.sqrt(degree));
+  }
+  const total = [...weights.values()].reduce((sum, weight) => sum + weight, 0);
+  const [best, weight] = [...weights].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0] ?? [];
+  return best !== undefined && weight / total > MIN_INFERRED_SHARE ? best : undefined;
+}
+
+/**
  * @param {string[]} files repo-relative source paths
  * @param {{ name: string, title: string, summary?: string, text: string }[]} docs reference docs
- * @returns {{ slug: string, title: string, summary?: string, doc?: string, files: { path: string, also: string[] }[] }[]}
- *   areas with a reference doc first, then clusters, each sorted
+ * @param {Map<string, Set<string>>} neighbours the files each file imports or is imported by
+ * @returns {{ slug: string, title: string, summary?: string, doc?: string, files: { path: string, also: string[], inferred?: true }[] }[]}
+ *   areas with a reference doc first, then clusters, each sorted; a file no doc names but whose neighbours mostly belong to
+ *   one doc's area is listed there as `inferred`, taken only from files that docs name so one guess never feeds another
  */
-export function assignAreas(files, docs) {
+export function assignAreas(files, docs, neighbours = new Map()) {
   const searchable = docs.map((doc) => ({ ...doc, searchText: withoutRelativePrefix(doc.text) }));
   const nameCounts = new Map();
   for (const path of files) nameCounts.set(basename(path), (nameCounts.get(basename(path)) ?? 0) + 1);
 
   const byDoc = new Map();
-  const unowned = [];
+  const namedBy = new Map();
+  const unnamed = [];
+  const place = (docName, entry) => {
+    if (!byDoc.has(docName)) byDoc.set(docName, []);
+    byDoc.get(docName).push(entry);
+  };
   for (const path of [...files].sort()) {
     const [owner, ...others] = ownersOf(path, searchable, nameCounts.get(basename(path)) === 1);
     if (!owner) {
-      unowned.push(path);
+      unnamed.push(path);
       continue;
     }
-    if (!byDoc.has(owner.name)) byDoc.set(owner.name, []);
-    byDoc.get(owner.name).push({ path, also: others.map((doc) => doc.name) });
+    namedBy.set(path, owner.name);
+    place(owner.name, { path, also: others.map((doc) => doc.name) });
+  }
+
+  const unowned = [];
+  for (const path of unnamed) {
+    const doc = inferOwner(neighbours.get(path) ?? [], namedBy, (neighbour) => neighbours.get(neighbour)?.size ?? 1);
+    if (doc === undefined) unowned.push(path);
+    else place(doc, { path, also: [], inferred: true });
   }
 
   const docAreas = docs

@@ -37,3 +37,36 @@ lib/tool-fields.ts                    A tool call's arguments as flat fields, fo
 lib/turn-duration.ts                  Computes how long a finished agent turn took, excluding idle gaps, and formats that duration for the chat display.
 lib/turn-written-files.ts             Derives the distinct files an assistant turn actually wrote from successful write, edit, and apply_patch tool calls.
 ```
+
+## Related by imports
+
+No reference doc names these files, but most of the files they import or that import them are named above.
+
+```
+components/CardBloom.tsx                   Renders a radial glow that blooms across a chat card from where its wire meets the top edge, timed to the wire's sparks when one feeds the card.
+components/ImagePreview.tsx                A React component that wraps children in a button which opens a modal dialog showing the full-size image, with focus restoration and keyboard close.
+components/ModelTokenFlow.tsx              Draws a request's model row of the token flow, with live token estimate, rate and wire spark while its reply streams.
+components/OmpUpdateIndicator.tsx          A client-side React indicator that shows an OMP update badge and a dialog with changelog, install, and copy-command actions.
+components/SessionSearch.tsx               A React sidebar component that runs debounced full-text searches over sessions and renders the matching results as selectable rows.
+components/SparkOutline.tsx                Renders the animated SVG border spark that orbits the model icon while a reply streams.
+components/StreamingTranscript.tsx         Appends the reply still streaming to the chat transcript as its last message, so it renders through the same rows and keys as when it commits.
+components/TranscriptGrowth.tsx            Fades and slides newly arrived transcript content in once per key, staggering tool outputs.
+hooks/useSnapshotLines.ts                  Provides the transcript's file-line lookup to tool cards, so a streaming edit can show the lines it replaces.
+hooks/useTokenDisplay.ts                   React hook that persists and subscribes to the user's token display mode (flow, text, or off) via localStorage.
+lib/diff-syntax.ts                         Tokenizes split-view diff hunks into syntax-highlighted old and new source fragments, and gates highlighting by total patch size.
+lib/file-links.ts                          Resolves local file hrefs and click events into normalized filesystem paths, keeping in-app previews for Frond's HTTP origin.
+lib/i18n/types.ts                          内置的可用界面语言。
+lib/optimization-preferences.ts            Reads and writes the browser-local switches for features that trade storage or work for speed, and notifies subscribers when one changes.
+lib/prompt-recovery.ts                     Builds stable keys identifying user messages by their text and image content, so prompts can be matched during recovery.
+lib/row-height-estimate.worker.ts          Web Worker that prices transcript rows from their text with OffscreenCanvas text metrics, so estimating a long conversation never blocks the main thread.
+lib/row-height-estimator.ts                Sends rows to the estimate worker and returns their heights; a failed or unsupported worker yields no estimates, never main-thread work.
+lib/row-height-layouts.ts                  Decides which stored transcript layouts of one conversation to keep: expired ones go, then the emptiest, never the one in use.
+lib/row-height-store.ts                    Persists each conversation's measured transcript layouts in the browser's IndexedDB; every operation quietly does nothing where IndexedDB is unavailable.
+lib/snapshot-lines.ts                      Indexes the file lines that read, edit and write calls in a transcript showed, by file path and snapshot tag, so an edit's preview can show the lines it touches.
+lib/streaming-presentation.ts              Paces the growing final content block of a streaming assistant message so text reveals gradually while completed blocks and replacements remain authoritative.
+lib/tool-names.ts                          Tool-name predicates shared by the chat views.
+lib/transcript-metrics.ts                  Sizes of transcript boxes that the components draw from these values and the row height estimator prices from them, so the two cannot drift apart.
+lib/transcript-notices.ts                  Client-safe: the lines the chat draws under a message.
+worker/api/sessions/[id]/context/route.ts  GET ?leafId= — context for a specific leaf.
+worker/api/sessions/search/route.ts        GET Serves a GET endpoint that searches session transcripts by query string, reading from the sidebar's cached session catalog.
+```

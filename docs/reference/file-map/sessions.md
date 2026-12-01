@@ -26,3 +26,18 @@ lib/streaming-message.ts               Reduces streaming assistant message event
 worker/api/agent/[id]/events/route.ts  GET SSE stream. (also: subagents)
 worker/api/blobs/[hash]/route.ts       GET Serves an image from omp's content-addressed blob directory, checked by byte sniffing and a size cap.
 ```
+
+## Related by imports
+
+No reference doc names these files, but most of the files they import or that import them are named above.
+
+```
+components/CompactHelpDialog.tsx        A modal help dialog that explains each chat compaction mode's purpose, pros, cons, and focus so users can pick one from the compact menu.
+lib/agent-event-connection.ts           Manages a single EventSource to an agent session, including the readiness handshake, timeouts, and passive reconnect scheduling for the client.
+lib/models-config-store.ts              Reads, normalizes, and atomically writes the models.json provider configuration, refusing to overwrite unreadable files.
+lib/session-liveness.ts                 Maintains per-session liveness leases and a global provider registry that keeps browser-selected sessions from being idle-evicted.
+lib/slash-display.ts                    Display-only restoration for the exact envelope emitted by pi's `_expandSkillCommand`.
+lib/tool-execution-events.ts            Recognizes `tool_execution_*` events of calls that another tool made; imported by browser code, so it must not import the SDK.
+lib/web-push.ts                         VAPID keys + web-push notification sending.
+worker/api/sessions/[id]/fork/route.ts  POST Serves POST requests that fork a session's current branch into a new session file for the sidebar's Fork action.
+```

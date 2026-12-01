@@ -25,3 +25,24 @@ lib/project-trust.ts                 Gates a project's executable resources.
 lib/source-format.ts                 Lazily loads Prettier and per-language parser plugins to produce display-only formatted text for supported source file types.
 worker/api/plugins/route.ts          GET/POST Omp plugin management.
 ```
+
+## Related by imports
+
+No reference doc names these files, but most of the files they import or that import them are named above.
+
+```
+components/AnsiText.tsx                      A React component that converts ANSI escape sequences into styled HTML via the ansi_up library for rendering terminal-style widget output in the browser.
+components/ExtensionMoreHint.tsx             Shows "+N more" beside an extension dialog or custom view when N others are open behind it, and nothing when none are.
+components/PlugGlyph.tsx                     Renders an SVG plug icon path for React components needing a power or connection glyph.
+hooks/useDisplaySettings.ts                  A shared client-side store that fetches omp's render-affecting display settings and exposes them to React components.
+hooks/useMobileCloseRequest.ts               React hook that wires the browser's CloseWatcher API so Android Back triggers an open surface's close handler without touching history.
+lib/ansi.ts                                  Parses ANSI escape sequences into styled text segments and normalizes terminal-rendered panel lines for React display.
+lib/form-dialog.ts                           Ask form: SDK parse -> browser shape, browser state -> form data, picture loading.
+lib/node-cli.ts                              Locates the bundled npm and npx CLI scripts so they can run directly through Node.js without a shell.
+lib/omp-types.ts                             Structural view of omp's AgentSession.
+lib/project-identity.ts                      Builds a normalized, comparison-only key for project paths, case-folded on Windows so equal projects group together.
+worker/api/agent/new/route.ts                POST Starts a new agent session in a working directory and sends its first message.
+worker/api/ask/answers/route.ts              POST Reads an ask call's form and result details into the questions and answers the transcript card shows.
+worker/api/plugins/source/route.ts           GET Serves read-only source text for one file of a standalone plugin extension, restricted to that extension's listed files.
+worker/api/sessions/[id]/auto-name/route.ts  POST Handles the POST request that auto-generates and saves a title for a session by starting its RPC runtime, holding a project policy lease while the title is written.
+```

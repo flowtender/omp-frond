@@ -23,3 +23,37 @@ lib/worktree.ts                      Project/worktree resolution and git worktre
 worker/api/file-index/route.ts       GET Serves a cached, allow-listed listing of a directory's files for the @ file-picker, fuzzy-matching queries against the full set.
 worker/main.ts                       Starts a token-authenticated Bun HTTP server for the frond SDK worker, guarding its agent home with a lockfile.
 ```
+
+## Related by imports
+
+No reference doc names these files, but most of the files they import or that import them are named above.
+
+```
+app/api/web-access/login/route.ts         POST Browser login.
+app/api/web-access/recovery/route.ts      POST Recovery code request/redeem (unauthenticated).
+app/api/web-access/route.ts               GET/PUT The password lock (settings -> Access).
+bin/next-with-worker.js                   Runs `next` under the worker supervisor; `next dev` first waits for the previous SDK worker to release its agent-home lock.
+bin/omp-frond.js                          Launches omp-frond: checks the runtime versions, handles the web password, then supervises the SDK worker and `next start`.
+bin/password-prompt.js                    Terminal password entry for `omp-frond --authenticated` and `--reset-password`.
+bin/worker-supervisor.js                  Starts, restarts and stops the local SDK worker and the web server, and serves the loopback control API the web server uses.
+lib/directory-browser.ts                  Server-side helpers that let the web UI browse, normalize, resolve, and create directories on the worker's filesystem.
+lib/git-status.ts                         Parses git porcelain v1 status output into entries and classifies each file as untracked, conflicted, deleted, renamed, added, or modified.
+lib/npx.ts                                Npx runner used by skill install.
+lib/open-in-file-manager.ts               Spawns the platform's file manager command to open a directory, with a loopback Host-header check guarding who can trigger it.
+lib/session-file-references.ts            Checks whether a file path or bash output path is referenced in a session's stored entries, returning false on any error or invalid session.
+lib/terminal-manager.ts                   Server-side PTY sessions with connection leases.
+lib/web-auth.ts                           Issues sessions for password-protected web requests, storing hashed token files that expire and revoke with credential changes.
+lib/worker-client.ts                      Proxies HTTP requests from the web app to a configured worker process, authenticating with its token and streaming back the response.
+worker/api/cwd/browse/route.ts            GET/POST Serves the directory-browsing API that lists readable subfolders within the worker workspace and creates new child folders on request.
+worker/api/cwd/validate/route.ts          POST Validate/select a cwd.
+worker/api/default-cwd/route.ts           POST Create ~/omp-cwd-YYYYMMDD.
+worker/api/files/[...path]/route.ts       POST/GET File contents for viewer | POST uploads.
+worker/api/git/diff/route.ts              GET Serves git diffs for a single file to the client, after checking that both the repository directory and the file path fall within allowed roots.
+worker/api/git/status/route.ts            GET Serves git status for a validated absolute directory path, returning 403 for disallowed paths and 404 for missing directories.
+worker/api/home/route.ts                  GET User home directory.
+worker/api/open-in-explorer/route.ts      GET/POST Serves the API endpoints that report whether and open a session workspace directory in the local OS file manager.
+worker/api/sessions/[id]/export/route.ts  GET Exported HTML for a session.
+worker/api/skills/check/route.ts          POST POST endpoint that checks installed skills in a working directory for available updates, with request validation and path access control.
+worker/api/worktrees/route.ts             GET/POST/DELETE Git worktrees.
+worker/protocol.ts                        Defines the shared constants and models-result type that the SDK worker and its clients use to exchange control messages.
+```
