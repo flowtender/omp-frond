@@ -76,6 +76,8 @@ import { adaptExtensionRender, createViewScope, type ExtensionViewComponent } fr
 import { findLiveCacheMiss } from "./cache-miss-markers";
 import { TRANSCRIPT_NOTICES_KEY } from "./transcript-notices";
 import { isWorkerWorkspacePath } from "./worker-workspace";
+import { isBlockingExtensionUiRequest } from "./extension-ui-request";
+import { publishActivity, type ActivityFrame, type ActivityTopic } from "./activity-bus";
 
 // ============================================================================
 // Types
@@ -697,6 +699,24 @@ export class AgentSessionWrapper {
   /** How many blocking dialogs wait behind the one on screen; a connecting client starts from this count. */
   queuedExtensionUiCount(): number {
     return this.uiDialogQueue.length;
+  }
+
+  /** A blocking dialog or open custom view is on screen: the run is parked on a person. */
+  isAwaitingInput(): boolean {
+    for (const request of this.pendingUiRequests.values()) {
+      if (isBlockingExtensionUiRequest(request as unknown as ExtensionUiRequest)) return true;
+    }
+    return false;
+  }
+
+  private trackUiRequest(id: string, request: AgentEvent): void {
+    const isNew = !this.pendingUiRequests.has(id);
+    this.pendingUiRequests.set(id, request);
+    if (isNew) publishActivity("awaiting");
+  }
+
+  private untrackUiRequest(id: string): void {
+    if (this.pendingUiRequests.delete(id)) publishActivity("awaiting");
   }
 
   bindToolUiContext(setter: (uiContext: ExtensionUiContextLike, hasUI: boolean) => void): void {
@@ -1941,6 +1961,7 @@ export class AgentSessionWrapper {
     for (const id of Array.from(this.activeCustomUis.keys())) this.closeCustomUi(id, undefined);
     this.pendingUiResponses.clear();
     this.pendingUiRequests.clear();
+    publishActivity("awaiting");
     this.uiDialogActive = false;
     this.activeToolEvents.clear();
     this.activeMessageEvent = null;
@@ -2395,7 +2416,7 @@ export class AgentSessionWrapper {
       method: "custom",
       lines,
     } as ExtensionUiRequest as AgentEvent;
-    this.pendingUiRequests.set(id, event);
+    this.trackUiRequest(id, event);
     this.emit(event);
   }
 
@@ -2405,7 +2426,7 @@ export class AgentSessionWrapper {
     if (!custom || custom.settled) return undefined;
     custom.settled = true;
     this.activeCustomUis.delete(id);
-    this.pendingUiRequests.delete(id);
+    this.untrackUiRequest(id);
     try {
       custom.component.dispose?.();
     } catch {
@@ -2581,7 +2602,7 @@ export class AgentSessionWrapper {
         this.announceQueuedUiDialogs();
         return;
       }
-      this.pendingUiRequests.delete(id);
+      this.untrackUiRequest(id);
       this.pendingUiResponses.delete(id);
       this.emit({ type: "extension_ui_closed", id });
     };
@@ -2614,7 +2635,7 @@ export class AgentSessionWrapper {
           timeout + (timeoutFallback?.graceMs ?? 0),
         );
       }
-      this.pendingUiRequests.set(id, fullRequest as AgentEvent);
+      this.trackUiRequest(id, fullRequest as AgentEvent);
       this.pendingUiResponses.set(id, {
         resolve: (response) => settle(parseResponse(response)),
         cancel: () => settle(defaultValue),
@@ -2843,7 +2864,6 @@ declare global {
   var __ompFinalSessionIds: Map<string, string> | undefined;
   var __ompStartLocks: Map<string, Promise<{ session: AgentSessionWrapper; realSessionId: string }>> | undefined;
   var __ompOfflineRenames: Map<string, Promise<string | null>> | undefined;
-  var __ompRunningListeners: Set<(ids: string[]) => void> | undefined;
 }
 
 function getRegistry(): Map<string, AgentSessionWrapper> {
@@ -3040,17 +3060,24 @@ export async function shutdownWorkerSessions(): Promise<void> {
 // is attributed to its final transcript rather than its historical ID.
 export function getRpcSessionActivitySnapshot() {
   const runningSessionIds = new Set<string>();
+  const awaitingInputSessionIds = new Set<string>();
   const sessionIdsByRuntimeId: Record<string, string> = Object.fromEntries(globalThis.__ompFinalSessionIds ?? []);
   const livePromptCaches: Record<string, PromptCacheReport> = {};
   for (const session of getRegistry().values()) {
     if (!session.isAlive()) continue;
     sessionIdsByRuntimeId[session.runtimeId] = session.sessionId;
     if (session.isRunning()) runningSessionIds.add(session.sessionId);
+    if (session.isAwaitingInput()) awaitingInputSessionIds.add(session.sessionId);
     // No token count: the sidebar shows only whether the cache is warm.
     const promptCache = livePromptCacheReport(session.inner, 0);
     if (promptCache) livePromptCaches[session.sessionId] = promptCache;
   }
-  return { runningSessionIds: [...runningSessionIds], sessionIdsByRuntimeId, livePromptCaches };
+  return {
+    runningSessionIds: [...runningSessionIds],
+    awaitingInputSessionIds: [...awaitingInputSessionIds],
+    sessionIdsByRuntimeId,
+    livePromptCaches,
+  };
 }
 
 export function getRunningRpcSessionIds(): string[] {
@@ -3061,48 +3088,22 @@ export function getRunningRpcSessionIds(): string[] {
   return [...ids];
 }
 
-// ----------------------------------------------------------------------------
-// Running-status broadcaster
-//
-// Pushes the current set of running session ids to subscribers whenever any
-// session's running state may have changed. This lets the sidebar receive live
-// updates over SSE instead of polling. Listeners live on globalThis so they
-// survive Next.js hot-reload.
-// ----------------------------------------------------------------------------
-
-function getRunningListeners(): Set<(ids: string[]) => void> {
-  if (!globalThis.__ompRunningListeners) globalThis.__ompRunningListeners = new Set();
-  return globalThis.__ompRunningListeners;
+/** The whole current state of one activity topic, sorted so an unchanged set compares equal. */
+export function getActivityFrame(topic: ActivityTopic): ActivityFrame {
+  const ids = new Set<string>();
+  for (const session of getRegistry().values()) {
+    if (!session.isAlive()) continue;
+    if (topic === "running" ? session.isRunning() : session.isAwaitingInput()) ids.add(session.sessionId);
+  }
+  const sorted = [...ids].sort();
+  return topic === "running"
+    ? { topic, runningSessionIds: sorted }
+    : { topic, awaitingInputSessionIds: sorted };
 }
 
-/** Subscribe to running-session-id changes. Returns an unsubscribe function. */
-export function subscribeRunningSessions(listener: (ids: string[]) => void): () => void {
-  const listeners = getRunningListeners();
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
-
-let lastRunningSnapshot = "";
-
-/**
- * Recompute the running-session-id set and, if it changed since the last
- * notification, broadcast it to subscribers.
- */
+/** Tells activity subscribers that some session's running state may have changed. */
 export function notifyRunningChange(): void {
-  const listeners = getRunningListeners();
-  if (listeners.size === 0) {
-    // A future subscriber receives its own initial snapshot. Clear this one so
-    // its first state transition cannot match stale state from an old listener.
-    lastRunningSnapshot = "";
-    return;
-  }
-  const ids = getRunningRpcSessionIds();
-  const snapshot = JSON.stringify([...ids].sort());
-  if (snapshot === lastRunningSnapshot) return;
-  lastRunningSnapshot = snapshot;
-  for (const listener of listeners) {
-    try { listener(ids); } catch { /* ignore listener errors */ }
-  }
+  publishActivity("running");
 }
 
 /**

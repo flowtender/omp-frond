@@ -39,6 +39,7 @@ worker/api/cwd/browse/route.ts                                GET/POST Serves th
 worker/api/cwd/validate/route.ts                              POST Validate/select a cwd.
 worker/api/default-cwd/route.ts                               POST Create ~/omp-cwd-YYYYMMDD.
 worker/api/display-settings/route.ts                          GET Serves the web client's display preferences, such as whether thinking blocks and cache-miss markers appear, after checking the request and working-directory path.
+worker/api/events/route.ts                                    GET Streams session activity topics (running, awaiting input) as server-sent events, sending only the topics the client names.
 worker/api/file-index/route.ts                                GET Serves a cached, allow-listed listing of a directory's files for the @ file-picker, fuzzy-matching queries against the full set.
 worker/api/files/[...path]/route.ts                           POST/GET File contents for viewer | POST uploads.
 worker/api/format/python/route.ts                             GET/POST Serves the Python formatter API, reporting installed ruff and black versions and formatting posted eval-cell source for display.
@@ -117,6 +118,8 @@ bin/worker-supervisor.js  Starts, restarts and stops the local SDK worker and th
 ## `lib/`
 
 ```
+lib/activity-bus.ts                   Fans changes to session activity (running, awaiting input) out to stream subscribers, sending each only the topics it asked for.
+lib/activity-client.ts                Shares one /api/events stream per tab among every component watching an activity topic, reconnecting when the set of topics changes.
 lib/agent-client.ts                   Typed fetch helper for /api/agent commands.
 lib/agent-event-connection.ts         Manages a single EventSource to an agent session, including the readiness handshake, timeouts, and passive reconnect scheduling for the client.
 lib/agent-event-stream.ts             Opens a server-sent events stream for one agent session, applying backpressure, coalescing tool updates, and closing when the session shuts down.

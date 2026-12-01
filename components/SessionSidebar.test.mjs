@@ -505,7 +505,7 @@ test("a fast running poll leaves the first summary alone, but a stalled summary 
     setTimeout: (fn) => { scheduled = fn; return 1; }, clearTimeout: noop,
     fetch: async () => ({ ok: true, json: async () => ({ sessionListVersion: 1, runningSessionIds: ["running"] }) }),
     initialSummaryStartedAtRef: { current: now }, INITIAL_SUMMARY_WAIT_MS: 15_000,
-    sessionListVersionRef: { current: null }, runningPollAuthoritativeRef: { current: false },
+    sessionListVersionRef: { current: null },
     listedRuntimeIdsRef: { current: {} }, currentSuppressedCompletionSessionIdsRef: { current: new Set() },
     setRunningSessionIds: noop, setAwaitingInputSessionIds: noop, setLivePromptCaches: noop,
     noteUiRevision: noop, loadSessions: async () => { loads++; },
@@ -514,7 +514,6 @@ test("a fast running poll leaves the first summary alone, but a stalled summary 
   vm.runInNewContext(`(function () { ${body} })()`, context);
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(loads, 0);
-  assert.equal(context.runningPollAuthoritativeRef.current, true);
   now += 15_000;
   scheduled();
   await new Promise((resolve) => setImmediate(resolve));

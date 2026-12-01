@@ -56,6 +56,6 @@ export function attentionNotification(
 
 function attentionBody(request: BlockingExtensionUiRequest, translate: Translate): string {
   if (request.method === "custom") return translate("i18n.extensionInputNeeded");
-  if (request.method === "form") return translate("chat.agentQuestion");
+  if (request.method === "form" || request.method === "ask") return translate("chat.agentQuestion");
   return request.title;
 }

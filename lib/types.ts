@@ -361,7 +361,7 @@ export type ExtensionUiRequest =
 
 export type BlockingExtensionUiRequest = Extract<
   ExtensionUiRequest,
-  { method: "select" | "confirm" | "input" | "editor" | "form" | "custom" }
+  { method: "select" | "confirm" | "input" | "editor" | "ask" | "form" | "plan_review" | "custom" }
 >;
 
 export type ExtensionUiResponse =

@@ -6,6 +6,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useState, useCallback,
 import type { SessionInfo } from "@/lib/types";
 import { listSessionFamilies, type SessionFamily } from "@/lib/session-family";
 import { clearDraft } from "@/lib/draft-store";
+import { watchActivityTopic } from "@/lib/activity-client";
 import { dispatchSessionRowContextMenu } from "@/lib/session-row-context-menu";
 import { newSessionDeepLink, sessionDeepLink } from "@/lib/session-links";
 import { getProjectActivity, getRecentProjects } from "@/lib/project-groups";
@@ -584,9 +585,9 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
   const previousRunningSessionIdsRef = useRef<Set<string>>(new Set());
   const currentSuppressedCompletionSessionIdsRef = useRef<Set<string>>(new Set());
   const previousSuppressedCompletionSessionIdsRef = useRef<Set<string>>(new Set());
-  // Once polling has delivered a snapshot it is the source of truth for
-  // running state; late /api/sessions responses must not overwrite it.
-  const runningPollAuthoritativeRef = useRef(false);
+  // Once the activity stream has delivered a snapshot it is the source of truth
+  // for running and awaiting state; late /api/sessions responses must not overwrite it.
+  const activityStreamAuthoritativeRef = useRef(false);
   const listedRuntimeIdsRef = useRef<Record<string, string>>({});
   const previousRuntimeIdMapRef = useRef<Record<string, string>>({});
   const detailsHydrationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -804,7 +805,7 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
       if (!summary || !needsDetails) setSessionDetailsLoaded(true);
       // Treat the fetched running set as an initial fallback only. Once the
       // lightweight poll is live, a slow session-list fetch cannot overwrite it.
-      if (!runningPollAuthoritativeRef.current) {
+      if (!activityStreamAuthoritativeRef.current) {
         currentSuppressedCompletionSessionIdsRef.current = new Set(
           data.completionNotificationSuppressedSessionIds ?? [],
         );
@@ -961,21 +962,16 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
         if (!res.ok) return;
         const data = await res.json() as {
           sessionListVersion: number;
-          runningSessionIds?: string[];
           sessionIdsByRuntimeId?: Record<string, string>;
-          awaitingInputSessionIds?: string[];
           completionNotificationSuppressedSessionIds?: string[];
           sessionUiStateRevision?: number | null;
           livePromptCaches?: PromptCacheReports;
         };
         if (stopped || controller !== current) return;
-        runningPollAuthoritativeRef.current = true;
         listedRuntimeIdsRef.current = data.sessionIdsByRuntimeId ?? listedRuntimeIdsRef.current;
         currentSuppressedCompletionSessionIdsRef.current = new Set(
           data.completionNotificationSuppressedSessionIds ?? [],
         );
-        setRunningSessionIds((previous) => sameIdsOr(previous, data.runningSessionIds ?? []));
-        setAwaitingInputSessionIds((previous) => sameIdsOr(previous, data.awaitingInputSessionIds ?? []));
         setLivePromptCaches((previous) => keepSamePromptCacheReports(previous, data.livePromptCaches ?? {}));
         // Pins and archive changed in another window: reload them.
         noteUiRevision(data.sessionUiStateRevision);
@@ -1012,6 +1008,20 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [loadSessions, noteUiRevision]);
+
+  useEffect(() => {
+    const stopRunning = watchActivityTopic("running", (frame) => {
+      activityStreamAuthoritativeRef.current = true;
+      setRunningSessionIds((previous) => sameIdsOr(previous, frame.runningSessionIds));
+    });
+    const stopAwaiting = watchActivityTopic("awaiting", (frame) => {
+      setAwaitingInputSessionIds((previous) => sameIdsOr(previous, frame.awaitingInputSessionIds));
+    });
+    return () => {
+      stopRunning();
+      stopAwaiting();
+    };
+  }, []);
 
   useEffect(() => {
     onRunningSessionIdsChange?.(runningSessionIds);

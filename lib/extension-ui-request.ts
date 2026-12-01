@@ -18,6 +18,8 @@ export function isBlockingExtensionUiRequest(
     case "input":
     case "editor":
     case "form":
+    case "ask":
+    case "plan_review":
       return true;
     case "custom":
       return request.closed !== true;
