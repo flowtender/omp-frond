@@ -8,28 +8,34 @@ import {
 } from "@/lib/row-height-cache";
 
 const ROW_OVERSCAN_PX = 700;
-const ROW_OVERSCAN = `${ROW_OVERSCAN_PX}px 0px`;
+// Content that has mounted stays until its row is this far from the scrollport, so a short scroll back does not remount it.
+const ROW_KEEP_PX = 2000;
+const rowMargin = (px: number) => `${px}px 0px`;
 const ESTIMATED_ROW_HEIGHT = 96;
 
-type ObserveRow = (entry: IntersectionObserverEntry) => void;
-const viewports = new WeakMap<Element, { observer: IntersectionObserver; rows: WeakMap<Element, ObserveRow> }>();
+type RowObserver = { enter: () => void; leave: () => void };
+const viewports = new WeakMap<Element, { rows: WeakMap<Element, RowObserver>; observers: IntersectionObserver[] }>();
 
-function observeRow(root: Element, row: Element, update: ObserveRow) {
+function observeRow(root: Element, row: Element, observer: RowObserver) {
   let viewport = viewports.get(root);
   if (!viewport) {
-    const rows = new WeakMap<Element, ObserveRow>();
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) rows.get(entry.target)?.(entry);
-    }, { root, rootMargin: ROW_OVERSCAN });
-    viewport = { observer, rows };
+    const rows = new WeakMap<Element, RowObserver>();
+    // The keep margin contains the mount margin, so an entry the mount observer reports is never one the keep observer would undo.
+    const mountObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) if (entry.isIntersecting) rows.get(entry.target)?.enter();
+    }, { root, rootMargin: rowMargin(ROW_OVERSCAN_PX) });
+    const keepObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) if (!entry.isIntersecting) rows.get(entry.target)?.leave();
+    }, { root, rootMargin: rowMargin(ROW_KEEP_PX) });
+    viewport = { rows, observers: [mountObserver, keepObserver] };
     viewports.set(root, viewport);
   }
-  const { observer, rows } = viewport;
-  rows.set(row, update);
-  observer.observe(row);
+  const { rows, observers } = viewport;
+  rows.set(row, observer);
+  for (const each of observers) each.observe(row);
   return () => {
     rows.delete(row);
-    observer.unobserve(row);
+    for (const each of observers) each.unobserve(row);
   };
 }
 
@@ -98,7 +104,7 @@ export function TranscriptViewportRow({ pinned, cacheKey, absorbedKeys, render }
     const inView = rootRect.height > 0
       && rowRect.bottom > rootRect.top - ROW_OVERSCAN_PX && rowRect.top < rootRect.bottom + ROW_OVERSCAN_PX;
     if (inView) setNear(true);
-    return observeRow(root, row, (entry) => setNear(entry.isIntersecting));
+    return observeRow(root, row, { enter: () => setNear(true), leave: () => setNear(false) });
   }, [keepMounted]);
 
   useLayoutEffect(() => {

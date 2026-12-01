@@ -123,3 +123,34 @@ test("a held height applies to an expanded fold but never to one that mounts col
     expanded.unmount();
   });
 });
+
+test("content mounts near the viewport and stays until its row is far outside it", () => {
+  withDom((host) => {
+    const observers = [];
+    globalThis.IntersectionObserver = class {
+      constructor(callback, { rootMargin }) { observers.push({ callback, rootMargin }); }
+      observe() {}
+      unobserve() {}
+    };
+    try {
+      const root = createRoot(host);
+      act(() => root.render(createElement(TranscriptViewportRow, { cacheKey: "far-row", render: () => createElement("p", null, "details") })));
+      const row = host.querySelector(".transcript-viewport-row");
+      const [mountObserver, keepObserver] = [...observers].sort((a, b) => parseInt(a.rootMargin) - parseInt(b.rootMargin));
+      const report = (observer, isIntersecting) => act(() => observer.callback([{ target: row, isIntersecting }]));
+      assert.equal(row.querySelector("p"), null);
+
+      report(keepObserver, true);
+      assert.equal(row.querySelector("p"), null, "inside the keep margin alone does not mount");
+      report(mountObserver, true);
+      assert.ok(row.querySelector("p"));
+      report(mountObserver, false);
+      assert.ok(row.querySelector("p"), "leaving the mount margin keeps the content");
+      report(keepObserver, false);
+      assert.equal(row.querySelector("p"), null);
+      act(() => root.unmount());
+    } finally {
+      delete globalThis.IntersectionObserver;
+    }
+  });
+});
