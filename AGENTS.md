@@ -78,14 +78,14 @@ Each kind of fact has one home. Link to it; do not copy it.
 | `architecture.md` | the current target architecture only: processes, data ownership, boundaries |
 | `docs/adr/` | one decision per file with its reasons; index in `docs/adr/README.md` |
 | `docs/reference/` | verified behavior per area of the code, naming the files and symbols that own it |
-| `docs/reference/file-map.md` | one line per source file, generated from the file headers |
+| `docs/reference/file-map.md`, `docs/reference/file-map/` | an index of areas and one page per area listing its source files, generated from the file headers and the paths the reference docs name |
 | `docs/*.md` | user and operator guides and maintenance notes |
 | `CONTEXT.md` | glossary of domain terms |
 | `AGENTS.md` | commands, environment traps and these rules; each trap is at most three lines and points to its home |
 
 ### Finding code
 
-Search `docs/reference/file-map.md` for the feature, route or noun you need (`grep -i "prompt cache" docs/reference/file-map.md`), then read the files it names.
+Read `docs/reference/file-map.md` for the area that fits the feature, route or noun you need, then its page under `docs/reference/file-map/` and the files it names. Or search every page (`grep -ri "prompt cache" docs/reference/file-map/`). A file the area's reference doc names is listed under that doc; the rest are grouped by directory and filename prefix.
 
 ### File headers
 
@@ -94,7 +94,7 @@ Every `.ts`, `.tsx` and `.js` file under `app/`, `worker/`, `bin/`, `lib/`, `com
 - says what the file holds or does, in at most 20 words, with a specific verb (not "handles", "manages" or "utilities");
 - omits the file name, history, line and issue numbers, and, for routes, the HTTP methods (the map reads them from the exports).
 
-Caveats and design reasons follow in later sentences or sit beside the code they explain. Rewrite the header in the same change that alters what the file is for. Run `bun run docs:map` after adding, renaming or deleting a file or rewording a header; never edit `file-map.md` by hand or keep a separate list of descriptions.
+Caveats and design reasons follow in later sentences or sit beside the code they explain. Rewrite the header in the same change that alters what the file is for. Run `bun run docs:map` after adding, renaming or deleting a file, rewording a header, or editing a reference doc that names source files; never edit the file map by hand or keep a separate list of descriptions.
 
 ### Writing docs
 

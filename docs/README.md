@@ -41,7 +41,7 @@ Verified behavior of each area of the code. Each file names the files and symbol
 | [Session dock](reference/session-dock.md) | Floating todo, subagents and background jobs beside the transcript, edge drawers and the spawning-card link |
 | [MCP](reference/mcp.md) | Server configuration, project previews, session connections and tool names |
 | [Server](reference/server.md) | Password access, file access, git child processes, worktrees, HTTP proxying |
-| [File map](reference/file-map.md) | What the main routes, `lib/` modules, components and hooks are for |
+| [File map](reference/file-map.md) | Source files by area, each area linking to its reference doc where one names the files |
 | [Browser client](reference/client.md) | Mobile keyboard, audio, composer run states, file tree, uploads, source view and tables, sidebar breakpoint, old-Safari compatibility, theming |
 
 ## Maintenance
