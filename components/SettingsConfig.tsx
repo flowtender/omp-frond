@@ -26,6 +26,7 @@ import { ConfigTrustNotice } from "./SettingsUi";
 import { projectTrustReloadKey } from "./settings-ui-helpers";
 import { useMcpOAuth } from "@/hooks/useMcpOAuth";
 import { McpOAuthStatus } from "./McpOAuthStatus";
+import { PromptsSettings } from "./PromptsSettings";
 import { loadMcpDrafts, mcpDraftProblem, newDraftKey, savedDraftKey, saveMcpDrafts, type McpDraft } from "@/lib/mcp-drafts";
 import type { ProjectTrustStatus } from "@/lib/api-types";
 import { focusModalPanel, listenForPanelEscape } from "@/lib/stacked-dialog";
@@ -42,7 +43,7 @@ import type {
 } from "@/lib/settings-api";
 import styles from "./SettingsConfig.module.css";
 
-type SettingsSection = "ui" | "optimizations" | "models" | "roles" | "themes" | "skills" | "plugins" | "mcp" | "access" | `settings:${string}`;
+type SettingsSection = "ui" | "optimizations" | "models" | "roles" | "themes" | "skills" | "plugins" | "mcp" | "prompts" | "access" | `settings:${string}`;
 
 interface SettingsConfigProps {
   cwd?: string | null;
@@ -72,6 +73,7 @@ const CORE_SECTIONS: Array<{ id: SettingsSection; label: string; icon: string; r
   { id: "skills", label: "Skills", icon: "skill", requiresCwd: true },
   { id: "plugins", label: "Plugins", icon: "plugin", requiresCwd: true },
   { id: "mcp", label: "MCP", icon: "mcp" },
+  { id: "prompts", label: "settings.prompts", icon: "prompts", requiresCwd: true, translated: true },
   { id: "access", label: "Access", icon: "access" },
 ];
 
@@ -85,6 +87,7 @@ const ICON_PATHS: Record<string, React.ReactNode> = {
   plugin: <PlugGlyph />,
   mcp: <><circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M8 7.5 11 16m5-8.5L13 16M8 6h8"/></>,
   access: <><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"/></>,
+  prompts: <><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h4"/></>,
   appearance: <><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></>,
   interaction: <><path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 9h8m-8 3h5"/></>,
   context: <><path d="M5 3h11l3 3v15H5z"/><path d="M15 3v4h4M8 11h8m-8 4h8"/></>,
@@ -462,7 +465,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
   const selectSection = (next: SettingsSection) => {
     setQuery("");
     setSection(next);
-    if (next === "skills" || next === "plugins") {
+    if (next === "skills" || next === "plugins" || next === "prompts") {
       setVisitedProjectSections((previous) => previous.has(next) ? previous : new Set(previous).add(next));
     }
   };
@@ -548,7 +551,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
     );
   };
 
-  const projectSectionVisible = !searching && (section === "skills" || section === "plugins");
+  const projectSectionVisible = !searching && (section === "skills" || section === "plugins" || section === "prompts");
 
   return (
     <div className={styles.backdrop} onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
@@ -572,6 +575,11 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
           {cwd && visitedProjectSections.has("skills") && (
             <div className={styles.sectionHost} hidden={searching || section !== "skills"}>
               <SkillsConfig cwd={cwd} key={cwd} trust={projectTrust} embedded onClose={close} />
+            </div>
+          )}
+          {cwd && visitedProjectSections.has("prompts") && (
+            <div className={styles.sectionHost} hidden={searching || section !== "prompts"}>
+              <PromptsSettings cwd={cwd} key={cwd} sessionId={sessionId} runtimeId={runtimeId} openingId={openingId} onRuntimeIdentity={onRuntimeIdentity} />
             </div>
           )}
           {cwd && visitedProjectSections.has("plugins") && (

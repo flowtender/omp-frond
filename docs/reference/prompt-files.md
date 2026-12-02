@@ -1,0 +1,50 @@
+# Prompt files
+
+These behaviors belong to the [prompt file editor](../adr/0010-edit-prompt-files-by-choosing-the-file.md). Settings › Prompts (`components/PromptsSettings.tsx`) edits the base, append and title blocks and the user-level model templates.
+
+## Candidate files
+
+`readPromptBlocks()` in [`lib/prompt-sources.ts`](../../lib/prompt-sources.ts) returns one `PromptBlockView` per block (`base`, `append`, `title`) for a session cwd. `GET /api/prompt-files?cwd=` in [`worker/api/prompt-files/route.ts`](../../worker/api/prompt-files/route.ts) serves it after `requireAllowedCwd`.
+
+- **Base block.** The candidates are `SYSTEM.md` and `SYSTEM_TEMPLATE.md` under the nearest project `.omp` directory and under the agent directory, in omp's order: project literal, project template, user literal, user template. Each omp path is listed whether or not it exists. Files that exist under other providers (the `.agent` and `.agents` directories) follow the omp file of the same level and kind. The nearest project `.omp` directory follows omp's own rule: the nearest non-empty `.omp` between the cwd and the repository root, never the home directory. With none, the first ancestor omp considers.
+- **Append and title blocks.** The candidates are `<cwd>/.omp/<file>` and `<agent dir>/<file>`. omp takes the first file that exists, even an empty one.
+- **State.** `winner` is the file omp uses: `discoverSystemPromptOverride()` for the base block, `discoverPromptFile()` (`lib/session-system-prompt.ts`) for append, and omp's `discoverTitleSystemPromptFile()` for title. Candidates after the winner are `superseded`, whether or not they exist. Candidates before it are `open`: a file with content written there would win. An empty `SYSTEM.md` or an empty or whitespace-only template is `open`, because omp skips it.
+- **Reads.** `readPromptBlocks()` clears omp's file-content cache (`clearCache()` in the SDK's `capability/fs.ts`) and reads each file from disk, so edits made outside omp-frond show up. Each existing file carries `hashPromptContent()`, a sha256 of its text.
+- **Scopes.** `scopes` lists the directories a new file could go to: the cwd's `.omp`, the nearest `.omp`, the repository root's `.omp` and the agent directory. The append and title blocks list only the cwd's `.omp` and the agent directory. A `.omp` directly under the home directory is never listed, because omp does not read it as a project directory.
+
+`lib/prompt-sources.test.mjs` pins the order and states against omp's own `discoverSystemPromptOverride` and `buildSystemPrompt`.
+
+## Saving
+
+`PUT /api/prompt-files` `{ cwd, path, content, baseHash, force? }` in [`worker/api/prompt-files/route.ts`](../../worker/api/prompt-files/route.ts) calls `savePromptFile()` in [`lib/prompt-file-write.ts`](../../lib/prompt-file-write.ts). It is not trust-gated: prompt files are data. `cwd` must pass `requireAllowedCwd`, because the directories a file may go to depend on it.
+
+- **Which files.** The file name must be `SYSTEM.md`, `SYSTEM_TEMPLATE.md`, `APPEND_SYSTEM.md` or `TITLE_SYSTEM.md`; the name decides the block. A `.md` file directly in `<agent dir>/prompts` (see [Model templates](#model-templates)) is also accepted. The route answers 403 for any other name, a relative path or a path with a `..` segment.
+- **Which directories.** The directory must be one of the block's `scopes`, the directory of one of its candidates, or, for the base block only, a typed `.omp`, `.agent` or `.agents` directory whose parent is the cwd or an ancestor of it. The append and title blocks accept only their scopes, because omp reads nothing else for them. Template files skip these checks and the allowed-roots check: `<agent dir>/prompts` is the user's own config, and `isTemplateFileName()` in [`lib/prompt-templates.ts`](../../lib/prompt-templates.ts) refuses any name with a separator, a leading dot or no `.md` suffix.
+- **Containment.** The agent directory and other providers' user-level directories are the user's own config and need not lie under an allowed file root. Every other directory must lie under the allowed file roots, both lexically and after resolving symbolic links for the file (or, for a file that does not exist yet, its deepest existing ancestor). A repository's `.omp` link or `SYSTEM.md` link that points outside the roots is refused.
+- **Conflicts.** `baseHash` is the `hash` the editor loaded, or `null` when the file did not exist. When it differs from the sha256 of the file on disk, the route answers 409 with `{ error, content, hash }` of the file on disk and writes nothing; `force: true` skips the comparison. The check and the write are not atomic together; the window is one rename.
+- **Write.** `writeFileAtomicSync()` (`lib/atomic-file.ts`) writes after `mkdir -p` of the directory: an existing file keeps its permissions, a new one is `0644`. The route then calls `invalidate(path)` from the SDK's `capability/fs`, so sessions started later read the new text. The response is `{ hash }` of the saved content.
+- **Empty and whitespace-only content.** The route saves both as written. omp skips an empty `SYSTEM.md`; a whitespace-only `SYSTEM.md` blanks the prompt, so the client asks for confirmation before sending it.
+
+## Preview
+
+`renderPromptPreview()` in [`lib/prompt-preview.ts`](../../lib/prompt-preview.ts) renders a draft through omp's `buildSystemPrompt` and returns the system prompt blocks, or `{ ok: false, error, line?, column? }` for an invalid template. `kind: "template"` passes the draft as `systemPromptTemplate`; `"text"` passes it as `resolvedCustomPrompt`. An empty template is an error, not the bundled prompt.
+
+- With a chat open, `AgentSessionWrapper` handles `preview_system_prompt` (`lib/rpc-manager.ts`). It renders with the chat's active tool names and tool objects, its prompt skills and its model. `basis` is `chat`.
+- Without a chat, `POST /api/prompt-files/preview` in [`worker/api/prompt-files/preview/route.ts`](../../worker/api/prompt-files/preview/route.ts) renders with omp's default tools (`read`, `bash`, `edit`, `write`) and no model. `basis` is `generic`.
+- The preview forces the draft in as the prompt, so it shows what the file would produce if it were the winner. It omits rulebook rules, always-apply rules, MCP server instructions and changes an extension makes in `before_agent_start`, which the SDK keeps private to a session. Project context files and the workspace come from the cwd in both modes.
+
+## Editor
+
+`PromptsSettings` in [`components/PromptsSettings.tsx`](../../components/PromptsSettings.tsx) loads `GET /api/prompt-files?cwd=` for the active session's cwd and mounts once Settings opens it, so unsaved drafts survive switching sections.
+
+- **Tabs.** One tab per `candidates` entry of the selected block, opening on the winner. `tabTone()` in [`components/prompt-editor-helpers.ts`](../../components/prompt-editor-helpers.ts) maps `winner` to highlight, `superseded` to grey and `open` to white. The "+" tab lists the block's `scopes` and accepts a typed directory checked by `typedDirectoryProblem()`, the client copy of the write route's directory rule. A new tab for a file that does not exist holds an empty draft until saved.
+- **Drafts.** The first edit of a tab stores the tab's `hash` as the draft's `baseHash`; the save sends it. A 409 opens a dialog offering the on-disk version or a force save. A whitespace-only `SYSTEM.md` asks for confirmation first (`needsBlankPromptConfirmation()`).
+- **Preview.** The base block and the model templates preview, 400 ms after the last keystroke; append and title files are used as written. With a session open the panel sends `preview_system_prompt` to it; otherwise it posts to `/api/prompt-files/preview`. A template error shows its line and column. The pane says which basis produced the text and that it is an approximation.
+
+## Model templates
+
+`readPromptTemplates()` in [`lib/prompt-templates.ts`](../../lib/prompt-templates.ts) lists the entries of the global `systemPromptTemplates` setting (the user's `config.yml`, read through `settings.getGlobalSettings()`), each with its file read from disk: `path` (with `~` expanded), `exists`, `content`, `hash` and `editable`. `editable` is true when the file lies directly in `<agent dir>/prompts`; an entry a user wrote by hand to another path is listed read-only. `GET /api/prompt-files` returns the list as `templates` beside `blocks`.
+
+- **Edits to the map.** `POST /api/prompt-files/templates` `{ pattern, fileName }` in [`worker/api/prompt-files/templates/route.ts`](../../worker/api/prompt-files/templates/route.ts) adds `pattern → <agent dir>/prompts/<fileName>` through `setSetting()` and `settings.flush()`; `DELETE` `{ pattern }` removes the entry and leaves the file. The route answers 400 for a blank pattern, a pattern that differs from an existing one only in case (omp compares patterns case-insensitively), an unsafe file name, or a pattern that is not in the map. Only the global layer is edited: omp accepts only absolute or `~/` template paths, so a project's `.omp/config.yml` cannot name a template inside its checkout portably.
+- **File contents.** The editor saves a template file through `PUT /api/prompt-files` like any other prompt file, with the hash check and force save described under [Saving](#saving). A new entry shows as missing until the first save.
+- **Tab states.** The editor marks the tab whose pattern omp selects for the open chat's model: the longest pattern the model's `provider/id` contains, compared case-insensitively (`matchingTemplatePattern()` in [`components/prompt-editor-helpers.ts`](../../components/prompt-editor-helpers.ts), pinned against the SDK's `matchModelPattern` by `components/prompt-editor-helpers.test.mjs`). A tab whose file is missing or empty carries a warning, because omp then uses its bundled prompt. The view says model templates are ignored while a base prompt file is in effect. The preview renders the draft as a template.

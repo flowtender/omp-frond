@@ -18,6 +18,7 @@ components/OptimizationsSettings.tsx   Renders the optimizations settings panel:
 components/PiWebTitle.tsx              A clickable sidebar brand that scrambles "omp" into the app and oh-my-pi SDK versions, then back, for the Pi web UI's sidebar.
 components/PlugGlyph.tsx               Renders an SVG plug icon path for React components needing a power or connection glyph.
 components/PromptCacheLossDialog.tsx   Asks before a model/thinking/reload change discards a warm prompt cache.
+components/PromptEditorDialog.tsx      Asks the Prompts editor's two questions, force-saving over a changed file and saving a blank base prompt, as a dialog above Settings.
 components/ProviderIcon.tsx            Maps model provider IDs to brand icons and renders each as an SVG, with an initials badge for unknown providers.
 components/ProviderUsageStats.tsx      Renders provider usage windows and free-reset counts as compact stats-bar readouts, tooltip lines, and popover rows.
 components/SelectorRow.tsx             A menu row component that selects on click and shows a default-marker star or a hover-revealed save-as-default button in its right gutter.

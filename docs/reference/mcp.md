@@ -1,6 +1,6 @@
 # MCP settings and session connections
 
-Settings edits configuration files and signs servers in and out; it never reads or reconnects an open chat. The chat's MCP panel shows live state and reconnects. A listed or **ON** server in Settings is configured to be enabled, not necessarily connected. See [ADR 0008](../adr/0008-apply-mcp-config-edits-to-new-chats-only.md).
+Settings edits configuration files and signs servers in and out; it never reads or reconnects an open chat. The chat's MCP panel shows live state and reconnects. A listed or **ON** server in Settings is configured to be enabled, not necessarily connected. See [ADR 0008](../adr/0008-ask-before-applying-config-edits-to-an-open-chat.md).
 
 ## Settings › MCP
 

@@ -722,3 +722,109 @@ export interface OmpWebUpdateResponse {
  * browser bundle.
  */
 export type { WebAuthStatus as WebAccessStatus } from "@/bin/web-auth-store.js";
+
+export type PromptBlockId = "base" | "append" | "title";
+
+/**
+ * `winner`: omp uses this file. `superseded`: another file overrides it, whether or not it exists.
+ * `open`: nothing exists here that omp uses, and a file written here would override the current winner.
+ */
+export type PromptCandidateState = "winner" | "superseded" | "open";
+
+export interface PromptCandidate {
+  path: string;
+  level: "project" | "user";
+  /** `text` is a literal prompt; `template` is rendered with live context. Append and title files are `text`. */
+  kind: "text" | "template";
+  providerId: string;
+  providerName: string;
+  exists: boolean;
+  /** Empty when the file does not exist. */
+  content: string;
+  /** sha256 of `content`; `null` when the file does not exist. */
+  hash: string | null;
+  state: PromptCandidateState;
+}
+
+/** A config directory a new prompt file can be written to. */
+export interface PromptScope {
+  id: "cwd" | "nearest" | "repo" | "user";
+  dir: string;
+  level: "project" | "user";
+}
+
+export interface PromptBlockView {
+  id: PromptBlockId;
+  /** In omp's precedence order, highest first. */
+  candidates: PromptCandidate[];
+  winnerPath: string | null;
+  scopes: PromptScope[];
+}
+
+/** One entry of the global `systemPromptTemplates` map and the template file it names. */
+export interface PromptTemplateEntry {
+  /** The model-name fragment omp matches case-insensitively against `provider/id`. */
+  pattern: string;
+  /** The path as config.yml stores it: absolute or starting with `~/`. */
+  configuredPath: string;
+  /** `configuredPath` with `~` expanded; the file the editor reads and writes. */
+  path: string;
+  /** The file lies directly in the templates directory, the only place the editor writes to. */
+  editable: boolean;
+  exists: boolean;
+  /** Empty when the file does not exist. */
+  content: string;
+  /** sha256 of `content`; `null` when the file does not exist. */
+  hash: string | null;
+}
+
+export interface PromptTemplatesView {
+  /** `<agent dir>/prompts`, where new template files go. */
+  dir: string;
+  /** In config order. */
+  entries: PromptTemplateEntry[];
+}
+
+export interface PromptBlocksResponse {
+  blocks: PromptBlockView[];
+  templates: PromptTemplatesView;
+}
+
+/** `POST /api/prompt-files/templates`: maps `pattern` to `<templates dir>/<fileName>`. */
+export interface PromptTemplateAddRequest {
+  pattern: string;
+  fileName: string;
+}
+
+/** `DELETE /api/prompt-files/templates`: drops the entry and keeps its file. */
+export interface PromptTemplateRemoveRequest {
+  pattern: string;
+}
+
+/** `PUT /api/prompt-files`. `baseHash` is the hash the editor loaded (`null`: the file did not exist); `force` skips the comparison. */
+export interface PromptFileSaveRequest {
+  /** The session cwd the editor is open for; the scopes a file may be written to depend on it. */
+  cwd: string;
+  path: string;
+  content: string;
+  baseHash: string | null;
+  force?: boolean;
+}
+
+export interface PromptFileSaveResponse {
+  /** sha256 of the saved content, the `baseHash` of the next save. */
+  hash: string;
+}
+
+/** The 409 body: the file's current state on disk, which no longer matches the request's `baseHash`. */
+export interface PromptFileConflictResponse {
+  error: string;
+  /** `null` when the file does not exist. */
+  content: string | null;
+  hash: string | null;
+}
+
+/** What rendering a draft prompt file returns; `basis` says whether an open chat's tools and skills or the default tools were used. */
+export type PromptPreviewResult =
+  | { ok: true; basis: "chat" | "generic"; blocks: string[] }
+  | { ok: false; error: string; line?: number; column?: number };

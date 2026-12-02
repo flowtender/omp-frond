@@ -50,6 +50,7 @@ import { getOmpRuntime, getSettingsForCwd } from "./omp-runtime";
 import { isMcpReconnectCommand } from "./mcp-command";
 import { isStreamingBuiltinSlashCommand } from "./slash-command-streaming";
 import { readMcpStatus, restartMcpServer } from "./mcp-status";
+import { previewSessionOf, renderPromptPreview } from "./prompt-preview";
 import { isPathWithinRoots } from "./path-security";
 import { assertPromptCacheLossConfirmed, livePromptCacheReport } from "./prompt-cache";
 import type { PromptCacheChange, PromptCacheReport } from "./prompt-cache-shared";
@@ -1958,6 +1959,13 @@ export class AgentSessionWrapper {
 
       case "get_mcp_status": {
         return readMcpStatus(this.mcpManager);
+      }
+
+      case "preview_system_prompt": {
+        // Renders a draft against this chat's tools and skills; reads the session and changes nothing.
+        if (command.kind !== "text" && command.kind !== "template") throw new Error("kind must be \"text\" or \"template\"");
+        if (typeof command.draft !== "string") throw new Error("draft must be a string");
+        return renderPromptPreview({ cwd: this.cwd, kind: command.kind, draft: command.draft, session: previewSessionOf(this.inner) });
       }
 
       case "restart_mcp_server": {
