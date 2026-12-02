@@ -30,6 +30,7 @@ Verified behavior of each area of the code. Each file names the files and symbol
 | File | Scope |
 | --- | --- |
 | [Sessions](reference/sessions.md) | Session lifecycle, branching, history and the event stream |
+| [Prompt files](reference/prompt-files.md) | Candidate files for each prompt block, their states and hashes, and the draft preview |
 | [Chat transcript](reference/transcript.md) | Rows and folds, paging, notices, streaming rendering and tool cards |
 | [Session sidebar](reference/sidebar.md) | Project groups, pins and archive, catalogue scans, files layout and new-session context |
 | [Composer draft sync](reference/composer-draft-sync.md) | Browser draft recovery and cross-device sync for a saved session |

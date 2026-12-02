@@ -26,6 +26,9 @@ import { ConfigTrustNotice } from "./SettingsUi";
 import { projectTrustReloadKey } from "./settings-ui-helpers";
 import { useMcpOAuth } from "@/hooks/useMcpOAuth";
 import { McpOAuthStatus } from "./McpOAuthStatus";
+import { PromptsSettings } from "./PromptsSettings";
+import { ApplyToChatOffer } from "./ApplyToChatOffer";
+import { useApplyOffer } from "@/hooks/useApplyOffer";
 import { loadMcpDrafts, mcpDraftProblem, newDraftKey, savedDraftKey, saveMcpDrafts, type McpDraft } from "@/lib/mcp-drafts";
 import type { ProjectTrustStatus } from "@/lib/api-types";
 import { focusModalPanel, listenForPanelEscape } from "@/lib/stacked-dialog";
@@ -42,11 +45,13 @@ import type {
 } from "@/lib/settings-api";
 import styles from "./SettingsConfig.module.css";
 
-type SettingsSection = "ui" | "optimizations" | "models" | "roles" | "themes" | "skills" | "plugins" | "mcp" | "access" | `settings:${string}`;
+type SettingsSection = "ui" | "optimizations" | "models" | "roles" | "themes" | "skills" | "plugins" | "mcp" | "prompts" | "access" | `settings:${string}`;
 
 interface SettingsConfigProps {
   cwd?: string | null;
   sessionId: string | null;
+  /** The open chat's name, so an offer to apply an edit says which chat it would change. */
+  chatName?: string;
   runtimeId?: string;
   openingId?: string;
   onRuntimeIdentity?: RuntimeSessionBinding["onIdentity"];
@@ -72,6 +77,7 @@ const CORE_SECTIONS: Array<{ id: SettingsSection; label: string; icon: string; r
   { id: "skills", label: "Skills", icon: "skill", requiresCwd: true },
   { id: "plugins", label: "Plugins", icon: "plugin", requiresCwd: true },
   { id: "mcp", label: "MCP", icon: "mcp" },
+  { id: "prompts", label: "settings.prompts", icon: "prompts", requiresCwd: true, translated: true },
   { id: "access", label: "Access", icon: "access" },
 ];
 
@@ -85,6 +91,7 @@ const ICON_PATHS: Record<string, React.ReactNode> = {
   plugin: <PlugGlyph />,
   mcp: <><circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M8 7.5 11 16m5-8.5L13 16M8 6h8"/></>,
   access: <><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"/></>,
+  prompts: <><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h4"/></>,
   appearance: <><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></>,
   interaction: <><path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 9h8m-8 3h5"/></>,
   context: <><path d="M5 3h11l3 3v15H5z"/><path d="M15 3v4h4M8 11h8m-8 4h8"/></>,
@@ -306,7 +313,7 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, initialSection = "ui", projectTrust, onRequestProjectTrust, quoteSelectionEnabled, onQuoteSelectionChange, tools, onClose, onModelsChanged, onReloaded }: SettingsConfigProps) {
+export function SettingsConfig({ cwd, sessionId, chatName, runtimeId, openingId, onRuntimeIdentity, initialSection = "ui", projectTrust, onRequestProjectTrust, quoteSelectionEnabled, onQuoteSelectionChange, tools, onClose, onModelsChanged, onReloaded }: SettingsConfigProps) {
   const { t } = useI18n();
   const [selectedSection, setSection] = useState<SettingsSection>(initialSection);
   const section = !cwd && CORE_SECTIONS.some((item) => item.id === selectedSection && item.requiresCwd) ? "ui" : selectedSection;
@@ -462,7 +469,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
   const selectSection = (next: SettingsSection) => {
     setQuery("");
     setSection(next);
-    if (next === "skills" || next === "plugins") {
+    if (next === "skills" || next === "plugins" || next === "prompts") {
       setVisitedProjectSections((previous) => previous.has(next) ? previous : new Set(previous).add(next));
     }
   };
@@ -548,7 +555,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
     );
   };
 
-  const projectSectionVisible = !searching && (section === "skills" || section === "plugins");
+  const projectSectionVisible = !searching && (section === "skills" || section === "plugins" || section === "prompts");
 
   return (
     <div className={styles.backdrop} onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
@@ -574,6 +581,11 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
               <SkillsConfig cwd={cwd} key={cwd} trust={projectTrust} embedded onClose={close} />
             </div>
           )}
+          {cwd && visitedProjectSections.has("prompts") && (
+            <div className={styles.sectionHost} hidden={searching || section !== "prompts"}>
+              <PromptsSettings cwd={cwd} key={cwd} sessionId={sessionId} chatName={chatName} runtimeId={runtimeId} openingId={openingId} onRuntimeIdentity={onRuntimeIdentity} />
+            </div>
+          )}
           {cwd && visitedProjectSections.has("plugins") && (
             <div className={styles.sectionHost} hidden={searching || section !== "plugins"}>
               <PluginsConfig cwd={cwd} key={cwd} trust={projectTrust} sessionId={sessionId} runtimeId={runtimeId} openingId={openingId} onRuntimeIdentity={onRuntimeIdentity} embedded onClose={close} onReloaded={onReloaded} />
@@ -585,7 +597,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
             : section === "models" ? <ModelsConfig embedded onClose={close} onModelsChanged={onModelsChanged} enabledModels={enabledModels} />
             : section === "roles" ? <ModelRolesConfig cwd={cwd ?? null} scope={scopedRoot ? "project" : "global"} onScopeChange={setScope} session={runtimeId ?? sessionId} openingId={openingId} onClose={close} onRolesChanged={rolesChanged} />
             : section === "themes" ? renderThemeSection()
-            : section === "mcp" ? <McpSettings cwd={cwd} sessionId={sessionId} openingId={openingId} trust={projectTrust} onRequestProjectTrust={onRequestProjectTrust} />
+            : section === "mcp" ? <McpSettings cwd={cwd} sessionId={sessionId} chatName={chatName} runtimeId={runtimeId} openingId={openingId} onRuntimeIdentity={onRuntimeIdentity} trust={projectTrust} onRequestProjectTrust={onRequestProjectTrust} />
             : section === "optimizations" ? <OptimizationsSettings />
             : section === "access" ? <AccessConfig />
             : renderGenericSettings()}
@@ -606,7 +618,7 @@ interface McpListItem {
 const NEW_SERVER_JSON = JSON.stringify({ type: "stdio", command: "" }, null, 2);
 const NO_DRAFTS: Record<string, McpDraft> = {};
 
-function McpSettings({ cwd, sessionId, openingId, trust, onRequestProjectTrust }: { cwd?: string | null; sessionId?: string | null; openingId?: string; trust?: ProjectTrustStatus | null; onRequestProjectTrust?: () => void }) {
+function McpSettings({ cwd, sessionId, chatName, runtimeId, openingId, onRuntimeIdentity, trust, onRequestProjectTrust }: { cwd?: string | null; sessionId?: string | null; chatName?: string; runtimeId?: string; openingId?: string; onRuntimeIdentity?: RuntimeSessionBinding["onIdentity"]; trust?: ProjectTrustStatus | null; onRequestProjectTrust?: () => void }) {
   const { t } = useI18n();
   const [data, setData] = useState<McpConfigResponse | null>(null);
   const [scope, setScope] = useState<"user" | "project">("user");
@@ -614,6 +626,7 @@ function McpSettings({ cwd, sessionId, openingId, trust, onRequestProjectTrust }
   const [stored, setStored] = useState<{ key: string; drafts: Record<string, McpDraft> }>({ key: "", drafts: {} });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const applyOffer = useApplyOffer({ sessionId, runtimeId, openingId, chatName });
   const [toggling, setToggling] = useState<string | null>(null);
   const [authNote, setAuthNote] = useState<string | null>(null);
 
@@ -727,6 +740,7 @@ function McpSettings({ cwd, sessionId, openingId, trust, onRequestProjectTrust }
       if (!response.ok || result.error) throw new Error(result.error ?? `HTTP ${response.status}`);
       dropDraft(item.key);
       setSelectedKey(savedDraftKey(shownName));
+      applyOffer.offer();
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -747,6 +761,7 @@ function McpSettings({ cwd, sessionId, openingId, trust, onRequestProjectTrust }
       });
       const result = await response.json() as { error?: string };
       if (!response.ok || result.error) throw new Error(result.error ?? `HTTP ${response.status}`);
+      applyOffer.offer();
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -778,8 +793,14 @@ function McpSettings({ cwd, sessionId, openingId, trust, onRequestProjectTrust }
     <div className={styles.scrollContent}>
       <header className={styles.contentHeader}>
         <h2 className={styles.contentTitle}>MCP servers</h2>
-        <p className={styles.contentDescription}>Edit native OMP MCP configuration files by scope and enable or disable their servers. Values that may contain credentials are redacted; leave a redaction unchanged to keep the stored value. Changes apply to chats started afterwards; an open chat&apos;s servers, with their status and Reconnect, are in the MCP panel on its toolbar.</p>
+        <p className={styles.contentDescription}>Edit native OMP MCP configuration files by scope and enable or disable their servers. Values that may contain credentials are redacted; leave a redaction unchanged to keep the stored value. A saved edit reaches the chat you have open only if you apply it; the chat&apos;s servers, with their status and Reconnect, are in the MCP panel on its toolbar.</p>
       </header>
+      <ApplyToChatOffer
+        target={applyOffer.target}
+        onDone={applyOffer.dismiss}
+        command="reload_mcp"
+        onRuntimeIdentity={onRuntimeIdentity}
+      />
       <div className={styles.settingsBody}>
         {!data ? <div className={styles.empty}>{error ?? "Loading MCP configuration…"}</div> : (
           <div className={styles.mcpLayout}>

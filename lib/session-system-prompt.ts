@@ -44,7 +44,7 @@ export interface ResolvedSessionSystemPrompts {
  * `findConfigFile` orders user directories ahead of project ones, so the CLI
  * asks twice to invert that; mirror it rather than reordering the result.
  */
-function discoverPromptFile(fileName: string, cwd: string): string | undefined {
+export function discoverPromptFile(fileName: string, cwd: string): string | undefined {
   return findConfigFile(fileName, { user: false, cwd }) ?? findConfigFile(fileName, { user: true, cwd });
 }
 

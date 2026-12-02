@@ -55,6 +55,12 @@ export async function POST(
       }, { status: 404 });
     }
 
+    // A chat with no live runtime reads the saved prompt files when it next starts. Starting one here would load
+    // the edit before the cache warning could be answered, and declining it could no longer keep the old prompt.
+    if (body.type === "refresh_system_prompt") {
+      return Response.json({ success: true, data: { applied: false } });
+    }
+
     const { session } = await startRpcSession(id, filePath, undefined, { openingId });
     releasePolicyLease = session.acquireProjectPolicyLease();
     const result = await session.send(body);

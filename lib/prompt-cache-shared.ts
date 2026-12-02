@@ -111,7 +111,9 @@ export type PromptCacheChange =
   | { kind: "model"; from: string; to: string }
   | { kind: "thinking"; from: string; to: string }
   /** A reload may replace the tools or the system prompt; whether it does is known only afterwards. */
-  | { kind: "reload" };
+  | { kind: "reload" }
+  /** Applying edited prompt files rebuilds the system prompt; whether it changes is known only afterwards. */
+  | { kind: "prompt" };
 
 /** Why a cache-breaking command was held back for the user's confirmation. */
 export interface PromptCacheLossWarning {

@@ -13,7 +13,7 @@ Tests: `bun run test`
 Docs: `bun run docs:check` (see Documentation below)
 **Never run `bun run build` during dev** — pollutes `.next/` and breaks `bun run dev`.
 Exception: `bun run desktop:build` (via `scripts/stage-desktop.mjs`) is safe — it builds
-into `src-tauri/server/.next` through `OMP_FROND_DIST_DIR` and never touches the dev `.next/`.
+into `OMP_FROND_DIST_DIR` and never touches the dev `.next/`.
 
 ### Checking the UI in a browser without the password lock
 

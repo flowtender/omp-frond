@@ -59,3 +59,20 @@ export function isExistingPathWithinRoots(target: string, roots: Set<string>): b
   }
   return isPathWithinRoots(realTarget, resolveRealRoots(roots));
 }
+
+/** `target` with every symbolic link resolved as far as it exists, then the missing segments appended. */
+export function resolveRealLocation(target: string): string {
+  const missing: string[] = [];
+  let existing = target;
+  for (;;) {
+    try {
+      return path.join(realpathSync(existing), ...missing.reverse());
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      const parent = path.dirname(existing);
+      if ((code !== "ENOENT" && code !== "ENOTDIR") || parent === existing) throw error;
+      missing.push(path.basename(existing));
+      existing = parent;
+    }
+  }
+}

@@ -21,7 +21,10 @@ const CONFIRM_LABEL_KEYS = {
   model: "cacheLoss.switchAnyway",
   thinking: "cacheLoss.changeAnyway",
   reload: "cacheLoss.reloadAnyway",
+  prompt: "cacheLoss.applyAnyway",
 } as const;
+
+const DESCRIPTION_KEYS = { reload: "cacheLoss.reload", prompt: "cacheLoss.prompt" } as const;
 
 /**
  * Asks before a change that would make the chat's next message miss its warm
@@ -47,8 +50,8 @@ export function PromptCacheLossDialog({ warning, minutesLeft, options = {}, onCh
   useEffect(() => openStackedDialog(document, dialogRef.current, () => onChooseRef.current("cancel")), []);
 
   const { change } = warning;
-  const description = change.kind === "reload"
-    ? t("cacheLoss.reload")
+  const description = change.kind === "reload" || change.kind === "prompt"
+    ? t(DESCRIPTION_KEYS[change.kind])
     : t(change.kind === "model" ? "cacheLoss.model" : "cacheLoss.thinking", { from: change.from, to: change.to });
   return (
     <div

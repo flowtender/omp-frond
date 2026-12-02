@@ -2366,6 +2366,14 @@ export function AppShell() {
                   loading={systemInfoLoading}
                   prompt={systemPrompt}
                   translate={translate}
+                  sessionId={selectedSession?.id}
+                  runtimeId={selectedSession?.runtimeId}
+                  openingId={projectOpeningId}
+                  onRuntimeIdentity={handleRuntimeIdentity}
+                  onEditPrompts={() => {
+                    setActiveTopPanel(null);
+                    openSettingsSection("prompts");
+                  }}
                 />
               )}
               {activeTopPanel === "tools" && (
@@ -2836,6 +2844,7 @@ export function AppShell() {
         key={settingsConfigSection}
         cwd={projectTrustCwd}
         sessionId={selectedSession?.id ?? null}
+        chatName={selectedSession?.name || selectedSession?.firstMessage || undefined}
         runtimeId={selectedSession?.runtimeId}
         openingId={projectOpeningId}
         onRuntimeIdentity={handleRuntimeIdentity}
