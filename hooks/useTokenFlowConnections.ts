@@ -136,14 +136,19 @@ export function useTokenFlowConnections(
     let composerHandoff: { row: HTMLElement; path: SVGPathElement; base: string; fallback: string } | undefined;
     let scrollFrame = 0;
     let layoutFrame = 0;
-    let incoming: HTMLElement | undefined;
+    const flagged = new Map<string, HTMLElement>();
 
-    /** Flags the element the live model row's wire runs into, so its card can time its bloom to the wire's spark. */
-    function markIncoming(next: HTMLElement | undefined) {
-      if (next === incoming) return;
-      incoming?.removeAttribute("data-flow-incoming");
-      next?.setAttribute("data-flow-incoming", "");
-      incoming = next;
+    /** Flags the one element the live model row's wire runs into with `name`; passing no element clears it. */
+    function flagTarget(name: string, next: HTMLElement | undefined) {
+      const previous = flagged.get(name);
+      if (next === previous) return;
+      previous?.removeAttribute(name);
+      if (next) {
+        next.setAttribute(name, "");
+        flagged.set(name, next);
+      } else {
+        flagged.delete(name);
+      }
     }
 
     function measureComposerPath(row: DOMRect | undefined) {
@@ -207,6 +212,11 @@ export function useTokenFlowConnections(
         && previousRow.element.dataset.tokenHandoff === "user" ? previousRow : undefined;
       const composerDrawing = measureComposerPath(lastHandoff?.bounds);
       composerHandoff = undefined;
+      // The incoming element's card times its bloom to the wire's spark; its own wire is held until the model row has drawn its output rail.
+      const feeder = rows.find((row) => row.element.hasAttribute("data-flow-live"));
+      const incomingElement = feeder?.target?.element;
+      flagTarget("data-flow-incoming", incomingElement);
+      flagTarget("data-flow-held", feeder?.element.hasAttribute("data-flow-output-drawn") ? undefined : incomingElement);
       for (const row of rows) {
         const drawing = drawRow(row);
         if (!drawing) continue;
@@ -229,7 +239,6 @@ export function useTokenFlowConnections(
           updatePath(path, drawing.path);
         }
       }
-      markIncoming(rows.find((row) => row.element.hasAttribute("data-flow-live"))?.target?.element);
       updatePath(composerPath, composerDrawing);
     }
 
@@ -253,13 +262,14 @@ export function useTokenFlowConnections(
       scroller.addEventListener("scroll", onScroll, { passive: true });
     }
     const mutation = new MutationObserver(schedule);
-    mutation.observe(content, { childList: true, subtree: true, attributeFilter: ["data-transcript-port", "data-transcript-block", "data-transcript-gap", "data-fold-moving"] });
+    mutation.observe(content, { childList: true, subtree: true, attributeFilter: ["data-transcript-port", "data-transcript-block", "data-transcript-gap", "data-fold-moving", "data-flow-live", "data-flow-output-drawn"] });
     content.addEventListener("load", schedule, true);
     // A fold that opens measures its final layout before its motion starts, so the wires stay joined to the rows as they move.
     content.addEventListener(FOLD_LAYOUT_EVENT, measure);
     layout();
     return () => {
-      markIncoming(undefined);
+      flagTarget("data-flow-incoming", undefined);
+      flagTarget("data-flow-held", undefined);
       resize.disconnect();
       mutation.disconnect();
       content.removeEventListener("load", schedule, true);

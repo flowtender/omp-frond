@@ -4,6 +4,7 @@ import { useState, type ReactNode, type Ref } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useCombineTokenInput } from "@/hooks/useTokenDisplay";
 import type { AgentUsage } from "@/lib/types";
+import { createPlayedKeys } from "@/lib/played-keys";
 import { ProviderIcon, modelIconProviders } from "./ProviderIcon";
 import { CacheGlyph } from "./CacheGlyph";
 import { SparkOutline } from "./SparkOutline";
@@ -24,12 +25,14 @@ export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, 
 }) {
   const { t, locale } = useI18n();
   const [inputDrawn, setInputDrawn] = useState(false);
+  const [outputDrawn, setOutputDrawn] = useState(false);
   return (
     <div className="token-flow" data-token-flow="" data-transcript-port="model" data-flow-live={live}
-      data-flow-input-drawn={live && inputDrawn ? "" : undefined} role="group" aria-label={`${t("settings.tokenDisplay")}: ${modelName}`}>
+      data-flow-input-drawn={live && inputDrawn ? "" : undefined} data-flow-output-drawn={live === "output" && outputDrawn ? "" : undefined}
+      role="group" aria-label={`${t("settings.tokenDisplay")}: ${modelName}`}>
       <svg className="token-flow-wire" aria-hidden="true" width="100%" height="100%">
         <path data-flow-rail="input" pathLength="100" onAnimationEnd={live ? () => setInputDrawn(true) : undefined} />
-        <path data-flow-rail="output" pathLength="100" />
+        <path data-flow-rail="output" pathLength="100" onAnimationEnd={live === "output" ? () => setOutputDrawn(true) : undefined} />
         <path data-flow-arrow="" />
       </svg>
       {live && !inputDrawn && <WireDraw rail="input" />}
@@ -88,15 +91,27 @@ export function TokenFlowFold({ usage, missing, models, hasRequests, outputRows,
   );
 }
 
-export function TokenFlowHandoff({ kind, label, time, children }: {
+/** Tool handoffs that have drawn their wire in, so a row that remounts while its calls run does not draw it again. */
+const drawnHandoffs = createPlayedKeys(512);
+
+/** `drawIn` keys a handoff that arrived live: its wire draws in once the live model row's own wires are drawn. */
+export function TokenFlowHandoff({ kind, label, time, drawIn, children }: {
   kind: "tools" | "user" | "compaction" | "process" | "process-end";
   label: string;
   time: string | null;
+  drawIn?: string;
   children?: ReactNode;
 }) {
+  const [drawing, setDrawing] = useState(() => drawIn !== undefined && !drawnHandoffs.has(drawIn));
+  const finishDrawing = () => {
+    setDrawing(false);
+    if (drawIn !== undefined) drawnHandoffs.add(drawIn);
+  };
   return (
-    <div className="token-flow token-flow-handoff" data-token-handoff={kind} data-transcript-port={kind === "process" || kind === "process-end" ? kind : "handoff"} role="group" aria-label={label}>
-      <svg className="token-flow-wire" aria-hidden="true" width="100%" height="100%"><path /></svg>
+    <div className="token-flow token-flow-handoff" data-token-handoff={kind} data-transcript-port={kind === "process" || kind === "process-end" ? kind : "handoff"}
+      data-flow-draw={drawing ? "" : undefined} role="group" aria-label={label}>
+      <svg className="token-flow-wire" aria-hidden="true" width="100%" height="100%"><path data-flow-rail="handoff" onAnimationEnd={drawing ? finishDrawing : undefined} /></svg>
+      {drawing && <WireDraw rail="handoff" />}
       <div className="token-flow-handoff-icons">{children ?? (
         <span className="token-flow-handoff-icon" title={label} aria-hidden="true">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">

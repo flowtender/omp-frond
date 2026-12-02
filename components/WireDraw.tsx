@@ -34,8 +34,8 @@ function createPiece(piece: WirePiece): { element: Element; frames: Keyframe[] }
   return { element, frames: [{ opacity: 0 }, { opacity: 1 }] };
 }
 
-/** Mount while the rail's own `chat-wire-draw` animation runs: the pieces start on its clock and the layer empties when it ends. */
-export function WireDraw({ rail }: { rail: "input" | "output" }) {
+/** Mount while the rail's own `chat-wire-draw` animation runs: the pieces start on its clock and the layer empties when it ends. A rail whose animation waits for a condition is picked up when the animation starts. */
+export function WireDraw({ rail }: { rail: "input" | "output" | "handoff" }) {
   const duration = useContext(ChatAnimationsContext);
   const layer = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
@@ -43,11 +43,13 @@ export function WireDraw({ rail }: { rail: "input" | "output" }) {
     const path = overlay?.parentElement?.querySelector<SVGPathElement>(`[data-flow-rail="${rail}"]`);
     if (!overlay || !path || !duration) return;
     let finished = false;
+    let current: { animation: Animation; d: string } | undefined;
     const draw = () => {
       const drawing = path.getAnimations().find((animation) => (animation as CSSAnimation).animationName === "chat-wire-draw");
       const d = path.getAttribute("d");
       const pieces = d ? wireDrawPieces(d) : undefined;
-      if (finished || !drawing || !pieces) return;
+      if (finished || !drawing || !d || !pieces || (current?.animation === drawing && current.d === d)) return;
+      current = { animation: drawing, d };
       overlay.replaceChildren();
       const animations = pieces.map((piece) => {
         const { element, frames } = createPiece(piece);
@@ -65,9 +67,11 @@ export function WireDraw({ rail }: { rail: "input" | "output" }) {
     draw();
     const observer = new MutationObserver(draw);
     observer.observe(path, { attributes: true, attributeFilter: ["d"] });
+    path.addEventListener("animationstart", draw);
     path.addEventListener("animationend", finish, { once: true });
     return () => {
       observer.disconnect();
+      path.removeEventListener("animationstart", draw);
       path.removeEventListener("animationend", finish);
       overlay.replaceChildren();
     };
