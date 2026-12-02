@@ -48,6 +48,7 @@ import { resolveSessionSystemPrompts } from "./session-system-prompt";
 import { readDefaultModelRole } from "./model-roles";
 import { getOmpRuntime, getSettingsForCwd } from "./omp-runtime";
 import { isMcpReconnectCommand } from "./mcp-command";
+import { isStreamingBuiltinSlashCommand } from "./slash-command-streaming";
 import { readMcpStatus, restartMcpServer } from "./mcp-status";
 import { isPathWithinRoots } from "./path-security";
 import { assertPromptCacheLossConfirmed, livePromptCacheReport } from "./prompt-cache";
@@ -308,25 +309,46 @@ function appendSlashCommand(
   const name = command.name.trim();
   if (!name || seenNames.has(name)) return;
   seenNames.add(name);
-  commands.push({ ...command, name });
+  commands.push({
+    ...command,
+    name,
+    ...(command.source === "builtin" && isStreamingBuiltinSlashCommand(name) ? { availableWhileStreaming: true } : {}),
+  });
 }
 
 /**
- * Browser-native builtins with no shared SDK handler; advertised with their
- * canonical registry metadata. `/goal` is a mode command omp implements as a
- * TUI-only handler, so it never reaches ACP discovery; omp-frond drives the same
- * GoalRuntime itself (lib/goal-mode.ts) and advertises it here.
+ * Builtins the browser runs itself. `/fork` and `/goal` have no shared SDK
+ * handler: `/goal` is a mode command omp implements as a TUI-only handler, so it
+ * never reaches ACP discovery, and omp-frond drives the same GoalRuntime itself
+ * (lib/goal-mode.ts). `/copy` is TUI-only too. `/session` has an SDK text
+ * handler, but the browser opens its stats panel instead. Advertised with their
+ * canonical registry metadata, ahead of discovery, so the browser's description
+ * wins a name collision.
  */
-export const BROWSER_NATIVE_SLASH_COMMANDS = ["fork", "goal"] as const;
+export const BROWSER_NATIVE_SLASH_COMMANDS = ["fork", "goal", "copy", "session"] as const;
 
 /**
  * Registry metadata that does not describe the browser handler. omp 18.10 gave
  * /fork pane/window/tab subcommands that open the fork in a terminal
  * multiplexer; the browser fork ignores them, so it keeps its own description.
+ * The same goes for /session's info/delete/pin and the TUI's copy picker.
  */
 const BROWSER_NATIVE_DESCRIPTIONS: Partial<Record<(typeof BROWSER_NATIVE_SLASH_COMMANDS)[number], string>> = {
   fork: "Create a new fork from a previous message",
+  copy: "Copy the last assistant message",
+  session: "Show session message, token, and cost stats",
 };
+
+/**
+ * Commands omp's registry does not have that the browser handles itself
+ * (hooks/useAgentSession handleBuiltinSlashCommand). `/models` opens model
+ * settings and sits beside omp's `/model`.
+ */
+export const FROND_ONLY_SLASH_COMMANDS: SlashCommandInfo[] = [
+  { name: "models", description: "Open model settings", source: "builtin", allowArgs: false },
+  { name: "reload", description: "Reload extensions, skills, prompts, and tools", source: "builtin", allowArgs: false },
+  { name: "name", description: "Set the session display name", source: "builtin", input: { hint: "<name>" }, allowArgs: true },
+];
 
 /**
  * Shared SDK builtins the browser replaces with a mode of another command:
@@ -337,19 +359,13 @@ const SUPERSEDED_SDK_SLASH_COMMANDS: Record<string, true> = { handoff: true };
 /**
  * Keep the browser palette aligned with omp's own command registry and
  * discovery pipeline. Shared text/ACP builtins and every discovered
- * extension/custom/MCP/file/skill command come from the SDK discovery;
- * browser-native /fork is added explicitly from the canonical builtin registry
- * because it has no shared SDK handler yet.
+ * extension/custom/MCP/file/skill command come from the SDK discovery; the
+ * commands the browser runs itself come first, from the canonical builtin
+ * registry or from FROND_ONLY_SLASH_COMMANDS.
  */
 export async function getAvailableSlashCommands(session: AgentSessionLike): Promise<SlashCommandInfo[]> {
   const commands: SlashCommandInfo[] = [];
   const seenNames = new Set<string>();
-
-  const discovered = await buildAvailableSlashCommands(session as unknown as AvailableCommandsSession);
-  for (const command of discovered) {
-    if (command.source === "builtin" && SUPERSEDED_SDK_SLASH_COMMANDS[command.name]) continue;
-    appendSlashCommand(commands, seenNames, command);
-  }
 
   for (const name of BROWSER_NATIVE_SLASH_COMMANDS) {
     const builtin = BUILTIN_SLASH_COMMAND_DEFS.find((def) => def.name === name);
@@ -365,7 +381,18 @@ export async function getAvailableSlashCommands(session: AgentSessionLike): Prom
       source: "builtin",
       ...(hint ? { input: { hint } } : {}),
       ...(subcommands ? { subcommands } : {}),
+      allowArgs: Boolean(hint || subcommands),
     });
+  }
+  for (const command of FROND_ONLY_SLASH_COMMANDS) appendSlashCommand(commands, seenNames, command);
+
+  const discovered = await buildAvailableSlashCommands(session as unknown as AvailableCommandsSession);
+  for (const command of discovered) {
+    if (command.source === "builtin" && SUPERSEDED_SDK_SLASH_COMMANDS[command.name]) continue;
+    const builtin = command.source === "builtin"
+      ? BUILTIN_SLASH_COMMAND_DEFS.find((def) => def.name === command.name)
+      : undefined;
+    appendSlashCommand(commands, seenNames, builtin ? { ...command, allowArgs: builtin.allowArgs === true } : command);
   }
 
   // Prompt templates are a separate SDK resource from custom commands and

@@ -33,6 +33,8 @@ export interface SlashCommandInfo {
   input?: { hint: string };
   subcommands?: Array<{ name: string; description?: string; usage?: string }>;
   source: SlashCommandSource;
+  /** Whether the command takes text after its name; unset means it may. */
+  allowArgs?: boolean;
   location?: "user" | "project" | "path";
   path?: string;
   /**

@@ -49,6 +49,9 @@ import { useI18n } from "@/hooks/useI18n";
 import { usePopupPlacement } from "@/hooks/usePopupPlacement";
 import { useSharedSessionDraft } from "@/hooks/useSharedSessionDraft";
 import { popupOffset } from "@/lib/popup-placement";
+import { SlashArgumentPanel } from "./SlashArgumentPanel";
+import { completeSlashSubcommand, isSubcommandSpelledOut, resolveSlashArgumentHelp, type SlashSubcommand } from "@/lib/slash-arguments";
+import { isStreamingBuiltinSlashCommand } from "@/lib/slash-command-streaming";
 import { SelectorRow } from "./SelectorRow";
 import { ModelSelector, type ModelSelectorOption } from "./ModelSelector";
 import { ModelPresetSwitcher } from "./ModelPresetSwitcher";
@@ -287,34 +290,11 @@ const THINKING_LEVEL_DESC_KEYS: Record<typeof THINKING_LEVELS[number], string> =
   medium: "chat.thinkingMedium", high: "chat.thinkingHigh", xhigh: "chat.thinkingXhigh", max: "chat.thinkingMax",
 };
 
-type LocalBuiltinSlashCommand = {
-  name: string;
-  descriptionKey: string;
-  source: "builtin";
-  availableWhileStreaming?: boolean;
-};
-
-type SlashCommandPaletteItem = SlashCommandInfo | LocalBuiltinSlashCommand;
-
-type SlashCommandSource = SlashCommandPaletteItem["source"];
-
-const BUILTIN_SLASH_COMMANDS: LocalBuiltinSlashCommand[] = [
-  { name: "compact", descriptionKey: "chat.commandCompact", source: "builtin" },
-  { name: "reload", descriptionKey: "chat.commandReload", source: "builtin" },
-  { name: "name", descriptionKey: "chat.commandName", source: "builtin" },
-  { name: "session", descriptionKey: "chat.commandSession", source: "builtin", availableWhileStreaming: true },
-  { name: "models", descriptionKey: "chat.commandModels", source: "builtin", availableWhileStreaming: true },
-  { name: "copy", descriptionKey: "chat.commandCopy", source: "builtin", availableWhileStreaming: true },
-];
-
-function getBuiltinSlashCommand(message: string): LocalBuiltinSlashCommand | undefined {
-  const match = message.trim().match(/^\/([^\s]+)(?:\s|$)/);
-  if (!match) return undefined;
-  return BUILTIN_SLASH_COMMANDS.find((command) => command.name === match[1]);
-}
+type SlashCommandSource = SlashCommandInfo["source"];
 
 export function canRunBuiltinSlashCommandWhileStreaming(message: string): boolean {
-  return getBuiltinSlashCommand(message)?.availableWhileStreaming === true;
+  const name = message.trim().match(/^\/([^\s]+)(?:\s|$)/)?.[1];
+  return name !== undefined && isStreamingBuiltinSlashCommand(name);
 }
 
 /**
@@ -327,7 +307,7 @@ export function offersBuiltinSlashCommandWhileStreaming(message: string): boolea
   return canRunBuiltinSlashCommandWhileStreaming(message) || isBareMcpCommand(message);
 }
 
-export function isExactSlashCommand(message: string, command: SlashCommandPaletteItem): boolean {
+export function isExactSlashCommand(message: string, command: SlashCommandInfo): boolean {
   return command.source === "builtin" && message.trim() === `/${command.name}`;
 }
 
@@ -338,7 +318,7 @@ export function isExactSlashCommand(message: string, command: SlashCommandPalett
  * `/mcp`, which opens Settings › MCP at once, as it does before the command
  * list has loaded. Every other extension command still takes a second Enter.
  */
-export function submitsSlashCommandOnEnter(message: string, command: SlashCommandPaletteItem, isStreaming: boolean): boolean {
+export function submitsSlashCommandOnEnter(message: string, command: SlashCommandInfo, isStreaming: boolean): boolean {
   if (command.source === "builtin") {
     return isExactSlashCommand(message, command) && (!isStreaming || command.availableWhileStreaming === true);
   }
@@ -414,9 +394,9 @@ const SLASH_SOURCE_ORDER: Record<SlashCommandSource, number> = {
   skill: 6,
 };
 
-function slashMatchRank(command: SlashCommandPaletteItem, query: string, t: (key: string) => string): number {
+function slashMatchRank(command: SlashCommandInfo, query: string): number {
   const name = command.name.toLowerCase();
-  const description = getSlashDescription(command, t).toLowerCase();
+  const description = (command.description ?? "").toLowerCase();
   if (name === query) return 0;
   if (name.startsWith(query)) return 1;
   if (name.includes(query)) return 2;
@@ -424,19 +404,15 @@ function slashMatchRank(command: SlashCommandPaletteItem, query: string, t: (key
   return 4;
 }
 
-function getSlashDescription(command: SlashCommandPaletteItem, t: (key: string) => string): string {
-  return "descriptionKey" in command ? t(command.descriptionKey) : command.description ?? "";
-}
-
 // Skill slash commands are named "skill:<skillName>"; look the skill up in the
 // dormancy map fetched from /api/skills. Unknown skills are treated as active.
-function isDormantSkillCommand(command: SlashCommandPaletteItem, dormancy: Record<string, boolean>): boolean {
+function isDormantSkillCommand(command: SlashCommandInfo, dormancy: Record<string, boolean>): boolean {
   if (command.source !== "skill" || !command.name.startsWith("skill:")) return false;
   return dormancy[command.name.slice("skill:".length)] === true;
 }
 
 export function buildSlashCommandLayout(
-  commands: SlashCommandPaletteItem[],
+  commands: SlashCommandInfo[],
   dormancy: Record<string, boolean>,
 ) {
   let index = 0;
@@ -738,6 +714,8 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
   const [slashMenuOpen, setSlashMenuOpen] = useState(false);
   const [slashActiveIndex, setSlashActiveIndex] = useState(0);
   const [slashMenuMaxHeight, setSlashMenuMaxHeight] = useState<number | null>(null);
+  const [argActiveIndex, setArgActiveIndex] = useState(0);
+  const [argHelpDismissedFor, setArgHelpDismissedFor] = useState<string | null>(null);
   const [atQuery, setAtQuery] = useState<AtQueryMatch | null>(null);
   const [atMenuOpen, setAtMenuOpen] = useState(false);
   const [atMenuMaxHeight, setAtMenuMaxHeight] = useState<number | null>(null);
@@ -1170,32 +1148,19 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
     ? value.slice(1).toLowerCase()
     : null;
 
-  const filteredSlashCommands = (() => {
-    if (slashQuery === null) return [];
-    const builtinCommands = isStreaming
-      ? BUILTIN_SLASH_COMMANDS.filter((command) => command.availableWhileStreaming)
-      : BUILTIN_SLASH_COMMANDS;
-    const commands = [...builtinCommands, ...(slashCommands ?? [])];
-    const seenNames = new Set<string>();
-    return [...commands]
-      .filter((command) => {
-        const name = command.name.toLowerCase();
-        const description = getSlashDescription(command, t).toLowerCase();
-        return name.includes(slashQuery) || description.includes(slashQuery);
-      })
+  const filteredSlashCommands = slashQuery === null
+    ? []
+    : [...(slashCommands ?? [])]
+      .filter((command) => (
+        command.name.toLowerCase().includes(slashQuery)
+        || (command.description ?? "").toLowerCase().includes(slashQuery)
+      ))
       .sort((a, b) => {
-        const rankDelta = slashMatchRank(a, slashQuery, t) - slashMatchRank(b, slashQuery, t);
+        const rankDelta = slashMatchRank(a, slashQuery) - slashMatchRank(b, slashQuery);
         if (rankDelta !== 0) return rankDelta;
         return SLASH_SOURCE_ORDER[a.source] - SLASH_SOURCE_ORDER[b.source]
           || TEXT_COLLATOR.compare(a.name, b.name);
-      })
-      .filter((command) => {
-        const normalizedName = command.name.toLowerCase();
-        if (seenNames.has(normalizedName)) return false;
-        seenNames.add(normalizedName);
-        return true;
       });
-  })();
 
   const {
     commands: displayedSlashCommands,
@@ -1205,6 +1170,9 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
   const slashCommandCountLabel = filteredSlashCommands.length === 1
     ? t(slashQuery ? "chat.match" : "chat.command")
     : t(slashQuery ? "chat.matches" : "chat.commands", { count: filteredSlashCommands.length });
+  const argHelp = compact ? null : resolveSlashArgumentHelp(value, slashCommands ?? []);
+  const argHelpOpen = argHelp !== null && argHelpDismissedFor !== value && !atMenuOpen && !historyMenuOpen;
+  const argCandidateIndex = argHelp ? Math.min(argActiveIndex, Math.max(0, argHelp.candidates.length - 1)) : 0;
   const hasInputText = Boolean(value.trim());
   const canQueueStreamingMessage = hasInputText || attachedImages.length > 0;
   const stackedComposer = stacksComposerLayout(compact, isMobile, isStreaming);
@@ -1291,6 +1259,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
   const historyPlacement = usePopupPlacement(composerAnchorRef, historyMenuOpen, { viewportFraction: 0.44, cap: 360 });
   const slashPlacement = usePopupPlacement(composerAnchorRef, slashMenuOpen, { viewportFraction: 0.56, cap: 460 });
   const atPlacement = usePopupPlacement(composerAnchorRef, atMenuOpen, { viewportFraction: 0.48, cap: 400 });
+  const argumentsPlacement = usePopupPlacement(composerAnchorRef, argHelpOpen, { viewportFraction: 0.44, cap: 360 });
   useEffect(() => {
     if (!atTokenActive || !cwd) return;
     const meta = fileIndexMetaRef.current;
@@ -1377,7 +1346,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
     });
   }, []);
 
-  const applySlashCommand = useCallback((command: SlashCommandPaletteItem) => {
+  const applySlashCommand = useCallback((command: SlashCommandInfo) => {
     const nextValue = `/${command.name} `;
     setValue(nextValue);
     setSlashMenuOpen(false);
@@ -1389,6 +1358,17 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
       ta.setSelectionRange(nextValue.length, nextValue.length);
     });
   }, []);
+
+  const applySlashSubcommand = useCallback((subcommand: SlashSubcommand) => {
+    const nextValue = completeSlashSubcommand(value, subcommand);
+    setValue(nextValue);
+    requestAnimationFrame(() => {
+      const ta = textareaRef.current;
+      if (!ta) return;
+      ta.focus();
+      ta.setSelectionRange(nextValue.length, nextValue.length);
+    });
+  }, [value]);
 
   const sendQueued = useCallback((mode: "steer" | "followup") => {
     const msg = value.trim();
@@ -1556,6 +1536,30 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
         }
       }
 
+      if (argHelpOpen && argHelp && !isComposing) {
+        const { candidates } = argHelp;
+        const candidate = candidates[argCandidateIndex];
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setArgHelpDismissedFor(value);
+          return;
+        }
+        if (candidate) {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            setArgActiveIndex(cycleListIndex(argCandidateIndex, candidates.length, e.key === "ArrowDown" ? 1 : -1));
+            return;
+          }
+          // A spelled-out subcommand, or nothing typed yet with Enter as the send key, goes on to send.
+          const completesOnAccept = !isSubcommandSpelledOut(argHelp, candidate) && (argHelp.typed !== "" || !sendShortcut);
+          if (e.key === "Tab" || (acceptShortcut && completesOnAccept)) {
+            e.preventDefault();
+            applySlashSubcommand(candidate);
+            return;
+          }
+        }
+      }
+
       // @ file menu — skip while composing so IME candidate navigation
       // (arrows/Enter/Tab) is never intercepted.
       if (atMenuOpen && atQuery !== null && !isComposing) {
@@ -1606,7 +1610,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
         }
       }
     },
-    [isMobile, enterSendMode, isStreaming, onSteer, onFollowUp, onAbort, slashMenuOpen, slashQuery, displayedSlashCommands, slashActiveIndex, applySlashCommand, sendQueued, handleSend, getNextSlashIndex, atMenuOpen, atQuery, atMatches, atActiveIndex, applyAtCompletion, historyMenuOpen, inputHistory, historyActiveIndex, applyHistoryInput, value]
+    [isMobile, enterSendMode, isStreaming, onSteer, onFollowUp, onAbort, slashMenuOpen, slashQuery, displayedSlashCommands, slashActiveIndex, applySlashCommand, applySlashSubcommand, argHelp, argHelpOpen, argCandidateIndex, sendQueued, handleSend, getNextSlashIndex, atMenuOpen, atQuery, atMatches, atActiveIndex, applyAtCompletion, historyMenuOpen, inputHistory, historyActiveIndex, applyHistoryInput, value]
   );
 
   const handlePaste = useCallback((e: React.ClipboardEvent<HTMLTextAreaElement>) => {
@@ -1667,6 +1671,14 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
       });
     }
   }, [slashQuery, onLoadSlashCommands]);
+
+  useEffect(() => {
+    setArgActiveIndex(0);
+  }, [argHelp?.command.name, argHelp?.typed]);
+
+  useEffect(() => {
+    if (argHelpDismissedFor !== null && argHelpDismissedFor !== value) setArgHelpDismissedFor(null);
+  }, [argHelpDismissedFor, value]);
 
   // Lazy-load skill dormancy (disable-model-invocation) each time the slash
   // palette opens, so toggles made in the skills panel are reflected on the
@@ -2244,7 +2256,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                                   </span>
                                 )}
                               </span>
-                              {getSlashDescription(command, t) && (
+                              {command.description && (
                                 <span style={{
                                   display: "-webkit-box",
                                   WebkitBoxOrient: "vertical",
@@ -2254,7 +2266,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                                   lineHeight: 1.35,
                                   color: "var(--text-dim)",
                                 }}>
-                                   {getSlashDescription(command, t)}
+                                   {command.description}
                                 </span>
                               )}
                             </button>
@@ -2266,6 +2278,16 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                 )}
               </div>
             </div>
+          )}
+          {argHelpOpen && argHelp && (
+            <SlashArgumentPanel
+              help={argHelp}
+              activeIndex={argCandidateIndex}
+              side={argumentsPlacement.side}
+              maxHeight={argumentsPlacement.maxHeight}
+              onPick={applySlashSubcommand}
+              onHover={setArgActiveIndex}
+            />
           )}
           {atMenuOpen && atQuery !== null && (() => {
             const indexLoading = fileIndexLoading && (!fileIndex || fileIndex.cwd !== cwd);

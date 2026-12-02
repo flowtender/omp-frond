@@ -107,6 +107,7 @@ test("follow-up shortcuts preserve newline, IME, mobile and completion behavior"
       isComposingRef: { current: false }, lastCompositionEndAtRef: { current: 0 },
       historyMenuOpen: false, inputHistory: ["previous"], historyActiveIndex: 0,
       slashMenuOpen: false, slashQuery: null, displayedSlashCommands: [{}], slashActiveIndex: 0,
+      argHelpOpen: false, argHelp: null, argCandidateIndex: 0,
       atMenuOpen: false, atQuery: null, atMatches: [{}], atActiveIndex: 0,
       onSteer() {}, onFollowUp() {},
       sendQueued(mode) { action = mode; }, handleSend() { action = "send"; },
@@ -120,6 +121,62 @@ test("follow-up shortcuts preserve newline, IME, mobile and completion behavior"
       key: "Enter", shiftKey: false, altKey: false, ctrlKey: false, metaKey: false,
       nativeEvent: { isComposing: false, keyCode: 13 },
       preventDefault() { action = "prevented"; },
+      ...keys,
+    });
+    assert.equal(action, expected, name);
+  }
+});
+
+test("subcommand completion in the argument panel takes Tab, takes Enter while a prefix is typed, and lets a finished command send", () => {
+  const source = ts.createSourceFile("ChatInput.tsx", readFileSync(new URL("./ChatInput.tsx", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  function findHandler(node) {
+    if (ts.isVariableDeclaration(node) && node.name.getText(source) === "handleKeyDown") {
+      return node.initializer.arguments[0];
+    }
+    return ts.forEachChild(node, findHandler);
+  }
+  const script = new Script(ts.transpileModule(findHandler(source).getText(source), {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText);
+  const add = { name: "add" };
+  const reload = { name: "reload" };
+  const help = (typed) => ({ typed, candidates: [add, reload], command: { name: "mcp" } });
+  const cases = [
+    ["Tab completes the highlighted subcommand", { key: "Tab" }, { argHelp: help("") }, "subcommand:add"],
+    ["Enter completes a typed prefix", { key: "Enter" }, { argHelp: help("re"), argCandidateIndex: 1 }, "subcommand:reload"],
+    ["Enter sends once the subcommand is spelled out", { key: "Enter" }, { argHelp: help("add") }, "send"],
+    ["Enter sends the bare command when nothing is typed", { key: "Enter" }, { argHelp: help("") }, "send"],
+    ["Ctrl+Enter mode: Enter completes even with nothing typed", { key: "Enter" }, { enterSendMode: "ctrlEnter", argHelp: help("") }, "subcommand:add"],
+    ["arrows move the highlight", { key: "ArrowDown" }, { argHelp: help("") }, "index:1"],
+    ["arrows wrap past the last subcommand", { key: "ArrowDown" }, { argHelp: help(""), argCandidateIndex: 1 }, "index:0"],
+    ["Escape hides the panel for this text", { key: "Escape" }, { argHelp: help("") }, "dismissed:/mcp "],
+    ["a panel without subcommands leaves Enter alone", { key: "Enter" }, { argHelp: { typed: "src", candidates: [], command: { name: "review" } } }, "send"],
+    ["a closed panel leaves Tab alone", { key: "Tab" }, { argHelpOpen: false, argHelp: help("") }, "native"],
+  ];
+  for (const [name, keys, state, expected] of cases) {
+    let action = "native";
+    const handler = script.runInNewContext({
+      Date: { now: () => 1000 },
+      COMPOSITION_END_ENTER_GRACE_MS: 100,
+      isMobile: false, isStreaming: false, enterSendMode: "enter",
+      isComposingRef: { current: false }, lastCompositionEndAtRef: { current: 0 },
+      historyMenuOpen: false, inputHistory: [], historyActiveIndex: 0,
+      slashMenuOpen: false, slashQuery: null, displayedSlashCommands: [], slashActiveIndex: 0,
+      atMenuOpen: false, atQuery: null, atMatches: [], atActiveIndex: 0,
+      onSteer() {}, onFollowUp() {},
+      sendQueued() {}, handleSend() { action = "send"; },
+      argHelpOpen: true, argCandidateIndex: 0,
+      applySlashSubcommand(subcommand) { action = `subcommand:${subcommand.name}`; },
+      setArgActiveIndex(index) { action = `index:${index}`; },
+      setArgHelpDismissedFor(text) { action = `dismissed:${text}`; },
+      isSubcommandSpelledOut: (argHelp, subcommand) => argHelp.typed === subcommand.name,
+      cycleListIndex, value: "/mcp ",
+      ...state,
+    });
+    handler({
+      shiftKey: false, altKey: false, ctrlKey: false, metaKey: false,
+      nativeEvent: { isComposing: false, keyCode: 0 },
+      preventDefault() { if (action === "native") action = "prevented"; },
       ...keys,
     });
     assert.equal(action, expected, name);
@@ -239,6 +296,7 @@ test("file mention arrows wrap around the match list", () => {
       isComposingRef: { current: false }, lastCompositionEndAtRef: { current: 0 },
       historyMenuOpen: false, inputHistory: [], historyActiveIndex: 0,
       slashMenuOpen: false, slashQuery: null, displayedSlashCommands: [], slashActiveIndex: 0,
+      argHelpOpen: false, argHelp: null, argCandidateIndex: 0,
       atMenuOpen: true, atQuery: {}, atMatches: Array.from({ length }, () => ({})), atActiveIndex,
       onSteer() {}, onFollowUp() {},
       sendQueued() {}, handleSend() {},
@@ -635,6 +693,7 @@ test("locks built-in command submission until it settles", async () => {
 test("keeps only read-only built-ins available while a run is active", () => {
   assert.equal(canRunBuiltinSlashCommandWhileStreaming("/copy"), true);
   assert.equal(canRunBuiltinSlashCommandWhileStreaming("/session"), true);
+  assert.equal(canRunBuiltinSlashCommandWhileStreaming("/models"), true);
   assert.equal(canRunBuiltinSlashCommandWhileStreaming("/compact"), false);
   assert.equal(canRunBuiltinSlashCommandWhileStreaming("/auto-compact"), false);
   assert.equal(canRunBuiltinSlashCommandWhileStreaming("/reload"), false);
