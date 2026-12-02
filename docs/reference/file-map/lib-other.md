@@ -20,7 +20,6 @@ lib/format-tokens.ts               Compact token count for status chips: 1234 â†
 lib/frontmatter.ts                 Parses YAML frontmatter from Markdown documents and formats its values and titles for display.
 lib/git-types.ts                   Defines TypeScript types for git file status, repository status responses, and per-file diff results used by the code map.
 lib/goal-mode.ts                   Manages the /goal command for omp-frond, restoring goal mode state and driving continuation turns through GoalRuntime.
-lib/hold-scroll-target.ts          Keeps a scrolled-to element at a fixed offset from the top of its scroller while rows above it mount and change height, until the offset stops moving or the reader scrolls.
 lib/i18n/registry.ts               Registers the built-in English, Simplified Chinese, and Traditional Chinese locale plugins and resolves browser language preferences to a supported locale.
 lib/initial-navigation.ts          Parses the URL's cwd, session, and sidebar parameters into an initial navigation state, and applies per-tab session memory after mount to avoid hydration mismatches.
 lib/inline-tool-display.ts         Parses shell tool-dispatch metadata and derives inline display targets and result summaries for chat tool calls, including GitNexus impact risk.
