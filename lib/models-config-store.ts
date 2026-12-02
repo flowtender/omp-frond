@@ -2,7 +2,7 @@
 
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { getAgentDir } from "@oh-my-pi/pi-coding-agent";
+import { getAgentDir } from "@oh-my-pi/pi-utils";
 import { writePrivateFileAtomicSync } from "./atomic-file";
 import { stripJsonComments } from "./jsonc";
 import { invalidateModelsCache } from "./models-cache";

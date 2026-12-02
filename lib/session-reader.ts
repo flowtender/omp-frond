@@ -1,10 +1,8 @@
 /** Session listing + path cache + buildSessionContext adapter. */
 
-import {
-  SessionManager,
-  buildSessionContext as ompBuildSessionContext,
-  getAgentDir,
-} from "@oh-my-pi/pi-coding-agent";
+import { getAgentDir } from "@oh-my-pi/pi-utils";
+import { buildSessionContext as ompBuildSessionContext } from "@oh-my-pi/pi-coding-agent/session/session-context";
+import { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
 import { Tokenizer } from "@oh-my-pi/pi-agent-core";
 import type { AgentMessage as OmpAgentMessage } from "@oh-my-pi/pi-agent-core";
 import { calculatePromptTokens, hasContextTokenUsage } from "@oh-my-pi/pi-agent-core/compaction";

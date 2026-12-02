@@ -6,7 +6,7 @@ import {
   getResolvedThemeColors,
   getThemeExportColors,
   isLightTheme,
-} from "@oh-my-pi/pi-coding-agent";
+} from "@oh-my-pi/pi-coding-agent/ui/theme/service";
 import { sessionAccentHex } from "@oh-my-pi/pi-coding-agent/ui/status/accent";
 import { cfgStatusLineSessionAccent } from "@oh-my-pi/pi-coding-agent/modes/settings";
 import type { Settings } from "@oh-my-pi/pi-coding-agent";

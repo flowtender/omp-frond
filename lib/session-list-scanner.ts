@@ -18,7 +18,8 @@ import fsDefault, { existsSync, readFileSync } from "node:fs";
 import { open, readdir, realpath, stat } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
-import { getAgentDir, parseSessionOrigin, type SessionOrigin } from "@oh-my-pi/pi-coding-agent";
+import { getAgentDir } from "@oh-my-pi/pi-utils";
+import { parseSessionOrigin, type SessionOrigin } from "@oh-my-pi/pi-coding-agent/session/session-entries";
 import { writePrivateFileAtomicSync } from "./atomic-file";
 
 export type SessionRowStatus = "complete" | "interrupted" | "aborted" | "error" | "pending" | "unknown";

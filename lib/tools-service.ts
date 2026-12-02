@@ -1,6 +1,6 @@
 /** Lists the builtin and user-level custom tools omp offers before any session exists, for the Settings tool list. */
 
-import { getAgentDir } from "@oh-my-pi/pi-coding-agent";
+import { getAgentDir } from "@oh-my-pi/pi-utils";
 import { discoverCustomToolPaths, loadCustomTools } from "@oh-my-pi/pi-coding-agent/extensibility/custom-tools";
 import { BUILTIN_TOOL_HELP, BUILTIN_TOOL_NAMES } from "@oh-my-pi/pi-coding-agent/tools/builtin-names";
 import type { ToolEntry } from "@/lib/omp-types";

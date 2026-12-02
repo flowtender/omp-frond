@@ -1,8 +1,8 @@
 /** Loads the skills an omp session sees for a working directory, with install info, warnings, and per-skill model-invocation flags for the skills panel. */
 
 import { readFileSync } from "fs";
-import { getAgentDir, loadSkills } from "@oh-my-pi/pi-coding-agent";
-import { parseFrontmatter } from "@oh-my-pi/pi-utils";
+import { getAgentDir, parseFrontmatter } from "@oh-my-pi/pi-utils";
+import { loadSkills } from "@oh-my-pi/pi-coding-agent/extensibility/skills";
 import { resolveAgentDir } from "@/bin/web-auth-store";
 import type { SkillInfo, SkillsResponse } from "@/lib/api-types";
 import { annotateSkillsWithInstallInfo } from "@/lib/skill-lock";

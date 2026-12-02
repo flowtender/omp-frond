@@ -3,7 +3,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { kNoAuth, ModelRegistry } from "@oh-my-pi/pi-coding-agent";
+import { ModelRegistry } from "@oh-my-pi/pi-coding-agent/config/model-registry";
+import { kNoAuth } from "@oh-my-pi/pi-coding-agent/config/model-provider-discovery";
 import { getOmpRuntime } from "./omp-runtime";
 
 export interface ModelDiscoveryAuth {

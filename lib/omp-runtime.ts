@@ -1,11 +1,9 @@
 /** Shared Settings + AuthStorage + ModelRegistry. */
 
-import {
-  discoverAuthStorage,
-  getAgentDir,
-  ModelRegistry,
-  Settings,
-} from "@oh-my-pi/pi-coding-agent";
+import { getAgentDir } from "@oh-my-pi/pi-utils";
+import { ModelRegistry } from "@oh-my-pi/pi-coding-agent/config/model-registry";
+import { Settings } from "@oh-my-pi/pi-coding-agent/config/settings";
+import { discoverAuthStorage } from "@oh-my-pi/pi-coding-agent/session/auth-broker-config";
 import type { AuthStorage } from "@oh-my-pi/pi-coding-agent";
 
 /**

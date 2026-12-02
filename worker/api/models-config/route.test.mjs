@@ -80,7 +80,10 @@ test("invalid context overrides are rejected without changing the saved configur
 });
 
 test("saved login-model context overrides reach the SDK; resetting restores the catalog without changing credentials", async () => {
-  const { discoverAuthStorage, ModelRegistry } = await import("@oh-my-pi/pi-coding-agent");
+  const [{ discoverAuthStorage }, { ModelRegistry }] = await Promise.all([
+    import("@oh-my-pi/pi-coding-agent/session/auth-broker-config"),
+    import("@oh-my-pi/pi-coding-agent/config/model-registry"),
+  ]);
   const authPath = join(testAgentDir, "auth.json");
   const credentials = JSON.stringify({ "openai-codex": { type: "oauth", access: "test-only", refresh: "test-only", expires: 9999999999999 } });
   await writeFile(authPath, credentials);
@@ -113,7 +116,10 @@ test("saved login-model context overrides reach the SDK; resetting restores the 
 });
 
 test("a hand-edited override pi accepts does not block saving an unrelated provider", async () => {
-  const { discoverAuthStorage, ModelRegistry } = await import("@oh-my-pi/pi-coding-agent");
+  const [{ discoverAuthStorage }, { ModelRegistry }] = await Promise.all([
+    import("@oh-my-pi/pi-coding-agent/session/auth-broker-config"),
+    import("@oh-my-pi/pi-coding-agent/config/model-registry"),
+  ]);
   const config = { providers: {
     "openai-codex": { modelOverrides: { "gpt-6-astra": { contextWindow: 400000.5 } } },
     relay: { baseUrl: "http://127.0.0.1:1/v1", api: "openai-completions", apiKey: "TEST_ONLY_KEY", models: [{ id: "a" }] },
@@ -135,7 +141,10 @@ test("a hand-edited override pi accepts does not block saving an unrelated provi
 });
 
 test("model-level endpoints round-trip through Save, override only that model, and can return to inheritance", async () => {
-  const { discoverAuthStorage, ModelRegistry } = await import("@oh-my-pi/pi-coding-agent");
+  const [{ discoverAuthStorage }, { ModelRegistry }] = await Promise.all([
+    import("@oh-my-pi/pi-coding-agent/session/auth-broker-config"),
+    import("@oh-my-pi/pi-coding-agent/config/model-registry"),
+  ]);
   const config = { providers: { relay: {
     baseUrl: "https://synthetic.invalid", api: "anthropic-messages", apiKey: "synthetic-not-a-key",
     models: [

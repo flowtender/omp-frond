@@ -10,7 +10,8 @@
  */
 import { statSync } from "node:fs";
 import type { Api, Model, Usage } from "@oh-my-pi/pi-ai";
-import { SessionManager, type SessionEntry, type Settings } from "@oh-my-pi/pi-coding-agent";
+import { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
+import type { SessionEntry, Settings } from "@oh-my-pi/pi-coding-agent";
 import {
   observedPromptCacheTier,
   promptTokensOf,

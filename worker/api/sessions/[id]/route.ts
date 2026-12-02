@@ -2,7 +2,7 @@
 
 import { existsSync, statSync, unlinkSync } from "fs";
 import { dirname } from "path";
-import { SessionManager } from "@oh-my-pi/pi-coding-agent";
+import { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
 import {
   resolveSessionPath,
   resolveSessionIdByPath,

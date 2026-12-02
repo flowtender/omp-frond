@@ -2,7 +2,8 @@
 
 import { existsSync, mkdirSync, realpathSync } from "fs";
 import { dirname, join } from "path";
-import { type AuthStorage, getAgentDir } from "@oh-my-pi/pi-coding-agent";
+import { getAgentDir } from "@oh-my-pi/pi-utils";
+import type { AuthStorage } from "@oh-my-pi/pi-coding-agent";
 import { clearCache as clearDiscoveryCache, invalidate as invalidateFsCache } from "@oh-my-pi/pi-coding-agent/capability/fs";
 import { validateServerConfig } from "@oh-my-pi/pi-coding-agent/mcp/config";
 import { setMcpServerEnabled, validateServerName } from "@oh-my-pi/pi-coding-agent/mcp/config-writer";

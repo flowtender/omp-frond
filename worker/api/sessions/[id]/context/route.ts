@@ -1,6 +1,6 @@
 /** ?leafId= — context for a specific leaf. */
 
-import { SessionManager } from "@oh-my-pi/pi-coding-agent";
+import { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
 import { resolveSessionPath, buildSessionContext, getHistoricalContextUsage, CONTEXT_DEFAULT_TAIL } from "@/lib/session-reader";
 import { getRpcSession, getFinalRpcSessionId } from "@/lib/rpc-manager";
 import { attachTranscriptNotices, findTranscriptNotices } from "@/lib/entry-notices";
