@@ -4,21 +4,25 @@
 
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { COMPACT_MODES, type CompactRequest } from "@/lib/compact-modes";
+import { COMPACT_MODES, compactModeTakesFocus, type CompactMode, type CompactRequest } from "@/lib/compact-modes";
 import { CompactHelpDialog } from "./CompactHelpDialog";
 import { SelectorRow } from "./SelectorRow";
 
 /**
- * The composer's compact button. Idle, it opens a menu of omp's compaction
- * methods plus a help dialog that explains them; while compacting, it stops the
- * compaction.
+ * The composer's compact button. Idle, it opens a menu: a default row that runs
+ * omp's configured method order, and one row per method, which primes the
+ * composer with a `/compact` command (snapcompact, which takes no focus, runs at
+ * once). It also offers a help dialog; while compacting, it stops the compaction.
  */
-export function CompactControl({ isMobile, isCompacting, isStrayClick, onCompact, onAbortCompaction }: {
+export function CompactControl({ isMobile, isCompacting, isStrayClick, onCompact, onPrimeCompact, onAbortCompaction }: {
   isMobile: boolean;
   isCompacting: boolean;
   /** A click that landed on this button only because Stop vacated its place. */
   isStrayClick: (event: MouseEvent) => boolean;
+  /** Runs a compaction at once. */
   onCompact: (request: CompactRequest) => void;
+  /** Fills the composer with a `/compact <mode> focus on …` command for the user to review and send. */
+  onPrimeCompact: (mode: CompactMode) => void;
   onAbortCompaction?: () => void;
 }) {
   const { t } = useI18n();
@@ -93,19 +97,32 @@ export function CompactControl({ isMobile, isCompacting, isStrayClick, onCompact
             overflow: "hidden", minWidth: 180,
           }}
         >
-          {COMPACT_MODES.map((mode) => (
-            <SelectorRow
-              key={mode}
-              active={false}
-              onSelect={() => {
-                setMenuOpen(false);
-                onCompact({ mode });
-              }}
-            >
-              <span style={{ fontFamily: "var(--font-mono)" }}>{mode}</span>
-              <span style={{ fontSize: 11, color: "var(--text-dim)", marginLeft: 8 }}>{t(`chat.compactMode.${mode}.short`)}</span>
-            </SelectorRow>
-          ))}
+          <SelectorRow
+            active={false}
+            onSelect={() => {
+              setMenuOpen(false);
+              onCompact({});
+            }}
+          >
+            <span>{t("chat.compactDefault")}</span>
+            <span style={{ fontSize: 11, color: "var(--text-dim)", marginLeft: 8 }}>{t("chat.compactDefaultShort")}</span>
+          </SelectorRow>
+          <div style={{ borderTop: "1px solid var(--border)" }}>
+            {COMPACT_MODES.map((mode) => (
+              <SelectorRow
+                key={mode}
+                active={false}
+                onSelect={() => {
+                  setMenuOpen(false);
+                  if (compactModeTakesFocus(mode)) onPrimeCompact(mode);
+                  else onCompact({ mode });
+                }}
+              >
+                <span style={{ fontFamily: "var(--font-mono)" }}>{mode}</span>
+                <span style={{ fontSize: 11, color: "var(--text-dim)", marginLeft: 8 }}>{t(`chat.compactMode.${mode}.short`)}</span>
+              </SelectorRow>
+            ))}
+          </div>
           <div style={{ borderTop: "1px solid var(--border)" }}>
             <SelectorRow
               active={false}

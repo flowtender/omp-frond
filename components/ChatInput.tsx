@@ -2934,6 +2934,13 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                 isCompacting={Boolean(isCompacting)}
                 isStrayClick={isStrayClick}
                 onCompact={onCompact}
+                onPrimeCompact={(mode) => {
+                  const ta = textareaRef.current;
+                  if (!ta) return;
+                  const existing = ta.value.trim();
+                  replaceTextareaRange(ta, 0, ta.value.length, `/compact ${mode} focus on ${existing}`.trimEnd() + (existing ? "" : " "));
+                  setAtQuery(null);
+                }}
                 onAbortCompaction={onAbortCompaction}
               />
             )}
