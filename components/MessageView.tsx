@@ -46,6 +46,7 @@ import { displayOptionsFor, getAssistantErrorMessage, getThinkingPreview, hasAss
 import { useDisplaySettings } from "@/hooks/useDisplaySettings";
 import { formatTurnDuration } from "@/lib/turn-duration";
 import { diffGapLabel, parseUnifiedPatch, type SplitDiffCell, type SplitDiffFile, type SplitDiffGap } from "@/lib/patch";
+import { createPlayedKeys } from "@/lib/played-keys";
 import { canHighlightDiff, highlightDiffFile, MAX_STREAMING_HIGHLIGHT_CHARS, type DiffToken } from "@/lib/diff-syntax";
 import { highlightChunked, sameTokens, type SyntaxToken } from "@/lib/syntax-lines";
 import { sourceFamily } from "@/lib/source-scan";
@@ -1059,7 +1060,8 @@ function AssistantMessageView({
       )}
       {toolBlocks && toolBlocks.length > 0 && (
         <>
-          <TokenFlowHandoff kind="tools" label={`${toolBlocks.length} ${t(toolBlocks.length === 1 ? "chat.toolCall" : "chat.toolCalls")}`} time={handoffTime}>
+          <TokenFlowHandoff kind="tools" label={`${toolBlocks.length} ${t(toolBlocks.length === 1 ? "chat.toolCall" : "chat.toolCalls")}`} time={handoffTime}
+            drawIn={toolArrival ? toolBlocks[0].block.toolCallId : undefined}>
             <ToolCallIcons className="contents" items={toolBlocks} toolResults={toolResults} />
           </TokenFlowHandoff>
           <ReorderSlide className="token-flow-tool-cards flex flex-col gap-2" order={toolCards.map(({ originalIndex }) => originalIndex).join()}>{toolCards.map(renderBlock)}</ReorderSlide>
@@ -1072,8 +1074,7 @@ function AssistantMessageView({
 }
 
 /** Cards whose spark has played, so a card that remounts when its tool finishes does not play it again. */
-const playedSparks = new Set<string>();
-const PLAYED_SPARK_LIMIT = 512;
+const playedSparks = createPlayedKeys(512);
 
 function CardSpark({ kind, active, repeat, sparkKey }: { kind: "user" | "tool" | "reply" | "thought"; active?: boolean; repeat?: boolean; sparkKey?: string }) {
   const glow = useCardGlowStyle();
@@ -1081,10 +1082,7 @@ function CardSpark({ kind, active, repeat, sparkKey }: { kind: "user" | "tool" |
   const [started, setStarted] = useState(Boolean(active) && playable);
   if (active && playable && !started) setStarted(true);
   useEffect(() => {
-    if (!started || !sparkKey) return;
-    playedSparks.add(sparkKey);
-    const oldest = playedSparks.values().next().value;
-    if (playedSparks.size > PLAYED_SPARK_LIMIT && oldest !== undefined) playedSparks.delete(oldest);
+    if (started && sparkKey) playedSparks.add(sparkKey);
   }, [started, sparkKey]);
   if (!started) return null;
   return glow === "waves" ? <CardWaves repeat={repeat} /> : <CardBloom kind={kind} repeat={repeat} />;

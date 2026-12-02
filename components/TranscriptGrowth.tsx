@@ -4,6 +4,7 @@ import { useContext, useLayoutEffect, useRef, type ComponentProps } from "react"
 import { ChatAnimationsContext, TranscriptWaitForScrollContext } from "@/hooks/useChatAnimations";
 import { flyFromDock } from "@/lib/dock-flight";
 import { createAnimationQueue, type AnimationQueue } from "@/lib/animation-queue";
+import { createPlayedKeys } from "@/lib/played-keys";
 
 const FLIGHT_MAX_MS = 700;
 const TOOL_ENTRANCE_MAX_MS = 300;
@@ -22,15 +23,7 @@ const ENTRANCE_FRAMES: Keyframe[] = [
 const toolArrivals = new WeakMap<Element, AnimationQueue>();
 
 /** Entrances that have started. A row that unmounts off-screen and remounts renders its final state. */
-const startedEntrances = new Set<string>();
-const STARTED_ENTRANCE_LIMIT = 512;
-
-function markEntranceStarted(key: string) {
-  startedEntrances.add(key);
-  if (startedEntrances.size <= STARTED_ENTRANCE_LIMIT) return;
-  const oldest = startedEntrances.values().next().value;
-  if (oldest !== undefined) startedEntrances.delete(oldest);
-}
+const startedEntrances = createPlayedKeys(512);
 
 export function TranscriptGrowth({ arrival, toolArrival, flightFrom, entranceKey, className, children, ...props }: ComponentProps<"div"> & {
   /** The content arrived live and should animate in. */
@@ -54,7 +47,7 @@ export function TranscriptGrowth({ arrival, toolArrival, flightFrom, entranceKey
   useLayoutEffect(() => {
     const outer = ref.current;
     if (!outer || !pending.current) return;
-    if (key.current) markEntranceStarted(key.current);
+    if (key.current) startedEntrances.add(key.current);
     if (!duration) {
       pending.current = false;
       return;
