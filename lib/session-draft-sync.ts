@@ -60,6 +60,8 @@ export class SessionDraftSync {
   private polling = false;
   // A refresh was requested while a poll was in flight; its revision may be newer than that poll's answer.
   private refreshQueued = false;
+  // The server may hold a newer revision than `known`: a poll failed, or was skipped while this device had unsent text or a save in flight.
+  private behind = false;
   private saving = false;
   private scheduled = false;
 
@@ -91,6 +93,11 @@ export class SessionDraftSync {
     this.schedule(this.options.debounceMs);
   }
 
+  /** Saves the local draft now, for a page about to be suspended. */
+  flushNow(): void {
+    void this.tick();
+  }
+
   /** Applies the newest server draft when clean, then saves any local draft. */
   async refresh(): Promise<void> {
     if (this.retired) return;
@@ -105,13 +112,17 @@ export class SessionDraftSync {
       // While the composer holds unsent text, skip the poll and save ours.
       if (!this.baselined || !this.isDirty()) {
         this.receive(await this.transport.poll(this.sessionId, this.baselined ? this.known : null));
+      } else {
+        this.behind = true;
       }
     } catch (error) {
       if (error instanceof SessionDraftGoneError) {
         this.retire();
         return;
       }
-      // Keep the local draft; the next refresh asks again.
+      // Keep the local draft and ask again after a pause, so a failed read never leaves it unsent or behind.
+      this.behind = true;
+      this.schedule(this.options.retryMs);
     } finally {
       this.polling = false;
     }
@@ -140,7 +151,10 @@ export class SessionDraftSync {
   }
 
   private receive(response: SessionDraftPollResponse): void {
-    if (response.unchanged) return;
+    if (response.unchanged) {
+      this.behind = false;
+      return;
+    }
     const remote: SharedSessionDraft = { value: response.value, images: response.images };
     if (!this.baselined) {
       const local = this.readLocal();
@@ -149,13 +163,22 @@ export class SessionDraftSync {
       const unsent = hasSharedSessionDraftContent(local) || !sameSharedSessionDraft(local, opening);
       this.opening = null;
       this.baselined = true;
+      this.behind = false;
       this.known = response.revision;
       this.server = remote;
       // Unsent local text wins; flush() saves it over the remote draft.
       if (!unsent) this.adopt(remote);
       return;
     }
-    if (response.revision <= this.known || this.saving || this.isDirty()) return;
+    if (response.revision <= this.known) {
+      this.behind = false;
+      return;
+    }
+    if (this.saving || this.isDirty()) {
+      this.behind = true;
+      return;
+    }
+    this.behind = false;
     this.known = response.revision;
     this.server = remote;
     this.adopt(remote);
@@ -194,6 +217,8 @@ export class SessionDraftSync {
     }
     // Text typed while the save was in flight goes out in a follow-up save.
     if (this.isDirty()) this.kick();
+    // A newer revision announced during the save was skipped; the save is acknowledged, so read it now.
+    else if (this.behind) void this.refresh();
     else this.settle();
   }
 
@@ -218,8 +243,14 @@ export class SessionDraftSync {
     this.scheduled = true;
     setTimeout(() => {
       this.scheduled = false;
-      void this.flush();
+      void this.tick();
     }, ms);
+  }
+
+  // A draft behind the server, or never read, needs a poll before it can be saved over.
+  private async tick(): Promise<void> {
+    if (this.baselined && !this.behind) await this.flush();
+    else await this.refresh();
   }
 }
 

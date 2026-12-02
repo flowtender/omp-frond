@@ -37,8 +37,14 @@ export function useSharedSessionDraft({ sessionId, readDraft, applyRemoteDraft }
       const revision = frame.draftRevisions[sessionId];
       if (revision !== undefined && revision > sync.knownRevision) void sync.refresh();
     });
+    // A suspended page runs no timers, so the last edits would wait for the user to come back.
+    const saveWhenHidden = () => {
+      if (document.visibilityState === "hidden") sync.flushNow();
+    };
+    document.addEventListener("visibilitychange", saveWhenHidden);
     return () => {
       stopWatching();
+      document.removeEventListener("visibilitychange", saveWhenHidden);
       sync.detach(composer);
       // Save what this composer held; the sync reads the draft store once detached.
       sync.kick();
