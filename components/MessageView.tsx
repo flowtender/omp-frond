@@ -1577,6 +1577,7 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, hasFailure, to
         <ToolDiff
           files={previewFiles ?? diffFiles}
           patchText={diffText}
+          followCursor={isStreamingInput && !result}
           targetPath={typeof block.input.path === "string" ? block.input.path : typeof block.input.file_path === "string" ? block.input.file_path : undefined}
         />
       )}
@@ -2173,10 +2174,11 @@ interface ResultDiff {
 }
 
 /** One diff block per tool call, showing the edit as it streams and then the diff its result reports. A single component keeps its DOM when the result arrives. */
-function ToolDiff({ files: provided, patchText, targetPath }: {
+function ToolDiff({ files: provided, patchText, targetPath, followCursor }: {
   files?: SplitDiffFile[];
   patchText?: string;
   targetPath?: string;
+  followCursor?: boolean;
 }) {
   const oversized = patchText !== undefined && patchText.length > MAX_MARKDOWN_CHARS;
   const parsed = useMemo(
@@ -2186,7 +2188,7 @@ function ToolDiff({ files: provided, patchText, targetPath }: {
   const files = provided ?? parsed;
   return (
     <div style={{ borderTop: "1px solid color-mix(in oklch, var(--tool-ink) 15%, transparent)", background: "var(--bg)" }}>
-      {files ? <SplitFilesView files={files} targetPath={targetPath} />
+      {files ? <SplitFilesView files={files} targetPath={targetPath} followCursor={followCursor} />
         : oversized ? <OversizedText>{patchText}</OversizedText>
         : <PatchTextView text={patchText ?? ""} />}
     </div>
@@ -2209,9 +2211,9 @@ function useWideDiffLayout(): boolean {
  * user may not want at card width: otherwise the same rows read as one column
  * — a removed line above the line that replaces it, each with its own number.
  */
-function SplitFilesView({ files, targetPath }: { files: SplitDiffFile[]; targetPath?: string }) {
+function SplitFilesView({ files, targetPath, followCursor }: { files: SplitDiffFile[]; targetPath?: string; followCursor?: boolean }) {
   const layout: PatchDiffLayout = useWideDiffLayout() ? "split" : "stacked";
-  return <PatchDiffFiles files={files} layout={layout} targetPath={targetPath} />;
+  return <PatchDiffFiles files={files} layout={layout} targetPath={targetPath} followCursor={followCursor} />;
 }
 
 /** Rows per block of a long diff. A block far from the viewport skips layout and paint but stays in the page for search, selection and scroll height. */
@@ -2224,7 +2226,18 @@ function diffRowBlocks(rows: SplitDiffFile["rows"]): { start: number; rows: Spli
   return blocks;
 }
 
-export function PatchDiffFiles({ files, layout, targetPath }: { files: SplitDiffFile[]; layout: PatchDiffLayout; targetPath?: string }) {
+/** The last file's last row that adds a line: where a streamed edit is being written, so the transcript's follow stops there. */
+function editCursorRow(files: SplitDiffFile[]): { fileIndex: number; rowIndex: number } | null {
+  const fileIndex = files.length - 1;
+  const rows = files[fileIndex]?.rows ?? [];
+  for (let rowIndex = rows.length - 1; rowIndex >= 0; rowIndex--) {
+    const row = rows[rowIndex];
+    if (row.type === "line" && row.right.type === "added") return { fileIndex, rowIndex };
+  }
+  return null;
+}
+
+export function PatchDiffFiles({ files, layout, targetPath, followCursor = false }: { files: SplitDiffFile[]; layout: PatchDiffLayout; targetPath?: string; followCursor?: boolean }) {
   const { t } = useI18n();
   const showFileHeaders = files.length > 1;
   const languages = useMemo(() => files.map((file) => fileLanguage(stackedFilePath(file) || targetPath || "")), [files, targetPath]);
@@ -2233,6 +2246,7 @@ export function PatchDiffFiles({ files, layout, targetPath }: { files: SplitDiff
   const tokens = useMemo(() => eligible && ready
     ? files.map((file, index) => highlightDiffFile(file, languages[index]))
     : [], [eligible, ready, files, languages]);
+  const cursor = followCursor ? editCursorRow(files) : null;
 
   return (
     <div style={{ background: "var(--bg)" }}>
@@ -2305,7 +2319,7 @@ export function PatchDiffFiles({ files, layout, targetPath }: { files: SplitDiff
                   return (
                     <div key={rowIndex} style={{ display: "contents" }}>
                       <SplitDiffCellView cell={row.left} side="left" tokens={tokens[fileIndex]?.get(row.left)} />
-                      <SplitDiffCellView cell={row.right} side="right" tokens={tokens[fileIndex]?.get(row.right)} />
+                      <SplitDiffCellView cell={row.right} side="right" tokens={tokens[fileIndex]?.get(row.right)} cursor={cursor?.fileIndex === fileIndex && cursor.rowIndex === rowIndex} />
                     </div>
                   );
                 }
@@ -2314,7 +2328,7 @@ export function PatchDiffFiles({ files, layout, targetPath }: { files: SplitDiff
                 }
                 return <div key={rowIndex}>
                   {row.left.type !== "empty" && <SplitDiffCellView cell={row.left} side="right" tokens={tokens[fileIndex]?.get(row.left)} />}
-                  {row.right.type !== "empty" && <SplitDiffCellView cell={row.right} side="right" tokens={tokens[fileIndex]?.get(row.right)} />}
+                  {row.right.type !== "empty" && <SplitDiffCellView cell={row.right} side="right" tokens={tokens[fileIndex]?.get(row.right)} cursor={cursor?.fileIndex === fileIndex && cursor.rowIndex === rowIndex} />}
                 </div>;
               })}
             </div>
@@ -2373,16 +2387,16 @@ function SplitDiffHeader({ title, side }: { title: string; side: "left" | "right
 // A new patch snapshot (each streamed chunk, the result's diff, the highlighted tokens) rebuilds every cell object,
 // so cells compare by what they show and the lines already on screen are not rendered again.
 function sameDiffCellProps(
-  previous: { cell: SplitDiffCell; side: string; tokens?: DiffToken[] },
-  next: { cell: SplitDiffCell; side: string; tokens?: DiffToken[] },
+  previous: { cell: SplitDiffCell; side: string; tokens?: DiffToken[]; cursor?: boolean },
+  next: { cell: SplitDiffCell; side: string; tokens?: DiffToken[]; cursor?: boolean },
 ) {
   const { cell: a, tokens: aTokens } = previous;
   const { cell: b, tokens: bTokens } = next;
-  if (previous.side !== next.side || a.type !== b.type || a.lineNo !== b.lineNo || a.text !== b.text || a.unloaded !== b.unloaded || a.span !== b.span) return false;
+  if (previous.side !== next.side || previous.cursor !== next.cursor || a.type !== b.type || a.lineNo !== b.lineNo || a.text !== b.text || a.unloaded !== b.unloaded || a.span !== b.span) return false;
   return sameTokens(aTokens, bTokens);
 }
 
-const SplitDiffCellView = memo(function SplitDiffCellView({ cell, side, tokens }: { cell: SplitDiffCell; side: "left" | "right"; tokens?: DiffToken[] }) {
+const SplitDiffCellView = memo(function SplitDiffCellView({ cell, side, tokens, cursor }: { cell: SplitDiffCell; side: "left" | "right"; tokens?: DiffToken[]; cursor?: boolean }) {
   const bg =
     cell.type === "added"
       ? "rgba(34,197,94,0.12)"
@@ -2398,6 +2412,7 @@ const SplitDiffCellView = memo(function SplitDiffCellView({ cell, side, tokens }
 
   return (
     <div
+      data-follow-cursor={cursor ? "" : undefined}
       style={{
         display: "flex",
         minWidth: 0,

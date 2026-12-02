@@ -1,4 +1,4 @@
-/** Glides a scroll container toward its bottom with a critically damped spring, so streamed content arrives as motion instead of a snap. */
+/** Glides a scroll container toward its bottom or a streaming edit's last line with a critically damped spring. */
 
 /** Spring rate in rad/s; the glide settles in roughly 5.8 / OMEGA seconds. */
 const OMEGA = 14;
@@ -9,6 +9,8 @@ const SETTLE_DISTANCE = 0.5;
 const SETTLE_SPEED = 5;
 /** Larger gap between scrollTop and the last written position means something else scrolled. */
 const EXTERNAL_SCROLL_TOLERANCE = 1.5;
+/** Space in px kept below the edit cursor when the glide stops at it. */
+const CURSOR_MARGIN = 24;
 
 export interface SpringState {
   position: number;
@@ -24,6 +26,21 @@ export function stepSpring(state: SpringState, target: number, dt: number, omega
     position: target + (offset + push * dt) * decay,
     velocity: (state.velocity - push * omega * dt) * decay,
   };
+}
+
+const bottomOf = (element: HTMLElement) => Math.max(0, element.scrollHeight - element.clientHeight);
+
+/**
+ * Where a follow glide ends: the bottom, or while an edit streams into a diff taller than what it has written
+ * so far, just below the edit's last written line (`data-follow-cursor`) so the writing stays in view.
+ */
+export function followTarget(element: HTMLElement): number {
+  const bottom = bottomOf(element);
+  const cursors = element.querySelectorAll("[data-follow-cursor]");
+  const cursor = cursors[cursors.length - 1];
+  if (!cursor) return bottom;
+  const cursorBottom = cursor.getBoundingClientRect().bottom - element.getBoundingClientRect().top + element.scrollTop;
+  return Math.min(bottom, Math.max(0, cursorBottom + CURSOR_MARGIN - element.clientHeight));
 }
 
 export interface ScrollFollower {
@@ -47,12 +64,10 @@ export function createScrollFollower(): ScrollFollower {
   let snapNext = false;
   let snapExpiry = 0;
 
-  const bottom = (element: HTMLElement) => Math.max(0, element.scrollHeight - element.clientHeight);
-
   const tick = (now: number) => {
     frame = 0;
     if (!container) return;
-    const target = bottom(container);
+    const target = followTarget(container);
     // A write from anywhere else (a shrinking viewport, a restored position) becomes the new start.
     if (Math.abs(container.scrollTop - lastWritten) > EXTERNAL_SCROLL_TOLERANCE) {
       state = { position: container.scrollTop, velocity: 0 };
@@ -77,7 +92,7 @@ export function createScrollFollower(): ScrollFollower {
       if (!animated || snapNext) {
         snapNext = false;
         this.cancel();
-        next.scrollTop = bottom(next);
+        next.scrollTop = bottomOf(next);
         return;
       }
       if (frame) {

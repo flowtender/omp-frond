@@ -1453,6 +1453,20 @@ test("the same patch in one column: no line twice, the removed line above what r
   assert.equal(countIn(textOf(split), "const keep = true;"), 2);
 });
 
+test("a streaming edit marks only the last written line as the follow cursor, in either layout", () => {
+  const files = [{ rows: [
+    { type: "line", left: { type: "removed", lineNo: 1, text: "a" }, right: { type: "added", lineNo: 1, text: "x" } },
+    { type: "line", left: { type: "removed", lineNo: 2, text: "b" }, right: { type: "added", lineNo: 2, text: "y" } },
+    { type: "line", left: { type: "removed", lineNo: 3, text: "c" }, right: { type: "empty", lineNo: null, text: "" } },
+  ] }];
+  for (const layout of ["split", "stacked"]) {
+    const html = renderToStaticMarkup(React.createElement(I18nProvider, null, React.createElement(PatchDiffFiles, { files, layout, followCursor: true })));
+    assert.equal(countIn(html, "data-follow-cursor"), 1, layout);
+    assert.match(html, /data-follow-cursor=""[^>]*>(?:(?!data-follow-cursor)[\s\S])*?>y</, layout);
+    assert.equal(countIn(renderPatchFiles(files, layout), "data-follow-cursor"), 0, layout);
+  }
+});
+
 test("one column names a file section by the file's own path, not by Before and After", () => {
   const files = parseUnifiedPatch(`--- a/one.ts
 +++ b/one.ts
