@@ -11,6 +11,7 @@ const { ChatTranscript } = await jiti.import("./ChatTranscript.tsx");
 const { ProcessDetailsGroup } = await jiti.import("./ProcessDetailsGroup.tsx");
 const { StreamingTranscript } = await jiti.import("./StreamingTranscript.tsx");
 const { setCombineTokenInput } = await jiti.import("@/hooks/useTokenDisplay");
+const { setStickyPrompt } = await jiti.import("@/hooks/useStickyPrompt");
 const { ChatAnimationsContext } = await jiti.import("@/hooks/useChatAnimations");
 const { buildChatTranscript } = await jiti.import("@/lib/chat-transcript");
 const { setExpansionPreference } = await jiti.import("@/lib/expansion-preference");
@@ -525,4 +526,29 @@ test("entrances wait for visibility only while auto-follow is on", () => {
       assert.equal(animations.get(row), animation, trigger);
     }, { intersectionObserver: IntersectionObserver });
   }
+});
+
+test("floats only the newest prompt, and only while the setting is on", () => {
+  const messages = [user, reply("first"), { ...user, content: "newest prompt" }, reply("second")];
+  withTranscriptDom(({ host, render }) => {
+    const noticeVisibility = { cache_miss: false, model_usage: false, model_change: false, thinking_level_change: false, service_tier_change: false };
+    const promptRef = { current: null };
+    const renderRows = () => render(createElement(ChatTranscript, {
+      transcript: buildChatTranscript(messages, {}, noticeVisibility), showTokenFlow: false, latestPromptRef: promptRef,
+      messages, entryIds: messages.map((_, idx) => `entry-${idx}`), messageKeys: messages.map((_, idx) => `message-${idx}`),
+      toolResultsMap: new Map(), modelNames: {}, messageCwd: "/project", sessionId: "fixture",
+      sessionBusy: false, isStreaming: false, isCompacting: false, loading: false, restoringScroll: false,
+      visibleCount: 100, hasEarlierMessages: false, earlierTurnCount: 0,
+      hideCost: false, tokenDisplay: "text", noticeVisibility,
+    }));
+    renderRows();
+    const stuck = host.querySelectorAll("[data-transcript-sticky]");
+    assert.equal(stuck.length, 1);
+    assert.match(stuck[0].textContent, /newest prompt/);
+    assert.equal(stuck[0].previousElementSibling, promptRef.current);
+    act(() => setStickyPrompt(false));
+    assert.equal(host.querySelectorAll("[data-transcript-sticky]").length, 0);
+    assert.ok(promptRef.current);
+    act(() => setStickyPrompt(true));
+  });
 });

@@ -1,7 +1,8 @@
 /** Renders the chat message transcript in React, combining message rows, tool results, token flow, notices, and scroll-anchor behavior for the session view. */
 
-import { useEffect, useSyncExternalStore, type ReactNode, type Ref } from "react";
+import { Fragment, useEffect, useSyncExternalStore, type ReactNode, type Ref } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import { useStickyPrompt } from "@/hooks/useStickyPrompt";
 import { useCombineTokenInput, type TokenDisplayMode } from "@/hooks/useTokenDisplay";
 import { getVisibleRenderWindow } from "@/lib/chat-lazy-load";
 import type { buildChatTranscript, ChatTranscriptItem } from "@/lib/chat-transcript";
@@ -71,6 +72,7 @@ export function ChatTranscript({
   visibleCount, hasEarlierMessages, earlierTurnCount, earlierSentinelRef,
 }: Props) {
   const { t } = useI18n();
+  const stickyPrompt = useStickyPrompt();
   const combineInput = useCombineTokenInput();
   const snapshotLines = useSnapshotLinesProvider(messages, streamingIndex ?? messages.length);
   const { rows, results, lastUserIndex: lastUserIdx, foldedRequests } = transcript;
@@ -160,8 +162,7 @@ export function ChatTranscript({
     return (
       <div key={key} data-entry-id={entryIds[idx]}
         data-transcript-port={port}
-        data-chat-scroll-anchor={entryIds[idx] && (isMessageGroupAnchor(msg) || part?.kind === "chat") ? "" : undefined}
-        ref={item.kind === "user" && idx === lastUserIdx ? latestPromptRef : undefined}>
+        data-chat-scroll-anchor={entryIds[idx] && (isMessageGroupAnchor(msg) || part?.kind === "chat") ? "" : undefined}>
         {canReveal ? (
           <TranscriptGrowth arrival={arriving} flightFrom={arriving ? asyncResultSourceIds(msg) : undefined} entranceKey={`${sessionId}:${key}`}
             data-chat-arrival={arriving ? part?.kind === "status" ? "attention" : item.kind : undefined}>
@@ -173,7 +174,7 @@ export function ChatTranscript({
     );
   };
 
-  const rendered: { key: string; heightKey: string; pinned?: boolean; target?: boolean; live: boolean; absorbedKeys?: string[]; blocks: () => EstimateBlock[]; render: () => ReactNode }[] = [];
+  const rendered: { key: string; heightKey: string; pinned?: boolean; target?: boolean; live: boolean; prompt?: boolean; absorbedKeys?: string[]; blocks: () => EstimateBlock[]; render: () => ReactNode }[] = [];
   const liveFrom = streamingIndex ?? Infinity;
   let writtenStart = 0;
   let durationAnchor: number | undefined;
@@ -195,6 +196,7 @@ export function ChatTranscript({
         key: itemKey(row),
         heightKey: heightKeyOf(row),
         pinned: pinMessage(row.index),
+        prompt: row.kind === "user" && row.index === lastUserIdx,
         target: isTargetEntry(entryIds[row.index]),
         live: row.index >= liveFrom,
         render: () => {
@@ -291,8 +293,12 @@ export function ChatTranscript({
           {t("chat.loadEarlier", { count: earlierTurnCount })}
         </div>
       )}
-      {rendered.slice(startIndex).map(({ key, heightKey, pinned, absorbedKeys, render }, index) => (
-        <TranscriptViewportRow key={key} cacheKey={heightKey} absorbedKeys={absorbedKeys} pinned={pinned || index + startIndex >= rendered.length - 2} render={render} />
+      {rendered.slice(startIndex).map(({ key, heightKey, pinned, prompt, absorbedKeys, render }, index) => (
+        <Fragment key={key}>
+          {/* Stays at the prompt's place in the flow while a floating prompt moves: the scroll code measures from here. */}
+          {prompt && <div ref={latestPromptRef} aria-hidden="true" />}
+          <TranscriptViewportRow sticky={prompt && stickyPrompt} cacheKey={heightKey} absorbedKeys={absorbedKeys} pinned={pinned || index + startIndex >= rendered.length - 2} render={render} />
+        </Fragment>
       ))}
     </SnapshotLinesContext.Provider>
   );
