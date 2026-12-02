@@ -1336,10 +1336,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
             style={{
               position: "absolute",
               bottom: "100%",
-              left: 0,
-              right: isMobile ? 0 : CHAT_MINIMAP_WIDTH,
-              display: "flex",
-              justifyContent: "center",
+              right: CHAT_COLUMN_PADDING + (isMobile ? 0 : CHAT_MINIMAP_WIDTH),
               paddingBottom: 10,
               pointerEvents: "none",
               zIndex: 20,
