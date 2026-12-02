@@ -58,6 +58,8 @@ export class SessionDraftSync {
   // Set once the session is gone; nothing else runs for this instance.
   private retired = false;
   private polling = false;
+  // A refresh was requested while a poll was in flight; its revision may be newer than that poll's answer.
+  private refreshQueued = false;
   private saving = false;
   private scheduled = false;
 
@@ -91,7 +93,11 @@ export class SessionDraftSync {
 
   /** Applies the newest server draft when clean, then saves any local draft. */
   async refresh(): Promise<void> {
-    if (this.polling || this.retired) return;
+    if (this.retired) return;
+    if (this.polling) {
+      this.refreshQueued = true;
+      return;
+    }
     this.polling = true;
     try {
       // The first read remembers the composer's text, so text typed or restored before it can be told apart.
@@ -110,6 +116,10 @@ export class SessionDraftSync {
       this.polling = false;
     }
     await this.flush();
+    if (this.refreshQueued && !this.retired) {
+      this.refreshQueued = false;
+      await this.refresh();
+    }
   }
 
   private readLocal(): SharedSessionDraft {
