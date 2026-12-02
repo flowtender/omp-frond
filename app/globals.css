@@ -2827,6 +2827,53 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
   outline-offset: 2px;
 }
 
+/* Find results in the transcript (useFindHighlights). One hue, `--warning`; intensity says the state: a hit block has a faint tint and rule,
+   the current one a full rule and ring. A closed block (thinking, tool card) shows a magnifier chip, outlined for a hit and filled for the
+   current one. `data-find-pulse` gives any block the current look while `pulseBlock` animates the opacity of this layer. */
+:is(.chat-reply-card, .chat-thinking-card, .chat-tool-card, .shell-output-preview, .transcript-user-bubble):is([data-find-hit], [data-find-pulse])::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--warning) 7%, transparent);
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--warning) 40%, transparent);
+}
+:is(.chat-reply-card, .chat-thinking-card, .chat-tool-card, .shell-output-preview, .transcript-user-bubble):is([data-find-current], [data-find-pulse])::before {
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  box-shadow:
+    inset 2px 0 0 var(--warning),
+    inset 0 0 0 1px color-mix(in srgb, var(--warning) 60%, transparent);
+}
+.chat-tool-card:has(.chat-tool-header [aria-expanded="false"])[data-find-hit]::after,
+.chat-thinking-card:has(> div > [aria-expanded="false"])[data-find-hit]::after,
+.transcript-user-bubble:has([aria-expanded="false"])[data-find-hit]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  width: 11px;
+  height: 11px;
+  pointer-events: none;
+  background: var(--warning);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.chat-tool-card:has(.chat-tool-header [aria-expanded="false"])[data-find-current]::after,
+.chat-thinking-card:has(> div > [aria-expanded="false"])[data-find-current]::after,
+.transcript-user-bubble:has([aria-expanded="false"])[data-find-current]::after {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
+}
+/* Matched text in open blocks, through the CSS Custom Highlight API. */
+::highlight(find-hit) {
+  background-color: color-mix(in srgb, var(--warning) 35%, transparent);
+}
+::highlight(find-hit-active) {
+  background-color: color-mix(in srgb, var(--warning) 75%, transparent);
+  color: var(--bg);
+}
+
 /* The empty new-session page's header above the composer (ChatWindow), on
    the composer's left edge: the brand (the logo, "omp-frond" and its versions
    line), then the project and worktree row (NewSessionContextBar) right

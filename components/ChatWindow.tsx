@@ -13,8 +13,10 @@ import { asBracketedPaste, toTerminalKeyData } from "@/lib/terminal-input";
 import { displayOptionsFor, type DisplayOptions } from "@/lib/message-display";
 import type { TranscriptNoticeVisibility } from "@/lib/transcript-notices";
 import { buildChatTranscript } from "@/lib/chat-transcript";
-import { FIND_QUERY_MAX_LENGTH, type FindHit } from "@/lib/transcript-find";
+import { FIND_QUERY_MAX_LENGTH, compileFindQuery, type FindHit } from "@/lib/transcript-find";
 import { useTranscriptFind } from "@/hooks/useTranscriptFind";
+import { useFindHighlights } from "@/hooks/useFindHighlights";
+import { blockOf, jumpAnchor, pulseBlock } from "@/lib/find-highlights";
 import { TranscriptFind } from "./TranscriptFind";
 import { attachDeferredTaskResults, undeliveredJobs } from "@/lib/task-tool-display";
 import { buildQuotedSelection } from "@/lib/quoted-selection";
@@ -736,6 +738,8 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     };
   }, [activeSearchTarget, loading, sessionBusy, loadOlderPage, handleSearchTargetHandled, scrollContainerRef]);
 
+  useFindHighlights({ containerRef: scrollContainerRef, hits: find.hits, current: find.activeHit, query: find.query });
+
   useLayoutEffect(() => {
     if (!pendingSearchScroll || pendingSearchScroll !== activeSearchTarget) return;
     const selector = `[data-entry-id="${CSS.escape(pendingSearchScroll.entryId)}"]`;
@@ -744,15 +748,16 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     // a loaded target's row mounted, so only a miss with the entry present is final.
     if (!element && !isScrollTargetMissFinal(entryIds, pendingSearchScroll.entryId, loading)) return;
     searchHoldRef.current?.();
-    if (element) {
-      const offset = 16;
-      scrollToMessage(element, offset);
+    const scroller = scrollContainerRef.current;
+    if (element && scroller) {
+      // A find hit in a long block scrolls to its first match; a sidebar hit has no match to show.
+      const matcher = pendingSearchScroll === findTargetRef.current ? compileFindQuery(findRef.current.query) : null;
+      const { anchor, offset } = jumpAnchor(scroller, element, matcher, 16);
+      scrollToMessage(anchor, offset);
       // Rows above the target mount and settle after the jump; keep the target at its offset until they have.
-      if (scrollContainerRef.current) searchHoldRef.current = holdScrollTarget(scrollContainerRef.current, element, offset);
-      element.animate([
-        { backgroundColor: "var(--bg-selected)" },
-        { backgroundColor: "transparent" },
-      ], { duration: 2500 });
+      searchHoldRef.current = holdScrollTarget(scroller, anchor, offset);
+      const block = blockOf(element);
+      if (block) pulseBlock(block);
     }
     setPendingSearchScroll(null);
     handleSearchTargetHandled(pendingSearchScroll);

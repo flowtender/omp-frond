@@ -20,8 +20,11 @@ export function isScrollHoldSettled(hold: ScrollHold) {
   return hold.stableFrames >= STABLE_FRAMES;
 }
 
+/** What a hold follows: an element, or anything that reports where it is, such as a text range. */
+export type ScrollAnchor = Pick<Element, "isConnected" | "getBoundingClientRect">;
+
 /** Starts holding `element` at `offset` px below the top of `scroller`; the returned function stops it. */
-export function holdScrollTarget(scroller: HTMLElement, element: HTMLElement, offset: number): () => void {
+export function holdScrollTarget(scroller: HTMLElement, element: ScrollAnchor, offset: number): () => void {
   const startedAt = performance.now();
   let hold: ScrollHold = { stableFrames: 0, correction: 0 };
   let frame = 0;

@@ -3179,7 +3179,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
 
   // Jump to a search hit or branch row: the clicked message becomes the top
   // of the viewport, and follow stays paused until the user resumes it.
-  const scrollToMessage = useCallback((element: HTMLElement, viewportOffset = 16) => {
+  const scrollToMessage = useCallback((element: Pick<Element, "getBoundingClientRect">, viewportOffset = 16) => {
     stickToTailRef.current = false;
     tailFollower.cancel();
     const container = scrollContainerRef.current;
