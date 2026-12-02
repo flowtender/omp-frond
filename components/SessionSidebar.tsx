@@ -1152,6 +1152,17 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
         if (d.isGit) nonGitCwdsRef.current?.delete(selectedCwd);
         else nonGitCwdsRef.current?.add(selectedCwd);
         rememberCwdGitStatus(selectedCwd, Boolean(d.isGit));
+        // A listing that no longer holds the selected checkout (an agent or the
+        // shell removed it) re-points the selection at the checkout the server
+        // resolved, so the label, file browser and new-session bar agree.
+        const listed = d.worktrees ?? [];
+        if (
+          d.isGit && d.isTopLevel && d.currentWorktreePath
+          && !listed.some((w) => w.path === selectedCwd)
+          && listed.some((w) => w.path === d.currentWorktreePath)
+        ) {
+          setSelectedCwd(d.currentWorktreePath);
+        }
         setWorktreeState({
           forCwd: selectedCwd,
           projectRoot: d.projectRoot,

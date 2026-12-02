@@ -2,7 +2,7 @@
 
 /** Renders browser settings for appearance, animations, input, tool display, notifications, and language. */
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import {
   CHAT_CONTENT_WIDTH_DEFAULT,
@@ -95,9 +95,21 @@ function ToolExpansionRow({ toolName }: { toolName: string }) {
 }
 
 /** The "all tools" row stays visible; its caret shows a row per loaded tool. */
-function ToolExpansionSettings({ tools }: { tools: ToolEntry[] | null | undefined }) {
+function ToolExpansionSettings({ tools: sessionTools }: { tools: ToolEntry[] | null | undefined }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const [sessionlessTools, setSessionlessTools] = useState<ToolEntry[] | null>(null);
+  // Without a session's tool list, show what omp offers before one exists.
+  useEffect(() => {
+    if (sessionTools) return;
+    const controller = new AbortController();
+    fetch("/api/tools", { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { tools?: ToolEntry[] } | null) => setSessionlessTools(data?.tools ?? null))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [sessionTools]);
+  const tools = sessionTools ?? sessionlessTools;
   const names = useMemo(() => (tools ?? []).filter((tool) => tool.active).map((tool) => tool.name).sort(), [tools]);
   const modes = useToolExpansionPreferences(names);
   const fallback = useExpansionPreference("tools");

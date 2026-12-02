@@ -38,6 +38,12 @@ falls back to the session getter.
   [Tools panel](../../components/ToolDefinitionsPanel.tsx) lists only
   `active && !declarationHidden`. The RPC does not supply parameter schemas or
   prompt guidelines. See [MCP](mcp.md) for MCP naming and presentation.
+- `GET /api/tools` (`lib/tools-service.ts`) lists tools with no session, for the
+  "All tool calls" row in Settings when `get_tools` has not loaded. It returns the
+  builtins from the SDK's `BUILTIN_TOOL_NAMES` (`active` when the default state is
+  `on`) plus custom tools loaded from user-level paths only, the set an untrusted
+  project's session loads. Loading runs those tools' factories. Extension and MCP
+  tools appear only in a session's `get_tools`.
 - Live tool timers use the worker's start timestamp. See
   [Tool events and cards](transcript.md#tool-events-and-cards) for active-tool
   snapshots, reconnect behavior, and why nested calls are excluded.

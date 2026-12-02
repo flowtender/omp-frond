@@ -66,6 +66,8 @@ Removing a worktree does not delete:
 
 If the worktree has uncommitted or untracked files, Git refuses the removal. omp-frond then offers a force remove action. Force removal discards the uncommitted files in that checkout, so use it only when you no longer need those changes.
 
+If an agent or a shell removes the worktree you have selected, the Files tab moves its selection to the main checkout once it reloads the worktree list.
+
 ## Sessions and Worktrees
 
 omp-frond groups sessions by project root, so sessions from the main checkout and linked worktrees appear together.
