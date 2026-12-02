@@ -6,10 +6,12 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useI18n } from "@/hooks/useI18n";
 import { useApplyOffer } from "@/hooks/useApplyOffer";
 import { sendAgentCommand, type RuntimeSessionBinding } from "@/lib/agent-client";
+import { copyText } from "@/lib/clipboard";
 import type {
   PromptBlockId,
   PromptBlockView,
   PromptBlocksResponse,
+  PromptBundledTexts,
   PromptFileConflictResponse,
   PromptFileSaveResponse,
   PromptPreviewResult,
@@ -20,10 +22,12 @@ import { PromptEditorDialog } from "./PromptEditorDialog";
 import { PromptBlocksEditor } from "./PromptBlocksEditor";
 import {
   baseSourceText,
+  bundledState,
+  bundledTab,
   draftsAfterEdit,
   draftsAfterSave,
   fileNameOf,
-  initialTabPath,
+  initialTabKey,
   matchingTemplatePattern,
   needsBlankPromptConfirmation,
   newFilePath,
@@ -82,6 +86,8 @@ export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId
   const modelListId = useId();
   const [blocks, setBlocks] = useState<PromptBlockView[] | null>(null);
   const [templates, setTemplates] = useState<PromptTemplatesView | null>(null);
+  const [bundledTexts, setBundledTexts] = useState<PromptBundledTexts>({});
+  const [copied, setCopied] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [viewId, setViewId] = useState<PromptView>("base");
   const [selected, setSelected] = useState<Partial<Record<PromptView, string>>>({});
@@ -114,6 +120,7 @@ export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId
       if (!ok) throw new Error(body.error ?? "Could not load the prompt files");
       setBlocks(body.blocks);
       setTemplates(body.templates);
+      setBundledTexts(body.bundled);
       setLoadError(null);
     } catch (error) {
       setLoadError(errorText(error));
@@ -123,7 +130,7 @@ export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId
 
   // The open chat's model and the base prompt it was built from mark the template tab in effect; opening a dormant chat's state is what the preview does too.
   useEffect(() => {
-    if (viewId !== "templates" || !sessionId) return;
+    if ((viewId !== "templates" && viewId !== "base") || !sessionId) return;
     let current = true;
     (async () => {
       const state = await sendAgentCommand<{ model?: { provider: string; id: string } }>(sessionId, { type: "get_state" }, binding.current);
@@ -146,23 +153,28 @@ export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId
   const block = viewId === "templates" ? undefined : blocks?.find((item) => item.id === viewId);
   const matchingPattern = matchingTemplatePattern(templates?.entries.map((entry) => entry.pattern) ?? [], chatPrompt.model);
   const chatBase = chatPrompt.provenance?.base;
+  const baseWinnerPath = blocks?.find((item) => item.id === "base")?.winnerPath ?? null;
+  const bundledText = viewId === "title" ? bundledTexts.title : viewId === "append" ? undefined : bundledTexts.base;
   const tabs = useMemo((): PromptTab[] => {
-    if (viewId === "templates") return templateTabs(templates?.entries ?? [], matchingPattern, chatBase);
+    const bundled = bundledText === undefined ? [] : [bundledTab(bundledText, viewId === "title"
+      ? bundledState(block?.winnerPath ?? null, false)
+      : bundledState(baseWinnerPath, (templates?.entries.length ?? 0) > 0, chatBase))];
+    if (viewId === "templates") return [...bundled, ...templateTabs(templates?.entries ?? [], matchingPattern, chatBase)];
     if (!block) return [];
     const extras = extraTabs
       .filter((extra) => extra.blockId === block.id && !block.candidates.some((candidate) => candidate.path === extra.tab.path))
       .map((extra) => extra.tab);
-    return [...block.candidates, ...extras];
-  }, [viewId, block, extraTabs, templates, matchingPattern, chatBase]);
-  const defaultKey = viewId === "templates" ? tabs.find((item) => item.state === "winner")?.pattern : block && initialTabPath(block);
+    // Lowest priority on the left: omp's own prompt, then the candidates from last to first, then files not yet created.
+    return [...bundled, ...[...block.candidates].reverse(), ...extras];
+  }, [viewId, block, extraTabs, templates, matchingPattern, chatBase, bundledText, baseWinnerPath]);
+  const defaultKey = initialTabKey(tabs);
   const tab = tabs.find((item) => tabKeyOf(item) === (selected[viewId] ?? defaultKey)) ?? tabs[0];
   const draft = tab ? drafts[tab.path] : undefined;
   const content = draft?.content ?? tab?.content ?? "";
   const dirty = draft !== undefined;
   const readOnly = tab?.editable === false || tab?.restricted === true;
   const previewKind = viewId === "templates" ? "template" : tab ? previewKindOf(tab.path) : "text";
-  const previews = viewId === "base" || viewId === "templates";
-  const baseWinnerPath = blocks?.find((item) => item.id === "base")?.winnerPath ?? null;
+  const previews = (viewId === "base" || viewId === "templates") && tab?.bundled !== true;
   const problem = viewId === "templates" && tab ? templateFileProblem(tab) : null;
   // Blocks outline a template; a literal prompt file has no tags to outline or comment out.
   const outlinable = viewId === "templates" || (viewId === "base" && (tab?.bundled === true || previewKind === "template"));
@@ -204,6 +216,13 @@ export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId
       clearTimeout(timer);
     };
   }, [previews, tab, content, previewKind, sessionId, cwd]);
+
+  const copyBundled = (text: string) => {
+    copyText(text).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    }, () => undefined);
+  };
 
   const performSave = async (target: PromptTab, force: boolean) => {
     const pending = drafts[target.path];
@@ -352,7 +371,7 @@ export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId
               className="prompt-editor-tab"
               onClick={() => { setSelected((current) => ({ ...current, [viewId]: key })); setAdding(false); }}
             >
-              <span>{t(`prompts.level.${item.level}`)} · {item.pattern ?? fileNameOf(item.path)}</span>
+              <span>{item.bundled ? t("prompts.bundled.tab") : `${t(`prompts.level.${item.level}`)} · ${item.pattern ?? fileNameOf(item.path)}`}</span>
               {item.providerId !== "native" && <span className="prompt-editor-tab-provider">{item.providerName}</span>}
               {itemProblem && <span className="prompt-editor-tab-warning" role="img" aria-label={t(`prompts.templates.${itemProblem}`)} title={t(`prompts.templates.${itemProblem}`)}>⚠</span>}
               {drafts[item.path] && <span className="prompt-editor-tab-dirty" aria-label={t("prompts.unsaved")}>●</span>}
@@ -425,38 +444,67 @@ export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId
         </div>
       )}
 
-      {viewId === "templates" && !tab && <p className="prompt-editor-hint">{t("prompts.templates.none")}</p>}
+      {viewId === "templates" && templates.entries.length === 0 && <p className="prompt-editor-hint">{t("prompts.templates.none")}</p>}
 
       {tab && (
         <section className="prompt-editor-file">
           <div className="prompt-editor-file-head">
-            <code className="prompt-editor-path">{tab.path}</code>
+            {tab.bundled ? <span className="prompt-editor-path">{t(viewId === "title" ? "prompts.bundled.source.title" : "prompts.bundled.source.base")}</span> : <code className="prompt-editor-path">{tab.path}</code>}
             <span className="prompt-editor-state" data-tone={tabTone(tab.state)}>
-              {tab.pattern === undefined
-                ? t(`prompts.state.${tab.state}`)
-                : tab.state === "winner" ? t("prompts.templates.matches") : tab.matchesModel ? t("prompts.templates.matchesIdle") : t("prompts.templates.applies", { pattern: tab.pattern })}
+              {tab.bundled
+                ? t(`prompts.bundled.state.${tab.state}`)
+                : tab.pattern === undefined
+                  ? t(`prompts.state.${tab.state}`)
+                  : tab.state === "winner" ? t("prompts.templates.matches") : tab.matchesModel ? t("prompts.templates.matchesIdle") : t("prompts.templates.applies", { pattern: tab.pattern })}
               {!tab.exists && ` · ${t("prompts.notCreated")}`}
             </span>
           </div>
           {problem && <p role="status" className="prompt-editor-hint">{t(`prompts.templates.${problem}`)}</p>}
           {tab.restricted && <p role="status" className="prompt-editor-hint">{t("prompts.restricted")}</p>}
-          {tab.editable === false && <p role="status" className="prompt-editor-hint">{t("prompts.templates.readOnly")}</p>}
-          {previewKind === "template" && <p className="prompt-editor-hint">{t("prompts.templateSyntax")}</p>}
-          <textarea
-            className="prompt-editor-textarea"
-            value={content}
-            aria-label={fileNameOf(tab.path)}
-            spellCheck={false}
-            readOnly={readOnly}
-            onChange={(event) => edit(event.target.value)}
-          />
+          {tab.editable === false && !tab.bundled && <p role="status" className="prompt-editor-hint">{t("prompts.templates.readOnly")}</p>}
+          {tab.bundled && <p className="prompt-editor-hint">{t(viewId === "title" ? "prompts.bundled.hint.title" : "prompts.bundled.hint.base")}</p>}
+          {previewKind === "template" && !tab.bundled && <p className="prompt-editor-hint">{t("prompts.templateSyntax")}</p>}
+          {outlinable && (
+            <div role="group" aria-label={t("prompts.mode.label")} className="config-scope-switch is-small prompt-editor-mode">
+              {(["source", "blocks"] as const).map((mode) => (
+                <button key={mode} type="button" aria-pressed={editorMode === mode} className="config-scope-switch-option" onClick={() => setEditorMode(mode)}>
+                  {t(`prompts.mode.${mode}`)}
+                </button>
+              ))}
+            </div>
+          )}
+          {outlinable && editorMode === "blocks" ? (
+            <PromptBlocksEditor
+              key={tabKeyOf(tab)}
+              value={content}
+              readOnly={readOnly}
+              onChange={edit}
+              settingLabels={settingLabels}
+              onOpenSetting={onOpenSetting}
+            />
+          ) : (
+            <textarea
+              className="prompt-editor-textarea"
+              value={content}
+              aria-label={tab.bundled ? t("prompts.bundled.tab") : fileNameOf(tab.path)}
+              spellCheck={false}
+              readOnly={readOnly}
+              onChange={(event) => edit(event.target.value)}
+            />
+          )}
           <div className="prompt-editor-actions">
-            <ConfigButton variant="primary" size="small" disabled={!dirty || saving || readOnly} onClick={save}>
-              {saving ? t("prompts.saving") : t("prompts.save")}
-            </ConfigButton>
-            <ConfigButton size="small" disabled={!dirty || saving} onClick={() => discard(tab.path)}>{t("prompts.revert")}</ConfigButton>
-            {tab.pattern !== undefined && (
-              <ConfigButton size="small" disabled={saving} onClick={() => void removeTemplate(tab)}>{t("prompts.templates.remove")}</ConfigButton>
+            {tab.bundled ? (
+              <ConfigButton size="small" onClick={() => copyBundled(tab.content)}>{copied ? t("prompts.bundled.copied") : t("prompts.bundled.copy")}</ConfigButton>
+            ) : (
+              <>
+                <ConfigButton variant="primary" size="small" disabled={!dirty || saving || readOnly} onClick={save}>
+                  {saving ? t("prompts.saving") : t("prompts.save")}
+                </ConfigButton>
+                <ConfigButton size="small" disabled={!dirty || saving} onClick={() => discard(tab.path)}>{t("prompts.revert")}</ConfigButton>
+                {tab.pattern !== undefined && (
+                  <ConfigButton size="small" disabled={saving} onClick={() => void removeTemplate(tab)}>{t("prompts.templates.remove")}</ConfigButton>
+                )}
+              </>
             )}
             {saveError && <span role="alert" className="config-add-source-error">{saveError}</span>}
           </div>
