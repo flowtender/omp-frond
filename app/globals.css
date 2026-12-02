@@ -3581,15 +3581,21 @@ span.token.table {
 .session-dock-drawer {
   --drawer-hidden: -100%;
   --drawer-sign: 1;
+  /* Rests just above the composer, like the floating panels. */
+  --drawer-bottom: 12px;
   position: absolute;
-  top: 0;
-  bottom: 0;
+  bottom: var(--drawer-bottom);
   left: 0;
   z-index: 2;
+  display: flex;
+  flex-direction: column;
   width: min(86%, 340px);
+  max-height: calc(100% - var(--drawer-bottom) - 12px);
   transform: translateX(var(--drawer-hidden));
   pointer-events: none;
 }
+/* An open subagent shows its transcript, which needs the whole margin height. */
+.session-dock-drawer:has(.subagent-panel[data-detail]) { height: calc(100% - var(--drawer-bottom) - 12px); }
 .session-dock-drawer[data-side="right"] {
   --drawer-hidden: 100%;
   --drawer-sign: -1;
@@ -3607,7 +3613,7 @@ span.token.table {
 .session-dock-drawer-body {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  flex: 0 1 auto;
   min-height: 0;
   border: 1px solid var(--border);
   background: var(--bg-panel);
@@ -3644,7 +3650,7 @@ span.token.table {
 .session-dock-drawer-content:has(> .subagent-panel) { padding: 0; }
 .session-dock-tab {
   position: absolute;
-  top: 28%;
+  bottom: 12px;
   display: flex;
   flex-direction: column;
   align-items: center;
