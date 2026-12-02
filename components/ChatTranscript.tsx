@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore, type ReactNode, type Ref } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import type { TokenDisplayMode } from "@/hooks/useTokenDisplay";
+import { useCombineTokenInput, type TokenDisplayMode } from "@/hooks/useTokenDisplay";
 import { getVisibleRenderWindow } from "@/lib/chat-lazy-load";
 import type { buildChatTranscript, ChatTranscriptItem } from "@/lib/chat-transcript";
 import { isMessageGroupAnchor } from "@/lib/message-display";
@@ -71,6 +71,7 @@ export function ChatTranscript({
   visibleCount, hasEarlierMessages, earlierTurnCount, earlierSentinelRef,
 }: Props) {
   const { t } = useI18n();
+  const combineInput = useCombineTokenInput();
   const snapshotLines = useSnapshotLinesProvider(messages, streamingIndex ?? messages.length);
   const { rows, results, lastUserIndex: lastUserIdx, foldedRequests } = transcript;
   // Row heights are stored per expansion state, so a change of any card's or preference's state re-reads them.
@@ -106,7 +107,7 @@ export function ChatTranscript({
     const arriving = !loading && !restoringScroll && idx >= lastUserIdx && !entryIds[idx];
     if (item.kind === "model" && msg.role === "assistant") {
       if (!showTokenFlow) return tokenDisplay === "text" && foldedRequests.has(idx) && msg.usage
-        ? <div key={key} className="transcript-message text-xs text-text-dim">{formatUsage(msg.usage, true, true)}</div>
+        ? <div key={key} className="transcript-message text-xs text-text-dim">{formatUsage(msg.usage, true, true, combineInput)}</div>
         : null;
       return <ModelTokenFlow key={key} message={msg} modelNames={modelNames} streaming={idx === streamingIndex} />;
     }

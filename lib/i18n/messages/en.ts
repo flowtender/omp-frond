@@ -147,7 +147,7 @@ export const enLocale: LocalePlugin = {
     "settings.tokenDisplay.flow": "Flow",
     "settings.tokenDisplay.text": "Text",
     "settings.tokenDisplay.off": "Off",
-    "settings.combineFoldInput": "Combine input and cache writes in collapsed details",
+    "settings.combineTokenInput": "Combine input and cache writes",
     "settings.chatContentWidth": "Chat content width",
     "settings.chatContentFontSize": "Chat & terminal font size",
     "settings.typography": "Fonts & layout",

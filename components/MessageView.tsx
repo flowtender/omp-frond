@@ -31,7 +31,7 @@ import { useToolDisplayPreference } from "@/hooks/useToolDisplayPreference";
 import { usePythonFormatSettings } from "@/hooks/usePythonFormat";
 import { useFormattedEvalCode } from "@/hooks/useFormattedEvalCode";
 import { useSnapshotLines } from "@/hooks/useSnapshotLines";
-import type { TokenDisplayMode } from "@/hooks/useTokenDisplay";
+import { useCombineTokenInput, type TokenDisplayMode } from "@/hooks/useTokenDisplay";
 import { TokenFlow, TokenFlowHandoff } from "./TokenFlow";
 import { TranscriptBlock } from "./TranscriptBlock";
 import { TranscriptGrowth } from "./TranscriptGrowth";
@@ -779,6 +779,7 @@ function AssistantMessageView({
   hideTokenCounts?: boolean;
 }) {
   const { t } = useI18n();
+  const combineInput = useCombineTokenInput();
   const { hideThinkingBlock } = useDisplaySettings();
   const time = useMemo(() => showTimestamp || tokenDisplay === "flow" ? formatTime(message.timestamp) : null, [message.timestamp, showTimestamp, tokenDisplay]);
   const start = transcriptPart?.start ?? 0;
@@ -858,7 +859,7 @@ function AssistantMessageView({
   const handoffTime = hasToolHandoff ? handoffTimeOf(message) : null;
   if (blocks.length === 0 && !isStreaming && !providerError && !truncated && !transcriptPart?.metadata) return flow ?? null;
   const usageText = !isStreaming && message.usage && (!transcriptPart || transcriptPart.metadata)
-    ? formatUsage(message.usage, hideCost, tokenDisplay === "text" && !hideTokenCounts) : "";
+    ? formatUsage(message.usage, hideCost, tokenDisplay === "text" && !hideTokenCounts, combineInput) : "";
   const replyFooter = (
       <ReplyFooter>
         {(usageText || turnDurationMs !== undefined) && !isStreaming && (
@@ -3360,13 +3361,14 @@ export function formatUsage(usage: {
   cacheRead: number;
   cacheWrite: number;
   cost: { total: number };
-}, hideCost: boolean | undefined, includeCounts: boolean): string {
+}, hideCost: boolean | undefined, includeCounts: boolean, combineInput: boolean): string {
   const parts = [];
   if (includeCounts) {
-    if (usage.input) parts.push(`${usage.input.toLocaleString()} in`);
+    const input = usage.input + (combineInput ? usage.cacheWrite : 0);
+    if (input) parts.push(`${input.toLocaleString()} in`);
     if (usage.output) parts.push(`${usage.output.toLocaleString()} out`);
     if (usage.cacheRead) parts.push(`${usage.cacheRead.toLocaleString()} cache R`);
-    if (usage.cacheWrite) parts.push(`${usage.cacheWrite.toLocaleString()} cache W`);
+    if (!combineInput && usage.cacheWrite) parts.push(`${usage.cacheWrite.toLocaleString()} cache W`);
   }
   if (usage.cost?.total && !hideCost) parts.push(`$${usage.cost.total.toFixed(4)}`);
   return parts.join(" · ");

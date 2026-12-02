@@ -1,7 +1,7 @@
 /** Fades and slides newly arrived transcript content in once per key, staggering tool outputs, or flies it from the dock row it answers. */
 
 import { useContext, useLayoutEffect, useRef, type ComponentProps } from "react";
-import { ChatAnimationsContext } from "@/hooks/useChatAnimations";
+import { ChatAnimationsContext, TranscriptWaitForScrollContext } from "@/hooks/useChatAnimations";
 import { flyFromDock } from "@/lib/dock-flight";
 import { createAnimationQueue, type AnimationQueue } from "@/lib/animation-queue";
 
@@ -33,7 +33,7 @@ function markEntranceStarted(key: string) {
 }
 
 export function TranscriptGrowth({ arrival, toolArrival, flightFrom, entranceKey, className, children, ...props }: ComponentProps<"div"> & {
-  /** The content arrived live and enters immediately. */
+  /** The content arrived live and should animate in. */
   arrival?: boolean;
   /** The content is a tool output that waits for earlier tool outputs to finish entering. */
   toolArrival?: boolean;
@@ -43,11 +43,13 @@ export function TranscriptGrowth({ arrival, toolArrival, flightFrom, entranceKey
   entranceKey?: string;
 }) {
   const duration = useContext(ChatAnimationsContext);
+  const waitForScroll = useContext(TranscriptWaitForScrollContext);
   const ref = useRef<HTMLDivElement>(null);
   const key = useRef(entranceKey);
   const flight = useRef(flightFrom);
   const pending = useRef(Boolean((arrival || toolArrival) && !(entranceKey && startedEntrances.has(entranceKey))));
   const queued = useRef(toolArrival);
+  const releaseEntrance = useRef<(() => void) | null>(null);
 
   useLayoutEffect(() => {
     const outer = ref.current;
@@ -71,7 +73,7 @@ export function TranscriptGrowth({ arrival, toolArrival, flightFrom, entranceKey
       pending.current = false;
       outer.removeAttribute("data-entrance");
     };
-    // Hold the first frame until the block is on screen and, for tool outputs, until earlier ones have started entering.
+    // Hold the first frame while waiting for scroll or for earlier tool outputs.
     // data-entrance is "unseen", then "queued" (tool outputs only), then "playing", and absent once the entrance is over.
     animation.pause();
     animation.currentTime = 0;
@@ -86,9 +88,8 @@ export function TranscriptGrowth({ arrival, toolArrival, flightFrom, entranceKey
       outer.setAttribute("data-entrance", "playing");
       animation.play();
     };
-    const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      observer.disconnect();
+    releaseEntrance.current = () => {
+      releaseEntrance.current = null;
       if (!queue) {
         play();
         return;
@@ -100,16 +101,32 @@ export function TranscriptGrowth({ arrival, toolArrival, flightFrom, entranceKey
         // Not Promise.withResolvers(): Safari before 17.4 lacks it, and the client targets iOS 16.2.
         return new Promise<void>((resolve) => setTimeout(resolve, TOOL_STAGGER_MS));
       });
-    });
-    observer.observe(outer);
+    };
     return () => {
       cancelled = true;
-      observer.disconnect();
+      releaseEntrance.current = null;
       outer.removeAttribute("data-entrance");
       animation.onfinish = null;
       animation.cancel();
     };
   }, [duration]);
+
+  useLayoutEffect(() => {
+    const outer = ref.current;
+    const reveal = releaseEntrance.current;
+    if (!outer || !reveal) return;
+    if (!waitForScroll) {
+      reveal();
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      if (releaseEntrance.current === reveal) reveal();
+    });
+    observer.observe(outer);
+    return () => observer.disconnect();
+  }, [duration, waitForScroll]);
 
   return (
     <div ref={ref} className={className ? `transcript-growth flow-root min-w-0 ${className}` : "transcript-growth flow-root min-w-0"} {...props}>

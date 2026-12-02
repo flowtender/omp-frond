@@ -10,7 +10,8 @@ const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 const { ChatTranscript } = await jiti.import("./ChatTranscript.tsx");
 const { ProcessDetailsGroup } = await jiti.import("./ProcessDetailsGroup.tsx");
 const { StreamingTranscript } = await jiti.import("./StreamingTranscript.tsx");
-const { setCombineFoldInput } = await jiti.import("@/hooks/useTokenDisplay");
+const { setCombineTokenInput } = await jiti.import("@/hooks/useTokenDisplay");
+const { ChatAnimationsContext } = await jiti.import("@/hooks/useChatAnimations");
 const { buildChatTranscript } = await jiti.import("@/lib/chat-transcript");
 const { setExpansionPreference } = await jiti.import("@/lib/expansion-preference");
 const { createStreamingStore } = await jiti.import("@/lib/streaming-message");
@@ -19,14 +20,14 @@ const user = { role: "user", content: "inspect the project", timestamp: 1000 };
 const reply = (text, extra = {}) => ({ role: "assistant", provider: "test", model: "test", stopReason: "stop", content: [{ type: "text", text }], ...extra });
 const work = (text) => reply(text, { stopReason: "toolUse", content: [{ type: "text", text }, { type: "toolCall", toolCallId: text, toolName: "read", input: { path: "example.txt" } }] });
 
-function withTranscriptDom(run, { processPreference = "automatic", onlyPinnedRows = false } = {}) {
+function withTranscriptDom(run, { processPreference = "automatic", onlyPinnedRows = false, intersectionObserver } = {}) {
   const window = new Window({ url: "http://localhost" });
   const { document } = window;
   // No intersections are delivered: only rows pinned by the real renderer mount.
-  const IntersectionObserver = onlyPinnedRows ? class {
+  const IntersectionObserver = intersectionObserver ?? (onlyPinnedRows ? class {
     observe() {}
     unobserve() {}
-  } : undefined;
+  } : undefined);
   const ResizeObserver = class {
     observe() {}
     disconnect() {}
@@ -51,12 +52,13 @@ function withTranscriptDom(run, { processPreference = "automatic", onlyPinnedRow
   }
 }
 
-function renderTranscript(messages, { processPreference, onlyPinnedRows, cacheMissMarker = false, sessionEventNotices = {}, ...overrides } = {}) {
+function renderTranscript(messages, { processPreference, onlyPinnedRows, cacheMissMarker = false, sessionEventNotices = {}, combineInput = false, ...overrides } = {}) {
   const noticeVisibility = {
     cache_miss: cacheMissMarker, model_usage: false, model_change: false, thinking_level_change: false, service_tier_change: false,
     ...sessionEventNotices,
   };
   return withTranscriptDom(({ host, render }) => {
+    act(() => setCombineTokenInput(combineInput));
     render(createElement(ChatTranscript, {
       transcript: buildChatTranscript(messages, {}, noticeVisibility),
       showTokenFlow: overrides.tokenDisplay === "flow",
@@ -258,6 +260,29 @@ test("flow shows one set of counts when a reply's thinking and answer are split"
   assert.match(off, /\$0\.1250/);
 });
 
+test("combines input and cache writes on individual requests in text and flow", () => {
+  const usage = { input: 374, output: 120, cacheRead: 16, cacheWrite: 52, cost: { total: 0 } };
+  const answer = reply("answer", { usage });
+  const withThinking = { ...answer, content: [{ type: "thinking", thinking: "review" }, ...answer.content] };
+  for (const message of [answer, withThinking]) {
+    const messages = [user, message];
+    const options = { processPreference: "expanded" };
+    const text = renderTranscript(messages, options);
+    assert.match(text, /374 in · 120 out · 16 cache R · 52 cache W/);
+    const combinedText = renderTranscript(messages, { ...options, combineInput: true });
+    assert.match(combinedText, /426 in · 120 out · 16 cache R/);
+    assert.doesNotMatch(combinedText, /cache W/);
+
+    const flow = renderTranscript(messages, { ...options, tokenDisplay: "flow" });
+    assert.match(flow, /New input: 374/);
+    assert.match(flow, /Cache Write: 52/);
+    const combinedFlow = renderTranscript(messages, { ...options, tokenDisplay: "flow", combineInput: true });
+    assert.match(combinedFlow, /title="Input: 426"/);
+    assert.match(combinedFlow, /Cache Read: 16/);
+    assert.doesNotMatch(combinedFlow, /Cache Write/);
+  }
+});
+
 test("collapsed details move cache reads to the right and can combine input and writes", () => {
   withTranscriptDom(({ host, render }) => {
     const renderGroup = (tokenDisplay) => render(createElement(ProcessDetailsGroup, {
@@ -266,7 +291,7 @@ test("collapsed details move cache reads to the right and can combine input and 
       t: (key) => key, renderDetails: () => null,
     }));
     for (const mode of ["flow", "text"]) {
-      act(() => setCombineFoldInput(false));
+      act(() => setCombineTokenInput(false));
       renderGroup(mode);
       const totals = host.querySelector(mode === "flow" ? ".token-flow-fold-center" : ".transcript-fold-totals");
       const reads = mode === "flow" ? host.querySelector(".token-flow-fold-input") : totals;
@@ -275,7 +300,7 @@ test("collapsed details move cache reads to the right and can combine input and 
       assert.match(reads.textContent, /Cache Read: .*≥16/);
       if (mode === "flow") assert.doesNotMatch(totals.textContent, /Cache Read/);
 
-      act(() => setCombineFoldInput(true));
+      act(() => setCombineTokenInput(true));
       assert.match(totals.textContent, /Input: .*≥426/);
       assert.doesNotMatch(totals.textContent, /Cache Write|New input/);
       assert.match(reads.textContent, /Cache Read: .*≥16/);
@@ -402,6 +427,7 @@ test("renders one model row while awaiting the first assistant snapshot", () => 
     const noticeVisibility = { cache_miss: false, model_usage: false, model_change: false, thinking_level_change: false, service_tier_change: false };
     const renderReply = (waitingForModel) => render(createElement(StreamingTranscript, {
       store, onCommit: () => {}, displayOptions: {}, waitingForModel,
+      autoFollowPaused: false,
       model: { provider: "test", modelId: "pending-model" },
       transcript: buildChatTranscript([], {}, noticeVisibility), messages: [], entryIds: [], messageKeys: [],
       toolResultsMap: new Map(), modelNames: {}, messageCwd: "/project", sessionId: "fixture",
@@ -428,6 +454,7 @@ test("keeps the reply's DOM when the streamed message commits", () => {
     const streamed = reply("final words", { timestamp: 1234 });
     const renderTranscript = (messages) => render(createElement(StreamingTranscript, {
       store, onCommit: () => {}, displayOptions: {}, waitingForModel: false,
+      autoFollowPaused: false,
       model: null,
       transcript: buildChatTranscript(messages, {}, noticeVisibility), messages, entryIds: [],
       messageKeys: messages.map((_, index) => `live::${index}`),
@@ -448,4 +475,54 @@ test("keeps the reply's DOM when the streamed message commits", () => {
     assert.equal(host.querySelector(".chat-reply-card"), card);
     assert.equal(host.querySelectorAll(".chat-reply-card").length, 1);
   });
+});
+
+test("entrances wait for visibility only while auto-follow is on", () => {
+  for (const trigger of ["visible", "pause", "already paused"]) {
+    const intersections = new Map();
+    class IntersectionObserver {
+      constructor(callback) { this.callback = callback; }
+      observe(element) {
+        this.element = element;
+        intersections.set(element, () => this.callback([{ isIntersecting: true }]));
+      }
+      unobserve(element) { intersections.delete(element); }
+      disconnect() { this.unobserve(this.element); }
+    }
+
+    withTranscriptDom(({ host, render }) => {
+      const animations = new WeakMap();
+      host.ownerDocument.defaultView.HTMLElement.prototype.animate = function () {
+        const animation = {
+          playState: "running",
+          play() { this.playState = "running"; },
+          pause() { this.playState = "paused"; },
+          cancel() { this.playState = "idle"; },
+        };
+        animations.set(this, animation);
+        return animation;
+      };
+      const store = createStreamingStore();
+      const messages = [reply("new reply")];
+      const renderReply = (autoFollowPaused) => render(createElement(ChatAnimationsContext, { value: 800 }, createElement(StreamingTranscript, {
+        store, onCommit: () => {}, displayOptions: {}, waitingForModel: false, model: null, autoFollowPaused,
+        transcript: buildChatTranscript(messages, {}, {}), messages, entryIds: [], messageKeys: ["reply"],
+        toolResultsMap: new Map(), modelNames: {}, sessionId: `entrance-${trigger}`,
+        sessionBusy: false, isStreaming: false, isCompacting: false, loading: false, restoringScroll: false,
+        visibleCount: 100, hasEarlierMessages: false, earlierTurnCount: 0,
+        hideCost: false, tokenDisplay: "text", showTokenFlow: false, noticeVisibility: {},
+      })));
+
+      renderReply(trigger === "already paused");
+      const row = host.querySelector('[data-chat-arrival="assistant"]');
+      const animation = animations.get(row);
+      if (trigger !== "already paused") {
+        assert.equal(animation.playState, "paused", trigger);
+        if (trigger === "pause") renderReply(true);
+        else intersections.get(row)();
+      }
+      assert.equal(animation.playState, "running", trigger);
+      assert.equal(animations.get(row), animation, trigger);
+    }, { intersectionObserver: IntersectionObserver });
+  }
 });
