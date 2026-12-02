@@ -13,6 +13,9 @@ import { asBracketedPaste, toTerminalKeyData } from "@/lib/terminal-input";
 import { displayOptionsFor, type DisplayOptions } from "@/lib/message-display";
 import type { TranscriptNoticeVisibility } from "@/lib/transcript-notices";
 import { buildChatTranscript } from "@/lib/chat-transcript";
+import { FIND_QUERY_MAX_LENGTH, type FindHit } from "@/lib/transcript-find";
+import { useTranscriptFind } from "@/hooks/useTranscriptFind";
+import { TranscriptFind } from "./TranscriptFind";
 import { attachDeferredTaskResults, undeliveredJobs } from "@/lib/task-tool-display";
 import { buildQuotedSelection } from "@/lib/quoted-selection";
 import { dropMentionText, splitDroppedItems, uploadFiles, type DroppedItem } from "@/lib/file-upload-client";
@@ -121,6 +124,8 @@ interface Props {
 }
 const CHAT_MINIMAP_WIDTH = 36;
 const CHAT_COLUMN_PADDING = 16;
+/** Where Ctrl/Cmd+F and F3 keep their browser meaning instead of finding in the conversation. */
+const FIND_HOTKEY_EXCLUDED = "[role='dialog'], [role='alertdialog'], [aria-modal='true'], .terminal-panel";
 
 // One update check per page. Every fresh composer mounts the header again
 // (each move of the new-session bar does), and a link that turned up late
@@ -303,6 +308,60 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     [cacheMissMarker, sessionEventNotices],
   );
   const displayOptions = useMemo<DisplayOptions>(() => displayOptionsFor(hideThinkingBlock), [hideThinkingBlock]);
+  // Find in conversation: a hit jumps the way a sidebar search hit does, through `activeSearchTarget`.
+  const [findTarget, setFindTarget] = useState<Props["searchTarget"]>(null);
+  const findTargetRef = useRef(findTarget);
+  findTargetRef.current = findTarget;
+  const activeSearchTarget = findTarget ?? searchTarget;
+  const handleSearchTargetHandled = useCallback((target: { sessionId: string; entryId: string }) => {
+    if (target === findTargetRef.current) setFindTarget(null);
+    else onSearchTargetHandled?.(target);
+  }, [onSearchTargetHandled]);
+  const jumpToFindHit = useCallback((hit: FindHit) => {
+    if (session?.id) setFindTarget({ sessionId: session.id, entryId: hit.entryId, blockIndex: hit.blockIndex });
+  }, [session?.id]);
+  const find = useTranscriptFind({
+    sessionId: session?.runtimeId ?? session?.id,
+    leafId: activeLeafId,
+    messages, entryIds, hasEarlierMessages,
+    hideThinking: hideThinkingBlock,
+    onJump: jumpToFindHit,
+  });
+  const findRef = useRef(find);
+  findRef.current = find;
+  const findInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!find.open) return;
+    findInputRef.current?.focus();
+    findInputRef.current?.select();
+  }, [find.open]);
+  // Ctrl/Cmd+F opens the bar instead of the browser's own find, which cannot see unmounted rows; F3 and Ctrl/Cmd+G step.
+  // Dialogs and the terminal keep the browser's find.
+  useEffect(() => {
+    if (!session?.id) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const modifier = event.ctrlKey || event.metaKey;
+      const key = event.key.toLowerCase();
+      const opens = modifier && !event.altKey && !event.shiftKey && key === "f";
+      const steps = key === "f3" || (modifier && !event.altKey && key === "g");
+      if (!opens && !steps) return;
+      if (event.target instanceof Element && event.target.closest(FIND_HOTKEY_EXCLUDED)) return;
+      event.preventDefault();
+      const current = findRef.current;
+      if (opens) {
+        const selection = window.getSelection()?.toString().trim() ?? "";
+        if (selection && selection.length <= FIND_QUERY_MAX_LENGTH && !selection.includes("\n")) current.setQuery(selection);
+        if (current.open) {
+          findInputRef.current?.focus();
+          findInputRef.current?.select();
+        } else current.setOpen(true);
+      } else if (!current.open) current.setOpen(true);
+      else if (event.shiftKey) current.previous();
+      else current.next();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [session?.id]);
   const transcript = useMemo(
     () => buildChatTranscript(messages, displayOptions, noticeVisibility),
     [messages, displayOptions, noticeVisibility],
@@ -552,13 +611,13 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   }, [loading, onScrollPositionChange, scrollContainerRef, session?.id]);
 
   useEffect(() => {
-    if (searchTarget) setPendingScrollRestore(null);
-  }, [searchTarget]);
+    if (activeSearchTarget) setPendingScrollRestore(null);
+  }, [activeSearchTarget]);
 
   useEffect(() => {
     const position = pendingScrollRestore;
     const sessionId = session?.id;
-    if (!position || !sessionId || loading || searchTarget || restoreStartedRef.current) return;
+    if (!position || !sessionId || loading || activeSearchTarget || restoreStartedRef.current) return;
     restoreStartedRef.current = true;
     const controller = new AbortController();
 
@@ -610,12 +669,12 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
       // A branch change cancels restoration and must reveal the new context.
       setPendingScrollRestore(null);
     };
-  }, [activeLeafId, loadOlderPage, loading, pendingScrollRestore, scrollToBottom, searchTarget, session?.id]);
+  }, [activeLeafId, loadOlderPage, loading, pendingScrollRestore, scrollToBottom, activeSearchTarget, session?.id]);
 
   useLayoutEffect(() => {
     const position = pendingScrollRestore;
     const content = messageContentRef.current;
-    if (!position || !content || searchTarget) return;
+    if (!position || !content || activeSearchTarget) return;
     const element = content.querySelector<HTMLElement>(`[data-chat-scroll-anchor][data-entry-id="${CSS.escape(position.anchorEntryId)}"]`);
     if (element instanceof HTMLElement) {
       scrollToMessage(element, position.anchorOffset);
@@ -628,7 +687,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
       scrollToBottom("instant");
       setPendingScrollRestore(null);
     }
-  }, [entryIds, pendingScrollRestore, restoreAnchorReady, scrollToBottom, scrollToMessage, searchTarget, visibleCount]);
+  }, [entryIds, pendingScrollRestore, restoreAnchorReady, scrollToBottom, scrollToMessage, activeSearchTarget, visibleCount]);
 
   // Binds before the search effect below so a jump waits for this conversation's stored row heights.
   useEffect(() => {
@@ -636,28 +695,37 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   }, [loading, session?.id, scrollContainerRef]);
 
   useEffect(() => {
-    if (!searchTarget || loading) return;
+    const target = activeSearchTarget;
+    if (!target || loading) return;
     const controller = new AbortController();
     const locate = async () => {
       const history = searchHistoryRef.current;
-      let found = history.entryIds.includes(searchTarget.entryId);
+      let found = history.entryIds.includes(target.entryId);
       if (!found && !sessionBusy && history.hasEarlierMessages && history.historyCursor && !loadingOlderRef.current) {
         loadingOlderRef.current = true;
-        const container = scrollContainerRef.current;
-        if (container) prevScrollDistanceRef.current = captureScrollDistance(container.scrollHeight, container.scrollTop);
-        // ponytail: one extra page of 200 entries; deeper or other-branch hits just open the session.
-        const context = await loadOlderPage(searchTarget.sessionId, history.historyCursor, { tail: 200, signal: controller.signal });
-        loadingOlderRef.current = false;
-        found = Boolean(context?.entryIds.includes(searchTarget.entryId));
+        try {
+          // Page older history in until the hit's entry arrives or none is left.
+          let cursor: string | null = history.historyCursor;
+          while (cursor && !found && !controller.signal.aborted) {
+            const container = scrollContainerRef.current;
+            if (container) prevScrollDistanceRef.current = captureScrollDistance(container.scrollHeight, container.scrollTop);
+            const context = await loadOlderPage(target.sessionId, cursor, { tail: LOAD_OLDER_PAGE_TAIL, signal: controller.signal });
+            if (!context) break;
+            found = context.entryIds.includes(target.entryId);
+            cursor = context.hasMore ? context.oldestEntryId ?? null : null;
+          }
+        } finally {
+          loadingOlderRef.current = false;
+        }
       }
       if (found) await rowHeightsReady();
       if (controller.signal.aborted) return;
       if (found) {
         prevScrollDistanceRef.current = null;
         setVisibleCount((current) => Math.max(current, (searchHistoryRef.current.entryIds.length + 200) * 2));
-        setPendingSearchScroll(searchTarget);
+        setPendingSearchScroll(target);
       } else {
-        onSearchTargetHandled?.(searchTarget);
+        handleSearchTargetHandled(target);
       }
     };
     void locate();
@@ -666,12 +734,12 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
       // A jump still waiting for its row must not outlive the search that asked for it.
       setPendingSearchScroll(null);
     };
-  }, [searchTarget, loading, sessionBusy, loadOlderPage, onSearchTargetHandled, scrollContainerRef]);
+  }, [activeSearchTarget, loading, sessionBusy, loadOlderPage, handleSearchTargetHandled, scrollContainerRef]);
 
   useLayoutEffect(() => {
-    if (!pendingSearchScroll || pendingSearchScroll !== searchTarget) return;
+    if (!pendingSearchScroll || pendingSearchScroll !== activeSearchTarget) return;
     const selector = `[data-entry-id="${CSS.escape(pendingSearchScroll.entryId)}"]`;
-    const element = scrollContainerRef.current?.querySelector<HTMLElement>(searchMessage?.role === "user" ? selector : `${selector} [data-search-target]`);
+    const element = scrollContainerRef.current?.querySelector<HTMLElement>(searchMessage?.role === "assistant" ? `${selector} [data-search-target]` : selector);
     // The hit was found in loaded history, but the render carrying it may not have committed yet; the transcript keeps
     // a loaded target's row mounted, so only a miss with the entry present is final.
     if (!element && !isScrollTargetMissFinal(entryIds, pendingSearchScroll.entryId, loading)) return;
@@ -687,8 +755,8 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
       ], { duration: 2500 });
     }
     setPendingSearchScroll(null);
-    onSearchTargetHandled?.(pendingSearchScroll);
-  }, [pendingSearchScroll, searchTarget, searchMessage, entryIds, loading, scrollContainerRef, scrollToMessage, onSearchTargetHandled]);
+    handleSearchTargetHandled(pendingSearchScroll);
+  }, [pendingSearchScroll, activeSearchTarget, searchMessage, entryIds, loading, scrollContainerRef, scrollToMessage, handleSearchTargetHandled]);
 
   // IntersectionObserver on the sentinel div at the top of the message list.
   // When it becomes visible, load the next page of older messages.
@@ -1340,8 +1408,13 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
               paddingBottom: 10,
               pointerEvents: "none",
               zIndex: 20,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "flex-end",
+              gap: 8,
             }}
           >
+            {session?.id && <TranscriptFind find={find} isMobile={isMobile} inputRef={findInputRef} onClose={() => chatInputRef?.current?.focus()} />}
             <button
               type="button"
               className={`chat-scroll-to-bottom${showScrollToBottom && !pendingScrollRestore && (autoFollowPaused || promptAnchorActive) ? " is-visible" : ""}`}
