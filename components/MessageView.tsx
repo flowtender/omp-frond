@@ -1737,7 +1737,7 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
   return (
     <div className={expanded && wide?.() ? "chat-tool-card chat-tool-card-wide" : "chat-tool-card"} data-unlimited-height={unlimitedHeight || undefined} style={{
       borderRadius: 7,
-      overflow: "hidden",
+      overflow: "clip",
       fontSize: TOOL_HEADER_FONT_SIZE,
       border: isError ? "1px solid rgba(248,113,113,0.45)" : "1px solid color-mix(in oklch, var(--tool-ink) 25%, transparent)",
       background: isError ? "rgba(248,113,113,0.05)" : "color-mix(in oklch, var(--tool-ink) 4%, transparent)",
@@ -3105,6 +3105,12 @@ function ToolFlagIcon({ kind, state }: { kind: ToolFlag | "skip"; state?: ToolFl
   </svg>;
 }
 
+/** The first non-blank line of a code cell, trimmed; what omp labels an untitled eval cell with. */
+function firstCodeLine(code: unknown): string | undefined {
+  if (typeof code !== "string") return;
+  return code.split("\n").map((line) => line.trim()).find(Boolean);
+}
+
 function describeToolInput(tool: string, args: Record<string, unknown>, t: (key: string, params?: TranslationParams) => string): ToolInputView {
   const view: ToolInputView = { args };
   const kind = isWriteToolName(tool) ? "write" : (["ast_grep", "ast_edit", "grep", "glob", "eval", "task", "browser", "recall", "lsp", "debug"] as const).find((name) => toolNameIs(tool, name));
@@ -3166,7 +3172,7 @@ function describeToolInput(tool: string, args: Record<string, unknown>, t: (key:
       {validLimit && <ToolHeaderBadge title={t("chat.glob.limit", { count: limit })}>≤ {limit}</ToolHeaderBadge>}
     </span>;
   } else if (kind === "eval") {
-    view.target = headerText("title") ?? "";
+    view.target = headerText("title") ?? firstCodeLine(args.code);
     const { code, language, timeout } = args;
     if (language === "js" || language === "py") {
       displayed.add("language");

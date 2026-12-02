@@ -750,6 +750,18 @@ test("uses i/title in the standard header for grep, read, write, glob, and eval 
   }
 });
 
+test("an eval block without a title shows the first line of its code in the header", () => {
+  const render = (input) => renderMessage({
+    role: "assistant",
+    content: [{ type: "toolCall", toolCallId: "eval-untitled", toolName: "eval", input }],
+  });
+  const header = render({ language: "py", code: "\n  import re  \nprint(1)" });
+  assert.ok(header.indexOf("import re") > header.indexOf(">eval</span>"), "first non-blank code line labels the card");
+  assert.ok(!header.includes("print(1)"), "later lines stay out of the header");
+  assert.ok(render({ language: "py", title: "Parse it", code: "import re" }).includes("Parse it"));
+  assert.ok(!render({ language: "py", title: "Parse it", code: "import re" }).includes("import re"), "an explicit title wins");
+});
+
 test("glob moves its search scope and flags into the header for direct and mounted calls", (t) => {
   const args = { path: "src", pattern: "**/*.ts", hidden: false, gitignore: false, limit: 12 };
   for (const mounted of [false, true]) {
