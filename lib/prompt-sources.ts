@@ -4,7 +4,7 @@ import { createHash } from "crypto";
 import { readdir, readFile, stat } from "fs/promises";
 import { homedir } from "os";
 import path from "path";
-import { clearCache, findRepoRoot } from "@oh-my-pi/pi-coding-agent/capability/fs";
+import { clearCache, findRepoRoot, invalidate } from "@oh-my-pi/pi-coding-agent/capability/fs";
 import type { SystemPrompt } from "@oh-my-pi/pi-coding-agent/capability/system-prompt";
 import { loadCapability } from "@oh-my-pi/pi-coding-agent/discovery";
 import { getProjectAncestorDirs } from "@oh-my-pi/pi-coding-agent/discovery/builtin";
@@ -172,13 +172,27 @@ async function appendOrTitleBlock(
   };
 }
 
-/** Every block's candidates for a session started in `cwd`, read fresh from disk. */
-export async function readPromptBlocks(cwd: string): Promise<PromptBlockView[]> {
-  clearCache();
+async function buildPromptBlocks(cwd: string): Promise<PromptBlockView[]> {
   const project = await locateProjectConfig(cwd);
   return Promise.all([
     baseBlock(cwd, project),
     appendOrTitleBlock("append", "APPEND_SYSTEM.md", discoverPromptFile("APPEND_SYSTEM.md", cwd), cwd, project),
     appendOrTitleBlock("title", "TITLE_SYSTEM.md", discoverTitleSystemPromptFile(cwd), cwd, project),
   ]);
+}
+
+/** Every block's candidates for a session started in `cwd`, read fresh from disk. */
+export async function readPromptBlocks(cwd: string): Promise<PromptBlockView[]> {
+  clearCache();
+  return buildPromptBlocks(cwd);
+}
+
+/**
+ * Drops omp's cached contents of every prompt-file candidate for `cwd`, so a session started now reads
+ * edits made outside omp-frond. Other cached files and listings stay.
+ */
+export async function invalidatePromptFileCache(cwd: string): Promise<void> {
+  for (const block of await buildPromptBlocks(cwd)) {
+    for (const candidate of block.candidates) invalidate(candidate.path);
+  }
 }

@@ -52,6 +52,7 @@ import { isStreamingBuiltinSlashCommand } from "./slash-command-streaming";
 import { readMcpStatus, restartMcpServer } from "./mcp-status";
 import { previewSessionOf, renderPromptPreview } from "./prompt-preview";
 import { readPromptProvenance } from "./prompt-provenance";
+import { invalidatePromptFileCache } from "./prompt-sources";
 import { isPathWithinRoots } from "./path-security";
 import { assertPromptCacheLossConfirmed, livePromptCacheReport } from "./prompt-cache";
 import type { PromptCacheChange, PromptCacheReport } from "./prompt-cache-shared";
@@ -3315,6 +3316,8 @@ export async function startRpcSession(
     const policy = await getChatProjectPolicy(sessionCwd, resolveAgentDir(), options.openingId, sessionFile ? sessionManager.getSessionId() : undefined);
     if (!policy.decided) throw new RpcProjectTrustError(428);
     const projectTrusted = policy.trusted;
+    // omp caches file contents for the process; a prompt file edited elsewhere must reach this session.
+    await invalidatePromptFileCache(sessionCwd);
 
     {
       const runtime = await getOmpRuntime();
