@@ -51,6 +51,7 @@ import { isMcpReconnectCommand } from "./mcp-command";
 import { isStreamingBuiltinSlashCommand } from "./slash-command-streaming";
 import { readMcpStatus, restartMcpServer } from "./mcp-status";
 import { previewSessionOf, renderPromptPreview } from "./prompt-preview";
+import { readPromptProvenance } from "./prompt-provenance";
 import { isPathWithinRoots } from "./path-security";
 import { assertPromptCacheLossConfirmed, livePromptCacheReport } from "./prompt-cache";
 import type { PromptCacheChange, PromptCacheReport } from "./prompt-cache-shared";
@@ -1976,6 +1977,10 @@ export class AgentSessionWrapper {
         if (command.kind !== "text" && command.kind !== "template") throw new Error("kind must be \"text\" or \"template\"");
         if (typeof command.draft !== "string") throw new Error("draft must be a string");
         return renderPromptPreview({ cwd: this.cwd, kind: command.kind, draft: command.draft, session: previewSessionOf(this.inner) });
+      }
+
+      case "get_prompt_provenance": {
+        return readPromptProvenance(this.cwd, this.inner.systemPromptSources);
       }
 
       case "restart_mcp_server": {

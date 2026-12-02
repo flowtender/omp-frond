@@ -761,6 +761,13 @@ export interface PromptBlockView {
   scopes: PromptScope[];
 }
 
+/** Where a chat's system prompt came from: the file behind its base prompt and the context files and skills built into it. */
+export interface PromptProvenance {
+  /** The `SYSTEM.md` or `SYSTEM_TEMPLATE.md` omp uses; `null` when omp uses its bundled prompt. */
+  baseFile: string | null;
+  sources: Array<{ kind: "instruction-files" | "skills"; label: string; path?: string }>;
+}
+
 /** One entry of the global `systemPromptTemplates` map and the template file it names. */
 export interface PromptTemplateEntry {
   /** The model-name fragment omp matches case-insensitively against `provider/id`. */

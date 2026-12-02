@@ -22,6 +22,7 @@ No reference doc names these files, but most of the files they import or that im
 ```
 app/api/workers/[id]/restart/route.ts  POST Restarts a launcher-managed worker by ID, first refusing with a 409 when it has running sessions or a warm prompt cache unless forced.
 components/ModelRolesConfig.tsx        Settings › Model roles: current roles + presets list (draft, Apply; Activate per row).
+components/SystemPromptPanel.tsx       Renders a scrollable panel that displays a system prompt with the files and skills it came from, or a loading, empty, or prompt-to-load placeholder message.
 hooks/createLocalSettingsStore.ts      Shared localStorage store behind those per-browser settings.
 hooks/useModelPresets.ts               A React hook that loads the model presets for a chat and activates one into its project, reporting the result through a notice callback.
 lib/i18n/format.ts                     Formats interpolated i18n messages and locale-aware relative and short timestamps for the app's UI strings.

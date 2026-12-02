@@ -13,12 +13,12 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [Tools, project trust, plugins, skills and the ask form](file-map/extensions-and-tools.md), 28 files named, 12 by imports: How omp-frond exposes omp's tool settings and extension surfaces to the browser.
 - [MCP settings and session connections](file-map/mcp.md), 16 files named, 2 by imports: Settings edits configuration files and signs servers in and out.
 - [Models, roles and credentials](file-map/models-and-auth.md), 18 files named, 20 by imports: How omp-frond shares omp's runtime, model roles, model filters and provider credentials.
-- [Prompt cache](file-map/prompt-cache.md), 10 files named, 6 by imports: Frond displays omp's estimate of whether the next request can reuse the provider's prompt cache.
+- [Prompt cache](file-map/prompt-cache.md), 10 files named, 7 by imports: Frond displays omp's estimate of whether the next request can reuse the provider's prompt cache.
 - [Prompt files](file-map/prompt-files.md), 11 files named, 2 by imports: These behaviors belong to the prompt file editor.
 - [Server-side access and process behavior](file-map/server.md), 19 files named, 27 by imports: Password access, file access, git child processes, worktrees and HTTP proxying.
 - [Session dock](file-map/session-dock.md), 9 files: SessionDock shows the todo list, subagents and background jobs of the selected session over the chat column.
 - [Sessions, transcripts and live events](file-map/sessions.md), 20 files named, 6 by imports: Behavior of the session lifecycle, forking and branching, transcript reading, the event stream, polling and compaction.
-- [Settings panels](file-map/settings-panels.md), 10 files named, 8 by imports
+- [Settings panels](file-map/settings-panels.md), 11 files named, 8 by imports
 - [Session sidebar](file-map/sidebar.md), 18 files named, 12 by imports
 - [Subagents and background jobs](file-map/subagents.md), 4 files: omp's task tool runs subagents.
 - [Transcript rendering](file-map/transcript.md), 40 files named, 27 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
@@ -28,7 +28,7 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [app: other](file-map/app-other.md), 4 files
 - [app/api: other](file-map/app-api-other.md), 4 files
 - [bin: other](file-map/bin-other.md), 4 files
-- [components: other](file-map/components-other.md), 32 files
+- [components: other](file-map/components-other.md), 31 files
 - [components: Sidebar*](file-map/components-sidebar.md), 3 files
 - [hooks: other](file-map/hooks-other.md), 18 files
 - [hooks: useSession*](file-map/hooks-usesession.md), 3 files

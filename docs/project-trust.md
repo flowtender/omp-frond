@@ -48,6 +48,8 @@ template is rendered over the context omp already puts in the prompt and does no
 run code. Gating them would also be a boundary in name only — a project carrying
 nothing but `.omp/APPEND_SYSTEM.md` never requires trust in the first place.
 
+The Settings › Prompts editor writes these files without asking for trust, on the same reasoning: it saves text that omp would load anyway, and a save to a project file does not run code.
+
 The `systemPromptTemplates` setting differs: omp reads the file it names and
 sends the text to the model provider, and a project's settings file can name any
 path the server can read. omp-frond therefore treats an entry outside the checkout
