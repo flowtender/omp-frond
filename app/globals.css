@@ -2700,6 +2700,117 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
   }
 }
 
+/* The conversation find bar and its phone magnifier (TranscriptFind), stacked above the scroll-to-latest button. */
+.chat-find {
+  pointer-events: auto;
+  box-sizing: border-box;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-panel);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 16%, transparent);
+}
+
+.chat-find-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.chat-find-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.chat-find-count {
+  flex-shrink: 0;
+  padding: 0 6px;
+  color: var(--text-dim);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.chat-find-button,
+.chat-find-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s, opacity 0.16s;
+}
+
+.chat-find-button {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+
+.chat-find-button:hover:not(:disabled),
+.chat-find-button:focus-visible {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.chat-find-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.chat-find-button.is-on {
+  background: var(--bg-selected);
+  color: var(--accent);
+}
+
+.chat-find-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 4px;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+/* Same look as .chat-scroll-to-bottom, but always shown: a phone has no other way in. */
+.chat-find-open {
+  pointer-events: auto;
+  width: 32px;
+  height: 32px;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-panel);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 16%, transparent);
+  opacity: 0.5;
+}
+
+.chat-find-open:hover,
+.chat-find-open:focus-visible {
+  opacity: 1;
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.chat-find-open:focus-visible,
+.chat-find-input:focus-visible,
+.chat-find-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* The empty new-session page's header above the composer (ChatWindow), on
    the composer's left edge: the brand (the logo, "omp-frond" and its versions
    line), then the project and worktree row (NewSessionContextBar) right

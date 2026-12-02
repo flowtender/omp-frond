@@ -919,7 +919,7 @@ function AssistantMessageView({
       streamingDuration={streamedBlockSeconds(message.timestamp, originalIndex) ?? (block.type === "thinking" ? thinkingDurationFromFile : undefined)}
       footer={originalIndex === footerBlockIndex && !isStreaming ? replyFooter : undefined}
       cwd={cwd} onOpenFile={onOpenFile} sessionId={sessionId} entryId={entryId} blockIndex={originalIndex} />;
-    return <TranscriptBlock key={originalIndex} data-slide-id={block.toolCallId} data-transcript-port={isCallPart || !transcriptPart ? "input" : undefined}><BlockView block={block} toolResults={toolResults} toolArrival={toolArrival} toolCallDurations={toolCallDurations} cwd={cwd} blockIndex={originalIndex} /></TranscriptBlock>;
+    return <TranscriptBlock key={originalIndex} data-slide-id={block.toolCallId} data-search-target={block === searchBlock || undefined} data-transcript-port={isCallPart || !transcriptPart ? "input" : undefined}><BlockView block={block} toolResults={toolResults} toolArrival={toolArrival} toolCallDurations={toolCallDurations} cwd={cwd} blockIndex={originalIndex} /></TranscriptBlock>;
   };
 
   const outputBlocks = (
@@ -1096,7 +1096,7 @@ interface BlockViewProps {
   cwd?: string;
   isStreaming?: boolean;
   outputSpark?: boolean;
-  // text and image
+  // text, image and thinking
   searchTarget?: boolean;
   /** The reply's copy, files and time row, rendered at the foot of the card. */
   footer?: ReactNode;
@@ -1164,8 +1164,8 @@ function ImageReply({ block, outputSpark, searchTarget }: BlockViewProps & { blo
   </ReplyCard>;
 }
 
-function ThinkingCard({ block, outputSpark, thinkingSpark, streamingDuration, sessionId, entryId, blockIndex }: BlockViewProps & { block: Extract<AssistantContentBlock, { type: "thinking" }> }) {
-  return <TranscriptBlock kind="response" className="chat-thinking-card" data-transcript-port="output">
+function ThinkingCard({ block, outputSpark, thinkingSpark, streamingDuration, searchTarget, sessionId, entryId, blockIndex }: BlockViewProps & { block: Extract<AssistantContentBlock, { type: "thinking" }> }) {
+  return <TranscriptBlock kind="response" className="chat-thinking-card" data-transcript-port="output" data-search-target={searchTarget || undefined}>
     <ThinkingBlock block={block} duration={streamingDuration} sessionId={sessionId} entryId={entryId} blockIndex={blockIndex} />
     <CardSpark kind="thought" active={outputSpark} repeat={thinkingSpark} />
   </TranscriptBlock>;
