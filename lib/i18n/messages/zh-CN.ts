@@ -124,7 +124,7 @@ export const zhCNLocale: LocalePlugin = {
     "settings.tokenDisplay.flow": "流程图",
     "settings.tokenDisplay.text": "文字",
     "settings.tokenDisplay.off": "关闭",
-    "settings.combineFoldInput": "在折叠详情中合计输入和缓存写入",
+    "settings.combineTokenInput": "合计输入和缓存写入",
     "settings.chatContentWidth": "聊天内容宽度",
     "settings.chatContentFontSize": "聊天和终端字体大小",
     "settings.typography": "字体与排版",

@@ -16,6 +16,8 @@ const glowKey = "omp-chat-card-glow";
 /** Duration in milliseconds, or zero when chat motion is disabled. */
 export const ChatAnimationsContext = createContext(0);
 
+export const TranscriptWaitForScrollContext = createContext(true);
+
 function readPreference(): boolean {
   try { return window.localStorage.getItem(storageKey) !== "off"; }
   catch { return true; }

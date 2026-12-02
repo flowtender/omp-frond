@@ -47,16 +47,17 @@ export function CardBloom({ kind, repeat }: {
 }) {
   const duration = useContext(ChatAnimationsContext);
   const ref = useRef<HTMLDivElement>(null);
-  // The loop outlives `repeat` until the current pulse completes, so it does not cut off mid-bloom.
+  // Keep the current pulse visible while the wrapper fades out.
   const [looping, setLooping] = useState(Boolean(repeat));
   if (repeat && !looping) setLooping(true);
-  const repeating = useRef(repeat);
-  repeating.current = repeat;
   // A bloom that has played leaves the DOM: the stylesheet animation would play again whenever its card is moved or re-attached.
   const [ended, setEnded] = useState(false);
   if (repeat && ended) setEnded(false);
-  const finishPulse = (event: AnimationEvent<HTMLSpanElement>) => {
-    if (!repeating.current) event.currentTarget.style.animationIterationCount = "1";
+  const ending = looping && !repeat;
+  const finishBloom = (event: AnimationEvent<HTMLDivElement>) => {
+    if (event.animationName === "chat-card-bloom-out" || (!looping && event.animationName === "chat-card-bloom")) {
+      setEnded(true);
+    }
   };
   useLayoutEffect(() => {
     const bloom = ref.current;
@@ -105,8 +106,8 @@ export function CardBloom({ kind, repeat }: {
   }, [duration, ended]);
   if (ended) return null;
   return (
-    <div ref={ref} className="chat-card-bloom" data-bloom-repeat={looping || undefined} aria-hidden="true">
-      <span onAnimationIteration={finishPulse} onAnimationEnd={() => { if (!repeating.current) setEnded(true); }} />
+    <div ref={ref} className="chat-card-bloom" data-bloom-repeat={looping || undefined} data-bloom-ending={ending || undefined} onAnimationEnd={finishBloom} aria-hidden="true">
+      <span />
     </div>
   );
 }

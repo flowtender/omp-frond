@@ -93,7 +93,7 @@ Mobile keyboard, audio, composer run states, the file tree, source view, uploads
 ## Process details
 
 - In collapsed process details, `TokenFlowFold` displays cache reads on the right in Flow mode, and `FoldTokenTotals` lists them last in Text mode.
-- The **Combine input and cache writes in collapsed details** switch in `UiSettings` adds the two counts in either mode. It defaults to off, persists in this browser, and leaves individual requests and cache reads unchanged.
+- The **Combine input and cache writes** switch in `UiSettings` adds those counts for individual model requests and collapsed process details in Flow and Text modes. It defaults to off, persists in this browser, and leaves cache reads separate.
 - The radio groups under **Chat** in `UiSettings` set how thinking, tools, process details, and compaction open by default.
 
 ## Settings dialog stack

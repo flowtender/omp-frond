@@ -21,7 +21,7 @@ import { DOCK_PLACEMENTS, setDockPlacement, useDockPlacement } from "@/hooks/use
 import { useEnterSendMode, setEnterSendMode } from "@/hooks/useEnterSendMode";
 import { useChatScrollMode, setChatScrollMode } from "@/hooks/useChatScrollMode";
 import { useShowCostWithUsage, setShowCostWithUsage } from "@/hooks/useShowCostWithUsage";
-import { setCombineFoldInput, setTokenDisplay, TOKEN_DISPLAY_MODES, useCombineFoldInput, useTokenDisplay } from "@/hooks/useTokenDisplay";
+import { setCombineTokenInput, setTokenDisplay, TOKEN_DISPLAY_MODES, useCombineTokenInput, useTokenDisplay } from "@/hooks/useTokenDisplay";
 import { useFilesPlacement, setFilesPlacement } from "@/hooks/useFilesPlacement";
 import { headerLanguageSwitch, headerThemeSwitch } from "@/hooks/useHeaderControls";
 import { setPromptCacheIndicatorSettings, usePromptCacheIndicatorSettings } from "@/hooks/usePromptCacheIndicator";
@@ -201,7 +201,7 @@ export function UiSettings({ quoteSelectionEnabled, onQuoteSelectionChange, tool
   const chatScrollMode = useChatScrollMode();
   const showCostWithUsage = useShowCostWithUsage();
   const tokenDisplay = useTokenDisplay();
-  const combineFoldInput = useCombineFoldInput();
+  const combineTokenInput = useCombineTokenInput();
   const filesPlacement = useFilesPlacement();
   const showThemeSwitch = headerThemeSwitch.useVisible();
   const showLanguageSwitch = headerLanguageSwitch.useVisible();
@@ -258,8 +258,8 @@ export function UiSettings({ quoteSelectionEnabled, onQuoteSelectionChange, tool
             </div>
           </div>
           <div className="settings-chat-option settings-chat-switch-option">
-            <span>{t("settings.combineFoldInput")}</span>
-            <ConfigSwitch checked={combineFoldInput} label={t("settings.combineFoldInput")} onChange={setCombineFoldInput} />
+            <span>{t("settings.combineTokenInput")}</span>
+            <ConfigSwitch checked={combineTokenInput} label={t("settings.combineTokenInput")} onChange={setCombineTokenInput} />
           </div>
           <div className="settings-chat-option settings-chat-switch-option" role="radiogroup" aria-label={t("settings.promptCacheSource")}>
             <span>{t("settings.promptCacheSource")}</span>

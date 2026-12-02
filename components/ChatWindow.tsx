@@ -1202,6 +1202,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
             <div ref={messageContentRef} data-transcript-content="" className={showTokenFlow ? "transcript-flow-layout" : undefined} onPointerUp={captureQuotedSelection} style={{ width: "100%", minWidth: 0, maxWidth: "var(--chat-content-max-width, 820px)", margin: "0 auto" }}>
             <StreamingTranscript
               store={streamingStore} onCommit={updatePromptAnchor} displayOptions={displayOptions}
+              autoFollowPaused={autoFollowPaused}
               waitingForModel={waitingForModel || (showTokenFlow && isStreaming)} model={displayModelValue}
               transcript={transcript} messages={messages} entryIds={entryIds} messageKeys={messageKeys}
               toolResultsMap={toolResultsMap} modelNames={modelNames} messageCwd={messageCwd}

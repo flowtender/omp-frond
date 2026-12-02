@@ -6,19 +6,19 @@ export const TOKEN_DISPLAY_MODES = ["flow", "text", "off"] as const;
 export type TokenDisplayMode = typeof TOKEN_DISPLAY_MODES[number];
 
 const storageKey = "omp-token-display";
-const combineFoldInputKey = "omp-combine-fold-input";
+const combineInputKey = "omp-combine-fold-input";
 const changeEvent = "omp-token-display-changed";
 const defaultMode = () => "text" as const;
 
-function separateFoldInput(): boolean {
+function defaultCombineInput(): boolean {
   return false;
 }
 
-function readCombineFoldInput(): boolean {
+function readCombineInput(): boolean {
   try {
-    return window.localStorage.getItem(combineFoldInputKey) === "true";
+    return window.localStorage.getItem(combineInputKey) === "true";
   } catch {
-    return separateFoldInput();
+    return defaultCombineInput();
   }
 }
 
@@ -54,10 +54,10 @@ export function useTokenDisplay(): TokenDisplayMode {
   return useSyncExternalStore(subscribe, readMode, defaultMode);
 }
 
-export function setCombineFoldInput(combine: boolean): void {
-  writePreference(combineFoldInputKey, String(combine));
+export function setCombineTokenInput(combine: boolean): void {
+  writePreference(combineInputKey, String(combine));
 }
 
-export function useCombineFoldInput(): boolean {
-  return useSyncExternalStore(subscribe, readCombineFoldInput, separateFoldInput);
+export function useCombineTokenInput(): boolean {
+  return useSyncExternalStore(subscribe, readCombineInput, defaultCombineInput);
 }

@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode, type Ref } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { useCombineFoldInput } from "@/hooks/useTokenDisplay";
+import { useCombineTokenInput } from "@/hooks/useTokenDisplay";
 import type { AgentUsage } from "@/lib/types";
 import { ProviderIcon, modelIconProviders } from "./ProviderIcon";
 import { CacheGlyph } from "./CacheGlyph";
@@ -64,7 +64,6 @@ export function TokenFlowFold({ usage, missing, models, hasRequests, outputRows,
   bodyRef?: Ref<HTMLDivElement>;
 }) {
   const { t, locale } = useI18n();
-  const combineInput = useCombineFoldInput();
   // A fold spanning several models has no single icon to show.
   const icons = new Set(models.map(({ provider, model }) => modelIconProviders(provider, model).at(-1)));
   const statRows = (rows: ReactNode[]) => rows.map((row, index) => <span key={index} className="token-flow-fold-stat">{row}</span>);
@@ -75,7 +74,7 @@ export function TokenFlowFold({ usage, missing, models, hasRequests, outputRows,
       <div ref={bodyRef} className="token-flow-fold-body">
         <div className="token-flow-fold-side token-flow-fold-output">{statRows(outputRows)}</div>
         <div className="token-flow-fold-center">
-          {hasRequests && <InputCounts usage={usage} partial={missing} fold combineInput={combineInput} />}
+          {hasRequests && <InputCounts usage={usage} partial={missing} fold />}
           <ModelMark icon={icons.size === 1 ? [...icons][0] : undefined} />
           {hasRequests && <OutputCounts usage={usage} partial={missing} />}
         </div>
@@ -117,7 +116,7 @@ export function FoldTokenTotals({ usage, missing }: {
   missing: boolean;
 }) {
   const { t, locale } = useI18n();
-  const combineInput = useCombineFoldInput();
+  const combineInput = useCombineTokenInput();
   return (
     <span className="transcript-fold-totals">
       <InputTokenCount usage={usage} partial={missing} combine={combineInput} />
@@ -135,8 +134,9 @@ function InputTokenCount({ usage, partial, combine }: { usage?: TokenTotals; par
 }
 
 /** Input and cache writes sit above the wire; unfolded requests show cache reads below it. */
-function InputCounts({ usage, partial, fold = false, combineInput = false }: { usage?: TokenTotals; partial?: boolean; fold?: boolean; combineInput?: boolean }) {
+function InputCounts({ usage, partial, fold = false }: { usage?: TokenTotals; partial?: boolean; fold?: boolean }) {
   const { t, locale } = useI18n();
+  const combineInput = useCombineTokenInput();
   return (
     <div className="token-flow-counts">
       <span className="token-flow-sum">

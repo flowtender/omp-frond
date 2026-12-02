@@ -1,6 +1,7 @@
 /** Appends the reply still streaming to the chat transcript as its last message, so it renders through the same rows and keys as when it commits. */
 
 import { useLayoutEffect, useMemo, type ComponentProps } from "react";
+import { TranscriptWaitForScrollContext } from "@/hooks/useChatAnimations";
 import { useI18n } from "@/hooks/useI18n";
 import { usePacedStreamingMessage } from "@/hooks/useStreamingSelector";
 import { buildChatTranscript } from "@/lib/chat-transcript";
@@ -20,10 +21,11 @@ type TranscriptProps = Omit<ComponentProps<typeof ChatTranscript>, "streamingInd
  * committed one will take, so its key is the same before and after `message_end` and React keeps its DOM:
  * sparks, fades and entrances run through the commit.
  */
-export function StreamingTranscript({ store, onCommit, waitingForModel, model, displayOptions, ...props }: TranscriptProps & {
+export function StreamingTranscript({ store, onCommit, autoFollowPaused, waitingForModel, model, displayOptions, ...props }: TranscriptProps & {
   store: StreamingStore;
   /** Runs after each visible update is in the DOM, with the live reply (null when none or already committed). */
   onCommit: (liveReply: AssistantMessage | null) => void;
+  autoFollowPaused: boolean;
   waitingForModel: boolean;
   model: { provider: string; modelId: string } | null;
   displayOptions: DisplayOptions;
@@ -56,5 +58,9 @@ export function StreamingTranscript({ store, onCommit, waitingForModel, model, d
     };
   }, [liveMessage, messages, transcript, messageKeys, entryIds, displayOptions, noticeVisibility]);
 
-  return <ChatTranscript {...props} {...live} streamingIndex={liveMessage ? messages.length : undefined} />;
+  return (
+    <TranscriptWaitForScrollContext value={!autoFollowPaused}>
+      <ChatTranscript {...props} {...live} streamingIndex={liveMessage ? messages.length : undefined} />
+    </TranscriptWaitForScrollContext>
+  );
 }
