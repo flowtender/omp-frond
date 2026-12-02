@@ -12,6 +12,7 @@ import { parseStreamingToolArgs } from "@/lib/streaming-tool-args";
 import { MarkdownBody } from "./MarkdownBody";
 import { ImagePreview } from "./ImagePreview";
 import { ThinkingIcon } from "./ThinkingIcon";
+import { ToolBlockIcon } from "./ToolBlockIcon";
 import { CardBloom } from "./CardBloom";
 import { CardWaves } from "./CardWaves";
 import { useCardGlowStyle } from "@/hooks/useChatAnimations";
@@ -49,7 +50,8 @@ import { applyPatchPreviewToFiles, applyPatchResultHasFailures, editResultDiffFi
 import { isApplyPatchToolName, isBashToolName, isEditToolName, isWriteToolName } from "@/lib/tool-names";
 import { normalizeCustomPanelLines, parseAnsiLine, stripAnsi } from "@/lib/ansi";
 import { isToolCallExpanded, setToolCallExpanded, toolCallExpandedByDefault, toolCallFailureCount } from "@/lib/tool-call-expansion";
-import { useExpansionPreference } from "@/lib/expansion-preference";
+import { useExpansionPreference, useToolExpansionPreference } from "@/lib/expansion-preference";
+import { todoCallTitle } from "@/lib/todo-display";
 import { TurnWrittenFiles } from "./TurnWrittenFiles";
 import type { WrittenFile } from "@/lib/turn-written-files";
 import { skillExpansionBody, skillExpansionToCommand } from "@/lib/slash-display";
@@ -1061,7 +1063,9 @@ function AssistantMessageView({
                 </span>
               )))}
           </TokenFlowHandoff>
-          <div className="flex flex-col gap-2">{toolBlocks.map(renderBlock)}</div>
+          {toolBlocks.some(({ block }) => !(isCallPart && pairedToolCalls?.has(block.toolCallId))) && (
+            <div className="token-flow-tool-cards flex flex-col gap-2">{toolBlocks.map(renderBlock)}</div>
+          )}
         </>
       )}
 
@@ -1491,8 +1495,9 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, hasFailure, to
     />;
   }
 
+  const todoTitle = isTodoTool && !isStreamingInput ? todoCallTitle(block.input, t) : "";
   if (todoPhases) {
-    return <ToolCard callId={block.toolCallId} toolName={block.toolName} isError={isError} spark={spark}>
+    return <ToolCard callId={block.toolCallId} toolName={block.toolName} isError={isError} spark={spark} target={todoTitle || undefined} facts={todoProgress(todoPhases)}>
       {(expanded) => expanded && <TodoChecklistPreview phases={todoPhases} />}
     </ToolCard>;
   }
@@ -1526,12 +1531,13 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, hasFailure, to
       hasFailure={hasFailure}
       target={isStreamingInput
         ? fileTarget || t("chat.generatingToolInput")
-        : (readTarget ?? (patchLabel || (codemode ? codemodeScriptPreview(codemode.code) : inputView.target ?? (inlineTarget || getStructuredToolPreview(block, todoPhases)))))}
+        : (readTarget ?? (patchLabel || (codemode ? codemodeScriptPreview(codemode.code) : inputView.target ?? (inlineTarget || todoTitle || getToolPreview(block)))))}
       targetLanguage={inputView.targetLanguage}
       targetTail={inputView.targetTail}
       facts={inlineResult}
       metadata={readPreviews && readPreview && <ReadHeaderMetadata preview={readPreview} target={readTarget} />}
       labelBadge={inputView.labelBadge}
+      labelFooter={inputView.labelFooter}
       timeout={inputView.timeout}
       badge={inputView.badge}
       duration={toolNameIs(block.toolName, "eval") ? recordedDurationMs(result?.durationMs) ?? duration : duration}
@@ -1673,8 +1679,8 @@ function JobResultCards({ callId, cards, cwd, onOpenFile }: {
   });
 }
 
-function useToolExpanded(callId: string, hasFailure: boolean): [boolean, (expanded: boolean) => void] {
-  const preference = useExpansionPreference("tools");
+function useToolExpanded(callId: string, toolName: string, hasFailure: boolean): [boolean, (expanded: boolean) => void] {
+  const preference = useToolExpansionPreference(toolName);
   const [override, setOverride] = useState(() => isToolCallExpanded(callId));
   const expanded = override ?? toolCallExpandedByDefault(preference, hasFailure);
   return [expanded, (next) => {
@@ -1699,7 +1705,7 @@ function formatToolTime(duration: number | undefined, timeout: number | null | u
   return `${duration === undefined ? "—" : (duration / 1000).toFixed(1)}/${timeout === null ? "-" : timeout === 0 ? "∞" : `${timeout}s`}`;
 }
 
-function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isError, target, targetLanguage, targetTail, facts, metadata, labelBadge, badge, timeout, duration, liveTiming, count = 0, children, spark, repeatSpark, wide }: {
+function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isError, target, targetLanguage, targetTail, facts, metadata, labelBadge, labelFooter, badge, timeout, duration, liveTiming, count = 0, children, spark, repeatSpark, wide }: {
   callId: string;
   toolName: string;
   label?: string;
@@ -1713,6 +1719,7 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
   facts?: string;
   metadata?: ReactNode;
   labelBadge?: ReactNode;
+  labelFooter?: ReactNode;
   badge?: ReactNode;
   timeout?: number | null;
   duration?: number;
@@ -1725,7 +1732,7 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
   children: (expanded: boolean) => ReactNode;
 }) {
   const { t } = useI18n();
-  const [expanded, setExpanded] = useToolExpanded(callId, hasFailure);
+  const [expanded, setExpanded] = useToolExpanded(callId, toolName, hasFailure);
   const unlimitedHeight = useToolDisplayPreference("unlimitedHeight");
   return (
     <div className={expanded && wide?.() ? "chat-tool-card chat-tool-card-wide" : "chat-tool-card"} data-unlimited-height={unlimitedHeight || undefined} style={{
@@ -1748,12 +1755,17 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
           }}
         >
           <ToolBlockIcon toolName={toolName} mcpLabel={mcpLabel} isError={isError} />
-          <span
-            title={mcpLabel ? toolName : undefined}
-            style={{ color: isError ? "#f87171" : "var(--tool-ink)", fontFamily: "var(--font-mono)", fontWeight: 600, fontSize: 11, overflowWrap: "anywhere" }}
-          >
-            {mcpLabel ? <><span style={{ fontWeight: 500, opacity: 0.75 }}>{mcpLabel.server}/</span>{mcpLabel.tool}</> : label ?? toolName}
-          </span>
+          {(() => {
+            const label_ = (
+              <span
+                title={mcpLabel ? toolName : undefined}
+                style={{ color: isError ? "#f87171" : "var(--tool-ink)", fontFamily: "var(--font-mono)", fontWeight: 600, fontSize: 11, overflowWrap: "anywhere" }}
+              >
+                {mcpLabel ? <><span style={{ fontWeight: 500, opacity: 0.75 }}>{mcpLabel.server}/</span>{mcpLabel.tool}</> : label ?? toolName}
+              </span>
+            );
+            return labelFooter ? <span className="tool-card-label-stack">{label_}{labelFooter}</span> : label_;
+          })()}
           {labelBadge}
           <span title={target} style={{
             color: "var(--text-dim)", fontFamily: "var(--font-mono)", fontSize: 11, flex: 1, minWidth: 0,
@@ -1784,118 +1796,6 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
       </div>
       {children(expanded)}
     </div>
-  );
-}
-type ToolIconKind = "read" | "write" | "glob" | "grep" | "edit" | "bash" | "todo" | "eval" | "task" | "browser" | "image"
-  | "lsp" | "retain" | "recall" | "reflect" | "memory_edit" | "mcp" | "gitnexus-impact" | "changes" | "runtests" | "typecheck" | "gitshow" | "upstream" | "wait" | "ask" | "github" | "debug" | "generic";
-
-const TOOL_ICON_COLORS: Record<ToolIconKind, string> = {
-  read: "var(--accent)",
-  write: "var(--warning)",
-  glob: "var(--accent-hover)",
-  grep: "var(--accent)",
-  edit: "var(--warning)",
-  bash: "var(--success)",
-  todo: "var(--warning)",
-  eval: "var(--accent-hover)",
-  task: "var(--accent)",
-  browser: "var(--accent-hover)",
-  image: "var(--success)",
-  lsp: "var(--accent)",
-  retain: "var(--warning)",
-  recall: "var(--accent)",
-  reflect: "var(--accent-hover)",
-  memory_edit: "var(--warning)",
-  mcp: "var(--accent-hover)",
-  "gitnexus-impact": "var(--accent)",
-  changes: "var(--warning)",
-  runtests: "var(--success)",
-  typecheck: "var(--accent)",
-  debug: "var(--accent-hover)",
-  gitshow: "var(--accent-hover)",
-  upstream: "var(--accent-hover)",
-  wait: "var(--warning)",
-  ask: "var(--accent)",
-  github: "var(--text-muted)",
-  generic: "var(--text-dim)",
-};
-
-function toolNameHasPart(toolName: string, part: string): boolean {
-  const normalized = toolName.trim().toLowerCase();
-  return normalized === part ||
-    normalized.endsWith(`.${part}`) ||
-    normalized.endsWith(`_${part}`) ||
-    normalized.split(/[.\s:_-]+/).includes(part);
-}
-
-function getToolIconKind(toolName: string, mcpLabel?: McpToolLabel | null): ToolIconKind {
-  const normalized = toolName.trim().toLowerCase();
-  if (normalized.startsWith("mcp__")) {
-    const isImpact = mcpLabel
-      ? mcpLabel.server === "gitnexus" && mcpLabel.tool === "impact"
-      : normalized === "mcp__gitnexus_impact" || normalized === "mcp__gitnexus__impact";
-    return isImpact ? "gitnexus-impact" : "mcp";
-  }
-  switch (normalized) {
-    case "lsp":
-    case "retain":
-    case "recall":
-    case "reflect":
-    case "memory_edit":
-    case "wait":
-    case "ask":
-    case "github":
-    case "debug":
-      return normalized;
-    // this project's own tools in .omp/tools; "impact" is the same blast-radius idea as GitNexus's
-    case "impact":
-      return "gitnexus-impact";
-    case "changes":
-    case "runtests":
-    case "typecheck":
-    case "gitshow":
-    case "upstream":
-      return normalized;
-  }
-  if (normalized.includes("str_replace") || normalized.includes("replace_editor") || toolNameHasPart(normalized, "edit")) return "edit";
-  if (toolNameHasPart(normalized, "read") || toolNameHasPart(normalized, "cat")) return "read";
-  if (toolNameHasPart(normalized, "write") || toolNameHasPart(normalized, "save")) return "write";
-  if (toolNameHasPart(normalized, "glob") || toolNameHasPart(normalized, "find")) return "glob";
-  if (toolNameHasPart(normalized, "grep") || toolNameHasPart(normalized, "search")) return "grep";
-  if (toolNameHasPart(normalized, "bash") || toolNameHasPart(normalized, "shell") || toolNameHasPart(normalized, "exec")) return "bash";
-  if (toolNameHasPart(normalized, "todo")) return "todo";
-  if (toolNameHasPart(normalized, "eval")) return "eval";
-  if (toolNameHasPart(normalized, "task") || toolNameHasPart(normalized, "agent")) return "task";
-  if (toolNameHasPart(normalized, "browser") || toolNameHasPart(normalized, "web_search") || toolNameHasPart(normalized, "fetch")) return "browser";
-  if (toolNameHasPart(normalized, "image") || toolNameHasPart(normalized, "inspect_image")) return "image";
-  return "generic";
-}
-
-function ToolBlockIcon({ toolName, mcpLabel, isError }: {
-  toolName: string;
-  mcpLabel?: McpToolLabel | null;
-  isError: boolean;
-}) {
-  const kind = getToolIconKind(toolName, mcpLabel);
-  const color = isError ? "var(--danger)" : TOOL_ICON_COLORS[kind];
-  // the glyph is an alpha mask over currentColor, so it follows the theme like inline strokes did
-  const mask = `url(/tool-icons/${kind}.svg) center / contain no-repeat`;
-
-  return (
-    <span
-      aria-hidden="true"
-      data-tool-icon={kind}
-      style={{
-        display: "inline-block",
-        width: 14,
-        height: 14,
-        flexShrink: 0,
-        backgroundColor: "currentColor",
-        mask,
-        WebkitMask: mask,
-        color,
-      }}
-    />
   );
 }
 
@@ -2032,7 +1932,7 @@ function ConsoleOutputPreview({
   local?: boolean;
   status?: string;
 }) {
-  const [expanded, setExpanded] = useToolExpanded(callId, isError);
+  const [expanded, setExpanded] = useToolExpanded(callId, "bash", isError);
   const unlimitedHeight = useToolDisplayPreference("unlimitedHeight");
 
   return (
@@ -2220,6 +2120,7 @@ function MountedToolCards({ callId, toolName, dispatches, result, command, outpu
             targetTail={inputView?.targetTail}
             metadata={readPreviews && preview && <ReadHeaderMetadata preview={preview} target={target} />}
             labelBadge={inputView?.labelBadge}
+            labelFooter={inputView?.labelFooter}
             badge={inputView?.badge}
             timeout={inputView?.timeout}
             facts={facts}
@@ -2265,13 +2166,10 @@ function ShellToolArguments({ tool, args, sourceArgs }: { tool: string; args: Re
 }
 
 
-function getStructuredToolPreview(block: ToolCallContent, phases: TodoPreviewPhase[] | null): string {
-  if (phases) {
-    const tasks = phases.flatMap((phase) => phase.tasks);
-    const completed = tasks.filter((task) => task.status === "completed" || task.status === "abandoned").length;
-    return `${completed}/${tasks.length} tasks`;
-  }
-  return getToolPreview(block);
+function todoProgress(phases: TodoPreviewPhase[]): string {
+  const tasks = phases.flatMap((phase) => phase.tasks);
+  const closed = tasks.filter((task) => task.status === "completed" || task.status === "abandoned").length;
+  return `${closed}/${tasks.length}`;
 }
 
 interface ResultDiff {
@@ -3116,6 +3014,8 @@ interface ToolInputView {
   fileContent?: string;
   evalCode?: { text: string; language: "js" | "py" };
   labelBadge?: ReactNode;
+  /** Badges shown on their own line under the tool-name label. */
+  labelFooter?: ReactNode;
   badge?: ReactNode;
   timeout?: number | null;
 }
@@ -3207,7 +3107,7 @@ function describeToolInput(tool: string, args: Record<string, unknown>, t: (key:
     view.targetLanguage = "regex";
     const caseBadge = flagBadge("case", true);
     const gitignoreBadge = flagBadge("gitignore", true);
-    view.badge = <span className="tool-card-badges">
+    view.labelFooter = <span className="tool-card-badges">
       {caseBadge}
       {gitignoreBadge}
       {skipBadge()}

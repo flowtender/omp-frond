@@ -5,7 +5,7 @@
 import { registerAbortHandler } from "@/hooks/useKeyboardShortcuts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { AgentMessage, BackgroundJob, BashExecutionMessage, BlockingExtensionUiRequest, ExtensionUiRequest, SessionInfo, SessionTreeNode, SubagentSnapshot, TodoPhase, ToolResultMessage } from "@/lib/types";
+import type { AgentMessage, AssistantMessage, BackgroundJob, BashExecutionMessage, BlockingExtensionUiRequest, ExtensionUiRequest, SessionInfo, SessionTreeNode, SubagentSnapshot, TodoPhase, ToolResultMessage } from "@/lib/types";
 import { normalizeCustomPanelLines } from "@/lib/ansi";
 import { splitNoticeText } from "@/lib/notice-text";
 import { EXTENSION_DIALOG_BASE_WIDTH, fitExtensionDialogWidth } from "@/lib/extension-dialog-fit";
@@ -268,7 +268,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     handleRecallQueue,
     handleBuiltinSlashCommand,
     handleThinkingLevelChange, handleSetDefaultModel, handleSetDefaultThinkingLevel, loadSlashCommands, scrollUserMsgToTop,
-    loadContext, activeLeafId, scrollToBottom, scrollToMessage, resumeAutoFollow, autoFollowPaused,
+    loadContext, activeLeafId, scrollToBottom, scrollToMessage, pauseFollowAtReplyTop, resumeAutoFollow, autoFollowPaused,
   } = useAgentSession({
     openingId,
     session, sessionRunning, newSessionCwd, newSessionDraftKey, initialNewSessionChoices, onNewSessionChoicesChange, onAgentEnd: wrappedOnAgentEnd, onToolEnd, onAttentionNeeded, onSessionCreated, onSessionForked,
@@ -1020,13 +1020,14 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   ]);
 
   // Each commit of the paced reply, and the bubble coming and going.
-  const updatePromptAnchor = useCallback(() => {
+  const updatePromptAnchor = useCallback((liveReply?: AssistantMessage | null) => {
+    pauseFollowAtReplyTop(liveReply ?? null);
     promptAnchorUpdateRef.current?.();
     if (!promptAnchorActive && !autoFollowPaused && !pendingScrollRestore && (agentRunning || bashRunning)) {
       scrollToBottom("follow");
     }
-  }, [promptAnchorActive, autoFollowPaused, pendingScrollRestore, agentRunning, bashRunning, scrollToBottom]);
-  useLayoutEffect(updatePromptAnchor, [isStreaming, hasStreamingContent, updatePromptAnchor]);
+  }, [pauseFollowAtReplyTop, promptAnchorActive, autoFollowPaused, pendingScrollRestore, agentRunning, bashRunning, scrollToBottom]);
+  useLayoutEffect(() => updatePromptAnchor(), [isStreaming, hasStreamingContent, updatePromptAnchor]);
   const availableThinkingLevels = displayModelValue
     ? (modelThinkingLevels[`${displayModelValue.provider}:${displayModelValue.modelId}`] ?? null)
     : null;
@@ -1343,7 +1344,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
           >
             <button
               type="button"
-              className={`chat-scroll-to-bottom${showScrollToBottom && !pendingScrollRestore ? " is-visible" : ""}`}
+              className={`chat-scroll-to-bottom${showScrollToBottom && !pendingScrollRestore && (autoFollowPaused || promptAnchorActive) ? " is-visible" : ""}`}
               title={t("chat.scrollToLatest")}
               aria-label={t("chat.scrollToLatest")}
               onClick={resumeAutoFollow}

@@ -21,6 +21,7 @@ components/ProviderIcon.tsx            Maps model provider IDs to brand icons an
 components/ProviderUsageStats.tsx      Renders provider usage windows and free-reset counts as compact stats-bar readouts, tooltip lines, and popover rows.
 components/SelectorRow.tsx             A menu row component that selects on click and shows a default-marker star or a hover-revealed save-as-default button in its right gutter.
 components/SessionTree.tsx             A virtualized sidebar tree component that renders session families grouped by project, pinned sessions, and footer links, keeping only scroll position, viewport size, focus, and drag state locally while all other state …
+components/SettingsIcons.tsx           Renders the stroke icons that mark rows in Settings: collapsing braces and the compaction recycle arrows.
 components/SystemPromptPanel.tsx       Renders a scrollable panel that displays a system prompt, or a loading, empty, or prompt-to-load placeholder message.
 components/TerminalExtraKeys.tsx       Renders a touch-friendly toolbar of terminal extra keys with sticky CTRL and ALT modifiers and auto-repeating arrow and page keys.
 components/TerminalPanel.tsx           Terminal tab in the right-hand file panel.

@@ -933,6 +933,39 @@ test("renders every todo task in an integrated checklist", (t) => {
   assert.doesNotMatch(html, /… 1/);
 });
 
+test("a todo update card is titled by the task it changes and expands to the whole list", (t) => {
+  t.after(clearExpandedToolCalls);
+  setToolCallExpanded("todo-2", true);
+  const html = renderToStaticMarkup(
+    React.createElement(
+      I18nProvider,
+      null,
+      React.createElement(MessageView, {
+        message: {
+          role: "assistant",
+          provider: "openai",
+          model: "gpt-test",
+          content: [{ type: "toolCall", toolCallId: "todo-2", toolName: "todo", input: { op: "done", task: "First task" } }],
+        },
+        toolResults: new Map([
+          ["todo-2", {
+            role: "toolResult",
+            toolCallId: "todo-2",
+            details: {
+              phases: [{ name: "Implementation", tasks: [{ content: "First task", status: "completed" }, { content: "Second task", status: "pending" }] }],
+            },
+            content: [],
+          }],
+        ]),
+      }),
+    ),
+  );
+
+  assert.match(html, /done First task/);
+  assert.match(html, /1\/2/);
+  assert.match(html, /Second task/);
+});
+
 test("marks persisted assistant messages with their source entry", () => {
   const html = renderMessage({
     role: "assistant",
@@ -1543,6 +1576,7 @@ test("highlights tool code and JSON, including streaming text within the live li
   assert.match(grep, /padding-left:2ch">src<\/span><span[^>]*>test<\/span><span[^>]*>!vendor<\/span>/);
   assert.doesNotMatch(grep, /tool-path-list/);
   assert.doesNotMatch(grep, />(?:pattern|case|gitignore|skip)<\/td>/);
+  assert.match(grep, /grep<\/span><span class="tool-card-badges">.*<\/span><\/span>/s);
   const offset = renderTool("grep-offset", "grep", { pattern: "foo", gitignore: false, skip: 20 });
   assert.match(offset, /data-state="on"[^>]*aria-label="Skip the first 20 matching files\."><svg.*<\/svg>20<\/span>/);
   assert.match(offset, /data-state="off"[^>]*aria-label="Do not use gitignore rules\."><svg/);

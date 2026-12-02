@@ -270,8 +270,8 @@ export function FormDialog({
         ))}
         {field.other && (
           <>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, cursor: "pointer", flexShrink: 0 }}>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, cursor: "pointer", flexShrink: 0, paddingTop: 5 }}>
                 <input
                   type={inputType}
                   name={`${request.id}:${fieldIndex}`}
@@ -281,19 +281,21 @@ export function FormDialog({
                 />
                 <span>{t("chat.formOther")}</span>
               </label>
-              <input
-                type="text"
-                value={state.other}
-                disabled={!state.otherSelected}
-                onChange={(event) => setChoice(field, { other: event.target.value })}
-                placeholder={t("chat.formOtherPlaceholder")}
-                aria-label={t("chat.formOther")}
-                style={{ ...controlStyle, flex: 1, minWidth: 0, opacity: state.otherSelected ? 1 : 0.55 }}
-              />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <input
+                  type="text"
+                  value={state.other}
+                  disabled={!state.otherSelected}
+                  onChange={(event) => setChoice(field, { other: event.target.value })}
+                  placeholder={t("chat.formOtherPlaceholder")}
+                  aria-label={t("chat.formOther")}
+                  style={{ ...controlStyle, width: "100%", boxSizing: "border-box", opacity: state.otherSelected ? 1 : 0.55 }}
+                />
+                {!state.otherSelected && state.other.trim() !== "" && (
+                  <div role="status" style={{ color: "var(--danger)", fontSize: 11, marginTop: 4 }}>{t("chat.formOtherNotSent")}</div>
+                )}
+              </div>
             </div>
-            {!state.otherSelected && state.other.trim() !== "" && (
-              <div role="status" style={{ color: "var(--danger)", fontSize: 11 }}>{t("chat.formOtherNotSent")}</div>
-            )}
           </>
         )}
       </div>
