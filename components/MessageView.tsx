@@ -1842,36 +1842,56 @@ function isTodoPreviewStatus(value: unknown): value is TodoPreviewStatus {
   return value === "pending" || value === "in_progress" || value === "completed" || value === "abandoned" || value === "blocked";
 }
 
-export function TodoChecklistPreview({ phases }: { phases: TodoPreviewPhase[] }) {
+export function TodoChecklistPreview({ phases, collapsed = false, onCollapsedChange }: {
+  phases: TodoPreviewPhase[];
+  /** Hides the tasks and leaves the header; only applies when `onCollapsedChange` makes the header a toggle. */
+  collapsed?: boolean;
+  onCollapsedChange?: (collapsed: boolean) => void;
+}) {
   const totalTasks = phases.reduce((sum, phase) => sum + phase.tasks.length, 0);
   const completedTasks = phases.reduce(
     (sum, phase) => sum + phase.tasks.filter((task) => task.status === "completed").length,
     0,
   );
+  const hideBody = collapsed && onCollapsedChange !== undefined;
+  const headerContent = (
+    <>
+      {onCollapsedChange && (
+        <svg className="todo-checklist-caret" width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-collapsed={hideBody || undefined}><polyline points="3 2 7 5 3 8" /></svg>
+      )}
+      <svg className="todo-checklist-icon" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+        <path d="M5.5 3.25h7M5.5 7h7M5.5 10.75h7" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+        <path d="m1.5 3.1 1 1 1.7-1.9M1.5 6.85l1 1 1.7-1.9M1.5 10.6l1 1 1.7-1.9" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <span className="todo-checklist-title">Todo</span>
+      <span className="todo-checklist-count">{totalTasks} {totalTasks === 1 ? "task" : "tasks"}</span>
+      {completedTasks > 0 && completedTasks < totalTasks && (
+        <span className="todo-checklist-progress">{completedTasks}/{totalTasks}</span>
+      )}
+    </>
+  );
 
   return (
-    <div className="todo-checklist-preview" role="list" aria-label={`Todo ${totalTasks} tasks`}>
-      <div className="todo-checklist-header">
-        <svg className="todo-checklist-icon" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-          <path d="M5.5 3.25h7M5.5 7h7M5.5 10.75h7" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-          <path d="m1.5 3.1 1 1 1.7-1.9M1.5 6.85l1 1 1.7-1.9M1.5 10.6l1 1 1.7-1.9" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <span className="todo-checklist-title">Todo</span>
-        <span className="todo-checklist-count">{totalTasks} {totalTasks === 1 ? "task" : "tasks"}</span>
-        {completedTasks > 0 && completedTasks < totalTasks && (
-          <span className="todo-checklist-progress">{completedTasks}/{totalTasks}</span>
-        )}
-      </div>
-      <div className="todo-checklist-body">
-        {phases.map((phase, phaseIndex) => (
-          <div key={`${phase.name}-${phaseIndex}`} className="todo-checklist-phase">
-            {phases.length > 1 && <div className="todo-checklist-phase-name">{phase.name}</div>}
-            {phase.tasks.map((task, taskIndex) => (
-              <TodoChecklistRow key={`${task.content}-${taskIndex}`} task={task} />
-            ))}
-          </div>
-        ))}
-      </div>
+    <div className="todo-checklist-preview" role="list" aria-label={`Todo ${totalTasks} tasks`} data-collapsed={hideBody || undefined}>
+      {onCollapsedChange ? (
+        <button type="button" className="todo-checklist-header is-toggle" aria-expanded={!hideBody} onClick={() => onCollapsedChange(!collapsed)}>
+          {headerContent}
+        </button>
+      ) : (
+        <div className="todo-checklist-header">{headerContent}</div>
+      )}
+      {!hideBody && (
+        <div className="todo-checklist-body">
+          {phases.map((phase, phaseIndex) => (
+            <div key={`${phase.name}-${phaseIndex}`} className="todo-checklist-phase">
+              {phases.length > 1 && <div className="todo-checklist-phase-name">{phase.name}</div>}
+              {phase.tasks.map((task, taskIndex) => (
+                <TodoChecklistRow key={`${task.content}-${taskIndex}`} task={task} />
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
