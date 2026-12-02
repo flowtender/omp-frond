@@ -23,6 +23,7 @@ lib/form-media.ts                    Pictures of an ask form, as bytes plus a MI
 lib/plugin-updates.ts                Checks configured plugin packages for newer npm or git versions and reports each one's update state. (also: settings-panels)
 lib/project-trust.ts                 Gates a project's executable resources.
 lib/source-format.ts                 Lazily loads Prettier and per-language parser plugins to produce display-only formatted text for supported source file types.
+lib/tools-service.ts                 Lists the builtin and user-level custom tools omp offers before any session exists, for the Settings tool list.
 worker/api/plugins/route.ts          GET/POST Omp plugin management.
 ```
 
@@ -41,4 +42,5 @@ worker/api/agent/new/route.ts                POST Starts a new agent session in 
 worker/api/ask/answers/route.ts              POST Reads an ask call's form and result details into the questions and answers the transcript card shows.
 worker/api/plugins/source/route.ts           GET Serves read-only source text for one file of a standalone plugin extension, restricted to that extension's listed files.
 worker/api/sessions/[id]/auto-name/route.ts  POST Handles the POST request that auto-generates and saves a title for a session by starting its RPC runtime, holding a project policy lease while the title is written.
+worker/api/tools/route.ts                    GET Builtin and user-level custom tools, listed without a session.
 ```
