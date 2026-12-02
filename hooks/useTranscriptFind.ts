@@ -25,6 +25,10 @@ export interface TranscriptFindState {
   deep: boolean;
   setDeep: (deep: boolean) => void;
   total: number;
+  /** The hits the bar counts, in order; empty while the bar is closed or the query is blank. */
+  hits: readonly FindHit[];
+  /** The hit the reader is on, if any. */
+  activeHit: FindHit | null;
   /** 1-based; 0 while no hit is selected. */
   position: number;
   /** The server is still reading history the browser does not hold. */
@@ -33,6 +37,8 @@ export interface TranscriptFindState {
   next: () => void;
   previous: () => void;
 }
+
+const NO_HITS: readonly FindHit[] = [];
 
 export function useTranscriptFind({ sessionId, leafId, messages, entryIds, hasEarlierMessages, hideThinking, onJump }: {
   /** The id the find route addresses the session by. */
@@ -116,6 +122,8 @@ export function useTranscriptFind({ sessionId, leafId, messages, entryIds, hasEa
   return {
     open, setOpen, query, setQuery, deep, setDeep,
     total: hits.length,
+    hits: searching ? hits : NO_HITS,
+    activeHit: searching && activeIndex >= 0 ? hits[activeIndex] : null,
     /** 1-based; 0 while no hit is selected. */
     position: activeIndex + 1,
     searchingFarther, failed,

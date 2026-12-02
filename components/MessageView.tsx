@@ -919,7 +919,7 @@ function AssistantMessageView({
       streamingDuration={streamedBlockSeconds(message.timestamp, originalIndex) ?? (block.type === "thinking" ? thinkingDurationFromFile : undefined)}
       footer={originalIndex === footerBlockIndex && !isStreaming ? replyFooter : undefined}
       cwd={cwd} onOpenFile={onOpenFile} sessionId={sessionId} entryId={entryId} blockIndex={originalIndex} />;
-    return <TranscriptBlock key={originalIndex} data-slide-id={block.toolCallId} data-search-target={block === searchBlock || undefined} data-transcript-port={isCallPart || !transcriptPart ? "input" : undefined}><BlockView block={block} toolResults={toolResults} toolArrival={toolArrival} toolCallDurations={toolCallDurations} cwd={cwd} blockIndex={originalIndex} /></TranscriptBlock>;
+    return <TranscriptBlock key={originalIndex} data-slide-id={block.toolCallId} data-search-target={block === searchBlock || undefined} data-block-index={originalIndex} data-transcript-port={isCallPart || !transcriptPart ? "input" : undefined}><BlockView block={block} toolResults={toolResults} toolArrival={toolArrival} toolCallDurations={toolCallDurations} cwd={cwd} blockIndex={originalIndex} /></TranscriptBlock>;
   };
 
   const outputBlocks = (
@@ -1139,24 +1139,24 @@ function ReplyFooter({ children }: { children: ReactNode }) {
 }
 
 /** The card around a reply: a spark and the wire that leaves it. */
-function ReplyCard({ outputSpark, searchTarget, messageText, children }: Pick<BlockViewProps, "outputSpark" | "searchTarget"> & { messageText?: boolean; children: ReactNode }) {
-  return <TranscriptBlock kind="response" className="chat-reply-card" data-transcript-port="output" data-message-text={messageText || undefined} data-search-target={searchTarget || undefined}>
+function ReplyCard({ outputSpark, searchTarget, blockIndex, messageText, children }: Pick<BlockViewProps, "outputSpark" | "searchTarget" | "blockIndex"> & { messageText?: boolean; children: ReactNode }) {
+  return <TranscriptBlock kind="response" className="chat-reply-card" data-transcript-port="output" data-message-text={messageText || undefined} data-search-target={searchTarget || undefined} data-block-index={blockIndex}>
     {children}
     <CardSpark kind="reply" active={outputSpark} />
   </TranscriptBlock>;
 }
 
-function TextReply({ block, isStreaming, outputSpark, searchTarget, footer, cwd, onOpenFile }: BlockViewProps & { block: TextContent }) {
-  return <ReplyCard outputSpark={outputSpark} searchTarget={searchTarget} messageText>
+function TextReply({ block, isStreaming, outputSpark, searchTarget, blockIndex, footer, cwd, onOpenFile }: BlockViewProps & { block: TextContent }) {
+  return <ReplyCard outputSpark={outputSpark} searchTarget={searchTarget} blockIndex={blockIndex} messageText>
     <TextBlock block={block} isStreaming={isStreaming} cwd={cwd} onOpenFile={onOpenFile} />
     {footer}
   </ReplyCard>;
 }
 
-function ImageReply({ block, outputSpark, searchTarget }: BlockViewProps & { block: Extract<AssistantContentBlock, { type: "image" }> }) {
+function ImageReply({ block, outputSpark, searchTarget, blockIndex }: BlockViewProps & { block: Extract<AssistantContentBlock, { type: "image" }> }) {
   const src = imageSource(block);
   if (!src) return null;
-  return <ReplyCard outputSpark={outputSpark} searchTarget={searchTarget}>
+  return <ReplyCard outputSpark={outputSpark} searchTarget={searchTarget} blockIndex={blockIndex}>
     <ImagePreview src={src} style={{ maxWidth: "100%" }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt="" loading="lazy" style={{ display: "block", maxWidth: "100%", maxHeight: REPLY_IMAGE_MAX_HEIGHT, objectFit: "contain", borderRadius: 6 }} />
@@ -1165,7 +1165,7 @@ function ImageReply({ block, outputSpark, searchTarget }: BlockViewProps & { blo
 }
 
 function ThinkingCard({ block, outputSpark, thinkingSpark, streamingDuration, searchTarget, sessionId, entryId, blockIndex }: BlockViewProps & { block: Extract<AssistantContentBlock, { type: "thinking" }> }) {
-  return <TranscriptBlock kind="response" className="chat-thinking-card" data-transcript-port="output" data-search-target={searchTarget || undefined}>
+  return <TranscriptBlock kind="response" className="chat-thinking-card" data-transcript-port="output" data-search-target={searchTarget || undefined} data-block-index={blockIndex}>
     <ThinkingBlock block={block} duration={streamingDuration} sessionId={sessionId} entryId={entryId} blockIndex={blockIndex} />
     <CardSpark kind="thought" active={outputSpark} repeat={thinkingSpark} />
   </TranscriptBlock>;

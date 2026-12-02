@@ -17,6 +17,7 @@ components/TranscriptNotices.tsx        Renders muted inline notice lines for tr
 components/TranscriptViewportRow.tsx    A React component that virtualizes chat transcript rows by unmounting off-screen content while preserving their height, keeping rows mounted when pinned, focused, or expanded by the reader.
 components/useTranscriptFold.ts         Animates the collapse and expand of transcript sections: the content tilts about its top edge while the rows below follow it, with bracket sweeps in flow mode.
 hooks/useChatAnimations.ts              Stores the chat animation toggle, duration and card glow style in localStorage; its hooks return the effective animation length, zero when motion is off or reduced.
+hooks/useFindHighlights.ts              Marks the conversation find's hits in the mounted transcript: a tint and rule on each hit block, and highlights on the matched text.
 hooks/useSettling.ts                    Lets a card tell its transcript row that its height is still changing (a fetch, a diagram render) and when it has stopped, through bubbling DOM events.
 hooks/useStreamingSelector.ts           Provides React hooks that subscribe components to slices of the streaming chat store and pace the reveal of streamed reply text.
 hooks/useStreamingStats.ts              Estimates a streaming reply's token count from its blocks and smooths its tokens-per-second rate while it streams.
@@ -27,6 +28,7 @@ lib/cache-miss-markers.ts               Omp's cache-miss marker per assistant en
 lib/chat-transcript.ts                  Builds the chat transcript rows for an agent conversation by partitioning messages into visible items and folding runs of tool calls, model requests, and results between user-facing text.
 lib/codemode-view.ts                    Display helpers for pi's `codemode` tool, whose calls carry a JavaScript script and whose results list the tool calls the script made.
 lib/entry-notices.ts                    Notices for model usage and model/thinking/service-tier changes, per message.
+lib/find-highlights.ts                  Locates the blocks and text a conversation find hit marks in the mounted transcript, and announces the current hit.
 lib/fold-motion.ts                      Computes the tilt of a transcript fold's content and the shifts of the rows below it.
 lib/markdown-blocks.ts                  Splits streaming markdown into top-level blocks at safe blank-line boundaries, so finished blocks are not reparsed as chunks arrive.
 lib/message-display.ts                  Provides the display helpers for assistant messages in the chat transcript, covering thinking previews and pieces, block filtering, answer splitting, and error or truncation notices.
@@ -66,6 +68,7 @@ hooks/useSnapshotLines.ts                  Provides the transcript's file-line l
 hooks/useTokenDisplay.ts                   React hook that persists and subscribes to the user's token display mode (flow, text, or off) via localStorage.
 lib/diff-syntax.ts                         Tokenizes split-view diff hunks into syntax-highlighted old and new source fragments, and gates highlighting by total patch size.
 lib/file-links.ts                          Resolves local file hrefs and click events into normalized filesystem paths, keeping in-app previews for Frond's HTTP origin.
+lib/hold-scroll-target.ts                  Keeps a scrolled-to element at a fixed offset from the top of its scroller while rows above it mount and change height, until the offset stops moving or the reader scrolls.
 lib/i18n/types.ts                          内置的可用界面语言。
 lib/optimization-preferences.ts            Reads and writes the browser-local switches for features that trade storage or work for speed, and notifies subscribers when one changes.
 lib/prompt-recovery.ts                     Builds stable keys identifying user messages by their text and image content, so prompts can be matched during recovery.
