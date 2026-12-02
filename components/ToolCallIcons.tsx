@@ -51,7 +51,10 @@ export function ToolCallIcons({ items, toolResults, iconOnly, className }: {
   const modes = useToolExpansionPreferences(items.map(({ block }) => block.toolName));
   const shown = iconOnly ? items.filter((_, index) => modes[index] === "icon") : items;
   if (shown.length === 0) return null;
-  const icons = shown.flatMap(({ block }) => ranToolNames(block.toolName, toolResults?.get(block.toolCallId)?.details)
-    .map((ranName, slot) => <ToolCallIcon key={`${block.toolCallId}:${slot}`} block={block} ranName={ranName} slot={slot} result={toolResults?.get(block.toolCallId)} />));
+  const icons = shown.flatMap(({ block }) => {
+    const result = toolResults?.get(block.toolCallId);
+    return ranToolNames(block.toolName, result)
+      .map((ranName, slot) => <ToolCallIcon key={`${block.toolCallId}:${slot}`} block={block} ranName={ranName} slot={slot} result={result} />);
+  });
   return <ReorderSlide className={className} order={shown.map(({ block }) => block.toolCallId).join()}>{icons}</ReorderSlide>;
 }

@@ -23,6 +23,8 @@ import { BUILTIN_SLASH_COMMAND_DEFS } from "@oh-my-pi/pi-coding-agent/slash-comm
 import { executeAcpBuiltinSlashCommand, type AcpBuiltinSlashCommandResult } from "@oh-my-pi/pi-coding-agent/slash-commands/acp-builtins";
 import { parseSlashCommand } from "@oh-my-pi/pi-coding-agent/slash-commands/helpers/parse";
 import { resolveToCwd } from "@oh-my-pi/pi-coding-agent/tools/path-utils";
+import { toolCommandCallName } from "@oh-my-pi/pi-coding-agent/tools/tool-commands";
+import { isRecord } from "@oh-my-pi/pi-utils";
 import { initializeExtensions } from "@oh-my-pi/pi-coding-agent/modes/runtime-init";
 import { toWireEvent } from "@oh-my-pi/pi-coding-agent/session/loop-end-wire";
 import { readPlanFile } from "@oh-my-pi/pi-coding-agent/plan-mode/plan-files";
@@ -1180,6 +1182,14 @@ export class AgentSessionWrapper {
     }
   }
 
+  private pendingShellToolName(event: AgentEvent): string | undefined {
+    if (event.toolName !== "bash" || !isRecord(event.args)) return undefined;
+    const args = event.args;
+    if (args.pty === true || (typeof args.name === "string" && args.name.trim())) return undefined;
+    const name = toolCommandCallName({ name: event.toolName, arguments: args });
+    return name && this.inner.getToolCommandEntries?.().some((entry) => entry.name === name) ? name : undefined;
+  }
+
   /**
    * Keep the latest start or update of each running tool call for onEvent() to
    * replay. Calls a tool makes itself (a codemode script's, which carry
@@ -1191,9 +1201,17 @@ export class AgentSessionWrapper {
     const toolCallId = event.toolCallId;
     if (typeof toolCallId !== "string" || isNestedToolExecutionEvent(event)) return event;
     if (event.type === "tool_execution_start" || event.type === "tool_execution_update") {
-      const startedAt = this.activeToolEvents.get(toolCallId)?.executionStartedAt;
+      const active = this.activeToolEvents.get(toolCallId);
+      const startedAt = active?.executionStartedAt;
+      const pendingShellToolName = event.type === "tool_execution_start"
+        ? this.pendingShellToolName(event)
+        : active?.pendingShellToolName;
       if (typeof startedAt === "number" || event.type === "tool_execution_start") {
-        event = { ...event, executionStartedAt: startedAt ?? Date.now() };
+        event = {
+          ...event,
+          executionStartedAt: startedAt ?? Date.now(),
+          ...(pendingShellToolName ? { pendingShellToolName } : {}),
+        };
       }
       this.activeToolEvents.set(toolCallId, event);
     } else if (event.type === "tool_execution_end") {

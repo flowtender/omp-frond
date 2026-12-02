@@ -1178,7 +1178,8 @@ function ToolCallItem({ block, toolResults, toolCallDurations, toolArrival, cwd 
   // A snapshot that only carries the open timer is a call still waiting for output.
   const result = snapshot && liveTiming && liveTiming.endedAt === undefined && !snapshot.details && snapshot.content.length === 0
     ? undefined : snapshot;
-  return hidden ? null : <ToolCallBlock block={block} result={result} duration={toolCallDurations?.get(block.toolCallId)} liveTiming={liveTiming} toolArrival={toolArrival} cwd={cwd} />;
+  return hidden ? null : <ToolCallBlock block={block} result={result} duration={toolCallDurations?.get(block.toolCallId)} liveTiming={liveTiming}
+    pendingShellToolName={snapshot?.pendingShellToolName} toolArrival={toolArrival} cwd={cwd} />;
 }
 
 function TextBlock({ block, isStreaming, cwd, onOpenFile }: { block: TextContent; isStreaming?: boolean; cwd?: string; onOpenFile?: (filePath: string, page?: number) => void }) {
@@ -1375,6 +1376,7 @@ interface ToolCallBlockProps {
   result?: ToolResultMessage;
   duration?: number;
   liveTiming?: ToolResultMessage["liveTiming"];
+  pendingShellToolName?: string;
   cwd?: string;
   toolArrival?: boolean;
 }
@@ -1395,7 +1397,7 @@ function ToolCallBlock(props: ToolCallBlockProps) {
   );
 }
 
-function ToolCallBody({ block, result, duration, liveTiming, cwd, hasFailure, toolArrival }: ToolCallBlockProps & { hasFailure: boolean }) {
+function ToolCallBody({ block, result, duration, liveTiming, pendingShellToolName, cwd, hasFailure, toolArrival }: ToolCallBlockProps & { hasFailure: boolean }) {
   const { t } = useI18n();
   const compactJson = useToolDisplayPreference("compactJson");
   const readPreviews = useToolDisplayPreference("readPreviews");
@@ -1472,7 +1474,7 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, hasFailure, to
   if (isBashTool) {
     return <MountedToolCards
       callId={block.toolCallId}
-      toolName={block.toolName}
+      toolName={pendingShellToolName ?? block.toolName}
       cwd={cwd}
       dispatches={shellToolDispatches(result?.details)}
       result={result}
@@ -2037,7 +2039,7 @@ function ToolInputPre({ isError, text, language, streaming }: { isError: boolean
 function MountedToolCards({ callId, toolName, dispatches, result, command, output, isError, pending, rawInput, local, hasFinalTiming, duration, liveTiming, cwd, spark }: {
   callId: string;
   toolName: string;
-  /** Empty until the shell reports which tools it ran; the card for the command itself stands in. */
+  /** Empty until the shell reports which tools it ran. */
   dispatches: readonly ToolDispatch[];
   result?: ToolResultMessage;
   command: string;
@@ -2067,6 +2069,7 @@ function MountedToolCards({ callId, toolName, dispatches, result, command, outpu
               key={dispatchId}
               callId={callId}
               toolName={toolName}
+              mcpLabel={mcpToolLabel(toolName)}
               spark={spark}
               repeatSpark={pending}
               target={breakShellOperators(command) || (rawInput !== undefined ? t("chat.generatingToolInput") : "")}

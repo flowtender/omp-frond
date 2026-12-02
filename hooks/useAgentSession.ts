@@ -2020,13 +2020,14 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         const id = event.toolCallId as string;
         const name = event.toolName as string;
         const startedAt = typeof event.executionStartedAt === "number" ? event.executionStartedAt : Date.now();
+        const pendingShellToolName = typeof event.pendingShellToolName === "string" ? event.pendingShellToolName : undefined;
         setActiveToolResults((prev) => {
           if (prev.has(id)) return prev;
-          return new Map(prev).set(id, { role: "toolResult", toolCallId: id, toolName: name, content: [], liveTiming: { startedAt } });
+          return new Map(prev).set(id, { role: "toolResult", toolCallId: id, toolName: name, content: [], liveTiming: { startedAt }, pendingShellToolName });
         });
         setAgentPhase((prev) => {
           const tools = prev?.kind === "running_tools" ? [...prev.tools] : [];
-          if (!tools.some((t) => t.id === id)) tools.push({ id, name });
+          if (!tools.some((t) => t.id === id)) tools.push({ id, name: pendingShellToolName ?? name });
           return { kind: "running_tools", tools };
         });
         break;
@@ -2035,6 +2036,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         if (isNestedToolExecutionEvent(event)) break;
         const id = event.toolCallId as string;
         const name = event.toolName as string;
+        const pendingShellToolName = typeof event.pendingShellToolName === "string" ? event.pendingShellToolName : undefined;
         const partialResult = event.partialResult as Partial<ToolResultMessage> | undefined;
         const content = name === "bash" || name === CODEMODE_TOOL_NAME ? partialResult?.content : undefined;
         // Live output for shells; for codemode, the calls its script has made so far.
@@ -2053,6 +2055,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
               isError: Array.isArray(content) ? partialResult?.isError : undefined,
               details: Array.isArray(content) ? partialResult?.details : undefined,
               liveTiming,
+              pendingShellToolName: pendingShellToolName ?? existing?.pendingShellToolName,
             });
             return next;
           });
@@ -2065,7 +2068,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           const existing = tools.find((tool) => tool.id === id);
           const updated = {
             id,
-            name: name || existing?.name || "tool",
+            name: pendingShellToolName ?? (name || existing?.name || "tool"),
             progress: progress ?? existing?.progress,
           };
           return {

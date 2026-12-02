@@ -93,6 +93,7 @@ function toClientToolExecutionEvent(event: AgentEventLike): AgentEventLike | nul
       toolName: event.toolName,
       // The browser's running-tool timer starts from it.
       ...(typeof event.executionStartedAt === "number" ? { executionStartedAt: event.executionStartedAt } : {}),
+      ...(typeof event.pendingShellToolName === "string" ? { pendingShellToolName: event.pendingShellToolName } : {}),
       partialResult: event.toolName === "codemode"
         ? truncateCodemodeSnapshot(event.partialResult)
         : event.partialResult,
