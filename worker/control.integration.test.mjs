@@ -128,8 +128,11 @@ test("the private control channel reads models in the selected SDK worker and fa
   const root = await realpath(await mkdtemp(join(tmpdir(), "omp-frond-workers-")));
   const children = [];
   try {
-    const alpha = await startWorker(root, "alpha", children);
-    const beta = await startWorker(root, "beta", children, { restricted: true });
+    // Separate agent homes, so the two workers start side by side.
+    const [alpha, beta] = await Promise.all([
+      startWorker(root, "alpha", children),
+      startWorker(root, "beta", children, { restricted: true }),
+    ]);
     const duplicate = Bun.spawn([process.execPath, "--no-env-file", entry], {
       cwd: alpha.cwd, env: alpha.env, stdout: "ignore", stderr: "pipe",
     });
