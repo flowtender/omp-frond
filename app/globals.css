@@ -1125,6 +1125,22 @@ html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark
   color: var(--text);
 }
 
+.token-flow-handoff-icon { position: relative; }
+button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: inherit; cursor: pointer; }
+
+/* The ring's mask corner, scaled from the 36px model icon to this 28px box, keeps the 7px corner of the icon's border. */
+.token-flow-handoff-icon .token-flow-model-spark-ring {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect x='1' y='1' width='34' height='34' rx='9' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect x='1' y='1' width='34' height='34' rx='9' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E");
+}
+
+/* Stands where icon-only tools' cards would be, when the token flow's own icon row is not shown. */
+.tool-icon-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
 /* A collapsed fold: the wire drops into a bracket pair (above and below) around the icon; stat rows flank the icon,
    and the toggle is an icon button on the wire leaving the bracket. */
 .token-flow-fold {

@@ -4,7 +4,6 @@ Files that the reference doc [session-dock.md](../session-dock.md) names. Back t
 
 ```
 components/ChatWindow.tsx     Chat composition + completion sound wrapper. (also: transcript)
-components/MessageView.tsx    Renders one message (user/assistant/toolCall/toolResult). (also: transcript)
 components/SessionDock.tsx    Floats todo and subagent panels in the transcript's margins, or pulls them in from the screen edges when narrow.
 components/SubagentPanel.tsx  Renders the detail view for a single subagent, showing its live transcript, status, and progress metrics with a back-navigation control. (also: sessions, subagents)
 hooks/useChatAppearance.ts    Provides a React hook that stores and applies chat content width and font size preferences, persisted to localStorage.

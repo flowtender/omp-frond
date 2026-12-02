@@ -51,7 +51,7 @@ const PROMPT_CACHE_STYLES: { value: PromptCacheIndicatorStyle; label: string }[]
   { value: "gradient", label: "settings.promptCacheStyleGradient" },
 ];
 
-const TOOL_EXPANSION_MODES: ExpansionMode[] = ["failed", "expanded", "collapsed"];
+const TOOL_EXPANSION_MODES: ExpansionMode[] = ["failed", "expanded", "collapsed", "icon"];
 
 function ExpansionRow({ name, icon, label, modes, value, onSelect, leading }: {
   name: string;

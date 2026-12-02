@@ -1723,3 +1723,19 @@ test("highlights mounted eval and read without losing ANSI console output", asyn
   assert.match(ansi, /color:/);
   assert.match(textOf(ansi), /red/);
 });
+
+test("flow shows tool icons and cards in finish order, and only a running tool sparks", () => {
+  const call = (id, toolName) => ({ type: "toolCall", toolCallId: id, toolName, input: { path: "x" } });
+  const message = { role: "assistant", provider: "anthropic", model: "claude-test", content: [call("call-a", "read"), call("call-b", "grep"), call("call-c", "glob")] };
+  const finished = (endedAt) => ({ role: "toolResult", content: [{ type: "text", text: "ok" }], liveTiming: { startedAt: 1, endedAt } });
+  const toolResults = new Map([
+    ["call-a", finished(30)],
+    ["call-b", finished(20)],
+    ["call-c", { role: "toolResult", content: [], liveTiming: { startedAt: 1 } }],
+  ]);
+  const html = renderMessage(message, { tokenDisplay: "flow", toolResults });
+  const order = (pattern) => [...html.matchAll(pattern)].map((match) => match[1]);
+  assert.deepEqual(order(/data-slide-id="(call-[a-z])"/g), ["call-b", "call-a", "call-c"]);
+  assert.deepEqual(order(/data-slide-id="(call-[a-z]):0"/g), ["call-b", "call-a", "call-c"]);
+  assert.equal(html.match(/class="token-flow-model-spark"/g)?.length, 1);
+});

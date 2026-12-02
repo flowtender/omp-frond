@@ -7,8 +7,11 @@ components/ChatInput.tsx              Input bar + model/role/thinking/tools/comp
 components/ChatTranscript.tsx         Renders the chat message transcript in React, combining message rows, tool results, token flow, notices, and scroll-anchor behavior for the session view.
 components/CodemodeToolView.tsx       A React component that renders the list of tool calls a codemode script made, with status icons, durations, costs, and a button to reveal calls folded beyond the first 20.
 components/MarkdownBody.tsx           Markdown renderer.
+components/MessageView.tsx            Renders one message (user/assistant/toolCall/toolResult). (also: session-dock)
 components/ProcessDetailsGroup.tsx    A collapsible React component that groups a turn's chat messages, model requests, tool calls, and token usage into one expandable transcript fold, with a flow-mode variant that draws the group along a token-flow wire.
+components/ReorderSlide.tsx           Wraps keyed children and, when `order` changes, slides each child marked `data-slide-id` from where it was drawn to its new place with a transform animation.
 components/TokenFlow.tsx              A React component that renders a token-usage flow diagram, showing input, output, and cache token counts around a model icon, with optional live animation and collapsible fold support.
+components/ToolCallIcons.tsx          Draws a batch of tool calls as handoff icons: a running call sparks, a failed call is tinted, and an icon-only call opens its card on click.
 components/TranscriptNotices.tsx      Renders muted inline notice lines for transcript events such as cache misses and model changes, and translates them into display text.
 components/TranscriptViewportRow.tsx  A React component that virtualizes chat transcript rows by unmounting off-screen content while preserving their height, keeping rows mounted when pinned, focused, or expanded by the reader.
 components/useTranscriptFold.ts       Animates the collapse and expand of transcript sections: the content tilts about its top edge while the rows below follow it, with bracket sweeps in flow mode.
@@ -33,7 +36,9 @@ lib/scroll-follow.ts                  Glides a scroll container toward its botto
 lib/session-search.ts                 Scans recent session transcript files line by line for a literal query, returning matched message snippets with a title-match fallback.
 lib/stream-token-rate.ts              Where a streaming reply's tokens-per-second measurement starts: when its first tokens showed, and how many there were.
 lib/streaming-tool-args.ts            Parses the JSON arguments of a tool call that is still streaming, withholding a split escape so a half-arrived `\u00` never decodes into other text.
+lib/tool-call-expansion.ts            Counts failed tool calls and their nested child failures, and remembers which tool-call cards the user has expanded across remounts, letting components subscribe to it.
 lib/tool-fields.ts                    A tool call's arguments as flat fields, for the card that shows them as a table instead of a JSON blob.
+lib/tool-finish-order.ts              Orders runs of tool calls and their results by when each tool finished, keeping a call that is still running last, in call order.
 lib/turn-duration.ts                  Computes how long a finished agent turn took, excluding idle gaps, and formats that duration for the chat display.
 lib/turn-written-files.ts             Derives the distinct files an assistant turn actually wrote from successful write, edit, and apply_patch tool calls.
 ```

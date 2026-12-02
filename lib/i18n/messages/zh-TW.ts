@@ -71,6 +71,7 @@ export const zhTWLocale: LocalePlugin = {
     "settings.expansionMode.expanded": "展開",
     "settings.expansionMode.failed": "僅錯誤項目",
     "settings.expansionMode.automatic": "自動",
+    "settings.expansionMode.icon": "僅圖示",
     "settings.toolDisplay": "工具顯示",
     "settings.toolDisplay.compactJson": "精簡顯示 JSON 參數",
     "settings.toolDisplay.readPreviews": "精簡顯示 Read 標題與 Markdown 預覽",

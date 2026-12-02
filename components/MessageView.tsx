@@ -13,6 +13,8 @@ import { MarkdownBody } from "./MarkdownBody";
 import { ImagePreview } from "./ImagePreview";
 import { ThinkingIcon } from "./ThinkingIcon";
 import { ToolBlockIcon } from "./ToolBlockIcon";
+import { ReorderSlide } from "./ReorderSlide";
+import { ToolCallIcons, toolMotion, type ToolCallEntry } from "./ToolCallIcons";
 import { CardBloom } from "./CardBloom";
 import { CardWaves } from "./CardWaves";
 import { useCardGlowStyle } from "@/hooks/useChatAnimations";
@@ -49,7 +51,8 @@ import { sourceFamily } from "@/lib/source-scan";
 import { applyPatchPreviewToFiles, applyPatchResultHasFailures, editResultDiffFiles, extractApplyPatchPaths, extractEditInputPaths, getApplyPatchInputText, parseApplyPatchInput, parseNumberedDiff, previewEditInput } from "@/lib/apply-patch";
 import { isApplyPatchToolName, isBashToolName, isEditToolName, isWriteToolName } from "@/lib/tool-names";
 import { normalizeCustomPanelLines, parseAnsiLine, stripAnsi } from "@/lib/ansi";
-import { isToolCallExpanded, setToolCallExpanded, toolCallExpandedByDefault, toolCallFailureCount } from "@/lib/tool-call-expansion";
+import { setToolCallExpanded, toolCallExpandedByDefault, toolCallFailureCount, useToolCallExpanded } from "@/lib/tool-call-expansion";
+import { orderToolRuns, toolFinishedAt } from "@/lib/tool-finish-order";
 import { useExpansionPreference, useToolExpansionPreference } from "@/lib/expansion-preference";
 import { todoCallTitle } from "@/lib/todo-display";
 import { TurnWrittenFiles } from "./TurnWrittenFiles";
@@ -61,7 +64,7 @@ import { toolFieldsOfInput, type ToolField } from "@/lib/tool-fields";
 import { mcpToolLabel, type McpToolLabel } from "@/lib/mcp-tool-display";
 import { AskAnswers } from "./AskAnswers";
 import { useAskAnswersView } from "@/hooks/useAskAnswersView";
-import { inlineToolResult, inlineToolTarget, ranToolNames, shellToolDispatches, type ToolDispatch } from "@/lib/inline-tool-display";
+import { inlineToolResult, inlineToolTarget, shellToolDispatches, type ToolDispatch } from "@/lib/inline-tool-display";
 import { breakShellOperators } from "@/lib/shell-pipeline";
 import { asyncResultCards, taskToolCards, type TaskResultCard } from "@/lib/task-tool-display";
 import { useStreamingStats } from "@/hooks/useStreamingStats";
@@ -733,6 +736,8 @@ function UserMessageView({ message, live, cwd, onOpenFile, entryId, onFork, fork
   );
 }
 
+const isToolCallEntry = (item: { block: AssistantContentBlock; originalIndex: number }): item is ToolCallEntry => item.block.type === "toolCall";
+
 function AssistantMessageView({
   message,
   isStreaming,
@@ -854,9 +859,8 @@ function AssistantMessageView({
       time={time} />
   ) : null;
   const isCallPart = transcriptPart?.kind === "call";
-  const toolBlocks = tokenDisplay === "flow" && (!transcriptPart || isCallPart)
-    ? blockItems.filter((item): item is typeof item & { block: ToolCallContent } => item.block.type === "toolCall")
-    : undefined;
+  const orderedItems = orderToolRuns(blockItems, isToolCallEntry, (item) => toolFinishedAt(toolResults?.get(item.block.toolCallId)));
+  const toolBlocks = tokenDisplay === "flow" && (!transcriptPart || isCallPart) ? orderedItems.filter(isToolCallEntry) : undefined;
   const hasToolHandoff = Boolean(toolBlocks?.length);
   const handoffTime = hasToolHandoff ? handoffTimeOf(message) : null;
   if (blocks.length === 0 && !isStreaming && !providerError && !truncated && !transcriptPart?.metadata) return flow ?? null;
@@ -922,14 +926,22 @@ function AssistantMessageView({
       footer={originalIndex === footerBlockIndex && !isStreaming ? replyFooter : undefined}
       cwd={cwd} onOpenFile={onOpenFile} sessionId={sessionId} entryId={entryId} blockIndex={originalIndex} />;
     if (isCallPart && pairedToolCalls?.has(block.toolCallId)) return null;
-    return <TranscriptBlock key={originalIndex} data-transcript-port={isCallPart || !transcriptPart ? "input" : undefined}><BlockView block={block} toolResults={toolResults} toolArrival={toolArrival} toolCallDurations={toolCallDurations} cwd={cwd} blockIndex={originalIndex} /></TranscriptBlock>;
+    return <TranscriptBlock key={originalIndex} data-slide-id={block.toolCallId} data-transcript-port={isCallPart || !transcriptPart ? "input" : undefined}><BlockView block={block} toolResults={toolResults} toolArrival={toolArrival} toolCallDurations={toolCallDurations} cwd={cwd} blockIndex={originalIndex} /></TranscriptBlock>;
   };
 
   const outputBlocks = (
-    <div className="flex flex-col gap-2">
+    <ReorderSlide className="flex flex-col gap-2" order={orderedItems.map(({ originalIndex }) => originalIndex).join()}>
       {/* Keep block state when a reconciled message gets a saved entry id. */}
-      {blockItems.map((item) => hasToolHandoff && item.block.type === "toolCall" ? null : renderBlock(item))}
-    </div>
+      {orderedItems.flatMap((item, position) => {
+        if (!isToolCallEntry(item)) return [renderBlock(item)];
+        if (hasToolHandoff) return [];
+        // Icon-only tools have no card; one line of their icons stands at the start of the run.
+        if (position > 0 && isToolCallEntry(orderedItems[position - 1])) return [renderBlock(item)];
+        let end = position;
+        while (end + 1 < orderedItems.length && isToolCallEntry(orderedItems[end + 1])) end++;
+        return [<ToolCallIcons key={`icons-${blockItems[position].originalIndex}`} className="tool-icon-line" items={orderedItems.slice(position, end + 1).filter(isToolCallEntry)} toolResults={toolResults} iconOnly />, renderBlock(item)];
+      })}
+    </ReorderSlide>
   );
 
   return (
@@ -1054,17 +1066,10 @@ function AssistantMessageView({
       {toolBlocks && toolBlocks.length > 0 && (
         <>
           <TokenFlowHandoff kind="tools" label={`${toolBlocks.length} ${t(toolBlocks.length === 1 ? "chat.toolCall" : "chat.toolCalls")}`} time={handoffTime}>
-            {toolBlocks.flatMap(({ block, originalIndex }) =>
-              ranToolNames(block.toolName, toolResults?.get(block.toolCallId)?.details).map((ranName, slot) => (
-                <span key={`${originalIndex}:${slot}`} className="token-flow-handoff-icon" title={ranName}
-                  data-chat-tool-state={toolMotion(toolResults?.get(block.toolCallId)?.liveTiming)}>
-                  <span className="sr-only">{ranName}</span>
-                  <ToolBlockIcon toolName={ranName} mcpLabel={mcpToolLabel(ranName)} isError={false} />
-                </span>
-              )))}
+            <ToolCallIcons className="contents" items={toolBlocks} toolResults={toolResults} />
           </TokenFlowHandoff>
           {toolBlocks.some(({ block }) => !(isCallPart && pairedToolCalls?.has(block.toolCallId))) && (
-            <div className="token-flow-tool-cards flex flex-col gap-2">{toolBlocks.map(renderBlock)}</div>
+            <ReorderSlide className="token-flow-tool-cards flex flex-col gap-2" order={toolBlocks.map(({ originalIndex }) => originalIndex).join()}>{toolBlocks.map(renderBlock)}</ReorderSlide>
           )}
         </>
       )}
@@ -1175,12 +1180,13 @@ function ThinkingCard({ block, outputSpark, thinkingSpark, streamingDuration, se
 }
 
 function ToolCallItem({ block, toolResults, toolCallDurations, toolArrival, cwd }: BlockViewProps & { block: ToolCallContent }) {
+  const hidden = useToolCardHidden(block.toolCallId, block.toolName);
   const snapshot = toolResults?.get(block.toolCallId);
   const liveTiming = snapshot?.liveTiming;
   // A snapshot that only carries the open timer is a call still waiting for output.
   const result = snapshot && liveTiming && liveTiming.endedAt === undefined && !snapshot.details && snapshot.content.length === 0
     ? undefined : snapshot;
-  return <ToolCallBlock block={block} result={result} duration={toolCallDurations?.get(block.toolCallId)} liveTiming={liveTiming} toolArrival={toolArrival} cwd={cwd} />;
+  return hidden ? null : <ToolCallBlock block={block} result={result} duration={toolCallDurations?.get(block.toolCallId)} liveTiming={liveTiming} toolArrival={toolArrival} cwd={cwd} />;
 }
 
 function TextBlock({ block, isStreaming, cwd, onOpenFile }: { block: TextContent; isStreaming?: boolean; cwd?: string; onOpenFile?: (filePath: string, page?: number) => void }) {
@@ -1351,6 +1357,8 @@ export function TranscriptToolResult({ result, call, requestTime, cwd, live }: {
   cwd?: string;
   live?: boolean;
 }) {
+  const hidden = useToolCardHidden(result.toolCallId, call?.toolName ?? result.toolName ?? "tool");
+  if (hidden) return null;
   const duration = recordedDurationMs(result.durationMs)
     ?? (result.timestamp && requestTime ? result.timestamp - requestTime : undefined);
   return (
@@ -1385,10 +1393,6 @@ interface ToolCallBlockProps {
   toolArrival?: boolean;
 }
 
-function toolMotion(timing: ToolResultMessage["liveTiming"], arrived?: boolean, failed?: boolean) {
-  if (timing && timing.endedAt === undefined) return "running";
-  if (timing || arrived) return failed ? "failed" : "done";
-}
 
 function ToolCallBlock(props: ToolCallBlockProps) {
   const { block, result, liveTiming, arrived, toolArrival } = props;
@@ -1681,12 +1685,15 @@ function JobResultCards({ callId, cards, cwd, onOpenFile }: {
 
 function useToolExpanded(callId: string, toolName: string, hasFailure: boolean): [boolean, (expanded: boolean) => void] {
   const preference = useToolExpansionPreference(toolName);
-  const [override, setOverride] = useState(() => isToolCallExpanded(callId));
-  const expanded = override ?? toolCallExpandedByDefault(preference, hasFailure);
-  return [expanded, (next) => {
-    setToolCallExpanded(callId, next);
-    setOverride(next);
-  }];
+  const override = useToolCallExpanded(callId);
+  return [override ?? toolCallExpandedByDefault(preference, hasFailure), (next) => setToolCallExpanded(callId, next)];
+}
+
+/** A tool in icon-only mode has no card until the user opens it from its icon; closing the card hides it again. */
+function useToolCardHidden(callId: string, toolName: string): boolean {
+  const iconOnly = useToolExpansionPreference(toolName) === "icon";
+  const opened = useToolCallExpanded(callId) === true;
+  return iconOnly && !opened;
 }
 
 function LiveToolElapsed({ timing, timeout }: { timing: NonNullable<ToolResultMessage["liveTiming"]>; timeout?: number | null }) {

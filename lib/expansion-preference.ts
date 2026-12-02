@@ -1,9 +1,9 @@
-/** Persists per-kind expansion modes for thinking, tool, process, and compaction panels, plus per-tool overrides of the tool mode, in browser storage and exposes them to React components. */
+/** Persists per-kind expansion modes for thinking, tool, process, and compaction panels, plus per-tool overrides of the tool mode (including icon-only), in browser storage and exposes them to React components. */
 
 import { useMemo, useSyncExternalStore } from "react";
 
 export type ExpansionKind = "thinking" | "tools" | "process" | "compaction";
-export type ExpansionMode = "expanded" | "collapsed" | "failed" | "automatic";
+export type ExpansionMode = "expanded" | "collapsed" | "failed" | "automatic" | "icon";
 
 const defaults: Record<ExpansionKind, ExpansionMode> = {
   thinking: "collapsed",
@@ -16,7 +16,7 @@ const storageKey = (kind: ExpansionKind) => `frond-expansion-${kind}`;
 
 function validMode(kind: ExpansionKind, value: string | null): value is ExpansionMode {
   return value === "expanded" || value === "collapsed"
-    || (kind === "tools" && value === "failed")
+    || (kind === "tools" && (value === "failed" || value === "icon"))
     || (kind === "process" && value === "automatic");
 }
 

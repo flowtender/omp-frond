@@ -85,6 +85,7 @@ export const enLocale: LocalePlugin = {
     "settings.expansionMode.expanded": "Expanded",
     "settings.expansionMode.failed": "Errors only",
     "settings.expansionMode.automatic": "Automatic",
+    "settings.expansionMode.icon": "Icon only",
     "settings.toolDisplay": "Tool display",
     "settings.toolDisplay.compactJson": "Compact JSON arguments",
     "settings.toolDisplay.readPreviews": "Compact Read headers and Markdown previews",

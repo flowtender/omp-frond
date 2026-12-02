@@ -85,6 +85,7 @@ export const zhCNLocale: LocalePlugin = {
     "settings.expansionMode.expanded": "展开",
     "settings.expansionMode.failed": "仅错误项",
     "settings.expansionMode.automatic": "自动",
+    "settings.expansionMode.icon": "仅图标",
     "settings.toolDisplay": "工具显示",
     "settings.toolDisplay.compactJson": "紧凑显示 JSON 参数",
     "settings.toolDisplay.readPreviews": "紧凑显示 Read 标题和 Markdown 预览",

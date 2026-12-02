@@ -1,5 +1,6 @@
-/** Counts failed tool calls and their nested child failures, and remembers which tool-call cards the user has expanded across remounts. */
+/** Counts failed tool calls and their nested child failures, and remembers which tool-call cards the user has expanded across remounts, letting components subscribe to it. */
 
+import { useSyncExternalStore } from "react";
 import { applyPatchResultHasFailures } from "./apply-patch";
 import { shellToolDispatches } from "./inline-tool-display";
 import { taskToolCards } from "./task-tool-display";
@@ -52,15 +53,29 @@ export function toolCallExpandedByDefault(mode: string, hasFailure: boolean): bo
  * through every message component.
  */
 const expandedToolCalls = new Map<string, boolean>();
+const listeners = new Set<() => void>();
 
 export function isToolCallExpanded(toolCallId: string | undefined): boolean | undefined {
   return toolCallId === undefined ? undefined : expandedToolCalls.get(toolCallId);
 }
 
 export function setToolCallExpanded(toolCallId: string | undefined, expanded: boolean): void {
-  if (toolCallId) expandedToolCalls.set(toolCallId, expanded);
+  if (!toolCallId || expandedToolCalls.get(toolCallId) === expanded) return;
+  expandedToolCalls.set(toolCallId, expanded);
+  for (const listener of listeners) listener();
 }
 
 export function clearExpandedToolCalls(): void {
   expandedToolCalls.clear();
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+/** The user's choice for one card, or undefined until they make one. Cards and icons that share a call id follow each other. */
+export function useToolCallExpanded(toolCallId: string | undefined): boolean | undefined {
+  return useSyncExternalStore(subscribe, () => isToolCallExpanded(toolCallId), () => isToolCallExpanded(toolCallId));
 }
