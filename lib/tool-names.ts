@@ -40,3 +40,10 @@ export function isApplyPatchToolName(toolName: string): boolean {
     name.endsWith(".apply_patch") ||
     name.endsWith("_apply_patch");
 }
+
+export function isTodoToolName(toolName: string): boolean {
+  const name = toolName.toLowerCase();
+  return name === "todo" ||
+    name.endsWith(".todo") ||
+    name.endsWith("_todo");
+}
