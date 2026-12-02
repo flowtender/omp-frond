@@ -1,9 +1,14 @@
-/** Persists per-kind expansion modes for thinking, tool, process, and compaction panels, plus per-tool overrides of the tool mode (including icon-only), in browser storage and exposes them to React components. */
+/** Persists per-kind expansion modes for thinking, tool, process, and compaction panels, plus per-tool overrides of the tool mode (including icon-only), in browser storage and exposes them to React components. A scope provider replaces those modes inside one subtree. */
 
-import { useMemo, useSyncExternalStore } from "react";
+import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 
 export type ExpansionKind = "thinking" | "tools" | "process" | "compaction";
 export type ExpansionMode = "expanded" | "collapsed" | "failed" | "automatic" | "icon";
+
+/** Modes that stand in for the browser-wide preferences inside a subtree, such as a subagent's transcript. */
+export type ExpansionScope = Partial<Record<ExpansionKind, ExpansionMode>>;
+const ExpansionScopeContext = createContext<ExpansionScope | null>(null);
+export const ExpansionScopeProvider = ExpansionScopeContext.Provider;
 
 const defaults: Record<ExpansionKind, ExpansionMode> = {
   thinking: "collapsed",
@@ -52,11 +57,13 @@ export function subscribeExpansionPreference(listener: () => void): () => void {
 }
 
 export function useExpansionPreference(kind: ExpansionKind): ExpansionMode {
-  return useSyncExternalStore(
+  const scoped = useContext(ExpansionScopeContext)?.[kind];
+  const stored = useSyncExternalStore(
     subscribeExpansionPreference,
     () => getExpansionPreference(kind),
     () => defaults[kind],
   );
+  return scoped ?? stored;
 }
 
 const toolOverridesKey = "frond-expansion-tool-overrides";
@@ -108,19 +115,26 @@ export function setAllToolExpansionPreferences(mode: ExpansionMode): void {
 }
 
 export function useToolExpansionPreference(toolName: string): ExpansionMode {
-  return useSyncExternalStore(
+  const scoped = useContext(ExpansionScopeContext)?.tools;
+  const stored = useSyncExternalStore(
     subscribeExpansionPreference,
     () => getToolExpansionPreference(toolName),
     () => defaults.tools,
   );
+  return scoped ?? stored;
 }
 
 /** Modes of several tools, in order; the array is rebuilt only when one of them changes. */
 export function useToolExpansionPreferences(toolNames: readonly string[]): ExpansionMode[] {
+  const scoped = useContext(ExpansionScopeContext)?.tools;
+  const count = toolNames.length;
   const joined = useSyncExternalStore(
     subscribeExpansionPreference,
     () => toolNames.map(getToolExpansionPreference).join(","),
     () => "",
   );
-  return useMemo(() => (joined ? joined.split(",") as ExpansionMode[] : []), [joined]);
+  return useMemo(() => {
+    if (scoped) return Array.from({ length: count }, () => scoped);
+    return joined ? joined.split(",") as ExpansionMode[] : [];
+  }, [joined, scoped, count]);
 }

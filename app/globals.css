@@ -3557,6 +3557,7 @@ span.token.table {
   padding-top: 10px;
 }
 .session-dock-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -3567,6 +3568,35 @@ span.token.table {
 }
 /* An open subagent shows its transcript, which needs the whole margin height. */
 .session-dock-card:has(.subagent-panel[data-detail]) { height: 100%; }
+/* Drag handle on the subagent panel's free edge; the panel widens or narrows with the pointer. */
+.session-dock-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.session-dock-resize[data-edge="right"] { right: 0; }
+.session-dock-resize[data-edge="left"] { left: 0; }
+.session-dock-resize::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: transparent;
+  transition: background 0.12s ease;
+}
+.session-dock-resize[data-edge="right"]::after { right: 0; }
+.session-dock-resize[data-edge="left"]::after { left: 0; }
+.session-dock-resize:hover::after,
+.session-dock-resize:focus-visible::after,
+.session-dock-resize.is-resizing::after {
+  background: color-mix(in srgb, var(--text-muted) 70%, var(--border));
+}
 .session-dock-link {
   position: absolute;
   inset: 0;

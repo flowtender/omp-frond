@@ -2,7 +2,7 @@
 
 /** Renders the detail view for a single subagent, showing its live transcript, status, and progress metrics with a back-navigation control. */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AgentMessage, BackgroundJob, SubagentSnapshot, ToolResultMessage } from "@/lib/types";
 import { useI18n } from "@/hooks/useI18n";
 import { useTokenDisplay } from "@/hooks/useTokenDisplay";
@@ -10,6 +10,8 @@ import { useTokenFlowConnections } from "@/hooks/useTokenFlowConnections";
 import { normalizeToolCalls } from "@/lib/normalize";
 import { sendAgentCommand, type RuntimeSessionBinding } from "@/lib/agent-client";
 import { dockSourceProps } from "@/lib/dock-flight";
+import { ExpansionScopeProvider } from "@/lib/expansion-preference";
+import { SUBAGENT_EXPANSION_KINDS, useSubagentExpansion, useToggleSubagentExpansion, type SubagentExpansionKind } from "@/lib/subagent-expansion";
 import { MessageView } from "./MessageView";
 
 type SubagentTranscriptEntry = {
@@ -26,6 +28,39 @@ type SubagentTranscriptResult = {
 
 export function isSubagentActive(subagent: SubagentSnapshot): boolean {
   return subagent.status === "pending" || subagent.status === "running";
+}
+
+const EXPANSION_TOGGLES: Record<SubagentExpansionKind, { labelKey: string; glyph: ReactNode }> = {
+  thinking: { labelKey: "subagents.expandThinking", glyph: <><path d="M8 2a4.5 4.5 0 0 0-2 8.5V12h4v-1.5A4.5 4.5 0 0 0 8 2z" /><path d="M6.5 14h3" /></> },
+  tools: { labelKey: "subagents.expandTools", glyph: <><polyline points="3 5 6 8 3 11" /><line x1="8" y1="11" x2="13" y2="11" /></> },
+  compaction: { labelKey: "subagents.expandCompaction", glyph: <><polyline points="4 3 8 6 12 3" /><polyline points="4 13 8 10 12 13" /></> },
+};
+
+/** Icons under a subagent's transcript that open or close its thinking, tool calls and compaction summaries without touching the main chat's settings. */
+function SubagentExpansionToggles() {
+  const { t } = useI18n();
+  const { expanded } = useSubagentExpansion();
+  const toggle = useToggleSubagentExpansion();
+  return (
+    <div role="toolbar" style={{ display: "flex", gap: 4, padding: "5px 8px", borderTop: "1px solid var(--border)", background: "var(--bg-panel)" }}>
+      {SUBAGENT_EXPANSION_KINDS.map((kind) => {
+        const { labelKey, glyph } = EXPANSION_TOGGLES[kind];
+        return (
+          <button
+            key={kind}
+            type="button"
+            title={t(labelKey)}
+            aria-label={t(labelKey)}
+            aria-pressed={expanded[kind]}
+            onClick={() => toggle(kind)}
+            style={{ display: "grid", placeItems: "center", width: 24, height: 24, padding: 0, border: "1px solid var(--border)", borderRadius: 5, background: expanded[kind] ? "color-mix(in srgb, var(--accent) 16%, var(--bg))" : "var(--bg)", color: expanded[kind] ? "var(--accent)" : "var(--text-muted)", cursor: "pointer" }}
+          >
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{glyph}</svg>
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 function formatSubagentDuration(durationMs = 0): string {
@@ -95,6 +130,7 @@ function SubagentDetail({
   const [transcriptError, setTranscriptError] = useState<string | null>(null);
   const transcriptRef = useRef<HTMLDivElement>(null);
   const tokenDisplay = useTokenDisplay();
+  const { scope: expansionScope } = useSubagentExpansion();
   useTokenFlowConnections(tokenDisplay === "flow", transcriptRef);
   const followTailRef = useRef(true);
 
@@ -215,17 +251,21 @@ function SubagentDetail({
         }}
         style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "10px 12px 16px" }}
       >
-        {entries.length > 0 ? entries.map((entry, index) => (
-          <MessageView
-            key={entry.id}
-            message={entry.message}
-            toolResults={toolResults}
-            cwd={cwd}
-            showTimestamp
-            prevTimestamp={entries[index - 1]?.message.timestamp}
-            tokenDisplay={tokenDisplay}
-          />
-        )) : (
+        {entries.length > 0 ? (
+          <ExpansionScopeProvider value={expansionScope}>
+            {entries.map((entry, index) => (
+              <MessageView
+                key={entry.id}
+                message={entry.message}
+                toolResults={toolResults}
+                cwd={cwd}
+                showTimestamp
+                prevTimestamp={entries[index - 1]?.message.timestamp}
+                tokenDisplay={tokenDisplay}
+              />
+            ))}
+          </ExpansionScopeProvider>
+        ) : (
           <div style={{ padding: "24px 8px", color: "var(--text-muted)", fontSize: 10.5, lineHeight: 1.6, textAlign: "center" }}>
             {loadingTranscript
               ? t("subagents.loadingTranscript")
@@ -240,6 +280,7 @@ function SubagentDetail({
           </div>
         )}
       </div>
+      <SubagentExpansionToggles />
     </div>
   );
 }

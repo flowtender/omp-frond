@@ -2,19 +2,23 @@
 
 /** Floats todo and subagent panels in the transcript's margins, or pulls them in from the screen edges when narrow. */
 
-import { useRef, useState, type ComponentProps, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useRef, useState, type ComponentProps, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
 import type { TodoPhase } from "@/lib/types";
 import { useChatAppearance } from "@/hooks/useChatAppearance";
 import { useDockGeometry } from "@/hooks/useDockGeometry";
 import { useDockPlacement } from "@/hooks/useDockPlacement";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { useResizablePanel } from "@/hooks/useResizablePanel";
 import { useSpawnLink } from "@/hooks/useSpawnLink";
 import { TodoChecklistPreview } from "./MessageView";
 import { isSubagentActive, SubagentPanel } from "./SubagentPanel";
 
 /** Width of a floating panel; the stylesheet reads it as `--dock-width`. */
 const DOCK_WIDTH_PX = 288;
+/** Narrowest and widest the user can make the subagent panel. */
+const ACTIVITY_MIN_WIDTH_PX = 240;
+const ACTIVITY_MAX_WIDTH_PX = 720;
 /** Space kept between a floating panel and the chat edge, the transcript or the composer. */
 const DOCK_GAP_PX = 16;
 /** Strip the chat's minimap takes at the right edge. */
@@ -129,6 +133,43 @@ function EdgeDrawer({ side, tabLabel, closeLabel, tab, open, onOpenChange, botto
   );
 }
 
+/** The floating subagent panel; its free edge drags to resize, up to the room left beside the transcript. */
+function ActivitySide({ beside, style, maxWidth, children }: {
+  beside: boolean;
+  style: CSSProperties | undefined;
+  maxWidth: number;
+  children: ReactNode;
+}) {
+  const { t } = useI18n();
+  const widthRef = useRef(DOCK_WIDTH_PX);
+  const getMaxWidth = useCallback(() => maxWidth, [maxWidth]);
+  const resizer = useResizablePanel({
+    ariaLabel: t("dock.resizeActivity"),
+    cssVariable: "--dock-width",
+    defaultWidth: DOCK_WIDTH_PX,
+    getMaxWidth,
+    // Beside the transcript the panel's left edge is fixed; at the window edge its right edge is.
+    growthDirection: beside ? "right" : "left",
+    maxWidth: ACTIVITY_MAX_WIDTH_PX,
+    minWidth: ACTIVITY_MIN_WIDTH_PX,
+    persistClamp: false,
+    storageKey: "omp-dock-activity-width",
+    widthRef,
+  });
+  return (
+    <div ref={resizer.panelRef} className="session-dock-side" data-side="right" style={{ ...style, "--dock-width": `${resizer.width}px` } as CSSProperties}>
+      <div className="session-dock-card">
+        {children}
+        <div
+          {...resizer.separatorProps}
+          className={`session-dock-resize${resizer.isResizing ? " is-resizing" : ""}`}
+          data-edge={beside ? "right" : "left"}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function SessionDock({ columnRef, todoPhases, activity }: {
   /** The element that holds the transcript; the dock overlays it and measures its margins. */
   columnRef: RefObject<HTMLElement | null>;
@@ -178,9 +219,9 @@ export function SessionDock({ columnRef, todoPhases, activity }: {
           </div>
         )}
         {hasActivity && (
-          <div className="session-dock-side" data-side="right" style={sideStyle("right")}>
-            <div className="session-dock-card"><SubagentPanel {...activity} onRowHover={onRowHover} /></div>
-          </div>
+          <ActivitySide beside={beside} style={sideStyle("right")} maxWidth={geometry.width - contentRight - MINIMAP_PX - 2 * DOCK_GAP_PX}>
+            <SubagentPanel {...activity} onRowHover={onRowHover} />
+          </ActivitySide>
         )}
         {line && (
           <svg className="session-dock-link" aria-hidden="true">
