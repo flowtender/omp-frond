@@ -1737,7 +1737,7 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
   return (
     <div className={expanded && wide?.() ? "chat-tool-card chat-tool-card-wide" : "chat-tool-card"} data-unlimited-height={unlimitedHeight || undefined} style={{
       borderRadius: 7,
-      overflow: "hidden",
+      overflow: "clip",
       fontSize: TOOL_HEADER_FONT_SIZE,
       border: isError ? "1px solid rgba(248,113,113,0.45)" : "1px solid color-mix(in oklch, var(--tool-ink) 25%, transparent)",
       background: isError ? "rgba(248,113,113,0.05)" : "color-mix(in oklch, var(--tool-ink) 4%, transparent)",

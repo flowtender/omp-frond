@@ -1878,7 +1878,7 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
 
 .shell-output-preview {
   margin: 0;
-  overflow: hidden;
+  overflow: clip;
   border: 1px solid color-mix(in srgb, var(--border) 78%, var(--text-muted));
   border-radius: 6px;
   background: var(--tool-bg);
