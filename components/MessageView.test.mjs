@@ -633,6 +633,25 @@ test("renders shell blocks as themed terminal content", (t) => {
   assert.match(html, /components\/MessageView\.tsx/);
 });
 
+test("a running shell card names the mounted command before output and uses confirmed dispatches when they arrive", () => {
+  const toolCallId = "live-mounted";
+  const message = { role: "assistant", content: [
+    { type: "toolCall", toolCallId, toolName: "bash", input: { command: "lsp diagnostics" } },
+  ] };
+  const render = (result) => renderMessage(message, { toolResults: new Map([[toolCallId, {
+    role: "toolResult", toolCallId, toolName: "bash", content: [], ...result,
+  }]]) });
+  const running = render({ pendingShellToolName: "lsp", liveTiming: { startedAt: Date.now() } });
+  assert.match(running, />lsp<\/span>/);
+  assert.doesNotMatch(running, />bash<\/span>/);
+  const confirmed = render({
+    pendingShellToolName: "lsp",
+    details: { toolCommands: [{ tool: "glob", mode: "execute", exitCode: 0 }] },
+  });
+  assert.match(confirmed, />glob<\/span>/);
+  assert.doesNotMatch(confirmed, />lsp<\/span>/);
+});
+
 test("shows ordered shell dispatches without assigning shared output to an inner tool", () => {
   const gitnexus = "mcp__gitnexus_impact";
   const output = "Usage: mcp__gitnexus_impact\nshared pipeline output";

@@ -3,6 +3,7 @@
 import { isBashToolName } from "./tool-names";
 import { mcpToolLabel } from "./mcp-tool-display";
 import type { TranslationParams } from "./i18n/types";
+import type { ToolResultMessage } from "./types";
 
 const MAX_IMPACT_TEXT = 200_000;
 
@@ -30,11 +31,11 @@ export function shellToolDispatches(details: unknown): readonly ToolDispatch[] {
     : NO_DISPATCHES;
 }
 
-/** The tools a call actually ran: a bash call that dispatched tool commands (`lsp …`) ran those, not bash. */
-export function ranToolNames(toolName: string, details: unknown): readonly string[] {
+/** Names for a call's handoff icons; dispatch records take precedence over a live shell preview. */
+export function ranToolNames(toolName: string, result?: ToolResultMessage): readonly string[] {
   if (!isBashToolName(toolName)) return [toolName];
-  const dispatches = shellToolDispatches(details);
-  return dispatches.length > 0 ? dispatches.map(({ tool }) => tool) : [toolName];
+  const dispatches = shellToolDispatches(result?.details);
+  return dispatches.length > 0 ? dispatches.map(({ tool }) => tool) : [result?.pendingShellToolName ?? toolName];
 }
 
 function brief(value: unknown): string {

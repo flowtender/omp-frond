@@ -99,6 +99,8 @@ export interface ToolResultMessage {
   durationMs?: number;
   /** Transient browser snapshot, never written to the session transcript. */
   liveTiming?: { startedAt: number; endedAt?: number };
+  /** Mounted command preview from the live shell start; result details take precedence. */
+  pendingShellToolName?: string;
   usage?: AgentUsage;
 }
 
