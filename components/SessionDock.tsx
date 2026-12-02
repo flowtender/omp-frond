@@ -141,6 +141,7 @@ export function SessionDock({ columnRef, todoPhases, activity }: {
   const placement = useDockPlacement();
   const geometry = useDockGeometry(columnRef);
   const [openDrawer, setOpenDrawer] = useState<DrawerName | null>(null);
+  const [todoCollapsed, setTodoCollapsed] = useState(false);
   const { onRowHover, line } = useSpawnLink(columnRef);
 
   const todoTotal = todoPhases.reduce((sum, phase) => sum + phase.tasks.length, 0);
@@ -173,7 +174,7 @@ export function SessionDock({ columnRef, todoPhases, activity }: {
       <div className="session-dock" data-placement={placement} style={dockStyle}>
         {hasTodo && (
           <div className="session-dock-side" data-side="left" style={sideStyle("left")}>
-            <div className="session-dock-todo"><TodoChecklistPreview phases={todoPhases} /></div>
+            <div className="session-dock-todo"><TodoChecklistPreview phases={todoPhases} collapsed={todoCollapsed} onCollapsedChange={setTodoCollapsed} /></div>
           </div>
         )}
         {hasActivity && (

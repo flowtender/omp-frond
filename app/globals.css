@@ -2162,6 +2162,22 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
   font-size: 14px;
   line-height: 1.2;
 }
+/* In the floating dock the header toggles the checklist. */
+.todo-checklist-header.is-toggle {
+  border: none;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.todo-checklist-caret {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  transform: rotate(90deg);
+  transition: transform 0.15s;
+}
+.todo-checklist-caret[data-collapsed] { transform: none; }
+.todo-checklist-preview[data-collapsed] { padding-bottom: 6px; }
+.todo-checklist-preview[data-collapsed] .todo-checklist-header { margin-bottom: 0; }
 .todo-checklist-icon {
   flex: 0 0 auto;
   color: var(--warning);
