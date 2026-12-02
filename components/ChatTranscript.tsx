@@ -8,11 +8,14 @@ import type { buildChatTranscript, ChatTranscriptItem } from "@/lib/chat-transcr
 import { isMessageGroupAnchor } from "@/lib/message-display";
 import { toolCallFailureCount } from "@/lib/tool-call-expansion";
 import { summarizeCacheMisses, visibleTranscriptNotices, type TranscriptNoticeVisibility } from "@/lib/transcript-notices";
+import { asyncResultSourceIds } from "@/lib/task-tool-display";
 import { getTurnDurationMs } from "@/lib/turn-duration";
 import { extractTurnWrittenFiles, type WrittenFile } from "@/lib/turn-written-files";
-import type { AgentMessage, AssistantContentBlock, AssistantMessage, ToolResultMessage, UserMessage } from "@/lib/types";
+import type { AgentMessage, AssistantContentBlock, AssistantMessage, ToolCallContent, ToolResultMessage, UserMessage } from "@/lib/types";
 import { estimateItemBlocks, foldEstimateBlocks, type EstimateBlock } from "@/lib/row-height-estimate";
 import { estimateMissingRows, getRowHeightsGeneration, subscribeRowHeights } from "@/lib/row-height-cache";
+import { rowExpansionState, rowHeightKey, useRowExpansionVersion } from "@/lib/row-expansion";
+import { setWarmCandidates } from "@/lib/row-warmup";
 import { formatUsage, handoffTimeOf, MessageView, TranscriptToolResult } from "./MessageView";
 import { ProcessDetailsGroup } from "./ProcessDetailsGroup";
 import { TokenFlowHandoff } from "./TokenFlow";
@@ -70,6 +73,8 @@ export function ChatTranscript({
   const { t } = useI18n();
   const snapshotLines = useSnapshotLinesProvider(messages, streamingIndex ?? messages.length);
   const { rows, results, lastUserIndex: lastUserIdx, foldedRequests } = transcript;
+  // Row heights are stored per expansion state, so a change of any card's or preference's state re-reads them.
+  const expansionVersion = useRowExpansionVersion();
 
   // A search or restore target stays inside the render window until its jump lands.
   const isTargetEntry = (id: string | undefined) => Boolean(id && (id === searchEntryId || id === restoreEntryId));
@@ -79,17 +84,19 @@ export function ChatTranscript({
   };
 
   const itemKey = (item: ChatTranscriptItem) => `${messageKeys[item.index]}-${item.kind}${item.kind === "assistant" ? `-${item.part.kind}-${item.part.start}` : ""}`;
+  /** What the row for an item is stored under: its identity, then the expansion state it mounts in. */
+  const heightKeyOf = (item: ChatTranscriptItem) => {
+    const calls = item.kind === "assistant" && item.part.kind === "call"
+      ? (messages[item.index] as AssistantMessage).content.slice(item.part.start, item.part.end).filter((block): block is ToolCallContent => block.type === "toolCall")
+      : [];
+    return rowHeightKey(itemKey(item), rowExpansionState(calls));
+  };
   const matches = (item: ChatTranscriptItem, id: string | undefined, block?: AssistantContentBlock | null) => {
     if (!id || entryIds[item.index] !== id || item.kind === "model" || item.kind === "user-handoff") return false;
     if (!block || item.kind !== "assistant") return true;
     const message = messages[item.index] as AssistantMessage;
     const index = message.content.indexOf(block);
     return index >= item.part.start && index < item.part.end;
-  };
-  const toolCallOf = (item: ChatTranscriptItem) => {
-    if (item.kind !== "result" || !item.call) return undefined;
-    const call = (messages[item.call.index] as AssistantMessage).content[item.call.blockIndex];
-    return call?.type === "toolCall" ? call : undefined;
   };
   const renderItem = (item: ChatTranscriptItem, writtenFiles?: WrittenFile[], turnDurationMs?: number): ReactNode => {
     const idx = item.index;
@@ -108,11 +115,9 @@ export function ChatTranscript({
       return <TokenFlowHandoff key={key} kind="user" label={t("session.user")} time={handoffTimeOf(msg)} />;
     }
     if (item.kind === "result" && msg.role === "toolResult") {
-      const request = item.call ? messages[item.call.index] as AssistantMessage : undefined;
-      const call = item.call && request?.content[item.call.blockIndex];
-      return <TranscriptToolResult key={key} result={toolResultsMap.get(msg.toolCallId) ?? msg}
-        call={call?.type === "toolCall" ? call : undefined} requestTime={request?.timestamp} cwd={messageCwd}
-        live={arriving} />;
+      // A result whose call is loaded is drawn as that call's card, so the card keeps one place and one React instance from call to finish.
+      if (item.call) return null;
+      return <TranscriptToolResult key={key} result={toolResultsMap.get(msg.toolCallId) ?? msg} live={arriving} />;
     }
     const notices = part && !part.metadata ? [] : visibleTranscriptNotices(msg, noticeVisibility);
     const view = (
@@ -144,7 +149,6 @@ export function ChatTranscript({
         hideCost={hideCost}
         tokenDisplay={tokenDisplay}
         transcriptPart={part}
-        pairedToolCalls={part?.kind === "call" ? results : undefined}
         hideTokenCounts={foldedRequests.has(idx)}
       />
     );
@@ -158,7 +162,7 @@ export function ChatTranscript({
         data-chat-scroll-anchor={entryIds[idx] && (isMessageGroupAnchor(msg) || part?.kind === "chat") ? "" : undefined}
         ref={item.kind === "user" && idx === lastUserIdx ? latestPromptRef : undefined}>
         {canReveal ? (
-          <TranscriptGrowth arrival={arriving} entranceKey={`${sessionId}:${key}`}
+          <TranscriptGrowth arrival={arriving} flightFrom={arriving ? asyncResultSourceIds(msg) : undefined} entranceKey={`${sessionId}:${key}`}
             data-chat-arrival={arriving ? part?.kind === "status" ? "attention" : item.kind : undefined}>
             {view}
             {noticeLines}
@@ -168,7 +172,7 @@ export function ChatTranscript({
     );
   };
 
-  const rendered: { key: string; pinned?: boolean; target?: boolean; live: boolean; absorbedKeys?: string[]; blocks: () => EstimateBlock[]; render: () => ReactNode }[] = [];
+  const rendered: { key: string; heightKey: string; pinned?: boolean; target?: boolean; live: boolean; absorbedKeys?: string[]; blocks: () => EstimateBlock[]; render: () => ReactNode }[] = [];
   const liveFrom = streamingIndex ?? Infinity;
   let writtenStart = 0;
   let durationAnchor: number | undefined;
@@ -186,8 +190,9 @@ export function ChatTranscript({
       const first = writtenStart;
       const anchor = durationOnFold ? undefined : durationAnchor;
       rendered.push({
-        blocks: () => estimateItemBlocks(messages[row.index], row, { tokenFlow: showTokenFlow, call: toolCallOf(row), pairedCalls: results }),
+        blocks: () => estimateItemBlocks(messages[row.index], row, { tokenFlow: showTokenFlow, results: toolResultsMap }),
         key: itemKey(row),
+        heightKey: heightKeyOf(row),
         pinned: pinMessage(row.index),
         target: isTargetEntry(entryIds[row.index]),
         live: row.index >= liveFrom,
@@ -219,11 +224,12 @@ export function ChatTranscript({
     durationOnFold = finished;
     rendered.push({
       key: `fold-${row.after ? itemKey(row.after) : itemKey(row.items[0])}`,
+      heightKey: rowHeightKey(`fold-${row.after ? itemKey(row.after) : itemKey(row.items[0])}`, rowExpansionState([])),
       pinned: reveal,
       target: reveal,
       live: row.items.some((item) => item.index >= liveFrom),
       blocks: () => foldEstimateBlocks(showTokenFlow),
-      absorbedKeys: row.items.map(itemKey),
+      absorbedKeys: row.items.map(heightKeyOf),
       render: () => {
         let messageCount = 0;
         let toolCallCount = 0;
@@ -271,9 +277,11 @@ export function ChatTranscript({
   // Reloads when a layout change replaces the measured heights, since the estimates belong to the layout too.
   const heightsGeneration = useSyncExternalStore(subscribeRowHeights, getRowHeightsGeneration, () => 0);
   useEffect(() => {
-    void estimateMissingRows(rendered.slice(startIndex).map(({ key, absorbedKeys, blocks }) => ({ key, absorbedKeys, blocks })));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `rendered` is rebuilt every render; its length and window start say when rows came or went
-  }, [rendered.length, startIndex, heightsGeneration]);
+    const visible = rendered.slice(startIndex);
+    void estimateMissingRows(visible.map(({ heightKey, absorbedKeys, blocks }) => ({ key: heightKey, absorbedKeys, blocks })));
+    setWarmCandidates(visible.map(({ heightKey }) => heightKey));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `rendered` is rebuilt every render; its length, window start and the expansion states say when rows came, went or changed
+  }, [rendered.length, startIndex, heightsGeneration, expansionVersion]);
   const hasMore = startIndex > 0 || hasEarlierMessages;
   return (
     <SnapshotLinesContext.Provider value={snapshotLines}>
@@ -282,8 +290,8 @@ export function ChatTranscript({
           {t("chat.loadEarlier", { count: earlierTurnCount })}
         </div>
       )}
-      {rendered.slice(startIndex).map(({ key, pinned, absorbedKeys, render }, index) => (
-        <TranscriptViewportRow key={key} cacheKey={key} absorbedKeys={absorbedKeys} pinned={pinned || index + startIndex >= rendered.length - 2} render={render} />
+      {rendered.slice(startIndex).map(({ key, heightKey, pinned, absorbedKeys, render }, index) => (
+        <TranscriptViewportRow key={key} cacheKey={heightKey} absorbedKeys={absorbedKeys} pinned={pinned || index + startIndex >= rendered.length - 2} render={render} />
       ))}
     </SnapshotLinesContext.Provider>
   );

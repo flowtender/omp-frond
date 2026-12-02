@@ -1,7 +1,6 @@
 /** Builds the chat transcript rows for an agent conversation by partitioning messages into visible items and folding runs of tool calls, model requests, and results between user-facing text. */
 
 import { isHiddenAssistantBlock, isHiddenCustomMessage, type DisplayOptions } from "./message-display";
-import { orderToolRuns, toolFinishedAt } from "./tool-finish-order";
 import { visibleTranscriptNotices, type TranscriptNoticeVisibility } from "./transcript-notices";
 import type { AgentMessage, AgentUsage } from "./types";
 
@@ -88,11 +87,6 @@ export function buildChatTranscript(messages: readonly AgentMessage[], options: 
     }
   }
   handoff();
-  // Parallel calls finish in any order, but omp records their results in call order: show them as they finished.
-  const ordered = orderToolRuns(items, (item) => item.kind === "result", (item) => {
-    const message = messages[item.index];
-    return message.role === "toolResult" ? toolFinishedAt(message) : Infinity;
-  });
 
   const rows: TranscriptRow[] = [];
   let after: TranscriptItem | undefined;
@@ -133,7 +127,7 @@ export function buildChatTranscript(messages: readonly AgentMessage[], options: 
     }
     gap = [];
   }
-  for (const item of ordered) {
+  for (const item of items) {
     const typedByUser = item.kind === "user" || (item.kind === "input" && messages[item.index].role === "bashExecution");
     if (typedByUser || (item.kind === "assistant" && item.part.kind === "chat")) {
       flush(item);

@@ -9,6 +9,7 @@ import { useTokenDisplay } from "@/hooks/useTokenDisplay";
 import { useTokenFlowConnections } from "@/hooks/useTokenFlowConnections";
 import { normalizeToolCalls } from "@/lib/normalize";
 import { sendAgentCommand, type RuntimeSessionBinding } from "@/lib/agent-client";
+import { dockSourceProps } from "@/lib/dock-flight";
 import { MessageView } from "./MessageView";
 
 type SubagentTranscriptEntry = {
@@ -253,6 +254,7 @@ function SubagentRow({ subagent, selected, onSelect, onHover }: { subagent: Suba
     <button
       type="button"
       role="listitem"
+      {...dockSourceProps(subagent.id)}
       onClick={onSelect}
       onMouseEnter={(event) => onHover?.(event.currentTarget)}
       onMouseLeave={() => onHover?.(null)}
@@ -367,7 +369,7 @@ export function SubagentPanel({ sessionId, runtimeId, onRuntimeIdentity, cwd, su
                   )}
                   <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
                     {backgroundJobs.map((job) => (
-                      <li key={job.id} style={{ padding: "6px 7px", fontSize: 11 }}>
+                      <li key={job.id} {...dockSourceProps(job.id)} style={{ padding: "6px 7px", fontSize: 11 }}>
                         <div title={job.label} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{job.label || job.id}</div>
                         <div style={{ color: job.status === "running" ? "var(--accent)" : job.status === "failed" ? "var(--danger)" : "var(--text-muted)", fontSize: 9.5 }}>
                           {job.type} · {t(`backgroundJobs.${job.status}`)}

@@ -11,7 +11,7 @@ import {
   THINKING_PADDING_Y, TOOL_HEADER_FONT_SIZE, TOOL_HEADER_PADDING_Y, USER_BUBBLE_LINE_HEIGHT, USER_BUBBLE_MAX_HEIGHT,
   USER_BUBBLE_PADDING_X, USER_BUBBLE_PADDING_Y, USER_BUBBLE_WIDTH_RATIO, USER_IMAGE_MAX_SIZE,
 } from "./transcript-metrics";
-import type { AgentMessage, ToolCallContent } from "./types";
+import type { AgentMessage, ToolCallContent, ToolResultMessage } from "./types";
 
 /** The box a run of prose is drawn in: how much of the column it takes, and the border and padding around the text. */
 export interface ProseBox {
@@ -167,10 +167,8 @@ export function estimateRowHeight(blocks: readonly EstimateBlock[], metrics: Est
 export interface EstimateOptions {
   /** The transcript draws token-flow rows and tighter message gaps. */
   tokenFlow: boolean;
-  /** The call a tool result row belongs to; its card is the command's when the call ran a shell command. */
-  call?: ToolCallContent;
-  /** Calls whose result has a row of its own; their card is drawn there, not in the call's row. */
-  pairedCalls?: ReadonlySet<string>;
+  /** Results by call id; a failed call's card opens on its output, which the call's row then draws. */
+  results?: ReadonlyMap<string, ToolResultMessage>;
 }
 
 export function foldEstimateBlocks(tokenFlow: boolean): EstimateBlock[] {
@@ -188,9 +186,15 @@ function toolCardBlocks(call: ToolCallContent | undefined): EstimateBlock[] {
   return [{ kind: "code", text: command, lineHeight: SHELL_LINE_HEIGHT, chrome: SHELL_CHROME, maxHeight: Infinity }];
 }
 
+function failedOutputBlock(result: ToolResultMessage): EstimateBlock {
+  return { kind: "code", text: contentText(result.content), lineHeight: OPEN_OUTPUT_LINE_HEIGHT, chrome: OPEN_OUTPUT_CHROME, maxHeight: OPEN_OUTPUT_MAX_HEIGHT };
+}
+
 /** What a transcript item draws, in the units `estimateRowHeight` prices. */
-export function estimateItemBlocks(message: AgentMessage, item: ChatTranscriptItem, { tokenFlow, call, pairedCalls }: EstimateOptions): EstimateBlock[] {
+export function estimateItemBlocks(message: AgentMessage, item: ChatTranscriptItem, { tokenFlow, results }: EstimateOptions): EstimateBlock[] {
   if (item.kind === "model" || item.kind === "user-handoff") return [{ kind: "fixed", height: TOKEN_FLOW_ROW_HEIGHT }];
+  // A result with a loaded call is drawn as that call's card, in the call's row.
+  if (item.kind === "result" && item.call) return [];
   const blocks: EstimateBlock[] = [];
   if (message.role === "assistant" && item.kind === "assistant") {
     const content = message.content.slice(item.part.start, item.part.end);
@@ -203,13 +207,15 @@ export function estimateItemBlocks(message: AgentMessage, item: ChatTranscriptIt
         blocks.push({ kind: "prose", text: block.text, footer: index === footerAt ? (tokenFlow ? REPLY_FOOTER_HEIGHT_FLOW : REPLY_FOOTER_HEIGHT) : undefined });
       } else if (block.type === "thinking") blocks.push({ kind: "thinking" });
       else if (block.type === "image") blocks.push({ kind: "fixed", height: REPLY_IMAGE_HEIGHT });
-      else if (block.type === "toolCall" && !pairedCalls?.has(block.toolCallId)) blocks.push(...toolCardBlocks(block));
+      else if (block.type === "toolCall") {
+        blocks.push(...toolCardBlocks(block));
+        const result = results?.get(block.toolCallId);
+        if (result?.isError) blocks.push(failedOutputBlock(result));
+      }
     });
   } else if (message.role === "toolResult") {
-    blocks.push(...toolCardBlocks(call));
-    if (message.isError) {
-      blocks.push({ kind: "code", text: contentText(message.content), lineHeight: OPEN_OUTPUT_LINE_HEIGHT, chrome: OPEN_OUTPUT_CHROME, maxHeight: OPEN_OUTPUT_MAX_HEIGHT });
-    }
+    blocks.push(...toolCardBlocks(undefined));
+    if (message.isError) blocks.push(failedOutputBlock(message));
     if (message.content.some((block) => block.type === "image")) blocks.push({ kind: "fixed", height: RESULT_IMAGE_HEIGHT });
   } else if (message.role === "bashExecution") {
     blocks.push(...toolCardBlocks({ type: "toolCall", toolCallId: "", toolName: "bash", input: { command: message.command } }));

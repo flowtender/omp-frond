@@ -173,6 +173,7 @@ export function useTokenFlowConnections(
       let previousRow: Row | undefined;
       for (const element of content.querySelectorAll<HTMLElement>(landmarks)) {
         if (element.closest(".transcript-flow-layout") !== content) continue;
+        if (element.closest("[data-transcript-warming]")) continue;
         if (element.hasAttribute("data-transcript-gap")) {
           previous = previousRow = undefined;
           continue;

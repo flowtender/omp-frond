@@ -13,7 +13,7 @@ import { asBracketedPaste, toTerminalKeyData } from "@/lib/terminal-input";
 import { displayOptionsFor, type DisplayOptions } from "@/lib/message-display";
 import type { TranscriptNoticeVisibility } from "@/lib/transcript-notices";
 import { buildChatTranscript } from "@/lib/chat-transcript";
-import { attachDeferredTaskResults } from "@/lib/task-tool-display";
+import { attachDeferredTaskResults, undeliveredJobs } from "@/lib/task-tool-display";
 import { buildQuotedSelection } from "@/lib/quoted-selection";
 import { dropMentionText, splitDroppedItems, uploadFiles, type DroppedItem } from "@/lib/file-upload-client";
 import { MessageView } from "./MessageView";
@@ -829,9 +829,10 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     onSubagentsChange?.(subagents);
   }, [onSubagentsChange, subagents]);
   useEffect(() => () => { onSubagentsChange?.([]); }, [onSubagentsChange]);
+  const undeliveredBackgroundJobs = useMemo(() => undeliveredJobs(backgroundJobs, messages), [backgroundJobs, messages]);
   useEffect(() => {
-    onBackgroundJobsChange?.(backgroundJobs);
-  }, [backgroundJobs, onBackgroundJobsChange]);
+    onBackgroundJobsChange?.(undeliveredBackgroundJobs);
+  }, [undeliveredBackgroundJobs, onBackgroundJobsChange]);
   useEffect(() => () => { onBackgroundJobsChange?.([]); }, [onBackgroundJobsChange]);
   useEffect(() => {
     onTodoPhasesChange?.(todoPhases);

@@ -52,6 +52,9 @@ export function CardBloom({ kind, repeat }: {
   if (repeat && !looping) setLooping(true);
   const repeating = useRef(repeat);
   repeating.current = repeat;
+  // A bloom that has played leaves the DOM: the stylesheet animation would play again whenever its card is moved or re-attached.
+  const [ended, setEnded] = useState(false);
+  if (repeat && ended) setEnded(false);
   const finishPulse = (event: AnimationEvent<HTMLSpanElement>) => {
     if (!repeating.current) event.currentTarget.style.animationIterationCount = "1";
   };
@@ -73,7 +76,7 @@ export function CardBloom({ kind, repeat }: {
     observer.observe(card);
     if (port) observer.observe(port);
     return () => observer.disconnect();
-  }, [kind]);
+  }, [kind, ended]);
   // A card the live wire runs into stops playing its own timer pulse and pulses with the wire's sparks instead.
   useLayoutEffect(() => {
     const bloom = ref.current;
@@ -99,10 +102,11 @@ export function CardBloom({ kind, repeat }: {
       observer.disconnect();
       stopFollowing?.();
     };
-  }, [duration]);
+  }, [duration, ended]);
+  if (ended) return null;
   return (
     <div ref={ref} className="chat-card-bloom" data-bloom-repeat={looping || undefined} aria-hidden="true">
-      <span onAnimationIteration={finishPulse} />
+      <span onAnimationIteration={finishPulse} onAnimationEnd={() => { if (!repeating.current) setEnded(true); }} />
     </div>
   );
 }

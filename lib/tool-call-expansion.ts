@@ -70,12 +70,12 @@ export function clearExpandedToolCalls(): void {
   for (const listener of listeners) listener();
 }
 
-function subscribe(listener: () => void): () => void {
+export function subscribeToolCallExpansion(listener: () => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
 
 /** The user's choice for one card, or undefined until they make one. Cards and icons that share a call id follow each other. */
 export function useToolCallExpanded(toolCallId: string | undefined): boolean | undefined {
-  return useSyncExternalStore(subscribe, () => isToolCallExpanded(toolCallId), () => isToolCallExpanded(toolCallId));
+  return useSyncExternalStore(subscribeToolCallExpansion, () => isToolCallExpanded(toolCallId), () => isToolCallExpanded(toolCallId));
 }

@@ -17,6 +17,12 @@
 - Drawers: the todo slides in from the left edge and the subagent panel from the right edge. Each keeps a tab visible at the edge (todo progress, running activity count). Tapping the tab toggles the drawer, dragging it pulls the drawer open or closed and releases past 35 % open. The backdrop, the close button and Escape close it. A closed drawer is `inert`. Only one drawer is open at a time.
 - Switching between floating and drawers remounts the subagent panel, which closes an open subagent detail.
 
+## Result flight
+
+When omp delivers an `async-result` message, [`ChatTranscript`](../../components/ChatTranscript.tsx) passes the ids it answers (`asyncResultSourceIds` in [`lib/task-tool-display.ts`](../../lib/task-tool-display.ts): each job id and its agent id) to `TranscriptGrowth` as `flightFrom`. [`flyFromDock`](../../lib/dock-flight.ts) looks for dock rows marked `data-dock-source` with one of those ids (`dockSourceProps`, set by `SubagentPanel` on subagent rows and background job rows). When a row and the new message are both on screen, the message appears at the row's size and place and moves to its own while fading in, and a fixed copy of each row moves to the message's place while fading out. Both animate only `transform` and `opacity` ([ADR 0007](../adr/0007-animate-only-on-the-compositor.md)). With no visible row (closed drawer, dock hidden) the message plays the ordinary entrance; with chat animations off it plays none.
+
+`ChatWindow` passes `undeliveredJobs(backgroundJobs, messages)` up instead of the raw list, so a background job's row leaves the dock once its result is in the transcript. Subagent rows stay.
+
 ## Link to the spawning card
 
 [`useSpawnLink`](../../hooks/useSpawnLink.ts) runs while a floating subagent row is hovered or focused. It looks up the transcript element whose `data-tool-call-id` equals the subagent's `parentToolCallId`, sets `data-dock-linked` on it (an outline in `app/globals.css`) and measures a connector from the card to the row, drawn as the dock's `.session-dock-link` SVG. It re-measures on scroll and resize. When the card is outside the viewport or not mounted, only the row highlight remains. `ToolCallBlock` and `TranscriptToolResult` in [`MessageView`](../../components/MessageView.tsx) set `data-tool-call-id`. Background jobs carry no tool call id and are not linked.

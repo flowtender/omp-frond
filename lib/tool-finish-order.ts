@@ -1,4 +1,4 @@
-/** Orders runs of tool calls and their results by when each tool finished, keeping a call that is still running last, in call order. */
+/** Orders runs of tool calls by when each tool finished, keeping a call that is still running last, in call order. */
 
 import type { ToolResultMessage } from "./types";
 

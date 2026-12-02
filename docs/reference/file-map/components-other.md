@@ -6,6 +6,7 @@ Files that no reference doc names, grouped by directory and filename prefix. Bac
 components/BranchNavigator.tsx         In-session branch switcher.
 components/CacheGlyph.tsx              Database drum used for prompt-cache status and token counts.
 components/CardWaves.tsx               Renders translucent bands of the session colour that slide back and forth across a chat card.
+components/ConfigSlider.tsx            React slider whose value changes only by dragging its thumb or pressing keys on it, never by the wheel, a track tap or a page scroll.
 components/DirectoryPicker.tsx         A React modal dialog that lets users browse server directories, navigate up or into folders, and create or select a directory.
 components/ExtensionSourcePane.tsx     Read-only source viewer for a standalone extension's files, with a file picker, syntax-highlight and Prettier formatting toggles.
 components/FrontmatterCard.tsx         React component that renders a markdown file's frontmatter as a card, showing title, tags, and key-value rows with links for URLs.
@@ -27,6 +28,7 @@ components/TerminalExtraKeys.tsx       Renders a touch-friendly toolbar of termi
 components/TerminalPanel.tsx           Terminal tab in the right-hand file panel.
 components/ThinkingIcon.tsx            Renders an SVG lightbulb icon that glows gold when active, for toggling a thinking or reasoning mode in the UI.
 components/TranscriptBlock.tsx         Renders a styled transcript box in React, tagging it with a context or response kind for CSS hooks.
+components/TranscriptGrowth.tsx        Fades and slides newly arrived transcript content in once per key, staggering tool outputs, or flies it from the dock row it answers.
 components/TurnWrittenFiles.tsx        A React client component that shows a popover dialog listing the files a chat turn wrote, letting users open each one in the preview pane.
 components/WorkerPicker.tsx            Client-side picker component that lets users select a worker for a new session and start or restart it, with confirmation prompts when a restart would interrupt a running job or cache.
 components/WorktreeCreateForm.tsx      Renders the inline form where users type a branch name and create a new git worktree, with optional cancel and error display.

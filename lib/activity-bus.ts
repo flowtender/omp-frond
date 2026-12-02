@@ -21,7 +21,7 @@ const coalescing = new Map<ActivityTopic, ReturnType<typeof setTimeout>>();
 
 /** The whole state of one topic: a frame replaces what the client held, never patches it. */
 export type ActivityFrame =
-  | { topic: "running"; runningSessionIds: string[]; sessionIdsByRuntimeId: Record<string, string> }
+  | { topic: "running"; runningSessionIds: string[]; erroredSessionIds: string[]; sessionIdsByRuntimeId: Record<string, string> }
   | { topic: "awaiting"; awaitingInputSessionIds: string[] }
   | { topic: "session-list"; sessionListVersion: number }
   | { topic: "ui-state"; sessionUiStateRevision: number | null }

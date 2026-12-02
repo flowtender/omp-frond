@@ -6,6 +6,7 @@ import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "reac
 import SyntaxHighlighter from "react-syntax-highlighter/dist/esm/prism-light";
 import { useTheme } from "@/hooks/useTheme";
 import { useI18n } from "@/hooks/useI18n";
+import { useSettling } from "@/hooks/useSettling";
 import { usePrismLanguages } from "@/hooks/usePrismLanguages";
 import { copyText } from "@/lib/clipboard";
 import { takeHighlightBudget, waitForHighlight } from "@/lib/highlight-queue";
@@ -46,6 +47,8 @@ export function MermaidBlock({ code, isStreaming, defaultPreview = false }: Merm
   const previewRef = useRef<HTMLButtonElement>(null);
   const currentKey = `${isDark ? "dark" : "light"}\n${code}`;
   const previewVisible = showPreview && !isStreaming;
+  const rendered = renderState?.key === currentKey && renderState.status !== "loading";
+  const settlingRef = useSettling<HTMLDivElement>(previewVisible && !rendered);
 
   useEffect(() => {
     if (!previewVisible) return;
@@ -122,7 +125,7 @@ export function MermaidBlock({ code, isStreaming, defaultPreview = false }: Merm
     );
 
   return (
-    <div className="markdown-code-block">
+    <div ref={settlingRef} className="markdown-code-block">
       <div className="markdown-code-header">
         <span className="markdown-code-lang">mermaid</span>
         <div className="markdown-code-actions">

@@ -99,7 +99,7 @@ function sessionRow(root, { context = "group", status = {}, archivedAt = null, r
     family: { root, latestModified: root.modified },
     context,
     project: rowProject,
-    status: { running: false, awaiting: false, unread: false, selected: false, transient: false, ...status },
+    status: { running: false, awaiting: false, errored: false, unread: false, selected: false, transient: false, ...status },
     archivedAt,
   };
 }
@@ -219,6 +219,17 @@ test("a running row shows the labelled spinner and cannot be archived from the r
 test("an unread row shows the labelled unread dot", () => {
   const html = rowMarkup(render({ rows: [sessionRow(session("new"), { status: { unread: true } })] }), "session:group:new");
   assert.match(html, /<span class="session-tree-meta is-unread" title="New activity"><span class="session-tree-unread" role="img" aria-label="New session activity"><\/span><\/span>/);
+});
+
+test("an unread row whose run ended on a model error shows the labelled danger dot instead of the unread dot", () => {
+  const html = rowMarkup(render({ rows: [sessionRow(session("bad"), { status: { unread: true, errored: true } })] }), "session:group:bad");
+  assert.match(html, /<span class="session-tree-meta is-errored" title="Run ended with a model error"><span class="session-tree-errored" role="img" aria-label="Run ended with a model error"><\/span><\/span>/);
+  assert.doesNotMatch(html, /session-tree-unread/);
+});
+
+test("an errored row that was already opened shows no error mark", () => {
+  const html = rowMarkup(render({ rows: [sessionRow(session("seen"), { status: { errored: true } })] }), "session:group:seen");
+  assert.doesNotMatch(html, /session-tree-errored/);
 });
 
 test("an awaiting row shows the amber dot in the spinner's slot", () => {

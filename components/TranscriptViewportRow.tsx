@@ -1,11 +1,13 @@
 /** A React component that virtualizes chat transcript rows by unmounting off-screen content while preserving their height, keeping rows mounted when pinned, focused, or expanded by the reader. */
 
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ROW_SETTLED_EVENT, ROW_SETTLING_EVENT } from "@/hooks/useSettling";
 import {
   getRowEstimate, getRowEstimatesGeneration, getRowHeight, getRowHeightsGeneration, getRowSettleAge, layoutAccepts, readFontSize, reportRowHeight,
-  reportRowHeightAfterInteraction, requestRowHeightSettle, subscribeRowEstimates,
+  reportRowHeightAfterInteraction, reportRowHeightSettled, requestRowHeightSettle, subscribeRowEstimates,
   subscribeRowHeights,
 } from "@/lib/row-height-cache";
+import { finishWarmRow, getWarmingRow, subscribeRowWarmup } from "@/lib/row-warmup";
 
 const ROW_OVERSCAN_PX = 700;
 // Content that has mounted stays until its row is this far from the scrollport, so a short scroll back does not remount it.
@@ -62,6 +64,12 @@ const heightObserver = typeof ResizeObserver === "undefined" ? null : new Resize
   }
 });
 
+/** Stores the height a row's content has settled at, unless the column is between layouts. */
+function storeSettledHeight(content: Element, key: string) {
+  const { width, height } = content.getBoundingClientRect();
+  if (layoutAccepts({ width: Math.round(width), fontSize: readFontSize() })) reportRowHeightSettled(key, height);
+}
+
 function startingHeight(cacheKey: string, absorbedKeys?: readonly string[]) {
   const own = getRowHeight(cacheKey);
   if (own !== undefined) return own;
@@ -85,10 +93,20 @@ export function TranscriptViewportRow({ pinned, cacheKey, absorbedKeys, render }
   const [near, setNear] = useState(false);
   const generation = useSyncExternalStore(subscribeRowHeights, getRowHeightsGeneration, () => 0);
   useSyncExternalStore(subscribeRowEstimates, getRowEstimatesGeneration, () => 0);
+  const warming = useSyncExternalStore(subscribeRowWarmup, () => getWarmingRow() === cacheKey, () => false);
   const [focused, setFocused] = useState(false);
   const [unfoldedByReader, setUnfoldedByReader] = useState(false);
+  // Cards that announced they are still changing (hooks/useSettling.ts) keep the row mounted until they stop.
+  const [settling, setSettling] = useState(false);
+  const pendingCards = useRef(new Set<EventTarget>());
   const keepMounted = pinned || focused || unfoldedByReader;
-  const mounted = keepMounted || near;
+  const mounted = keepMounted || near || warming || settling;
+  // A row mounted only to be measured keeps its placeholder's height and stays out of the wires, so nothing on screen moves.
+  const warmingOnly = warming && !keepMounted && !near && !settling;
+  // A fold the reader opened measures under its own key; a remount starts folded again.
+  const heightKey = unfoldedByReader ? `${cacheKey}~open` : cacheKey;
+  const heightKeyRef = useRef(heightKey);
+  heightKeyRef.current = heightKey;
 
   useLayoutEffect(() => {
     const row = ref.current;
@@ -107,16 +125,56 @@ export function TranscriptViewportRow({ pinned, cacheKey, absorbedKeys, render }
     return observeRow(root, row, { enter: () => setNear(true), leave: () => setNear(false) });
   }, [keepMounted]);
 
+  // The row's own element outlives its content, so it hears a card's first announcement, made while the content mounts.
+  useEffect(() => {
+    const row = ref.current;
+    if (!row) return;
+    const onSettling = (event: Event) => {
+      pendingCards.current.add(event.target!);
+      setSettling(true);
+    };
+    const onSettled = (event: Event) => {
+      pendingCards.current.delete(event.target!);
+      for (const card of pendingCards.current) if (!(card as Element).isConnected) pendingCards.current.delete(card);
+      if (pendingCards.current.size > 0) return;
+      // Before the state change below can unmount the content.
+      if (contentRef.current) storeSettledHeight(contentRef.current, heightKeyRef.current);
+      setSettling(false);
+    };
+    row.addEventListener(ROW_SETTLING_EVENT, onSettling);
+    row.addEventListener(ROW_SETTLED_EVENT, onSettled);
+    return () => {
+      row.removeEventListener(ROW_SETTLING_EVENT, onSettling);
+      row.removeEventListener(ROW_SETTLED_EVENT, onSettled);
+    };
+  }, []);
+
+  // A row being warmed is done once its content has settled: its height is stored and the next row may mount.
+  useEffect(() => {
+    if (!warming || settling || !mounted) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        if (contentRef.current) storeSettledHeight(contentRef.current, heightKeyRef.current);
+        finishWarmRow(cacheKey);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [warming, settling, mounted, cacheKey]);
+
   useLayoutEffect(() => {
     const row = ref.current;
     const content = contentRef.current;
     if (!row || !content || !heightObserver) return;
-    const measured: MeasuredContent = { key: cacheKey, mountedAt: performance.now(), interacted: false };
+    const measured: MeasuredContent = { key: heightKey, mountedAt: performance.now(), interacted: unfoldedByReader };
     measuredContent.set(content, measured);
     // Content that finished late last time keeps the height it finished at until it has had that long to finish again.
     // The held height belongs to the state the row settled in, so a fold that mounts collapsed is never held to its expanded height.
-    const settleAge = getRowSettleAge(cacheKey);
-    const held = getRowHeight(cacheKey);
+    const settleAge = getRowSettleAge(heightKey);
+    const held = getRowHeight(heightKey);
     let release: ReturnType<typeof setTimeout> | undefined;
     if (settleAge > 0 && held !== undefined && !content.querySelector('[data-transcript-fold="collapsed"]')) {
       row.style.minHeight = `${held}px`;
@@ -138,24 +196,27 @@ export function TranscriptViewportRow({ pinned, cacheKey, absorbedKeys, render }
       heightObserver.unobserve(content);
       measuredContent.delete(content);
     };
-  }, [cacheKey, mounted]);
+  }, [heightKey, mounted, unfoldedByReader]);
 
   // A new layout replaced the heights in memory; rows already on screen measure again into it.
   useLayoutEffect(() => {
     const content = contentRef.current;
     const measured = content && measuredContent.get(content);
     if (generation && content && measured) reportContentHeight(measured, content.getBoundingClientRect().height, performance.now() - measured.mountedAt);
-  }, [generation, cacheKey]);
+  }, [generation, heightKey]);
 
   // The placeholder takes the latest measured height whenever the row's content is about to unmount.
-  const placeholderHeight = startingHeight(cacheKey, absorbedKeys);
+  const placeholderHeight = startingHeight(heightKey, absorbedKeys);
+  const warmingHeight = useRef<number | null>(null);
+  warmingHeight.current = warmingOnly ? warmingHeight.current ?? placeholderHeight : null;
+  const shown = mounted && !warmingOnly;
 
   return (
     <div
       ref={ref}
       className="transcript-viewport-row"
-      data-transcript-gap={mounted ? undefined : ""}
-      style={mounted ? undefined : { height: placeholderHeight }}
+      data-transcript-gap={shown ? undefined : ""}
+      style={shown ? undefined : { height: warmingHeight.current ?? placeholderHeight, overflow: warmingOnly ? "hidden" : undefined }}
       onFocusCapture={() => setFocused(true)}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
@@ -173,7 +234,8 @@ export function TranscriptViewportRow({ pinned, cacheKey, absorbedKeys, render }
         }
       }}
     >
-      {mounted && <div ref={contentRef} className="transcript-viewport-content">{render()}</div>}
+      {mounted && <div ref={contentRef} className="transcript-viewport-content"
+        data-transcript-warming={warmingOnly ? "" : undefined} style={warmingOnly ? { visibility: "hidden" } : undefined}>{render()}</div>}
     </div>
   );
 }

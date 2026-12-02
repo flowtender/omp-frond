@@ -5,6 +5,7 @@
 import { useI18n } from "@/hooks/useI18n";
 import { useFontPreferences } from "@/hooks/useFontPreferences";
 import { FONT_FAMILY_MAX_LENGTH, FONT_WEIGHT_DEFAULT, FONT_WEIGHT_OPTIONS } from "@/lib/font-preferences";
+import { ConfigSlider } from "./ConfigSlider";
 import { ConfigButton } from "./SettingsUi";
 
 const FONT_FIELDS = [
@@ -43,7 +44,7 @@ export function FontSettings() {
             spellCheck={false}
             onChange={(event) => fonts.setFontPreference(kind, event.target.value)}
           />
-          <output htmlFor={`settings-font-${kind}-weight`} title={`${t(weightLabel)}: ${weight}`}>{t(FONT_WEIGHT_OPTIONS[weightIndex].label)}</output>
+          <output title={`${t(weightLabel)}: ${weight}`}>{t(FONT_WEIGHT_OPTIONS[weightIndex].label)}</output>
           <ConfigButton
             variant="ghost"
             size="small"
@@ -58,16 +59,14 @@ export function FontSettings() {
             </svg>
           </ConfigButton>
         </div>
-        <input
-          id={`settings-font-${kind}-weight`}
-          type="range"
+        <ConfigSlider
+          label={t(weightLabel)}
           min={FONT_WEIGHT_OPTIONS[0].value}
           max={FONT_WEIGHT_OPTIONS[FONT_WEIGHT_OPTIONS.length - 1].value}
           step={100}
           value={weight}
-          aria-label={t(weightLabel)}
-          aria-valuetext={`${weight} ${t(FONT_WEIGHT_OPTIONS[weightIndex].label)}`}
-          onChange={(event) => fonts.setFontWeight(kind, Number(event.target.value))}
+          valueText={`${weight} ${t(FONT_WEIGHT_OPTIONS[weightIndex].label)}`}
+          onChange={(value) => fonts.setFontWeight(kind, value)}
         />
       </div>
     );

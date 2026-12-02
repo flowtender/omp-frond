@@ -17,7 +17,7 @@ The streaming reply was kept outside `ChatTranscript` so that a chunk re-rendere
 - `StreamingTranscript` (`components/StreamingTranscript.tsx`) subscribes to the streaming store through `usePacedStreamingMessage` and appends the streaming message, or a waiting placeholder, to the committed messages. It builds the transcript from that list and renders `ChatTranscript` with `streamingIndex` set to the live message's index. A chunk re-renders `StreamingTranscript` and the components below it.
 - The live message takes the index the committed message will take. `messageRenderKeys` keys a message without an entry id by its position after the last loaded entry, so the key is the same before and after `message_end`, and the committed row keeps its DOM.
 - Rows draw live through props, not through a separate renderer. `ChatTranscript` passes `isStreaming` to the message's `MessageView` rows, and the model row is `ModelTokenFlow`, which adds the token estimate, rate and wire spark while `streaming` is true. The estimate and rate come from `useStreamingStats`. A thinking block's duration comes from `lib/stream-block-times.ts`, because the blocks of one reply render in separate components.
-- Settled rows stay cheap per chunk through the `MessageView` memo comparator. It compares `transcriptPart` by value and `pairedToolCalls` by content, because the builder creates new objects on every build.
+- Settled rows stay cheap per chunk through the `MessageView` memo comparator. It compares `transcriptPart` by value, because the builder creates new objects on every build.
 - `StreamingReply`, `useSequencedReply`, `presentingReply`, `visibleReplyStarts` and `wasStreamed` are removed.
 
 ## Consequences

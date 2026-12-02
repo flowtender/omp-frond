@@ -15,19 +15,19 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [Models, roles and credentials](file-map/models-and-auth.md), 18 files named, 20 by imports: How omp-frond shares omp's runtime, model roles, model filters and provider credentials.
 - [Prompt cache](file-map/prompt-cache.md), 10 files named, 6 by imports: Frond displays omp's estimate of whether the next request can reuse the provider's prompt cache.
 - [Server-side access and process behavior](file-map/server.md), 19 files named, 27 by imports: Password access, file access, git child processes, worktrees and HTTP proxying.
-- [Session dock](file-map/session-dock.md), 7 files: SessionDock shows the todo list, subagents and background jobs of the selected session over the chat column.
+- [Session dock](file-map/session-dock.md), 9 files: SessionDock shows the todo list, subagents and background jobs of the selected session over the chat column.
 - [Sessions, transcripts and live events](file-map/sessions.md), 22 files named, 8 by imports: Behavior of the session lifecycle, forking and branching, transcript reading, the event stream, polling and compaction.
 - [Settings panels](file-map/settings-panels.md), 10 files named, 8 by imports
 - [Session sidebar](file-map/sidebar.md), 18 files named, 12 by imports
-- [Subagents and background jobs](file-map/subagents.md), 5 files: omp's task tool runs subagents.
-- [Transcript rendering](file-map/transcript.md), 38 files named, 28 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
+- [Subagents and background jobs](file-map/subagents.md), 4 files: omp's task tool runs subagents.
+- [Transcript rendering](file-map/transcript.md), 40 files named, 27 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
 
 ## Areas no reference doc covers
 
 - [app: other](file-map/app-other.md), 4 files
 - [app/api: other](file-map/app-api-other.md), 4 files
 - [bin: other](file-map/bin-other.md), 4 files
-- [components: other](file-map/components-other.md), 29 files
+- [components: other](file-map/components-other.md), 31 files
 - [components: Sidebar*](file-map/components-sidebar.md), 3 files
 - [hooks: other](file-map/hooks-other.md), 18 files
 - [hooks: useSession*](file-map/hooks-usesession.md), 3 files
@@ -36,7 +36,7 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [lib: file-*](file-map/lib-file.md), 3 files
 - [lib: model-*](file-map/lib-model.md), 5 files
 - [lib: omp-*](file-map/lib-omp.md), 3 files
-- [lib: other](file-map/lib-other.md), 51 files
+- [lib: other](file-map/lib-other.md), 53 files
 - [lib: project-*](file-map/lib-project.md), 3 files
 - [lib: session-*](file-map/lib-session.md), 7 files
 - [lib: terminal-*](file-map/lib-terminal.md), 3 files

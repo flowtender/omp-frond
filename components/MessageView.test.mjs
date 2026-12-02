@@ -153,23 +153,20 @@ test("marks only the matched text block after splitting thinking and the final a
   }
 });
 
-test("text token display keeps unpaired tools without repeating the names of paired tools", () => {
+test("a call part draws every call's card, finished or not, so a card is one element from call to result", () => {
   const message = {
     role: "assistant",
     provider: "test",
     model: "test",
     content: [
-      { type: "toolCall", toolCallId: "paired", toolName: "paired_tool_name", input: {} },
-      { type: "toolCall", toolCallId: "unpaired", toolName: "unpaired_tool_name", input: {} },
+      { type: "toolCall", toolCallId: "finished", toolName: "finished_tool_name", input: {} },
+      { type: "toolCall", toolCallId: "running", toolName: "running_tool_name", input: {} },
     ],
   };
-  const html = renderMessage(message, {
-    tokenDisplay: "text",
-    transcriptPart: { kind: "call", start: 0, end: 2 },
-    pairedToolCalls: new Set(["paired"]),
-  });
-  assert.doesNotMatch(html, /\bpaired_tool_name\b/);
-  assert.match(html, /\bunpaired_tool_name\b/);
+  const toolResults = new Map([["finished", { role: "toolResult", toolCallId: "finished", content: [{ type: "text", text: "ok" }], timestamp: 5 }]]);
+  const html = renderMessage(message, { tokenDisplay: "text", transcriptPart: { kind: "call", start: 0, end: 2 }, toolResults });
+  assert.match(html, /\bfinished_tool_name\b/);
+  assert.match(html, /\brunning_tool_name\b/);
 });
 
 test("keeps streamed tool input out of collapsed markup while counting it", () => {
@@ -1724,7 +1721,7 @@ test("highlights mounted eval and read without losing ANSI console output", asyn
   assert.match(textOf(ansi), /red/);
 });
 
-test("flow shows tool icons and cards in finish order, and only a running tool sparks", () => {
+test("flow lists tool icons in call order and cards in finish order, and only a running tool sparks", () => {
   const call = (id, toolName) => ({ type: "toolCall", toolCallId: id, toolName, input: { path: "x" } });
   const message = { role: "assistant", provider: "anthropic", model: "claude-test", content: [call("call-a", "read"), call("call-b", "grep"), call("call-c", "glob")] };
   const finished = (endedAt) => ({ role: "toolResult", content: [{ type: "text", text: "ok" }], liveTiming: { startedAt: 1, endedAt } });
@@ -1736,6 +1733,6 @@ test("flow shows tool icons and cards in finish order, and only a running tool s
   const html = renderMessage(message, { tokenDisplay: "flow", toolResults });
   const order = (pattern) => [...html.matchAll(pattern)].map((match) => match[1]);
   assert.deepEqual(order(/data-slide-id="(call-[a-z])"/g), ["call-b", "call-a", "call-c"]);
-  assert.deepEqual(order(/data-slide-id="(call-[a-z]):0"/g), ["call-b", "call-a", "call-c"]);
+  assert.deepEqual(order(/data-slide-id="(call-[a-z]):0"/g), ["call-a", "call-b", "call-c"]);
   assert.equal(html.match(/class="token-flow-model-spark"/g)?.length, 1);
 });

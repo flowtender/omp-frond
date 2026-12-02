@@ -145,6 +145,19 @@ export function asyncResultCards(message: CustomMessage): readonly AsyncResultCa
   return cards;
 }
 
+/** The ids a delivered async result answers to: each job and the agent that ran it. */
+export function asyncResultSourceIds(message: AgentMessage): string[] {
+  if (message.role !== "custom") return [];
+  return asyncResultCards(message).flatMap((card) => card.agentId === card.id ? [card.id] : [card.id, card.agentId]);
+}
+
+/** Drops the jobs whose results already stand in the transcript; their dock rows have done their work. */
+export function undeliveredJobs<T extends { id: string }>(jobs: readonly T[], messages: readonly AgentMessage[]): T[] {
+  if (jobs.length === 0) return [];
+  const delivered = new Set(messages.flatMap(asyncResultSourceIds));
+  return delivered.size === 0 ? [...jobs] : jobs.filter((job) => !delivered.has(job.id));
+}
+
 /** Pair a later omp async delivery with its spawning call without changing transcript messages. */
 export function attachDeferredTaskResults(results: Map<string, ToolResultMessage>, messages: readonly AgentMessage[]): void {
   const origins = new Map<string, { result: ToolResultMessage; slot: number }>();

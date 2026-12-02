@@ -45,6 +45,15 @@ export function getRowHeight(key: string): number | undefined {
   return heights.get(key);
 }
 
+export function hasRowHeight(key: string): boolean {
+  return heights.has(key);
+}
+
+/** The transcript scroll container the cache is bound to, or null when no conversation is bound. */
+export function getBoundRoot(): Element | null {
+  return bound?.root ?? null;
+}
+
 export function getRowEstimate(key: string): number | undefined {
   return estimates.get(key);
 }
@@ -147,6 +156,15 @@ export function reportRowHeight(key: string, height: number, age: number) {
  */
 export function reportRowHeightAfterInteraction(key: string, height: number) {
   if (Math.abs(height - (heights.get(key) ?? 0)) > 1) settleAges.delete(key);
+  setRowHeight(key, height);
+}
+
+/**
+ * Stores a height a card announced it had settled at (hooks/useSettling.ts). Unlike a height that merely stopped changing,
+ * this one needs no hold on the next mount, so the row's settle age is dropped.
+ */
+export function reportRowHeightSettled(key: string, height: number) {
+  settleAges.delete(key);
   setRowHeight(key, height);
 }
 
@@ -260,6 +278,11 @@ export async function clearStoredRowHeights() {
 function notify() {
   generation++;
   for (const listener of listeners) listener();
+}
+
+/** Re-reads every row's height, so placeholders take the measurements made since they last rendered. */
+export function refreshRowHeights() {
+  notify();
 }
 
 if (typeof document !== "undefined") {

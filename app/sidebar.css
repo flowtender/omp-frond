@@ -290,6 +290,26 @@ a.session-tree-main {
   animation: session-tree-status-pulse 1.6s ease-in-out infinite;
 }
 
+/* A run that ended on a model error: the unread dot's shape and breath in the danger colour. */
+.session-tree-errored {
+  position: relative;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+
+.session-tree-errored::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 1.4px solid var(--danger);
+  border-radius: 50%;
+  opacity: 0.35;
+  animation: session-tree-status-pulse 1.6s ease-in-out infinite;
+}
+
 @keyframes session-tree-status-pulse {
   50% {
     transform: scale(1.6);
@@ -926,6 +946,10 @@ a.session-tree-main {
   }
 
   .session-tree-awaiting::after {
+    animation: none;
+  }
+
+  .session-tree-errored::after {
     animation: none;
   }
 

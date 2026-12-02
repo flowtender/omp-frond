@@ -28,7 +28,8 @@ export function takeHighlightBudget(chars: number): boolean {
   return true;
 }
 
-function whenIdle(run: () => void): void {
+/** Runs `run` when the main thread is idle, or after a short delay where `requestIdleCallback` does not exist. */
+export function whenIdle(run: () => void): void {
   // Safari has no requestIdleCallback.
   if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
     window.requestIdleCallback(run, { timeout: 500 });

@@ -576,6 +576,7 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
   const [fileManagerError, setFileManagerError] = useState<string | null>(null);
   const [runningSessionIds, setRunningSessionIds] = useState<Set<string>>(() => new Set());
   const [awaitingInputSessionIds, setAwaitingInputSessionIds] = useState<Set<string>>(() => new Set());
+  const [erroredSessionIds, setErroredSessionIds] = useState<Set<string>>(() => new Set());
   // Live sessions report through the prompt-cache topic; the rest are read off their transcripts.
   const [livePromptCaches, setLivePromptCaches] = useState<PromptCacheReports>({});
   const [savedPromptCaches, setSavedPromptCaches] = useState<PromptCacheReports>({});
@@ -973,6 +974,7 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
       activityStreamAuthoritativeRef.current = true;
       listedRuntimeIdsRef.current = frame.sessionIdsByRuntimeId;
       setRunningSessionIds((previous) => sameIdsOr(previous, frame.runningSessionIds));
+      setErroredSessionIds((previous) => sameIdsOr(previous, frame.erroredSessionIds));
     });
     const stopAwaiting = watchActivityTopic("awaiting", (frame) => {
       setAwaitingInputSessionIds((previous) => sameIdsOr(previous, frame.awaitingInputSessionIds));
@@ -1473,13 +1475,14 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
     uiState,
     runningIds: runningSessionIds,
     awaitingIds: awaitingInputSessionIds,
+    erroredIds: erroredSessionIds,
     unreadIds: unreadSessionIds,
     selectedSessionId,
     currentProject,
     groupExpansion: shownGroupExpansion,
     moreShown,
     pinnedCollapsed,
-  }), [allSessions, uiState, runningSessionIds, awaitingInputSessionIds, unreadSessionIds, selectedSessionId, currentProject, shownGroupExpansion, moreShown, pinnedCollapsed]);
+  }), [allSessions, uiState, runningSessionIds, awaitingInputSessionIds, erroredSessionIds, unreadSessionIds, selectedSessionId, currentProject, shownGroupExpansion, moreShown, pinnedCollapsed]);
   // Built while the archive view is rendered, its way out included: it
   // leaves as it was, not empty.
   const archiveMounted = archiveMotion.archiveMounted;
@@ -1489,11 +1492,12 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
     uiState,
     runningIds: runningSessionIds,
     awaitingIds: awaitingInputSessionIds,
+    erroredIds: erroredSessionIds,
     unreadIds: unreadSessionIds,
     selectedSessionId,
     currentProject,
     collapsed: archiveCollapsedSet,
-  }) : []), [archiveMounted, allSessions, uiState, runningSessionIds, awaitingInputSessionIds, unreadSessionIds, selectedSessionId, currentProject, archiveCollapsedSet]);
+  }) : []), [archiveMounted, allSessions, uiState, runningSessionIds, awaitingInputSessionIds, erroredSessionIds, unreadSessionIds, selectedSessionId, currentProject, archiveCollapsedSet]);
   // The archive's projects, top to bottom, folded or not.
   const archiveGroups = useMemo(
     () => archiveRows.flatMap((row) => (row.kind === "archive-group" ? [row] : [])),

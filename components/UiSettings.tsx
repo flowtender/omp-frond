@@ -37,6 +37,7 @@ import { setToolDisplayPreference, useToolDisplayPreference, type ToolDisplayPre
 import { setPythonFormatSettings, useInstalledPythonFormatters, usePythonFormatSettings } from "@/hooks/usePythonFormat";
 import { PYTHON_FORMATTERS, type InstalledPythonFormatters, type PythonFormatterChoice } from "@/lib/python-format-shared";
 import { setupPushSubscription } from "@/lib/push-client";
+import { ConfigSlider } from "./ConfigSlider";
 import { ConfigButton, ConfigSwitch } from "./SettingsUi";
 import { FontSettings } from "./FontSettings";
 
@@ -361,19 +362,18 @@ export function UiSettings({ quoteSelectionEnabled, onQuoteSelectionChange, tool
           <p id="settings-chat-animations-description" className="settings-general-description">{t("settings.chatAnimationsDescription")}</p>
           <div className="settings-chat-option settings-chat-range-option">
             <div className="settings-chat-range-header">
-              <label htmlFor="settings-chat-animation-duration">{t("settings.chatAnimationDuration")}</label>
-              <output htmlFor="settings-chat-animation-duration">{animationDurationLabel}</output>
+              <span>{t("settings.chatAnimationDuration")}</span>
+              <output>{animationDurationLabel}</output>
             </div>
-            <input
-              id="settings-chat-animation-duration"
-              type="range"
+            <ConfigSlider
+              label={t("settings.chatAnimationDuration")}
               min={CHAT_ANIMATION_DURATION_MIN_MS}
               max={CHAT_ANIMATION_DURATION_MAX_MS}
               step={100}
               value={animationDuration}
-              aria-valuetext={animationDurationLabel}
+              valueText={animationDurationLabel}
               disabled={!chatAnimations}
-              onChange={(event) => setChatAnimationDuration(event.currentTarget.valueAsNumber)}
+              onChange={setChatAnimationDuration}
             />
           </div>
           <div className="settings-chat-option settings-chat-switch-option" role="radiogroup" aria-label={t("settings.cardGlow")}>
@@ -399,8 +399,8 @@ export function UiSettings({ quoteSelectionEnabled, onQuoteSelectionChange, tool
           <FontSettings />
           <div className="settings-chat-option settings-chat-range-option">
             <div className="settings-chat-range-header">
-              <label htmlFor="settings-chat-content-font-size">{t("settings.chatContentFontSize")}</label>
-              <output htmlFor="settings-chat-content-font-size">{fontSize}px</output>
+              <span>{t("settings.chatContentFontSize")}</span>
+              <output>{fontSize}px</output>
               <ConfigButton
                 variant="ghost"
                 size="small"
@@ -415,20 +415,20 @@ export function UiSettings({ quoteSelectionEnabled, onQuoteSelectionChange, tool
                 </svg>
               </ConfigButton>
             </div>
-            <input
-              id="settings-chat-content-font-size"
-              type="range"
+            <ConfigSlider
+              label={t("settings.chatContentFontSize")}
               min={CHAT_CONTENT_FONT_SIZE_MIN}
               max={CHAT_CONTENT_FONT_SIZE_MAX}
               step={1}
               value={fontSize}
-              onChange={(event) => setFontSize(Number(event.target.value))}
+              valueText={`${fontSize}px`}
+              onChange={setFontSize}
             />
           </div>
           <div className="settings-chat-option settings-chat-range-option">
             <div className="settings-chat-range-header">
-              <label htmlFor="settings-chat-content-width">{t("settings.chatContentWidth")}</label>
-              <output htmlFor="settings-chat-content-width">{chatContentWidth}px</output>
+              <span>{t("settings.chatContentWidth")}</span>
+              <output>{chatContentWidth}px</output>
               <ConfigButton
                 variant="ghost"
                 size="small"
@@ -443,14 +443,14 @@ export function UiSettings({ quoteSelectionEnabled, onQuoteSelectionChange, tool
                 </svg>
               </ConfigButton>
             </div>
-            <input
-              id="settings-chat-content-width"
-              type="range"
+            <ConfigSlider
+              label={t("settings.chatContentWidth")}
               min={CHAT_CONTENT_WIDTH_MIN}
               max={CHAT_CONTENT_WIDTH_MAX}
               step={10}
               value={chatContentWidth}
-              onChange={(event) => setChatContentWidth(Number(event.target.value))}
+              valueText={`${chatContentWidth}px`}
+              onChange={setChatContentWidth}
             />
           </div>
           <div className="settings-chat-option settings-chat-switch-option" role="radiogroup" aria-label={t("settings.dockPlacement")}>

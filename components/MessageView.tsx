@@ -21,6 +21,7 @@ import { useCardGlowStyle } from "@/hooks/useChatAnimations";
 import { getFileIcon } from "./FileIcons";
 import { copyText } from "@/lib/clipboard";
 import { useI18n } from "@/hooks/useI18n";
+import { useSettling } from "@/hooks/useSettling";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { usePrismLanguages } from "@/hooks/usePrismLanguages";
 import { fileLanguage } from "@/lib/file-language";
@@ -277,7 +278,6 @@ interface Props {
   /** Leave the per-request cost out of the usage line (the session shows subscription usage instead). */
   hideCost?: boolean;
   transcriptPart?: AssistantTranscriptPart;
-  pairedToolCalls?: ReadonlySet<string>;
   hideTokenCounts?: boolean;
   tokenDisplay?: TokenDisplayMode;
 }
@@ -359,19 +359,12 @@ function sameTranscriptPart(a: AssistantTranscriptPart | undefined, b: Assistant
     && a.kind === b.kind && a.start === b.start && a.end === b.end && a.metadata === b.metadata);
 }
 
-function sameSet(a: ReadonlySet<string> | undefined, b: ReadonlySet<string> | undefined): boolean {
-  if (a === b) return true;
-  if (!a || !b || a.size !== b.size) return false;
-  for (const value of a) if (!b.has(value)) return false;
-  return true;
-}
-
-export const MessageView = memo(function MessageView({ message, isStreaming, arrivalSpark, toolArrival, toolResults, modelNames, cwd, onOpenFile, entryId, searchBlock, onFork, forking, onEditContent, onCancelEdit, isEditing, showTimestamp, prevTimestamp, sessionId, writtenFiles, turnDurationMs, onCompact, isCompacting, compactError, hideCost, tokenDisplay = "text", transcriptPart, pairedToolCalls, hideTokenCounts }: Props) {
+export const MessageView = memo(function MessageView({ message, isStreaming, arrivalSpark, toolArrival, toolResults, modelNames, cwd, onOpenFile, entryId, searchBlock, onFork, forking, onEditContent, onCancelEdit, isEditing, showTimestamp, prevTimestamp, sessionId, writtenFiles, turnDurationMs, onCompact, isCompacting, compactError, hideCost, tokenDisplay = "text", transcriptPart, hideTokenCounts }: Props) {
   if (message.role === "user") {
     return <UserMessageView message={message as UserMessage} live={arrivalSpark} cwd={cwd} onOpenFile={onOpenFile} entryId={entryId} onFork={onFork} forking={forking} onEditContent={onEditContent} onCancelEdit={onCancelEdit} isEditing={isEditing} />;
   }
   if (message.role === "assistant") {
-    return <AssistantMessageView message={message as AssistantMessage} isStreaming={isStreaming} arrivalSpark={arrivalSpark} toolArrival={toolArrival} toolResults={toolResults} modelNames={modelNames} cwd={cwd} onOpenFile={onOpenFile} showTimestamp={showTimestamp} prevTimestamp={prevTimestamp} sessionId={sessionId} entryId={entryId} searchBlock={searchBlock} writtenFiles={writtenFiles} turnDurationMs={turnDurationMs} onCompact={onCompact} isCompacting={isCompacting} compactError={compactError} hideCost={hideCost} tokenDisplay={tokenDisplay} transcriptPart={transcriptPart} pairedToolCalls={pairedToolCalls} hideTokenCounts={hideTokenCounts} />;
+    return <AssistantMessageView message={message as AssistantMessage} isStreaming={isStreaming} arrivalSpark={arrivalSpark} toolArrival={toolArrival} toolResults={toolResults} modelNames={modelNames} cwd={cwd} onOpenFile={onOpenFile} showTimestamp={showTimestamp} prevTimestamp={prevTimestamp} sessionId={sessionId} entryId={entryId} searchBlock={searchBlock} writtenFiles={writtenFiles} turnDurationMs={turnDurationMs} onCompact={onCompact} isCompacting={isCompacting} compactError={compactError} hideCost={hideCost} tokenDisplay={tokenDisplay} transcriptPart={transcriptPart} hideTokenCounts={hideTokenCounts} />;
   }
   if (message.role === "toolResult") {
     // Rendered inline under its toolCall — skip standalone rendering if paired
@@ -414,7 +407,6 @@ export const MessageView = memo(function MessageView({ message, isStreaming, arr
     && prev.hideCost === next.hideCost
     && prev.tokenDisplay === next.tokenDisplay
     && sameTranscriptPart(prev.transcriptPart, next.transcriptPart)
-    && sameSet(prev.pairedToolCalls, next.pairedToolCalls)
     && prev.hideTokenCounts === next.hideTokenCounts;
 });
 
@@ -760,7 +752,6 @@ function AssistantMessageView({
   hideCost,
   tokenDisplay,
   transcriptPart,
-  pairedToolCalls,
   hideTokenCounts,
 }: {
   message: AssistantMessage;
@@ -784,7 +775,6 @@ function AssistantMessageView({
   hideCost?: boolean;
   tokenDisplay: TokenDisplayMode;
   transcriptPart?: AssistantTranscriptPart;
-  pairedToolCalls?: ReadonlySet<string>;
   hideTokenCounts?: boolean;
 }) {
   const { t } = useI18n();
@@ -860,7 +850,9 @@ function AssistantMessageView({
   ) : null;
   const isCallPart = transcriptPart?.kind === "call";
   const orderedItems = orderToolRuns(blockItems, isToolCallEntry, (item) => toolFinishedAt(toolResults?.get(item.block.toolCallId)));
-  const toolBlocks = tokenDisplay === "flow" && (!transcriptPart || isCallPart) ? orderedItems.filter(isToolCallEntry) : undefined;
+  // The flow line lists tool icons in call order; only the expanded cards follow finish order.
+  const toolBlocks = tokenDisplay === "flow" && (!transcriptPart || isCallPart) ? blockItems.filter(isToolCallEntry) : undefined;
+  const toolCards = toolBlocks ? orderedItems.filter(isToolCallEntry) : [];
   const hasToolHandoff = Boolean(toolBlocks?.length);
   const handoffTime = hasToolHandoff ? handoffTimeOf(message) : null;
   if (blocks.length === 0 && !isStreaming && !providerError && !truncated && !transcriptPart?.metadata) return flow ?? null;
@@ -925,7 +917,6 @@ function AssistantMessageView({
       streamingDuration={streamedBlockSeconds(message.timestamp, originalIndex) ?? (block.type === "thinking" ? thinkingDurationFromFile : undefined)}
       footer={originalIndex === footerBlockIndex && !isStreaming ? replyFooter : undefined}
       cwd={cwd} onOpenFile={onOpenFile} sessionId={sessionId} entryId={entryId} blockIndex={originalIndex} />;
-    if (isCallPart && pairedToolCalls?.has(block.toolCallId)) return null;
     return <TranscriptBlock key={originalIndex} data-slide-id={block.toolCallId} data-transcript-port={isCallPart || !transcriptPart ? "input" : undefined}><BlockView block={block} toolResults={toolResults} toolArrival={toolArrival} toolCallDurations={toolCallDurations} cwd={cwd} blockIndex={originalIndex} /></TranscriptBlock>;
   };
 
@@ -1068,9 +1059,7 @@ function AssistantMessageView({
           <TokenFlowHandoff kind="tools" label={`${toolBlocks.length} ${t(toolBlocks.length === 1 ? "chat.toolCall" : "chat.toolCalls")}`} time={handoffTime}>
             <ToolCallIcons className="contents" items={toolBlocks} toolResults={toolResults} />
           </TokenFlowHandoff>
-          {toolBlocks.some(({ block }) => !(isCallPart && pairedToolCalls?.has(block.toolCallId))) && (
-            <ReorderSlide className="token-flow-tool-cards flex flex-col gap-2" order={toolBlocks.map(({ originalIndex }) => originalIndex).join()}>{toolBlocks.map(renderBlock)}</ReorderSlide>
-          )}
+          <ReorderSlide className="token-flow-tool-cards flex flex-col gap-2" order={toolCards.map(({ originalIndex }) => originalIndex).join()}>{toolCards.map(renderBlock)}</ReorderSlide>
         </>
       )}
 
@@ -1270,8 +1259,9 @@ export function ThinkingBlock({ block, duration, sessionId, entryId, blockIndex 
     };
   }, [expanded, block.deferred, content, sessionId, entryId, blockIndex]);
 
+  const settlingRef = useSettling<HTMLDivElement>(expanded && loading);
   return (
-    <div style={{
+    <div ref={settlingRef} style={{
       display: "flex", alignItems: "flex-start", gap: 6, minWidth: 0,
       border: "1px solid color-mix(in srgb, var(--text) 30%, var(--bg))",
       borderRadius: 7,
@@ -1350,35 +1340,29 @@ export function formatToolDuration(ms: number): string {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m ${remainder}s`;
 }
 
-export function TranscriptToolResult({ result, call, requestTime, cwd, live }: {
+/** A tool result whose call is not in the transcript; a result with its call is drawn as that call's card. */
+export function TranscriptToolResult({ result, live }: {
   result: ToolResultMessage;
-  call?: ToolCallContent;
-  requestTime?: number;
-  cwd?: string;
   live?: boolean;
 }) {
-  const hidden = useToolCardHidden(result.toolCallId, call?.toolName ?? result.toolName ?? "tool");
+  const hidden = useToolCardHidden(result.toolCallId, result.toolName ?? "tool");
   if (hidden) return null;
-  const duration = recordedDurationMs(result.durationMs)
-    ?? (result.timestamp && requestTime ? result.timestamp - requestTime : undefined);
   return (
     <TranscriptBlock className="transcript-message" data-transcript-port="input">
-      {call ? <ToolCallBlock block={call} result={result} cwd={cwd} arrived={live}
-        duration={duration !== undefined && duration >= TOOL_DURATION_MIN_MS ? duration : undefined} />
-        : <TranscriptGrowth toolArrival={live} entranceKey={`result:${result.toolCallId}`} data-tool-call-id={result.toolCallId} data-chat-tool-state={live ? result.isError ? "failed" : "done" : undefined}>
-          <ToolCard callId={result.toolCallId} toolName={result.toolName ?? "tool"} isError={Boolean(result.isError)} spark={live}>
-            {() => <>
-              <pre className="max-h-80 overflow-auto whitespace-pre-wrap">{getMessageText(result.content)}</pre>
-              {getMessageImages(result.content).map((image, index) => {
-                const src = imageSource(image);
-                return src ? <ImagePreview key={index} src={src}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={src} alt="" loading="lazy" className="max-h-80 max-w-full" />
-                </ImagePreview> : null;
-              })}
-            </>}
-          </ToolCard>
-        </TranscriptGrowth>}
+      <TranscriptGrowth toolArrival={live} entranceKey={`result:${result.toolCallId}`} data-tool-call-id={result.toolCallId} data-chat-tool-state={live ? result.isError ? "failed" : "done" : undefined}>
+        <ToolCard callId={result.toolCallId} toolName={result.toolName ?? "tool"} isError={Boolean(result.isError)} spark={live}>
+          {() => <>
+            <pre className="max-h-80 overflow-auto whitespace-pre-wrap">{getMessageText(result.content)}</pre>
+            {getMessageImages(result.content).map((image, index) => {
+              const src = imageSource(image);
+              return src ? <ImagePreview key={index} src={src}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={src} alt="" loading="lazy" className="max-h-80 max-w-full" />
+              </ImagePreview> : null;
+            })}
+          </>}
+        </ToolCard>
+      </TranscriptGrowth>
     </TranscriptBlock>
   );
 }
@@ -1389,29 +1373,32 @@ interface ToolCallBlockProps {
   duration?: number;
   liveTiming?: ToolResultMessage["liveTiming"];
   cwd?: string;
-  arrived?: boolean;
   toolArrival?: boolean;
 }
 
 
 function ToolCallBlock(props: ToolCallBlockProps) {
-  const { block, result, liveTiming, arrived, toolArrival } = props;
+  const { block, result, liveTiming, toolArrival } = props;
   const failed = toolCallFailureCount(block, result) > 0;
+  // The completion glow plays once: a card moved by a reorder, or re-attached, must not play it again.
+  const [glowed, setGlowed] = useState(false);
+  const motion = glowed ? undefined : toolMotion(liveTiming, toolArrival && result !== undefined, failed);
   return (
-    <TranscriptGrowth toolArrival={toolArrival || arrived} entranceKey={`${arrived ? "result" : "call"}:${block.toolCallId}`}
-      data-tool-call-id={block.toolCallId} data-chat-tool-state={toolMotion(liveTiming, arrived, failed)}>
+    <TranscriptGrowth toolArrival={toolArrival} entranceKey={`call:${block.toolCallId}`}
+      onAnimationEnd={(event) => { if (event.animationName === "chat-bottom-glow") setGlowed(true); }}
+      data-tool-call-id={block.toolCallId} data-chat-tool-state={motion}>
       <ToolCallBody {...props} hasFailure={failed} />
     </TranscriptGrowth>
   );
 }
 
-function ToolCallBody({ block, result, duration, liveTiming, cwd, hasFailure, toolArrival, arrived }: ToolCallBlockProps & { hasFailure: boolean }) {
+function ToolCallBody({ block, result, duration, liveTiming, cwd, hasFailure, toolArrival }: ToolCallBlockProps & { hasFailure: boolean }) {
   const { t } = useI18n();
   const compactJson = useToolDisplayPreference("compactJson");
   const readPreviews = useToolDisplayPreference("readPreviews");
   const isStreamingInput = block.rawInput !== undefined;
   const running = liveTiming !== undefined && liveTiming.endedAt === undefined;
-  const spark = Boolean(toolArrival || arrived || running || isStreamingInput);
+  const spark = Boolean(toolArrival || running || isStreamingInput);
   const isEditTool = isEditToolName(block.toolName);
   const isPatchTool = isApplyPatchToolName(block.toolName);
   const isWriteTool = isWriteToolName(block.toolName);

@@ -20,6 +20,7 @@ const { createRoot } = await jiti.import("react-dom/client");
 const { ProcessDetailsGroup } = await jiti.import("./ProcessDetailsGroup.tsx");
 const { TranscriptViewportRow } = await jiti.import("./TranscriptViewportRow.tsx");
 const cache = await jiti.import("@/lib/row-height-cache");
+const { useSettling } = await jiti.import("@/hooks/useSettling");
 const { setExpansionPreference } = await jiti.import("@/lib/expansion-preference");
 
 const realNow = performance.now.bind(performance);
@@ -74,8 +75,9 @@ test("a fold opened long after mount does not hold its expanded height when the 
     act(() => first.content.querySelector("button").click());
     assert.equal(first.content.querySelector('[data-transcript-fold="expanded"]') !== null, true);
     first.report(640);
-    assert.equal(cache.getRowHeight("fold-opened-late"), 640);
-    assert.equal(cache.getRowSettleAge("fold-opened-late"), 0);
+    assert.equal(cache.getRowHeight("fold-opened-late~open"), 640);
+    assert.equal(cache.getRowHeight("fold-opened-late"), 40);
+    assert.equal(cache.getRowSettleAge("fold-opened-late~open"), 0);
     first.unmount();
 
     clock = 0;
@@ -94,7 +96,7 @@ test("a fold the reader opens soon after mount does not count as settling conten
     clock = 800;
     act(() => first.content.querySelector("button").click());
     first.report(640);
-    assert.equal(cache.getRowSettleAge("fold-opened-fast"), 0);
+    assert.equal(cache.getRowSettleAge("fold-opened-fast~open"), 0);
     first.unmount();
 
     const reopened = mountFold(host, "fold-opened-fast");
@@ -148,6 +150,45 @@ test("content mounts near the viewport and stays until its row is far outside it
       assert.ok(row.querySelector("p"), "leaving the mount margin keeps the content");
       report(keepObserver, false);
       assert.equal(row.querySelector("p"), null);
+      act(() => root.unmount());
+    } finally {
+      delete globalThis.IntersectionObserver;
+    }
+  });
+});
+
+test("a card that announced it is settling keeps its row mounted outside the viewport, and its height is stored when it settles", () => {
+  withDom((host) => {
+    const observers = [];
+    globalThis.IntersectionObserver = class {
+      constructor(callback, { rootMargin }) { observers.push({ callback, rootMargin }); }
+      observe() {}
+      unobserve() {}
+    };
+    try {
+      let pending = true;
+      const Card = () => {
+        const ref = useSettling(pending);
+        return createElement("p", { ref }, "card");
+      };
+      const root = createRoot(host);
+      const show = () => act(() => root.render(createElement(TranscriptViewportRow, { cacheKey: "settling-row", render: () => createElement(Card) })));
+      show();
+      const row = host.querySelector(".transcript-viewport-row");
+      const [mountObserver, keepObserver] = [...observers].sort((a, b) => parseInt(a.rootMargin) - parseInt(b.rootMargin));
+      const report = (observer, isIntersecting) => act(() => observer.callback([{ target: row, isIntersecting }]));
+      report(keepObserver, true);
+      report(mountObserver, true);
+      row.querySelector(".transcript-viewport-content").getBoundingClientRect = () => ({ width: 800, height: 123 });
+
+      report(mountObserver, false);
+      report(keepObserver, false);
+      assert.ok(row.querySelector("p"), "a pending card keeps the row mounted past the keep margin");
+
+      pending = false;
+      show();
+      assert.equal(cache.getRowHeight("settling-row"), 123);
+      assert.equal(row.querySelector("p"), null, "once settled the row unmounts as usual");
       act(() => root.unmount());
     } finally {
       delete globalThis.IntersectionObserver;

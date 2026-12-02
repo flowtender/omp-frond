@@ -1,9 +1,11 @@
-/** Fades and slides newly arrived transcript content in once per key, staggering tool outputs. */
+/** Fades and slides newly arrived transcript content in once per key, staggering tool outputs, or flies it from the dock row it answers. */
 
 import { useContext, useLayoutEffect, useRef, type ComponentProps } from "react";
 import { ChatAnimationsContext } from "@/hooks/useChatAnimations";
+import { flyFromDock } from "@/lib/dock-flight";
 import { createAnimationQueue, type AnimationQueue } from "@/lib/animation-queue";
 
+const FLIGHT_MAX_MS = 700;
 const TOOL_ENTRANCE_MAX_MS = 300;
 /** Pause after one tool output starts entering before the next may start. */
 const TOOL_STAGGER_MS = 120;
@@ -30,17 +32,20 @@ function markEntranceStarted(key: string) {
   if (oldest !== undefined) startedEntrances.delete(oldest);
 }
 
-export function TranscriptGrowth({ arrival, toolArrival, entranceKey, className, children, ...props }: ComponentProps<"div"> & {
+export function TranscriptGrowth({ arrival, toolArrival, flightFrom, entranceKey, className, children, ...props }: ComponentProps<"div"> & {
   /** The content arrived live and enters immediately. */
   arrival?: boolean;
   /** The content is a tool output that waits for earlier tool outputs to finish entering. */
   toolArrival?: boolean;
+  /** Ids of dock rows this content answers; when one is on screen the content flies from it instead of entering. */
+  flightFrom?: readonly string[];
   /** Identifies the content across remounts; its entrance runs only the first time the key is seen. */
   entranceKey?: string;
 }) {
   const duration = useContext(ChatAnimationsContext);
   const ref = useRef<HTMLDivElement>(null);
   const key = useRef(entranceKey);
+  const flight = useRef(flightFrom);
   const pending = useRef(Boolean((arrival || toolArrival) && !(entranceKey && startedEntrances.has(entranceKey))));
   const queued = useRef(toolArrival);
 
@@ -49,6 +54,10 @@ export function TranscriptGrowth({ arrival, toolArrival, entranceKey, className,
     if (!outer || !pending.current) return;
     if (key.current) markEntranceStarted(key.current);
     if (!duration) {
+      pending.current = false;
+      return;
+    }
+    if (flight.current && flyFromDock(outer, flight.current, Math.min(duration, FLIGHT_MAX_MS))) {
       pending.current = false;
       return;
     }

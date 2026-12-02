@@ -660,7 +660,7 @@ const SessionRowView = memo(function SessionRowView({
   const tooltip = `${title}\n${details} · ${formatRelativeTime(root.modified, locale, nowDate)}${branch ? ` · ⑂ ${branch}` : ""}`;
 
   // The right column says the one thing worth knowing: awaiting input, else
-  // running, else unread, else when (a pinned row names its project instead, an
+  // running, else a run that ended on a model error and was not opened yet, else unread, else when (a pinned row names its project instead, an
   // archived row says when it was archived). Nothing sits before the title, so it
   // gets the room.
   let meta: ReactNode;
@@ -677,6 +677,10 @@ const SessionRowView = memo(function SessionRowView({
     meta = <SpinnerIcon size={12} label={t("sidebar.agentRunning")} />;
     metaState = " is-running";
     metaTitle = t("sidebar.agentRunning");
+  } else if (status.unread && status.errored) {
+    meta = <span className="session-tree-errored" role="img" aria-label={t("sidebar.agentRunFailed")} />;
+    metaState = " is-errored";
+    metaTitle = t("sidebar.agentRunFailed");
   } else if (status.unread) {
     meta = <span className="session-tree-unread" role="img" aria-label={t("sidebar.newSessionActivity")} />;
     metaState = " is-unread";

@@ -454,6 +454,8 @@ export class AgentSessionWrapper {
   private agentRunNeedsCompletion = false;
   // The last settled run was stopped, not finished: nothing to announce.
   private lastRunAborted = false;
+  // The last settled run ended on a model error; the next run clears it.
+  private lastRunErrored = false;
   // The most recently admitted prompt's text and admission time. The web client
   // has several accidental double-submit windows (composer remount during the
   // new-session transition, a second tab, a re-tap while ambiguous-send recovery
@@ -744,6 +746,11 @@ export class AgentSessionWrapper {
     return this.uiDialogQueue.length;
   }
 
+  /** The last settled run ended on a model error, not on a finish or a stop. */
+  didLastRunError(): boolean {
+    return this.lastRunErrored;
+  }
+
   /** A blocking dialog or open custom view is on screen: the run is parked on a person. */
   isAwaitingInput(): boolean {
     for (const request of this.pendingUiRequests.values()) {
@@ -785,6 +792,7 @@ export class AgentSessionWrapper {
       if (event.type === "agent_start") {
         this.agentRunNeedsCompletion = true;
         this.lastRunAborted = false;
+        this.lastRunErrored = false;
       }
       if (event.type === "agent_end") {
         if (event.isTerminal !== false) {
@@ -792,6 +800,7 @@ export class AgentSessionWrapper {
             ? event.messages.findLast((message) => message.role === "assistant")
             : undefined;
           this.lastRunAborted = event.aborted === true || lastAssistant?.stopReason === "aborted";
+          this.lastRunErrored = lastAssistant?.stopReason === "error";
           if (this.lastRunAborted) event = { ...event, aborted: true };
         }
         invalidateSessionListCache();
@@ -3181,13 +3190,20 @@ export function getRunningRpcSessionIds(): string[] {
 export function getSessionActivityFrame(topic: "running" | "awaiting" | "prompt-cache"): ActivityFrame {
   if (topic === "prompt-cache") return { topic, livePromptCaches: getLivePromptCaches() };
   const ids = new Set<string>();
+  const erroredIds = new Set<string>();
   for (const session of getRegistry().values()) {
     if (!session.isAlive()) continue;
     if (topic === "running" ? session.isRunning() : session.isAwaitingInput()) ids.add(session.sessionId);
+    if (session.didLastRunError()) erroredIds.add(session.sessionId);
   }
   const sorted = [...ids].sort();
   return topic === "running"
-    ? { topic, runningSessionIds: sorted, sessionIdsByRuntimeId: getSessionIdsByRuntimeId() }
+    ? {
+      topic,
+      runningSessionIds: sorted,
+      erroredSessionIds: [...erroredIds].sort(),
+      sessionIdsByRuntimeId: getSessionIdsByRuntimeId(),
+    }
     : { topic, awaitingInputSessionIds: sorted };
 }
 

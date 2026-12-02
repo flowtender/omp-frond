@@ -44,12 +44,14 @@ lib/settings-navigation.ts         Persists each settings section's last-chosen 
 lib/shell-pipeline.ts              Starts a new line, indented two spaces, after each `;` and before each `&&`, `||` and `|` that joins commands in a shell line.
 lib/shell-words.ts                 Splits one pasted shell command into words, the way a POSIX shell would before running it, without expanding anything.
 lib/skill-frontmatter.ts           Toggles the disable-model-invocation key in a skill file's YAML frontmatter, editing only that line so other formatting stays intact.
+lib/slider-value.ts                Computes slider values from thumb drags and keys, snapped to the step and clamped to the range, for ConfigSlider.
 lib/source-scan.ts                 Finds the line breaks of JavaScript, JSON and Python source that fall outside strings, comments and template literals, and splits live source there for highlighting and formatting.
 lib/stream-block-times.ts          When each block of a streaming reply first appeared.
 lib/syntax-lines.ts                Tokenizes source text with Prism into one token list per line, and compares token lists by content so unchanged lines can skip rendering.
 lib/tab-session.ts                 Per-tab "open session" memory.
 lib/todo-display.ts                Builds the title of a todo tool card from its call input: the new list's phases, or the task an update names.
 lib/tool-execution-progress.ts     Extracts the latest non-empty text line from a tool's partial result, normalized and truncated to 500 characters, for displaying live execution progress.
+lib/tool-finish-order.ts           Orders runs of tool calls by when each tool finished, keeping a call that is still running last, in call order.
 lib/types.ts                       Shared TypeScript types.
 lib/wire-draw.ts                   Splits a wire rail's path data into straight and curved pieces with the share of the rail's length each covers, so a draw-in can reveal them one by one.
 lib/wire-spark.ts                  Samples a wire path into points and builds the translate and opacity keyframes that carry a spark's beads along it.
