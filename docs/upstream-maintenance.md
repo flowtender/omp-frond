@@ -14,6 +14,7 @@ The workflow leaves existing drafts for that version and base untouched.
 2. Adapt frond to changed SDK APIs or events on the draft branch. Refresh `bun.lock` if needed and run `bun install --frozen-lockfile`, `bun run typecheck`, and `bun run test`.
 3. Exercise the affected runtime paths before marking the PR ready. Keep checks focused on the behavior that changed, including sessions or extension UI when the release touches them.
 4. Check that omp's system-prompt providers and priorities still match [`lib/prompt-sources.ts`](../lib/prompt-sources.ts), which lists candidates for `SYSTEM.md`, `SYSTEM_TEMPLATE.md`, `APPEND_SYSTEM.md` and `TITLE_SYSTEM.md`. In 19.4.0 only the `native` (priority 100) and `agents` (priority 70) providers supply them. A new provider or a changed priority changes which file wins, so update the candidate order and `lib/prompt-sources.test.mjs` before merging.
+5. Run `lib/prompt-blocks.test.mjs` and `lib/prompt-variables.test.mjs`. A failure names a heading, template syntax or variable the bundled system prompt added, removed or renamed. Update the pinned outline in the first file and the variable tables in [`lib/prompt-variables.ts`](../lib/prompt-variables.ts), or change the scanner in [`lib/prompt-blocks.ts`](../lib/prompt-blocks.ts), so Settings › Prompts › Blocks still describes the new prompt.
 
 For a manual upgrade, branch from `trunk`, set every SDK pin in `package.json` to the same exact release, and refresh `bun.lock` with `bun install --lockfile-only`. Follow the same compatibility checks before merging.
 

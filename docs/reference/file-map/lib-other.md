@@ -12,6 +12,7 @@ lib/bash-output.ts                 Provides safe, size-limited reading of saved 
 lib/bounded-form-data.ts           Parses multipart request bodies into FormData while enforcing a byte limit on the full wire payload, including chunked requests.
 lib/browser-notifications.ts       Provides browser notification delivery for extension UI requests, via service worker or page notifications with fallback.
 lib/chat-scroll-position.ts        Defines the scroll-position types for a chat view and finds the entry at the viewport top to anchor restoration.
+lib/clipboard.ts                   Copies a string to the system clipboard, falling back to a hidden textarea where the async Clipboard API is unavailable.
 lib/compaction-summary.ts          Parses a compaction summary into its body text and lists of read and modified file paths.
 lib/custom-ui-terminal.ts          Builds the headless ExtensionUiHost that gives extension widgets and custom views a fixed-size, non-suspending render surface for browser output.
 lib/debug-noop.ts                  Replaces the debug package in browser bundles with a no-op so micromark's dev build skips its per-token logging.

@@ -10,3 +10,4 @@
 - [0008 — ask before applying config edits to an open chat](0008-ask-before-applying-config-edits-to-an-open-chat.md)
 - [0009 — serve custom tool icons by content hash](0009-serve-custom-tool-icons-by-content-hash.md)
 - [0010 — edit prompt files by choosing the file](0010-edit-prompt-files-by-choosing-the-file.md)
+- [0011 — outline prompt templates as blocks](0011-outline-prompt-templates-as-blocks.md)

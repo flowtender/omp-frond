@@ -253,7 +253,7 @@ function SettingControl({ field, busy, onSave }: { field: SettingsField; busy: b
   return <TextSetting field={field} busy={busy} onSave={onSave} />;
 }
 
-function SettingRow({ field, busy, error, onSave, usingGlobal, onUseGlobal }: {
+function SettingRow({ field, busy, error, onSave, usingGlobal, onUseGlobal, focused }: {
   field: SettingsField;
   busy: boolean;
   error?: string;
@@ -262,9 +262,15 @@ function SettingRow({ field, busy, error, onSave, usingGlobal, onUseGlobal }: {
   usingGlobal?: boolean;
   /** Given for a field the edited project's own config sets. */
   onUseGlobal?: () => void;
+  /** Another page linked to this field: it is scrolled into view and outlined. */
+  focused?: boolean;
 }) {
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focused) row.current?.scrollIntoView({ block: "center" });
+  }, [focused]);
   return (
-    <div className={styles.settingRow} data-overridden={onUseGlobal !== undefined}>
+    <div ref={row} className={styles.settingRow} data-overridden={onUseGlobal !== undefined} data-focused={focused || undefined}>
       <div>
         <div className={styles.settingLabel}>{field.label}</div>
         <div className={styles.settingDescription}>{field.description}</div>
@@ -345,6 +351,7 @@ export function SettingsConfig({ cwd, sessionId, chatName, runtimeId, openingId,
   scopedRootRef.current = scopedRoot;
   const [projectSettings, setProjectSettings] = useState<SettingsResponse | null>(null);
   const [resettingProject, setResettingProject] = useState(false);
+  const [focusedSetting, setFocusedSetting] = useState<string | null>(null);
 
   const loadSettings = useCallback(async () => {
     setLoading(true);
@@ -468,10 +475,19 @@ export function SettingsConfig({ cwd, sessionId, chatName, runtimeId, openingId,
 
   const selectSection = (next: SettingsSection) => {
     setQuery("");
+    setFocusedSetting(null);
     setSection(next);
     if (next === "skills" || next === "plugins" || next === "prompts") {
       setVisitedProjectSections((previous) => previous.has(next) ? previous : new Set(previous).add(next));
     }
+  };
+  const settingLabels = useMemo(() => new Map<string, string>(settings?.fields.map((field): [string, string] => [field.path, field.label]) ?? []), [settings?.fields]);
+  /** Opens the page that lists `path` and outlines its row. */
+  const openSetting = (path: string) => {
+    const field = settings?.fields.find((item) => item.path === path);
+    if (!field) return;
+    selectSection(`settings:${field.tab}`);
+    setFocusedSetting(path);
   };
   const sessionReload = useSessionReload({ sessionId, runtimeId, openingId, onRuntimeIdentity, onReloaded });
   const reloadActiveSession = useCallback(async () => {
@@ -493,7 +509,7 @@ export function SettingsConfig({ cwd, sessionId, chatName, runtimeId, openingId,
     return [...new Set(orderedGroups)].map((group) => {
       const groupFields = fields.filter((field) => (field.group ?? "General") === group);
       if (!groupFields.length) return null;
-      return <section className={styles.group} key={group}><h3 className={styles.groupTitle}>{group}</h3>{groupFields.map((field) => <SettingRow key={field.path} field={field} busy={saving.has(field.path)} error={saveErrors[field.path]} onSave={(value) => void saveSetting(field, value)} usingGlobal={scopedRoot !== null && !field.projectOverride} onUseGlobal={scopedRoot && field.projectOverride ? () => void restoreGlobalSetting(field) : undefined} />)}</section>;
+      return <section className={styles.group} key={group}><h3 className={styles.groupTitle}>{group}</h3>{groupFields.map((field) => <SettingRow key={field.path} field={field} busy={saving.has(field.path)} error={saveErrors[field.path]} onSave={(value) => void saveSetting(field, value)} usingGlobal={scopedRoot !== null && !field.projectOverride} onUseGlobal={scopedRoot && field.projectOverride ? () => void restoreGlobalSetting(field) : undefined} focused={field.path === focusedSetting} />)}</section>;
     });
   };
 
@@ -583,7 +599,7 @@ export function SettingsConfig({ cwd, sessionId, chatName, runtimeId, openingId,
           )}
           {cwd && visitedProjectSections.has("prompts") && (
             <div className={styles.sectionHost} hidden={searching || section !== "prompts"}>
-              <PromptsSettings cwd={cwd} key={cwd} sessionId={sessionId} chatName={chatName} runtimeId={runtimeId} openingId={openingId} onRuntimeIdentity={onRuntimeIdentity} />
+              <PromptsSettings cwd={cwd} key={cwd} sessionId={sessionId} chatName={chatName} runtimeId={runtimeId} openingId={openingId} onRuntimeIdentity={onRuntimeIdentity} settingLabels={settingLabels} onOpenSetting={openSetting} />
             </div>
           )}
           {cwd && visitedProjectSections.has("plugins") && (

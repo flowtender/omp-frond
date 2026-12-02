@@ -221,6 +221,7 @@
   border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
 }
 .settingRow:first-of-type { border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+.settingRow[data-focused="true"] { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 .settingLabel { margin-bottom: 4px; font-size: 13px; font-weight: 650; }
 .settingDescription { color: var(--text-dim); font-size: 11px; line-height: 1.45; }
 .settingControl { min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }

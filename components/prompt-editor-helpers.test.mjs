@@ -5,9 +5,12 @@ import { createJiti } from "jiti";
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true });
 const {
   baseSourceText,
+  BUNDLED_TAB_PATH,
+  bundledState,
+  bundledTab,
   draftsAfterEdit,
   draftsAfterSave,
-  initialTabPath,
+  initialTabKey,
   matchingTemplatePattern,
   needsBlankPromptConfirmation,
   newFilePath,
@@ -49,10 +52,26 @@ const base = {
 };
 const append = { ...base, id: "append", candidates: [candidate("/repo/.omp/APPEND_SYSTEM.md", "open")], winnerPath: null };
 
-test("a block opens on the file in effect, or on the first candidate when none is", () => {
-  assert.equal(initialTabPath(base), "/repo/.omp/SYSTEM.md");
-  assert.equal(initialTabPath({ ...base, candidates: [candidate("/a/SYSTEM.md", "open"), candidate("/b/SYSTEM.md", "open")] }), "/a/SYSTEM.md");
-  assert.equal(initialTabPath({ ...base, candidates: [] }), undefined);
+test("a block opens on the tab in effect, or on the first tab when none is", () => {
+  assert.equal(initialTabKey(base.candidates), "/repo/.omp/SYSTEM.md");
+  assert.equal(initialTabKey([candidate("/a/SYSTEM.md", "open"), candidate("/b/SYSTEM.md", "open")]), "/a/SYSTEM.md");
+  assert.equal(initialTabKey([]), undefined);
+});
+
+test("omp's bundled prompt is in effect only when no file wins, and a model template may still replace it", () => {
+  assert.equal(bundledState("/repo/.omp/SYSTEM.md", false), "superseded");
+  assert.equal(bundledState("/repo/.omp/SYSTEM.md", true, { kind: "bundled" }), "superseded");
+  assert.equal(bundledState(null, false), "winner");
+  assert.equal(bundledState(null, true), "open");
+  assert.equal(bundledState(null, true, { kind: "bundled" }), "winner");
+  assert.equal(bundledState(null, true, { kind: "model-template", path: "/t.md", pattern: "claude" }), "superseded");
+});
+
+test("the bundled tab is read-only and opens a block that no file overrides", () => {
+  const tab = bundledTab("omp's prompt", "winner");
+  assert.equal(tab.editable, false);
+  assert.equal(tab.path, BUNDLED_TAB_PATH);
+  assert.equal(initialTabKey([...base.candidates.map((item) => ({ ...item, state: "open" })), tab]), BUNDLED_TAB_PATH);
 });
 
 test("the winner is highlighted, an overridden file is grey whether or not it exists, and an empty candidate is plain", () => {

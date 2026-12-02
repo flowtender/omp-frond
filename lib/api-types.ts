@@ -802,9 +802,16 @@ export interface PromptTemplatesView {
   entries: PromptTemplateEntry[];
 }
 
+/** The text of omp's own prompt for a block that a file replaces. A block with no bundled prompt, or a SDK without prompt files on disk, has no entry. */
+export interface PromptBundledTexts {
+  base?: string;
+  title?: string;
+}
+
 export interface PromptBlocksResponse {
   blocks: PromptBlockView[];
   templates: PromptTemplatesView;
+  bundled: PromptBundledTexts;
 }
 
 /** `POST /api/prompt-files/templates`: maps `pattern` to `<templates dir>/<fileName>`. */

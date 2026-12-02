@@ -10,12 +10,12 @@ const NEW_FILE_OF_BLOCK = { append: "APPEND_SYSTEM.md", title: "TITLE_SYSTEM.md"
 export type PromptNewFile = "SYSTEM.md" | "SYSTEM_TEMPLATE.md";
 
 /**
- * What the editor shows and saves for one tab: the server's candidate, a file nobody has written yet, or a
- * model template. `pattern` marks a template tab and `editable: false` one the editor must not write.
- * `matchesModel` marks the template whose pattern the open chat's model matches in the global map, whether or not
- * the chat uses it.
+ * What the editor shows and saves for one tab: the server's candidate, a file nobody has written yet, a
+ * model template, or omp's bundled prompt. `pattern` marks a template tab and `editable: false` one the editor
+ * must not write. `matchesModel` marks the template whose pattern the open chat's model matches in the global
+ * map, whether or not the chat uses it. `bundled` marks omp's own prompt, which is read-only.
  */
-export type PromptTab = PromptCandidate & { pattern?: string; editable?: boolean; matchesModel?: boolean };
+export type PromptTab = PromptCandidate & { pattern?: string; editable?: boolean; matchesModel?: boolean; bundled?: true };
 
 /** Selection identity of a tab: a template's pattern, because two patterns can name one file; otherwise its path. */
 export function tabKeyOf(tab: Pick<PromptTab, "path" | "pattern">): string {
@@ -86,9 +86,28 @@ function parentOf(filePath: string): string {
   return filePath.replace(/[\\/]+$/, "").replace(/[\\/][^\\/]*$/, "");
 }
 
-/** The tab a block opens on: the file omp uses, else the first candidate. */
-export function initialTabPath(block: PromptBlockView): string | undefined {
-  return (block.candidates.find((candidate) => candidate.state === "winner") ?? block.candidates[0])?.path;
+/** The tab a block opens on: the one in effect, else the first. */
+export function initialTabKey(tabs: readonly PromptTab[]): string | undefined {
+  const opening = tabs.find((tab) => tab.state === "winner") ?? tabs[0];
+  return opening && tabKeyOf(opening);
+}
+
+/** Stands in for a file path in tab selection and drafts: no real file has this name. */
+export const BUNDLED_TAB_PATH = "omp:bundled";
+
+/**
+ * Whether omp's own prompt is in effect. A file that wins replaces it. Otherwise it is in effect, unless a model
+ * template could replace it: the open chat says whether one did, and without a chat the answer is `open`.
+ */
+export function bundledState(winnerPath: string | null, hasModelTemplates: boolean, chatBase?: PromptBaseSource): PromptCandidateState {
+  if (winnerPath) return "superseded";
+  if (chatBase) return chatBase.kind === "bundled" ? "winner" : "superseded";
+  return hasModelTemplates ? "open" : "winner";
+}
+
+/** The read-only tab that shows omp's own prompt. */
+export function bundledTab(content: string, state: PromptCandidateState): PromptTab {
+  return { path: BUNDLED_TAB_PATH, level: "user", kind: "text", providerId: "native", providerName: "OMP", exists: true, content, hash: null, state, editable: false, bundled: true };
 }
 
 /** Tab colours: highlight for the file in effect, grey for one another file overrides, white for an empty candidate. */

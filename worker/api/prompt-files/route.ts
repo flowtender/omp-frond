@@ -1,7 +1,8 @@
-/** Serves each prompt block's candidate files and the model-template entries with their content hashes, and saves edits to a prompt file, for the Prompts settings panel. */
+/** Serves each prompt block's candidate files, the model-template entries with their content hashes and omp's bundled prompts, and saves edits to a prompt file, for the Prompts settings panel. */
 
 import { getAllowedFileRoots, requireAllowedCwd } from "@/lib/file-access";
 import { PromptFileConflictError, PromptFileRefusedError, savePromptFile } from "@/lib/prompt-file-write";
+import { readBundledPrompts } from "@/lib/bundled-prompts";
 import { readPromptBlocks } from "@/lib/prompt-sources";
 import { readPromptTemplates } from "@/lib/prompt-templates";
 import type { PromptBlocksResponse, PromptFileConflictResponse, PromptFileSaveRequest } from "@/lib/api-types";
@@ -16,7 +17,8 @@ export async function GET(req: Request) {
     return Response.json({ error: "Access denied" }, { status: 403 });
   }
   try {
-    const body: PromptBlocksResponse = { blocks: await readPromptBlocks(cwd, await getAllowedFileRoots()), templates: await readPromptTemplates() };
+    const [blocks, templates, bundled] = await Promise.all([readPromptBlocks(cwd, await getAllowedFileRoots()), readPromptTemplates(), readBundledPrompts()]);
+    const body: PromptBlocksResponse = { blocks, templates, bundled };
     return Response.json(body);
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });

@@ -17,6 +17,7 @@ import type {
   PromptTemplatesView,
 } from "@/lib/api-types";
 import { PromptEditorDialog } from "./PromptEditorDialog";
+import { PromptBlocksEditor } from "./PromptBlocksEditor";
 import {
   baseSourceText,
   draftsAfterEdit,
@@ -61,6 +62,9 @@ interface Props {
   runtimeId?: string;
   openingId?: string;
   onRuntimeIdentity?: RuntimeSessionBinding["onIdentity"];
+  /** Labels of the omp settings the settings page lists, by path; a block links only to settings in it. */
+  settingLabels: ReadonlyMap<string, string>;
+  onOpenSetting: (path: string) => void;
 }
 
 function errorText(error: unknown): string {
@@ -73,7 +77,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<{ status
   return { status: response.status, ok: response.ok, body };
 }
 
-export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId, onRuntimeIdentity }: Props) {
+export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId, onRuntimeIdentity, settingLabels, onOpenSetting }: Props) {
   const { t } = useI18n();
   const modelListId = useId();
   const [blocks, setBlocks] = useState<PromptBlockView[] | null>(null);
@@ -98,6 +102,7 @@ export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId
   const [chatPrompt, setChatPrompt] = useState<{ model?: string; provenance?: PromptProvenance }>({});
   const [addProblem, setAddProblem] = useState<string | null>(null);
   const [preview, setPreview] = useState<PreviewState>({ status: "idle" });
+  const [editorMode, setEditorMode] = useState<"source" | "blocks">("source");
   const binding = useRef<RuntimeSessionBinding>({ current: null });
   binding.current.current = runtimeId ?? binding.current.current;
   binding.current.openingId = openingId;
@@ -159,6 +164,8 @@ export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId
   const previews = viewId === "base" || viewId === "templates";
   const baseWinnerPath = blocks?.find((item) => item.id === "base")?.winnerPath ?? null;
   const problem = viewId === "templates" && tab ? templateFileProblem(tab) : null;
+  // Blocks outline a template; a literal prompt file has no tags to outline or comment out.
+  const outlinable = viewId === "templates" || (viewId === "base" && (tab?.bundled === true || previewKind === "template"));
 
   const edit = (value: string) => {
     if (tab) setDrafts((current) => draftsAfterEdit(current, tab, value));

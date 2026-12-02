@@ -34,7 +34,6 @@ hooks/useGroupDrag.ts                 Pointer-driven hook that lets users drag p
 hooks/usePrismLanguages.ts            A React hook that loads all Prism syntax languages on demand and reports when highlighters can render colored code.
 hooks/useTerminalTheme.ts             Terminal's own dark/light choice (localStorage).
 hooks/useTheme.ts                     Theme state.
-lib/clipboard.ts                      Copies a string to the system clipboard, falling back to a hidden textarea where the async Clipboard API is unavailable.
 lib/file-viewer-state.ts              Defines the viewer state shape and display mode types, plus a helper choosing the starting display mode for the file viewer.
 lib/key-serializer.ts                 One promise chain per key, kept on globalThis under `storeKey`: route handlers are bundled separately and hot reload re-evaluates modules, so a module-level map would give each copy its own chain.
 lib/workspace-memory.ts               Stores and restores each workspace's last-open session in browser storage, plus a per-tab session continuation.

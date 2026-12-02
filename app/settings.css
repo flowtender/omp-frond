@@ -2409,3 +2409,171 @@
   font-size: 11px;
   white-space: pre-wrap;
 }
+
+.prompt-editor-mode {
+  align-self: flex-start;
+}
+
+.prompt-blocks-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+.prompt-block + .prompt-block {
+  border-top: 1px solid var(--border);
+}
+
+.prompt-block[data-open] {
+  background: var(--bg-panel);
+}
+
+.prompt-block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 2px 8px;
+}
+
+/* Indent follows heading depth: the `⁂` group and the text before it sit flush, `#` and deeper step in. */
+.prompt-block[data-level="2"] .prompt-block-head {
+  padding-inline-start: 22px;
+}
+
+.prompt-block[data-level="3"] .prompt-block-head {
+  padding-inline-start: 36px;
+}
+
+.prompt-block-main {
+  display: flex;
+  flex: 1 1 220px;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.prompt-block-caret {
+  flex: none;
+  color: var(--text-dim);
+  font-size: 10px;
+}
+
+.prompt-block-main[aria-expanded="true"] .prompt-block-caret {
+  transform: rotate(90deg);
+}
+
+.prompt-block-title {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.prompt-block[data-level="1"] .prompt-block-title {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.prompt-block-summary {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prompt-block[data-off] .prompt-block-title {
+  color: var(--text-dim);
+  text-decoration: line-through;
+}
+
+.prompt-block-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.prompt-block-setting {
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 18px;
+}
+
+.prompt-block-setting:hover,
+.prompt-block-setting:focus-visible {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.prompt-block-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.prompt-block-move {
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  opacity: 0;
+}
+
+.prompt-block:hover .prompt-block-move,
+.prompt-block:focus-within .prompt-block-move,
+.prompt-block[data-open] .prompt-block-move {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .prompt-block-move {
+    opacity: 1;
+  }
+}
+
+.prompt-block-move:disabled {
+  cursor: default;
+  opacity: 0.3;
+}
+
+.prompt-block:not(:hover):not(:focus-within):not([data-open]) .prompt-block-move:disabled {
+  opacity: 0;
+}
+
+.prompt-block-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 8px 8px 22px;
+}
+
+.prompt-block-text {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+}
