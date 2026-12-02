@@ -17,11 +17,13 @@ const factory: CustomToolFactory = pi => ({
 	label: "Upstream diff",
 	summary: "Compare two upstream release tags: commit subjects and changed files with +/- counts",
 	description: `Compares two tags of ${DEFAULT_REPO} (or another repo) through the GitHub compare API and prints status, commit subjects and per-file additions/deletions.`,
-	parameters: pi.zod.object({
-		from: pi.zod.string(),
-		to: pi.zod.string(),
-		repo: pi.zod.string().optional(),
-	}),
+	parameters: pi.zod
+		.object({
+			from: pi.zod.string().describe("Older tag or revision"),
+			to: pi.zod.string().describe("Newer tag or revision"),
+			repo: pi.zod.string().optional().describe(`owner/repo to compare; default ${DEFAULT_REPO}`),
+		})
+		.strict(),
 
 	async execute(_toolCallId, params, _onUpdate, _ctx, signal) {
 		const repo = params.repo ?? DEFAULT_REPO;

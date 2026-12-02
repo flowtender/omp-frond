@@ -8,9 +8,11 @@ const factory: CustomToolFactory = pi => ({
 	label: "Typecheck",
 	summary: "Run the project's typecheck; prints ok or one line per type error",
 	description: "Runs `bun run typecheck` (tsc --noEmit) and prints `ok`, or the error count and the errors, capped.",
-	parameters: pi.zod.object({
-		maxErrors: pi.zod.number().optional(),
-	}),
+	parameters: pi.zod
+		.object({
+			maxErrors: pi.zod.number().optional().describe("Cap on printed errors (default 30)"),
+		})
+		.strict(),
 
 	async execute(_toolCallId, params, _onUpdate, _ctx, signal) {
 		const result = await execOrThrow(pi, "bun", ["run", "typecheck"], signal);

@@ -14,12 +14,18 @@ const factory: CustomToolFactory = pi => ({
 	label: "Run tests",
 	summary: "Run the project's tests on given files; prints pass/fail counts and only the failures",
 	description:
-		"Runs `bun run test` (the project's parallel runner) on the given test files or directories, or everything when none are given. Prints pass/fail counts and the failing test names with their assertion lines; the full log goes to a temp file.",
-	parameters: pi.zod.object({
-		files: pi.zod.array(pi.zod.string()).optional(),
-	}),
+		"Runs `bun run test` (the project's parallel runner) on `files`, or on the whole suite when `files` is omitted. The first output line states the scope that actually ran. Prints pass/fail counts and the failing test names with their assertion lines; the full log goes to a temp file.",
+	parameters: pi.zod
+		.object({
+			files: pi.zod
+				.array(pi.zod.string())
+				.optional()
+				.describe("Test files or directories to run, as an array of paths relative to the project root; omit to run the whole suite"),
+		})
+		.strict(),
 
 	async execute(_toolCallId, params, _onUpdate, _ctx, signal) {
+		const scope = params.files?.length ? `${params.files.length} path(s): ${params.files.join(" ")}` : "WHOLE SUITE";
 		const result = await execOrThrow(pi, "bun", ["run", "test", ...(params.files ?? [])], signal);
 		const output = stripAnsi(`${result.stdout}\n${result.stderr}`);
 		writeFileSync(LOG_PATH, output);
@@ -31,10 +37,10 @@ const factory: CustomToolFactory = pi => ({
 
 		if (counts.length === 0) {
 			const tail = lines.filter(Boolean).slice(-FALLBACK_TAIL_LINES);
-			return textResult([`exit=${result.code} (unrecognised output)`, ...tail, `log: ${LOG_PATH}`].join("\n"));
+			return textResult([`scope: ${scope}`, `exit=${result.code} (unrecognised output)`, ...tail, `log: ${LOG_PATH}`].join("\n"));
 		}
 
-		const report = [`exit=${result.code} ${counts.map(line => line.trim()).join(", ")}`];
+		const report = [`scope: ${scope}`, `exit=${result.code} ${counts.map(line => line.trim()).join(", ")}`];
 		if (failures.length) report.push(...capLines(failures, MAX_FAILURE_DETAIL_LINES));
 		if (failures.length && detail.length) report.push(...capLines(detail, MAX_FAILURE_DETAIL_LINES));
 		if (failures.length) report.push(`log: ${LOG_PATH}`);
