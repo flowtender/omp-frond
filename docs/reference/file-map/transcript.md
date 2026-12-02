@@ -34,6 +34,7 @@ lib/session-search.ts                 Scans recent session transcript files line
 lib/stream-token-rate.ts              Where a streaming reply's tokens-per-second measurement starts: when its first tokens showed, and how many there were.
 lib/streaming-tool-args.ts            Parses the JSON arguments of a tool call that is still streaming, withholding a split escape so a half-arrived `\u00` never decodes into other text.
 lib/tool-fields.ts                    A tool call's arguments as flat fields, for the card that shows them as a table instead of a JSON blob.
+lib/tool-names.ts                     Tool-name predicates shared by the chat views.
 lib/turn-duration.ts                  Computes how long a finished agent turn took, excluding idle gaps, and formats that duration for the chat display.
 lib/turn-written-files.ts             Derives the distinct files an assistant turn actually wrote from successful write, edit, and apply_patch tool calls.
 ```
@@ -66,7 +67,7 @@ lib/row-height-layouts.ts                  Decides which stored transcript layou
 lib/row-height-store.ts                    Persists each conversation's measured transcript layouts in the browser's IndexedDB; every operation quietly does nothing where IndexedDB is unavailable.
 lib/snapshot-lines.ts                      Indexes the file lines that read, edit and write calls in a transcript showed, by file path and snapshot tag, so an edit's preview can show the lines it touches.
 lib/streaming-presentation.ts              Paces the growing final content block of a streaming assistant message so text reveals gradually while completed blocks and replacements remain authoritative.
-lib/tool-names.ts                          Tool-name predicates shared by the chat views.
+lib/tool-call-expansion.ts                 Counts failed tool calls and their nested child failures, and remembers which tool-call cards the user has expanded across remounts.
 lib/transcript-metrics.ts                  Sizes of transcript boxes that the components draw from these values and the row height estimator prices from them, so the two cannot drift apart.
 lib/transcript-notices.ts                  Client-safe: the lines the chat draws under a message.
 worker/api/sessions/[id]/context/route.ts  GET ?leafId= — context for a specific leaf.
