@@ -975,6 +975,14 @@ test("marks persisted assistant messages with their source entry", () => {
   assert.match(html, /data-entry-id="assistant-entry"/);
 });
 
+test("only a streaming reply that reads as final carries the follow stop", () => {
+  const reply = (content, options) => renderMessage({ role: "assistant", provider: "openai", model: "gpt-test", content }, options);
+  const text = [{ type: "text", text: "An answer" }];
+  assert.match(reply(text, { isStreaming: true }), /data-follow-stop=""/);
+  assert.doesNotMatch(reply(text), /data-follow-stop/);
+  assert.doesNotMatch(reply([...text, { type: "toolCall", toolCallId: "t", toolName: "read", input: {} }], { isStreaming: true }), /data-follow-stop/);
+});
+
 test("renders a complete SDK skill expansion as a compact command", () => {
   const html = renderMessage({
     role: "user",

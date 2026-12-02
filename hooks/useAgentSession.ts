@@ -5,7 +5,6 @@
 import { useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo, useReducer } from "react";
 import type {
   AgentMessage,
-  AssistantMessage,
   BackgroundJob,
   BlockingExtensionUiRequest,
   CustomMessage,
@@ -32,7 +31,7 @@ import { rememberSessionContinuation, clearSessionContinuation } from "@/lib/wor
 import { getDraft, holdStoredDraft, restoreDraftSubmission } from "@/lib/draft-store";
 import { carryMessageKeys, messageRenderKeys } from "@/lib/message-keys";
 import { userMessageKey } from "@/lib/prompt-recovery";
-import { CHAT_REPLY_TOP_INSET, isFinalTextReply, isScrollAtTail, shouldPauseFollowAtReplyTop, shouldShowScrollToLatest } from "@/lib/chat-lazy-load";
+import { isScrollAtTail, shouldShowScrollToLatest } from "@/lib/chat-lazy-load";
 import { createScrollFollower } from "@/lib/scroll-follow";
 import { useScrollDebug } from "./useScrollDebug";
 import { isNestedToolExecutionEvent } from "@/lib/tool-execution-events";
@@ -607,11 +606,17 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   // Whether content growth keeps the log pinned to its tail: set by the initial
   // jump, cleared when the user scrolls away or a jump targets a message.
   const stickToTailRef = useRef(false);
-  // Spring-follows the tail while content streams; every other scroll command cancels it.
-  const [tailFollower] = useState(createScrollFollower);
-  useEffect(() => () => tailFollower.cancel(), [tailFollower]);
   // Forward reference: handleSend/executeBash are declared above setAutoFollow.
   const setAutoFollowRef = useRef<(following: boolean) => void>(() => {});
+  // Spring-follows the tail while content streams; every other scroll command cancels it. Reaching the top of a
+  // streaming final reply (`data-follow-stop`) ends the follow there, leaving the reader at the reply's start.
+  const [tailFollower] = useState(() => createScrollFollower({
+    onStop() {
+      stickToTailRef.current = false;
+      setAutoFollowRef.current(false);
+    },
+  }));
+  useEffect(() => () => tailFollower.cancel(), [tailFollower]);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const ensuringNewSessionRef = useRef<Promise<string | null> | null>(null);
   const newSessionPromotedRef = useRef(false);
@@ -3169,27 +3174,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     container.scrollTo({ top: container.scrollHeight, behavior });
   }, [tailFollower]);
 
-  // Once per reply: a resumed follow is not paused again by the same reply.
-  const replyTopPausedRef = useRef<{ timestamp: number | undefined } | null>(null);
-  // Stops following when a final text reply grows until its top meets the viewport top, leaving the reader at its start.
-  const pauseFollowAtReplyTop = useCallback((reply: AssistantMessage | null) => {
-    if (!reply || !completionScrollAllowedRef.current || !isFinalTextReply(reply)) return;
-    const paused = replyTopPausedRef.current;
-    if (paused && paused.timestamp === reply.timestamp) return;
-    const container = scrollContainerRef.current;
-    const parts = container?.querySelectorAll<HTMLElement>("[data-message-role=\"assistant\"]");
-    const part = parts?.item(parts.length - 1);
-    if (!container || !part) return;
-    const absTop = part.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
-    const tailScrollTop = Math.max(0, container.scrollHeight - container.clientHeight);
-    if (!shouldPauseFollowAtReplyTop(reply, absTop - tailScrollTop)) return;
-    replyTopPausedRef.current = { timestamp: reply.timestamp };
-    stickToTailRef.current = false;
-    tailFollower.cancel();
-    setAutoFollowRef.current(false);
-    container.scrollTo({ top: Math.max(0, absTop - CHAT_REPLY_TOP_INSET), behavior: "instant" });
-  }, [tailFollower]);
-
   // Jump to a search hit or branch row: the clicked message becomes the top
   // of the viewport, and follow stays paused until the user resumes it.
   const scrollToMessage = useCallback((element: HTMLElement, viewportOffset = 16) => {
@@ -3599,7 +3583,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     // Present only while a history edit is pending.
     cancelEdit: editEntryId ? cancelEdit : undefined,
     handleThinkingLevelChange, handleSetDefaultModel, handleSetDefaultThinkingLevel, loadTools, loadSlashCommands, setActiveLeafId, setData, setMessages, loadContext,
-    scrollToBottom, scrollUserMsgToTop, scrollToMessage, pauseFollowAtReplyTop,
+    scrollToBottom, scrollUserMsgToTop, scrollToMessage,
     dispatch, setAgentRunning, setForkingEntryId,
     bashRunning, pendingBash,
     // Subscriptions

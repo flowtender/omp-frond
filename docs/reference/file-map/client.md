@@ -19,6 +19,7 @@ lib/file-tree-expansion.ts      How many folders' open directories the file tree
 lib/file-types.ts               Maps file extensions to MIME types and size limits, letting the preview code decide how to render images, audio, video, and documents.
 lib/file-upload-client.ts       Browser upload to /api/files, shared by explorer and chat drops.
 lib/markdown.ts                 Shared markdown helpers. (also: transcript)
+lib/scroll-follow.ts            Glides a scroll container toward where a streaming tail should rest, with a critically damped spring. (also: transcript)
 lib/session-composer.ts         Builds the model, thinking level, and shimmer snapshot that a session composer shows, either restored from saved entries or read live from a running session. (also: models-and-auth)
 lib/session-notifications.ts    Decides whether a finished run or a blocking extension request raises a browser notification, and what it says.
 lib/sidebar-prefs.ts            Per-browser sidebar preferences: the active tab (sessions or files), the user's explicit project group expand/collapse choices, the archive view's folded projects, whether the pinned section is collapsed, whether the fi… (also: sidebar)

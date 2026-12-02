@@ -50,6 +50,7 @@ import { canHighlightDiff, highlightDiffFile, MAX_STREAMING_HIGHLIGHT_CHARS, typ
 import { highlightChunked, sameTokens, type SyntaxToken } from "@/lib/syntax-lines";
 import { sourceFamily } from "@/lib/source-scan";
 import { applyPatchPreviewToFiles, applyPatchResultHasFailures, editResultDiffFiles, extractApplyPatchPaths, extractEditInputPaths, getApplyPatchInputText, parseApplyPatchInput, parseNumberedDiff, previewEditInput } from "@/lib/apply-patch";
+import { isFinalTextReply } from "@/lib/chat-lazy-load";
 import { isApplyPatchToolName, isBashToolName, isEditToolName, isWriteToolName } from "@/lib/tool-names";
 import { normalizeCustomPanelLines, parseAnsiLine, stripAnsi } from "@/lib/ansi";
 import { setToolCallExpanded, toolCallExpandedByDefault, toolCallFailureCount, useToolCallExpanded } from "@/lib/tool-call-expansion";
@@ -938,6 +939,7 @@ function AssistantMessageView({
   return (
     <div
       data-message-role="assistant"
+      data-follow-stop={isStreaming && isFinalTextReply(message) ? "" : undefined}
       className="transcript-message"
       data-entry-id={entryId}
       onMouseEnter={() => setHovered(true)}

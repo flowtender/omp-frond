@@ -8,7 +8,7 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 
 ## Areas with a reference doc
 
-- [Browser client](file-map/client.md), 22 files named, 14 by imports: Mobile keyboard, audio, composer run states, the file tree, source view, uploads, the sidebar breakpoint, old-Safari compatibility and theming.
+- [Browser client](file-map/client.md), 23 files named, 14 by imports: Mobile keyboard, audio, composer run states, the file tree, source view, uploads, the sidebar breakpoint, old-Safari compatibility and theming.
 - [Composer draft sync](file-map/composer-draft-sync.md), 7 files named, 3 by imports
 - [Tools, project trust, plugins, skills and the ask form](file-map/extensions-and-tools.md), 28 files named, 12 by imports: How omp-frond exposes omp's tool settings and extension surfaces to the browser.
 - [MCP settings and session connections](file-map/mcp.md), 15 files named, 2 by imports: Settings edits configuration files and signs servers in and out; it never reads or reconnects an open chat.
@@ -20,7 +20,7 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [Settings panels](file-map/settings-panels.md), 10 files named, 8 by imports
 - [Session sidebar](file-map/sidebar.md), 18 files named, 12 by imports
 - [Subagents and background jobs](file-map/subagents.md), 4 files: omp's task tool runs subagents.
-- [Transcript rendering](file-map/transcript.md), 40 files named, 27 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
+- [Transcript rendering](file-map/transcript.md), 39 files named, 27 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
 
 ## Areas no reference doc covers
 

@@ -131,16 +131,3 @@ export function isFinalTextReply(message: Pick<AssistantMessage, "content" | "st
   const last = content.at(-1);
   return last?.type === "text" && last.text.trim() !== "";
 }
-
-/**
- * Whether following the tail should stop because the reply's top has reached the top of the viewport. `replyTop` is the
- * top of the reply's last rendered part relative to the viewport top, measured as if scrolled to the tail. Short
- * replies stay in view while following, and non-final replies are expected to resume with tools before they get tall.
- */
-export function shouldPauseFollowAtReplyTop(
-  message: Pick<AssistantMessage, "content" | "stopReason">,
-  replyTop: number,
-  topInset = CHAT_REPLY_TOP_INSET,
-): boolean {
-  return replyTop <= topInset && isFinalTextReply(message);
-}

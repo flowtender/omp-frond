@@ -35,7 +35,6 @@ lib/row-expansion.ts                  Names the expansion state a transcript row
 lib/row-height-cache.ts               Remembers the last measured height of each transcript row by render key, so a row that unmounts or scrolls away gets its real height back as a placeholder.
 lib/row-height-estimate.ts            Estimates the rendered height of a transcript row from its text and the column width, so a row that was never measured still gets a plausible placeholder.
 lib/row-warmup.ts                     Mounts transcript rows that have no measured height one at a time in idle slices, then rewrites every placeholder height in one pass with the scroll pinned.
-lib/scroll-follow.ts                  Glides a scroll container toward its bottom or a streaming edit's last line with a critically damped spring.
 lib/session-search.ts                 Scans recent session transcript files line by line for a literal query, returning matched message snippets with a title-match fallback.
 lib/stream-token-rate.ts              Where a streaming reply's tokens-per-second measurement starts: when its first tokens showed, and how many there were.
 lib/streaming-tool-args.ts            Parses the JSON arguments of a tool call that is still streaming, withholding a split escape so a half-arrived `\u00` never decodes into other text.

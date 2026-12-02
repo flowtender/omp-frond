@@ -1,4 +1,6 @@
-/** Glides a scroll container toward its bottom or a streaming edit's last line with a critically damped spring. */
+/** Glides a scroll container toward where a streaming tail should rest, with a critically damped spring. */
+
+import { CHAT_REPLY_TOP_INSET } from "./chat-lazy-load";
 
 /** Spring rate in rad/s; the glide settles in roughly 5.8 / OMEGA seconds. */
 const OMEGA = 14;
@@ -30,32 +32,52 @@ export function stepSpring(state: SpringState, target: number, dt: number, omega
 
 const bottomOf = (element: HTMLElement) => Math.max(0, element.scrollHeight - element.clientHeight);
 
+export interface FollowTarget {
+  /** Scroll offset the glide ends at. */
+  top: number;
+  /** The `data-follow-stop` element whose top limits `top`, when it does. */
+  stop: Element | null;
+}
+
 /**
- * Where a follow glide ends: the bottom, or while an edit streams into a diff taller than what it has written
- * so far, just below the edit's last written line (`data-follow-cursor`) so the writing stays in view.
+ * Where a follow glide ends. Usually the bottom; while an edit streams into a diff taller than what it has written
+ * so far, just below the edit's last written line (`data-follow-cursor`) so the writing stays in view; and never
+ * past the point where the last `data-follow-stop` element (a streaming final reply) meets the top of the viewport.
+ * A stop element in `held` has already stopped a glide and no longer limits it.
  */
-export function followTarget(element: HTMLElement): number {
-  const bottom = bottomOf(element);
+export function followTarget(element: HTMLElement, held: Element | null = null): FollowTarget {
+  let top = bottomOf(element);
   const cursors = element.querySelectorAll("[data-follow-cursor]");
   const cursor = cursors[cursors.length - 1];
-  if (!cursor) return bottom;
-  const cursorBottom = cursor.getBoundingClientRect().bottom - element.getBoundingClientRect().top + element.scrollTop;
-  return Math.min(bottom, Math.max(0, cursorBottom + CURSOR_MARGIN - element.clientHeight));
+  if (cursor) {
+    const cursorBottom = cursor.getBoundingClientRect().bottom - element.getBoundingClientRect().top + element.scrollTop;
+    top = Math.min(top, Math.max(0, cursorBottom + CURSOR_MARGIN - element.clientHeight));
+  }
+  const stops = element.querySelectorAll("[data-follow-stop]");
+  const stop = stops[stops.length - 1];
+  if (!stop || stop === held) return { top, stop: null };
+  const stopTop = Math.max(0, stop.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop - CHAT_REPLY_TOP_INSET);
+  return stopTop <= top ? { top: stopTop, stop } : { top, stop: null };
+}
+
+export interface ScrollFollowerOptions {
+  /** Called when a glide has come to rest at a stop element's top; that stop never limits this follower again. */
+  onStop?: () => void;
 }
 
 export interface ScrollFollower {
-  /** Start or keep gliding the container toward its bottom; snaps when animations are off. */
+  /** Start or keep gliding the container toward its follow target; snaps when animations are off. */
   follow(container: HTMLElement): void;
   /** Stop gliding and leave the container where it is. */
   cancel(): void;
   /**
-   * The next follow() lands on the bottom at once, then the glide resumes. Meant for a session's first open,
+   * The next follow() lands on the target at once, then the glide resumes. Meant for a session's first open,
    * where content settling after the first scroll must not glide; the request lapses after the first paint.
    */
   snapNextFollow(): void;
 }
 
-export function createScrollFollower(): ScrollFollower {
+export function createScrollFollower({ onStop }: ScrollFollowerOptions = {}): ScrollFollower {
   let container: HTMLElement | null = null;
   let frame = 0;
   let lastTime = 0;
@@ -63,11 +85,12 @@ export function createScrollFollower(): ScrollFollower {
   let state: SpringState = { position: 0, velocity: 0 };
   let snapNext = false;
   let snapExpiry = 0;
+  let held: Element | null = null;
 
   const tick = (now: number) => {
     frame = 0;
     if (!container) return;
-    const target = followTarget(container);
+    const { top: target, stop } = followTarget(container, held);
     // A write from anywhere else (a shrinking viewport, a restored position) becomes the new start.
     if (Math.abs(container.scrollTop - lastWritten) > EXTERNAL_SCROLL_TOLERANCE) {
       state = { position: container.scrollTop, velocity: 0 };
@@ -80,6 +103,10 @@ export function createScrollFollower(): ScrollFollower {
     lastWritten = container.scrollTop;
     if (settled) {
       state = { position: lastWritten, velocity: 0 };
+      if (stop) {
+        held = stop;
+        onStop?.();
+      }
       return;
     }
     frame = requestAnimationFrame(tick);
@@ -92,7 +119,12 @@ export function createScrollFollower(): ScrollFollower {
       if (!animated || snapNext) {
         snapNext = false;
         this.cancel();
-        next.scrollTop = bottomOf(next);
+        const { top, stop } = followTarget(next, held);
+        next.scrollTop = top;
+        if (stop) {
+          held = stop;
+          onStop?.();
+        }
         return;
       }
       if (frame) {
