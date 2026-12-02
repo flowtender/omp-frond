@@ -15,10 +15,12 @@ components/ToolCallIcons.tsx            Draws a batch of tool calls as handoff i
 components/TranscriptFind.tsx           Renders the conversation find bar above the composer: query field, hit count, previous and next, a thinking-and-tools toggle, and a magnifier that opens it on phones.
 components/TranscriptNotices.tsx        Renders muted inline notice lines for transcript events such as cache misses and model changes, and translates them into display text.
 components/TranscriptViewportRow.tsx    A React component that virtualizes chat transcript rows by unmounting off-screen content while preserving their height, keeping rows mounted when pinned, focused, or expanded by the reader.
+components/WireDraw.tsx                 Draws a live token-flow rail in with compositor-only scale and opacity animations on overlay pieces, while the real rail stays hidden until the draw ends.
 components/useTranscriptFold.ts         Animates the collapse and expand of transcript sections: the content tilts about its top edge while the rows below follow it, with bracket sweeps in flow mode.
 hooks/useChatAnimations.ts              Stores the chat animation toggle, duration and card glow style in localStorage; its hooks return the effective animation length, zero when motion is off or reduced.
 hooks/useFindHighlights.ts              Marks the conversation find's hits in the mounted transcript: a tint and rule on each hit block, and highlights on the matched text.
 hooks/useSettling.ts                    Lets a card tell its transcript row that its height is still changing (a fetch, a diagram render) and when it has stopped, through bubbling DOM events.
+hooks/useStickyPrompt.ts                A React hook and persisted setter for floating the latest prompt at the top of the transcript while its reply scrolls beneath it.
 hooks/useStreamingSelector.ts           Provides React hooks that subscribe components to slices of the streaming chat store and pace the reveal of streamed reply text.
 hooks/useStreamingStats.ts              Estimates a streaming reply's token count from its blocks and smooths its tokens-per-second rate while it streams.
 hooks/useTokenFlowConnections.ts        A React layout hook that draws SVG connector paths between transcript rows, bubbles, and the composer in a token-flow view.
@@ -62,15 +64,16 @@ components/OmpUpdateIndicator.tsx          A client-side React indicator that sh
 components/SessionSearch.tsx               A React sidebar component that runs debounced full-text searches over sessions and renders the matching results as selectable rows.
 components/SparkOutline.tsx                Renders the ring that a spinning light orbits around the model icon while a reply streams.
 components/StreamingTranscript.tsx         Appends the reply still streaming to the chat transcript as its last message, so it renders through the same rows and keys as when it commits.
-components/WireDraw.tsx                    Draws a live token-flow rail in with compositor-only scale and opacity animations on overlay pieces, while the real rail stays hidden until the draw ends.
 components/WireSpark.tsx                   Animates a bead and its trail along a token-flow wire rail using translate and opacity keyframes sampled from the rail's path.
 hooks/useSnapshotLines.ts                  Provides the transcript's file-line lookup to tool cards, so a streaming edit can show the lines it replaces.
 hooks/useTokenDisplay.ts                   React hook that persists and subscribes to the user's token display mode (flow, text, or off) via localStorage.
+lib/animation-clock.ts                     Starts follower animations on a leader animation's clock once the leader is ready, and leaves them on their own clocks if the leader is cancelled first.
 lib/diff-syntax.ts                         Tokenizes split-view diff hunks into syntax-highlighted old and new source fragments, and gates highlighting by total patch size.
 lib/file-links.ts                          Resolves local file hrefs and click events into normalized filesystem paths, keeping in-app previews for Frond's HTTP origin.
 lib/hold-scroll-target.ts                  Keeps a scrolled-to element at a fixed offset from the top of its scroller while rows above it mount and change height, until the offset stops moving or the reader scrolls.
 lib/i18n/types.ts                          内置的可用界面语言。
 lib/optimization-preferences.ts            Reads and writes the browser-local switches for features that trade storage or work for speed, and notifies subscribers when one changes.
+lib/played-keys.ts                         Remembers the most recent keys of effects that play once, so a row that remounts does not play its effect again.
 lib/prompt-recovery.ts                     Builds stable keys identifying user messages by their text and image content, so prompts can be matched during recovery.
 lib/row-height-estimate.worker.ts          Web Worker that prices transcript rows from their text with OffscreenCanvas text metrics, so estimating a long conversation never blocks the main thread.
 lib/row-height-estimator.ts                Sends rows to the estimate worker and returns their heights; a failed or unsupported worker yields no estimates, never main-thread work.
@@ -81,6 +84,7 @@ lib/streaming-presentation.ts              Paces the growing final content block
 lib/tool-names.ts                          Tool-name predicates shared by the chat views.
 lib/transcript-metrics.ts                  Sizes of transcript boxes that the components draw from these values and the row height estimator prices from them, so the two cannot drift apart.
 lib/transcript-notices.ts                  Client-safe: the lines the chat draws under a message.
+lib/wire-draw.ts                           Splits a wire rail's path data into straight and curved pieces with the share of the rail's length each covers, so a draw-in can reveal them one by one.
 worker/api/sessions/[id]/context/route.ts  GET ?leafId= — context for a specific leaf.
 worker/api/sessions/search/route.ts        GET Serves a GET endpoint that searches session transcripts by query string, reading from the sidebar's cached session catalog.
 ```

@@ -199,6 +199,8 @@ export const enLocale: LocalePlugin = {
     "settings.enterSendModeCtrlEnter": "Ctrl/Cmd+Enter",
     "settings.chatScrollAnchor": "Keep latest prompt at top",
     "settings.chatScrollAnchorDescription": "Applies to the next message you send. Off follows the latest reply.",
+    "settings.stickyPrompt": "Float latest prompt while scrolling",
+    "settings.stickyPromptDescription": "Keeps your latest message at the top of the chat while its reply scrolls beneath it. Saved in this browser.",
     "settings.showCostWithUsage": "Show cost alongside subscription usage",
     "settings.showCostWithUsageDescription": "When your plan reports subscription usage, cost is hidden by default. Turn this on to keep showing cash values, e.g. for a metered plan. Saved in this browser.",
     "settings.quoteSelection": "Show actions for selected text",

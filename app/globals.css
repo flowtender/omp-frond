@@ -840,6 +840,10 @@ pre, code {
 
 .transcript-viewport-row,
 .transcript-viewport-content { display: flow-root; }
+/* The newest prompt floats at the top of the transcript; the transparent row lets clicks through to the replies beneath it. */
+.transcript-viewport-row[data-transcript-sticky] { position: sticky; top: 8px; z-index: 5; pointer-events: none; }
+.transcript-viewport-row[data-transcript-sticky] :is(.transcript-user-bubble, button) { pointer-events: auto; }
+.transcript-viewport-row[data-transcript-sticky] .transcript-user-bubble { box-shadow: 0 1px 8px color-mix(in srgb, var(--text) 16%, transparent); }
 
 .transcript-message { margin-bottom: 16px; }
 .transcript-process { margin-bottom: 14px; }

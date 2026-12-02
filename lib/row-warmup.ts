@@ -101,7 +101,8 @@ async function rewritePlaceholders() {
   await scrollQuiet(scroller);
   if (scroller !== getBoundRoot() || !scroller.isConnected) return;
   const top = scroller.getBoundingClientRect().top;
-  const anchor = Array.from(scroller.querySelectorAll(".transcript-viewport-row")).find((row) => row.getBoundingClientRect().bottom > top);
+  // A floating prompt keeps its place on screen whatever the rewrite does, so it cannot stand for the first row in view.
+  const anchor = Array.from(scroller.querySelectorAll(".transcript-viewport-row:not([data-transcript-sticky])")).find((row) => row.getBoundingClientRect().bottom > top);
   const before = anchor?.getBoundingClientRect().top;
   flushSync(refreshRowHeights);
   // Read after the layout the rewrite caused: where the browser's own scroll anchoring already compensated, the difference is zero.

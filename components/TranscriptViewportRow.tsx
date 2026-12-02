@@ -82,8 +82,10 @@ function startingHeight(cacheKey: string, absorbedKeys?: readonly string[]) {
  * `cacheKey` identifies the row across remounts, so its measured height outlives the component;
  * `absorbedKeys` are the rows this one replaces, whose heights stand in until it has its own.
  */
-export function TranscriptViewportRow({ pinned, cacheKey, absorbedKeys, render }: {
+export function TranscriptViewportRow({ pinned, sticky, cacheKey, absorbedKeys, render }: {
   pinned?: boolean;
+  /** Floats the row at the top of the scroll container while the rows after it scroll beneath. */
+  sticky?: boolean;
   cacheKey: string;
   absorbedKeys?: readonly string[];
   render: () => ReactNode;
@@ -215,6 +217,7 @@ export function TranscriptViewportRow({ pinned, cacheKey, absorbedKeys, render }
     <div
       ref={ref}
       className="transcript-viewport-row"
+      data-transcript-sticky={sticky ? "" : undefined}
       data-transcript-gap={shown ? undefined : ""}
       style={shown ? undefined : { height: warmingHeight.current ?? placeholderHeight, overflow: warmingOnly ? "hidden" : undefined }}
       onFocusCapture={() => setFocused(true)}

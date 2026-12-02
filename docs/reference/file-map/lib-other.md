@@ -3,7 +3,6 @@
 Files that no reference doc names, grouped by directory and filename prefix. Back to the [file map](../file-map.md).
 
 ```
-lib/animation-clock.ts             Starts follower animations on a leader animation's clock once the leader is ready, and leaves them on their own clocks if the leader is cancelled first.
 lib/animation-queue.ts             Serializes animation steps so each starts only after the previous one settles or is cancelled, for UI callers.
 lib/api-types.ts                   Declares the TypeScript types shared between the omp-frond web UI and its API for MCP, skill, and project trust settings.
 lib/app-update.ts                  Compares stable semver strings and builds GitHub release URLs for pi-web app update checks.
@@ -53,7 +52,6 @@ lib/todo-display.ts                Builds the title of a todo tool card from its
 lib/tool-execution-progress.ts     Extracts the latest non-empty text line from a tool's partial result, normalized and truncated to 500 characters, for displaying live execution progress.
 lib/tool-finish-order.ts           Orders runs of tool calls by when each tool finished, keeping a call that is still running last, in call order.
 lib/types.ts                       Shared TypeScript types.
-lib/wire-draw.ts                   Splits a wire rail's path data into straight and curved pieces with the share of the rail's length each covers, so a draw-in can reveal them one by one.
 lib/wire-spark.ts                  Samples a wire path into points and builds the translate and opacity keyframes that carry a spark's beads along it.
 lib/worker-control.ts              Connects to the local worker launcher over HTTP to list and restart the workers it supervises, bypassing proxies so the bearer token stays local.
 ```
