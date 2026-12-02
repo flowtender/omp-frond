@@ -3,28 +3,34 @@
 Files that the reference doc [extensions-and-tools.md](../extensions-and-tools.md) names. Back to the [file map](../file-map.md).
 
 ```
-components/AskAnswers.tsx            An ask call's questions over the answers the model received, in place of the form's HTML and the answers' JSON.
-components/ExtensionStatusBar.tsx    React component and helpers that render extension status items as a shelf of text spans and clickable slash-command buttons, alongside any extension widgets.
-components/ExtensionWidgets.tsx      A React client component that renders extension widget triggers and an expandable panel, flagging widgets whose lines recently changed.
-components/FormDialog.tsx            The ask tool's HTML form, drawn natively (ui.formDialog) and docked in the composer's place so the conversation stays readable.
-components/PluginsConfig.tsx         Modal for installed omp plugins.
-components/SettingsConfig.tsx        A React settings panel component that lets users edit OMP configuration across UI, model, role, skill, plugin, MCP, and access sections, with a global or current-project scope for omp settings and model roles. (also: mcp)
-components/ToolDefinitionsPanel.tsx  Renders a two-pane React panel that lists the active tools sent to the model and shows the selected tool's description, parameters, and guidelines.
-components/ToolReportDialog.tsx      A modal dialog component that displays a markdown tools report with a localized title, close button, and Escape-key dismissal.
-hooks/useAskAnswersView.ts           Gives a transcript card the questions and answers of a finished ask call, undefined until the server has read them or when it cannot.
-lib/ask-answers.ts                   Builds an ask result's questions and answers from the SDK's parse of the form, with password and unidentified answers masked.
-lib/ask-display.ts                   The shape of an ask result's questions and answers, and the client's cached request for it; the server builds it in `ask-answers.ts`.
-lib/custom-view-stack.ts             Keeps open `ctx.ui.custom()` views as a stack: the newest takes the screen and input, and closing it returns to the one beneath.
-lib/extension-disabled-settings.ts   Reads and edits omp's `disabledExtensions` through the SDK's config layers: global `config.yml`, or a project's own `.omp/config.yml`.
-lib/extension-source.ts              Lists the source files of a standalone extension, reads their text, and scans them for registered hooks, commands, tools, shortcuts and flags.
-lib/extension-ui-request.ts          Classifies which extension UI requests block the run until a person answers them.
-lib/form-dialog-types.ts             Wire types of the browser form dialog (`ui.formDialog`).
-lib/form-media.ts                    Pictures of an ask form, as bytes plus a MIME type for the browser to draw.
-lib/plugin-updates.ts                Checks configured plugin packages for newer npm or git versions and reports each one's update state. (also: settings-panels)
-lib/project-trust.ts                 Gates a project's executable resources.
-lib/source-format.ts                 Lazily loads Prettier and per-language parser plugins to produce display-only formatted text for supported source file types.
-lib/tools-service.ts                 Lists the builtin and user-level custom tools omp offers before any session exists, for the Settings tool list.
-worker/api/plugins/route.ts          GET/POST Omp plugin management.
+components/AskAnswers.tsx              An ask call's questions over the answers the model received, in place of the form's HTML and the answers' JSON.
+components/ExtensionStatusBar.tsx      React component and helpers that render extension status items as a shelf of text spans and clickable slash-command buttons, alongside any extension widgets.
+components/ExtensionWidgets.tsx        A React client component that renders extension widget triggers and an expandable panel, flagging widgets whose lines recently changed.
+components/FormDialog.tsx              The ask tool's HTML form, drawn natively (ui.formDialog) and docked in the composer's place so the conversation stays readable.
+components/PluginsConfig.tsx           Modal for installed omp plugins.
+components/SettingsConfig.tsx          A React settings panel component that lets users edit OMP configuration across UI, model, role, skill, plugin, MCP, and access sections, with a global or current-project scope for omp settings and model roles. (also: mcp)
+components/ToolBlockIcon.tsx           Picks a tool's icon kind and color from its name, or its custom icon from the chat's index, and renders the glyph as a themed mask.
+components/ToolDefinitionsPanel.tsx    Renders a two-pane React panel that lists the active tools sent to the model and shows the selected tool's description, parameters, and guidelines.
+components/ToolIconProvider.tsx        Supplies the chat's custom tool-icon index to every tool icon beneath it.
+components/ToolReportDialog.tsx        A modal dialog component that displays a markdown tools report with a localized title, close button, and Escape-key dismissal.
+hooks/useAskAnswersView.ts             Gives a transcript card the questions and answers of a finished ask call, undefined until the server has read them or when it cannot.
+hooks/useToolIconIndex.ts              A React hook that loads the custom tool-icon index for a chat's folder and session, and reloads it when either changes.
+lib/ask-answers.ts                     Builds an ask result's questions and answers from the SDK's parse of the form, with password and unidentified answers masked.
+lib/ask-display.ts                     The shape of an ask result's questions and answers, and the client's cached request for it; the server builds it in `ask-answers.ts`.
+lib/custom-view-stack.ts               Keeps open `ctx.ui.custom()` views as a stack: the newest takes the screen and input, and closing it returns to the one beneath.
+lib/extension-disabled-settings.ts     Reads and edits omp's `disabledExtensions` through the SDK's config layers: global `config.yml`, or a project's own `.omp/config.yml`.
+lib/extension-source.ts                Lists the source files of a standalone extension, reads their text, and scans them for registered hooks, commands, tools, shortcuts and flags.
+lib/extension-ui-request.ts            Classifies which extension UI requests block the run until a person answers them.
+lib/form-dialog-types.ts               Wire types of the browser form dialog (`ui.formDialog`).
+lib/form-media.ts                      Pictures of an ask form, as bytes plus a MIME type for the browser to draw.
+lib/plugin-updates.ts                  Checks configured plugin packages for newer npm or git versions and reports each one's update state. (also: settings-panels)
+lib/project-trust.ts                   Gates a project's executable resources.
+lib/source-format.ts                   Lazily loads Prettier and per-language parser plugins to produce display-only formatted text for supported source file types.
+lib/tool-icon-index.ts                 Types and lookup for the tool-icon index the server builds, shared by the service that fills it and the browser that reads it.
+lib/tool-icons-service.ts              Builds the tool-icon index for a chat's folder and stores the SVGs it names under content-hash URLs.
+lib/tools-service.ts                   Lists the builtin and user-level custom tools omp offers before any session exists, for the Settings tool list.
+worker/api/plugins/route.ts            GET/POST Omp plugin management.
+worker/api/tool-icons/[file]/route.ts  GET Serves one stored tool icon by the SHA-256 of its bytes, so the browser can keep it indefinitely.
 ```
 
 ## Related by imports
@@ -42,5 +48,6 @@ worker/api/agent/new/route.ts                POST Starts a new agent session in 
 worker/api/ask/answers/route.ts              POST Reads an ask call's form and result details into the questions and answers the transcript card shows.
 worker/api/plugins/source/route.ts           GET Serves read-only source text for one file of a standalone plugin extension, restricted to that extension's listed files.
 worker/api/sessions/[id]/auto-name/route.ts  POST Handles the POST request that auto-generates and saves a title for a session by starting its RPC runtime, holding a project policy lease while the title is written.
+worker/api/tool-icons/route.ts               GET Lists the custom tool icons that apply to a chat's folder and live session, as URLs the browser can cache.
 worker/api/tools/route.ts                    GET Builtin and user-level custom tools, listed without a session.
 ```

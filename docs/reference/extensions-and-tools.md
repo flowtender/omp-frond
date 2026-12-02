@@ -48,6 +48,18 @@ falls back to the session getter.
   [Tool events and cards](transcript.md#tool-events-and-cards) for active-tool
   snapshots, reconnect behavior, and why nested calls are excluded.
 
+## Custom tool icons
+
+[`ToolBlockIcon`](../../components/ToolBlockIcon.tsx) draws a tool's icon as a theme-coloured alpha mask. It asks the chat's icon index first and falls back to the built-in kind it picks from the tool name (`/tool-icons/<kind>.svg` in `public/`).
+
+- [`ToolIconProvider`](../../components/ToolIconProvider.tsx) wraps `ChatWindow` and Settings › UI. It loads `GET /api/tool-icons?cwd=&sessionId=&openingId=` through [`useToolIconIndex`](../../hooks/useToolIconIndex.ts) and reloads when the folder, session or opening changes. Outside a provider the index is empty.
+- [`lib/tool-icons-service.ts`](../../lib/tool-icons-service.ts) builds the index: `exact` (tool name), `mcpServers` (server name from a result's label) and `globs` (name patterns). [`lookupToolIcon`](../../lib/tool-icon-index.ts) asks in that order.
+- A tool in the session takes the first of: its own `icon` (an SVG string, an SVG path relative to the tool's file, `{ icon, color }`, or a function returning one of these, waited for 2 s); the `.svg` named like the tool's file beside it; then the project's `.omp/tool-icons/` and the user's `<agent dir>/tool-icons/`. A folder's `tool-icons.json` entries (`{ "icons": [{ "tool" | "mcp" | "source": …, "icon": "file.svg", "color": "success" }] }`, exactly one condition each) come before its `<tool name>.svg` files. `tool` and `source` are patterns where `*` matches any run; `source` matches the tool's absolute source path.
+- `color` is one of `TOOL_ICON_COLORS` (`lib/tool-icon-index.ts`); another value is dropped. A failing `tool-icons.json` or entry is logged with `console.warn` and skipped.
+- Every icon is an SVG of at most 64 KiB containing `<svg`. A map entry's file has to stay inside its folder after links resolve (`isExistingPathWithinRoots`). An untrusted project's folder is not read (`getChatProjectPolicy`). The tool's own `icon` runs in the tool's code, which is already loaded, so it is not contained.
+- The worker stores each icon in `globalThis.__ompToolIcons` under the SHA-256 of its bytes (newest 512 kept) and serves it at `GET /api/tool-icons/<hash>.svg` ([`worker/api/tool-icons/[file]/route.ts`](../../worker/api/tool-icons/[file]/route.ts)) with `Cache-Control: immutable`, `nosniff` and a CSP that blocks all loading. A hash the store lacks answers 404 uncached, as after a worker restart.
+- The session's tools come from `getAllToolInfos()` (file path from `sourceInfo.path` when absolute, `mcpServerName`) and `getToolByName()`; omp's tool wrappers forward a custom tool's own members, so `icon` survives wrapping. Without a session the index holds name files and `tool` and `mcp` entries only. See [ADR 0009](../adr/0009-serve-custom-tool-icons-by-content-hash.md).
+
 ## Extension status and widgets
 
 - [`ExtensionStatusBar`](../../components/ExtensionStatusBar.tsx) renders

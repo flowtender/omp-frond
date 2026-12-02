@@ -11,6 +11,7 @@ import { PluginsConfig } from "./PluginsConfig";
 import { AccessConfig } from "./AccessConfig";
 import { SettingsScopeToggle } from "./SettingsScopeToggle";
 import { UiSettings } from "./UiSettings";
+import { ToolIconProvider } from "./ToolIconProvider";
 import type { ToolEntry } from "@/lib/omp-types";
 import { OptimizationsSettings } from "./OptimizationsSettings";
 import { SearchableSelect } from "./SearchableSelect";
@@ -580,7 +581,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
           )}
           {searching ? renderGenericSettings()
             : projectSectionVisible ? null
-            : section === "ui" ? <UiSettings quoteSelectionEnabled={quoteSelectionEnabled} onQuoteSelectionChange={onQuoteSelectionChange} tools={tools} />
+            : section === "ui" ? <ToolIconProvider cwd={cwd} sessionId={sessionId} openingId={openingId}><UiSettings quoteSelectionEnabled={quoteSelectionEnabled} onQuoteSelectionChange={onQuoteSelectionChange} tools={tools} /></ToolIconProvider>
             : section === "models" ? <ModelsConfig embedded onClose={close} onModelsChanged={onModelsChanged} enabledModels={enabledModels} />
             : section === "roles" ? <ModelRolesConfig cwd={cwd ?? null} scope={scopedRoot ? "project" : "global"} onScopeChange={setScope} session={runtimeId ?? sessionId} openingId={openingId} onClose={close} onRolesChanged={rolesChanged} />
             : section === "themes" ? renderThemeSection()

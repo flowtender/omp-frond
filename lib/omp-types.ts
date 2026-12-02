@@ -275,6 +275,8 @@ export interface AgentSessionLike {
   getQueuedMessages(): { steering: readonly string[]; followUp: readonly string[] };
   clearQueue(): { steering: unknown[]; followUp: unknown[] };
   getAllToolNames(): string[];
+  /** Every registered tool with the file or MCP server it came from. */
+  getAllToolInfos?(): Array<{ name: string; sourceInfo?: { path?: string }; mcpServerName?: string }>;
   getToolByName(name: string): { name: string; description?: string } | undefined;
   getActiveToolNames(): string[];
   /** Entries of tools mounted as bash commands, listed after the active set by `/tools`. */

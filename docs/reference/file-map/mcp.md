@@ -27,5 +27,4 @@ No reference doc names these files, but most of the files they import or that im
 ```
 components/McpOAuthStatus.tsx      Shows the step an MCP server's OAuth sign-in waits on, with a box for the redirected address.
 components/ProjectTrustDialog.tsx  A React dialog that asks the user to trust a project's repository before its MCP servers and other resources load, and that lists the project paths and MCP configuration it covers.
-components/ToolBlockIcon.tsx       Picks a tool's icon kind and color from its name and renders the glyph from /tool-icons as a themed mask.
 ```

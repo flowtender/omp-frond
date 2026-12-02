@@ -24,6 +24,7 @@ import { ExtensionStatusBar } from "./ExtensionStatusBar";
 import { FormDialog } from "./FormDialog";
 import { ExtensionMoreHint } from "./ExtensionMoreHint";
 import { ToolReportDialog } from "./ToolReportDialog";
+import { ToolIconProvider } from "./ToolIconProvider";
 import { usePromptCacheLossDialog } from "./PromptCacheLossDialog";
 import { AnsiText } from "./AnsiText";
 import { OmpWordmark } from "./OmpWordmark";
@@ -1112,6 +1113,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   }
 
   return (
+    <ToolIconProvider cwd={messageCwd} sessionId={session?.id ?? sessionIdRef.current} openingId={openingId}>
     <ChatAnimationsContext value={animationDuration}>
     <div
       className="chat-content relative flex h-full min-w-0 flex-col overflow-hidden"
@@ -1403,6 +1405,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
       {isEmptyNew && <div className="min-h-0 flex-1" />}
     </div>
     </ChatAnimationsContext>
+    </ToolIconProvider>
   );
 }
 

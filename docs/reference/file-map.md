@@ -10,8 +10,8 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 
 - [Browser client](file-map/client.md), 22 files named, 14 by imports: Mobile keyboard, audio, composer run states, the file tree, source view, uploads, the sidebar breakpoint, old-Safari compatibility and theming.
 - [Composer draft sync](file-map/composer-draft-sync.md), 7 files named, 3 by imports
-- [Tools, project trust, plugins, skills and the ask form](file-map/extensions-and-tools.md), 22 files named, 11 by imports: How omp-frond exposes omp's tool settings and extension surfaces to the browser.
-- [MCP settings and session connections](file-map/mcp.md), 15 files named, 3 by imports: Settings edits configuration files and signs servers in and out; it never reads or reconnects an open chat.
+- [Tools, project trust, plugins, skills and the ask form](file-map/extensions-and-tools.md), 28 files named, 12 by imports: How omp-frond exposes omp's tool settings and extension surfaces to the browser.
+- [MCP settings and session connections](file-map/mcp.md), 15 files named, 2 by imports: Settings edits configuration files and signs servers in and out; it never reads or reconnects an open chat.
 - [Models, roles and credentials](file-map/models-and-auth.md), 18 files named, 20 by imports: How omp-frond shares omp's runtime, model roles, model filters and provider credentials.
 - [Prompt cache](file-map/prompt-cache.md), 10 files named, 6 by imports: Frond displays omp's estimate of whether the next request can reuse the provider's prompt cache.
 - [Server-side access and process behavior](file-map/server.md), 19 files named, 27 by imports: Password access, file access, git child processes, worktrees and HTTP proxying.

@@ -8,3 +8,4 @@
 - [0006 — delegate MCP runtime to omp](0006-delegate-mcp-runtime-to-omp.md)
 - [0007 — animate only on the compositor](0007-animate-only-on-the-compositor.md)
 - [0008 — apply MCP config edits to new chats only](0008-apply-mcp-config-edits-to-new-chats-only.md)
+- [0009 — serve custom tool icons by content hash](0009-serve-custom-tool-icons-by-content-hash.md)

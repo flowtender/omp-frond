@@ -1,6 +1,8 @@
-/** Picks a tool's icon kind and color from its name and renders the glyph from /tool-icons as a themed mask. */
+/** Picks a tool's icon kind and color from its name, or its custom icon from the chat's index, and renders the glyph as a themed mask. */
 
 import type { McpToolLabel } from "@/lib/mcp-tool-display";
+import { lookupToolIcon, TOOL_ICON_COLORS as CUSTOM_ICON_COLORS } from "@/lib/tool-icon-index";
+import { useToolIcons } from "./ToolIconProvider";
 
 type ToolIconKind = "read" | "write" | "glob" | "grep" | "edit" | "bash" | "todo" | "eval" | "task" | "browser" | "image"
   | "lsp" | "retain" | "recall" | "reflect" | "memory_edit" | "mcp" | "gitnexus-impact" | "changes" | "runtests" | "typecheck" | "gitshow" | "upstream" | "wait" | "ask" | "github" | "debug" | "generic";
@@ -93,14 +95,16 @@ export function ToolBlockIcon({ toolName, mcpLabel, isError }: {
   isError: boolean;
 }) {
   const kind = getToolIconKind(toolName, mcpLabel);
-  const color = isError ? "var(--danger)" : TOOL_ICON_COLORS[kind];
+  const custom = lookupToolIcon(useToolIcons(), toolName, mcpLabel?.server);
+  const color = isError ? "var(--danger)" : custom?.color ? CUSTOM_ICON_COLORS[custom.color] : TOOL_ICON_COLORS[kind];
   // the glyph is an alpha mask over currentColor, so it follows the theme like inline strokes did
-  const mask = `url(/tool-icons/${kind}.svg) center / contain no-repeat`;
+  const mask = `url("${custom?.url ?? `/tool-icons/${kind}.svg`}") center / contain no-repeat`;
 
   return (
     <span
       aria-hidden="true"
       data-tool-icon={kind}
+      data-tool-icon-custom={custom ? "" : undefined}
       style={{
         display: "inline-block",
         width: 14,
