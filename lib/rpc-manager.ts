@@ -1957,6 +1957,16 @@ export class AgentSessionWrapper {
         return { success: true, errors: await this.reconnectMcpServers() };
       }
 
+      case "refresh_system_prompt": {
+        // Re-runs prompt discovery so edits to the prompt files reach this chat; the rebuilt prompt can differ and discard the cache.
+        if (this.isSessionRunningForReplacement()) {
+          throw new Error("Wait for the current response to finish before applying the system prompt.");
+        }
+        this.confirmPromptCacheLoss({ kind: "prompt" }, command.confirmCacheLoss === true);
+        await this.inner.refreshBaseSystemPrompt?.();
+        return { success: true };
+      }
+
       case "get_mcp_status": {
         return readMcpStatus(this.mcpManager);
       }

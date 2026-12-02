@@ -2184,6 +2184,44 @@
   line-height: 1.5;
 }
 
+.apply-offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.apply-offer-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+.apply-offer button {
+  height: 28px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--bg);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.apply-offer button.apply-offer-dismiss {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.apply-offer button:disabled { cursor: wait; opacity: .55; }
+
 .prompt-editor-blocks {
   align-self: flex-start;
 }

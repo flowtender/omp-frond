@@ -27,6 +27,7 @@ import { projectTrustReloadKey } from "./settings-ui-helpers";
 import { useMcpOAuth } from "@/hooks/useMcpOAuth";
 import { McpOAuthStatus } from "./McpOAuthStatus";
 import { PromptsSettings } from "./PromptsSettings";
+import { ApplyToChatOffer } from "./ApplyToChatOffer";
 import { loadMcpDrafts, mcpDraftProblem, newDraftKey, savedDraftKey, saveMcpDrafts, type McpDraft } from "@/lib/mcp-drafts";
 import type { ProjectTrustStatus } from "@/lib/api-types";
 import { focusModalPanel, listenForPanelEscape } from "@/lib/stacked-dialog";
@@ -48,6 +49,8 @@ type SettingsSection = "ui" | "optimizations" | "models" | "roles" | "themes" | 
 interface SettingsConfigProps {
   cwd?: string | null;
   sessionId: string | null;
+  /** The open chat's name, so an offer to apply an edit says which chat it would change. */
+  chatName?: string;
   runtimeId?: string;
   openingId?: string;
   onRuntimeIdentity?: RuntimeSessionBinding["onIdentity"];
@@ -309,7 +312,7 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity, initialSection = "ui", projectTrust, onRequestProjectTrust, quoteSelectionEnabled, onQuoteSelectionChange, tools, onClose, onModelsChanged, onReloaded }: SettingsConfigProps) {
+export function SettingsConfig({ cwd, sessionId, chatName, runtimeId, openingId, onRuntimeIdentity, initialSection = "ui", projectTrust, onRequestProjectTrust, quoteSelectionEnabled, onQuoteSelectionChange, tools, onClose, onModelsChanged, onReloaded }: SettingsConfigProps) {
   const { t } = useI18n();
   const [selectedSection, setSection] = useState<SettingsSection>(initialSection);
   const section = !cwd && CORE_SECTIONS.some((item) => item.id === selectedSection && item.requiresCwd) ? "ui" : selectedSection;
@@ -579,7 +582,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
           )}
           {cwd && visitedProjectSections.has("prompts") && (
             <div className={styles.sectionHost} hidden={searching || section !== "prompts"}>
-              <PromptsSettings cwd={cwd} key={cwd} sessionId={sessionId} runtimeId={runtimeId} openingId={openingId} onRuntimeIdentity={onRuntimeIdentity} />
+              <PromptsSettings cwd={cwd} key={cwd} sessionId={sessionId} chatName={chatName} runtimeId={runtimeId} openingId={openingId} onRuntimeIdentity={onRuntimeIdentity} />
             </div>
           )}
           {cwd && visitedProjectSections.has("plugins") && (
@@ -593,7 +596,7 @@ export function SettingsConfig({ cwd, sessionId, runtimeId, openingId, onRuntime
             : section === "models" ? <ModelsConfig embedded onClose={close} onModelsChanged={onModelsChanged} enabledModels={enabledModels} />
             : section === "roles" ? <ModelRolesConfig cwd={cwd ?? null} scope={scopedRoot ? "project" : "global"} onScopeChange={setScope} session={runtimeId ?? sessionId} openingId={openingId} onClose={close} onRolesChanged={rolesChanged} />
             : section === "themes" ? renderThemeSection()
-            : section === "mcp" ? <McpSettings cwd={cwd} sessionId={sessionId} openingId={openingId} trust={projectTrust} onRequestProjectTrust={onRequestProjectTrust} />
+            : section === "mcp" ? <McpSettings cwd={cwd} sessionId={sessionId} chatName={chatName} runtimeId={runtimeId} openingId={openingId} onRuntimeIdentity={onRuntimeIdentity} trust={projectTrust} onRequestProjectTrust={onRequestProjectTrust} />
             : section === "optimizations" ? <OptimizationsSettings />
             : section === "access" ? <AccessConfig />
             : renderGenericSettings()}
@@ -614,7 +617,7 @@ interface McpListItem {
 const NEW_SERVER_JSON = JSON.stringify({ type: "stdio", command: "" }, null, 2);
 const NO_DRAFTS: Record<string, McpDraft> = {};
 
-function McpSettings({ cwd, sessionId, openingId, trust, onRequestProjectTrust }: { cwd?: string | null; sessionId?: string | null; openingId?: string; trust?: ProjectTrustStatus | null; onRequestProjectTrust?: () => void }) {
+function McpSettings({ cwd, sessionId, chatName, runtimeId, openingId, onRuntimeIdentity, trust, onRequestProjectTrust }: { cwd?: string | null; sessionId?: string | null; chatName?: string; runtimeId?: string; openingId?: string; onRuntimeIdentity?: RuntimeSessionBinding["onIdentity"]; trust?: ProjectTrustStatus | null; onRequestProjectTrust?: () => void }) {
   const { t } = useI18n();
   const [data, setData] = useState<McpConfigResponse | null>(null);
   const [scope, setScope] = useState<"user" | "project">("user");
@@ -622,6 +625,7 @@ function McpSettings({ cwd, sessionId, openingId, trust, onRequestProjectTrust }
   const [stored, setStored] = useState<{ key: string; drafts: Record<string, McpDraft> }>({ key: "", drafts: {} });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [applyPending, setApplyPending] = useState(false);
   const [toggling, setToggling] = useState<string | null>(null);
   const [authNote, setAuthNote] = useState<string | null>(null);
 
@@ -735,6 +739,7 @@ function McpSettings({ cwd, sessionId, openingId, trust, onRequestProjectTrust }
       if (!response.ok || result.error) throw new Error(result.error ?? `HTTP ${response.status}`);
       dropDraft(item.key);
       setSelectedKey(savedDraftKey(shownName));
+      setApplyPending(true);
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -755,6 +760,7 @@ function McpSettings({ cwd, sessionId, openingId, trust, onRequestProjectTrust }
       });
       const result = await response.json() as { error?: string };
       if (!response.ok || result.error) throw new Error(result.error ?? `HTTP ${response.status}`);
+      setApplyPending(true);
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -786,8 +792,18 @@ function McpSettings({ cwd, sessionId, openingId, trust, onRequestProjectTrust }
     <div className={styles.scrollContent}>
       <header className={styles.contentHeader}>
         <h2 className={styles.contentTitle}>MCP servers</h2>
-        <p className={styles.contentDescription}>Edit native OMP MCP configuration files by scope and enable or disable their servers. Values that may contain credentials are redacted; leave a redaction unchanged to keep the stored value. Changes apply to chats started afterwards; an open chat&apos;s servers, with their status and Reconnect, are in the MCP panel on its toolbar.</p>
+        <p className={styles.contentDescription}>Edit native OMP MCP configuration files by scope and enable or disable their servers. Values that may contain credentials are redacted; leave a redaction unchanged to keep the stored value. A saved edit reaches the chat you have open only if you apply it; the chat&apos;s servers, with their status and Reconnect, are in the MCP panel on its toolbar.</p>
       </header>
+      <ApplyToChatOffer
+        pending={applyPending}
+        onDone={() => setApplyPending(false)}
+        command="reload_mcp"
+        chatName={chatName}
+        sessionId={sessionId}
+        runtimeId={runtimeId}
+        openingId={openingId}
+        onRuntimeIdentity={onRuntimeIdentity}
+      />
       <div className={styles.settingsBody}>
         {!data ? <div className={styles.empty}>{error ?? "Loading MCP configuration…"}</div> : (
           <div className={styles.mcpLayout}>

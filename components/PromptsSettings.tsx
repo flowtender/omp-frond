@@ -31,6 +31,7 @@ import {
   type PromptNewFile,
   type PromptTab,
 } from "./prompt-editor-helpers";
+import { ApplyToChatOffer } from "./ApplyToChatOffer";
 import { ConfigButton } from "./SettingsUi";
 
 type PromptView = PromptBlockId | "templates";
@@ -55,6 +56,7 @@ type PreviewState = { status: "idle" } | { status: "loading" } | { status: "done
 interface Props {
   cwd: string;
   sessionId: string | null;
+  chatName?: string;
   runtimeId?: string;
   openingId?: string;
   onRuntimeIdentity?: RuntimeSessionBinding["onIdentity"];
@@ -70,7 +72,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<{ status
   return { status: response.status, ok: response.ok, body };
 }
 
-export function PromptsSettings({ cwd, sessionId, runtimeId, openingId, onRuntimeIdentity }: Props) {
+export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId, onRuntimeIdentity }: Props) {
   const { t } = useI18n();
   const modelListId = useId();
   const [blocks, setBlocks] = useState<PromptBlockView[] | null>(null);
@@ -83,6 +85,7 @@ export function PromptsSettings({ cwd, sessionId, runtimeId, openingId, onRuntim
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [applyPending, setApplyPending] = useState(false);
   const [adding, setAdding] = useState(false);
   const [typedDirectory, setTypedDirectory] = useState("");
   const [newBaseFile, setNewBaseFile] = useState<PromptNewFile>("SYSTEM.md");
@@ -216,6 +219,7 @@ export function PromptsSettings({ cwd, sessionId, runtimeId, openingId, onRuntim
         ? { ...extra, tab: { ...extra.tab, exists: true, content: pending.content, hash: body.hash } }
         : extra));
       discard(target.path);
+      setApplyPending(true);
       await load();
     } catch (error) {
       setSaveError(errorText(error));
@@ -269,6 +273,7 @@ export function PromptsSettings({ cwd, sessionId, runtimeId, openingId, onRuntim
       });
       if (!ok) throw new Error(body.error ?? "Could not add the template");
       setTemplates(body);
+      setApplyPending(true);
       const added = body.entries.find((entry) => entry.pattern === pattern);
       if (added) setSelected((current) => ({ ...current, templates: added.path }));
       setAdding(false);
@@ -290,6 +295,7 @@ export function PromptsSettings({ cwd, sessionId, runtimeId, openingId, onRuntim
       if (!ok) throw new Error(body.error ?? "Could not remove the template");
       setTemplates(body);
       discard(target.path);
+      setApplyPending(true);
     } catch (error) {
       setSaveError(errorText(error));
     }
@@ -304,6 +310,17 @@ export function PromptsSettings({ cwd, sessionId, runtimeId, openingId, onRuntim
         <h2 className="prompt-editor-title">{t("prompts.title")}</h2>
         <p className="prompt-editor-description">{t("prompts.description")}</p>
       </header>
+
+      <ApplyToChatOffer
+        pending={applyPending}
+        onDone={() => setApplyPending(false)}
+        command="refresh_system_prompt"
+        chatName={chatName}
+        sessionId={sessionId}
+        runtimeId={runtimeId}
+        openingId={openingId}
+        onRuntimeIdentity={onRuntimeIdentity}
+      />
 
       <div role="group" aria-label={t("prompts.blocks")} className="config-scope-switch is-small prompt-editor-blocks">
         {VIEW_IDS.map((id) => (

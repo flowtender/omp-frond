@@ -234,6 +234,7 @@ export interface AgentSessionLike {
   refreshSkills?(): Promise<void>;
   /** Reconnects the session's own MCP servers against the current config files and rebinds their tools; undefined when the session shares or disables MCP. */
   reloadMCPServers?(): Promise<{ errors: ReadonlyMap<string, string> } | undefined>;
+  refreshBaseSystemPrompt?(): Promise<void>;
   subscribe(listener: (event: AgentSessionEvent) => void): () => void;
   prompt(text: string, options?: {
     images?: Array<{ type: "image"; data: string; mimeType: string }>;

@@ -2836,6 +2836,7 @@ export function AppShell() {
         key={settingsConfigSection}
         cwd={projectTrustCwd}
         sessionId={selectedSession?.id ?? null}
+        chatName={selectedSession?.name || selectedSession?.firstMessage || undefined}
         runtimeId={selectedSession?.runtimeId}
         openingId={projectOpeningId}
         onRuntimeIdentity={handleRuntimeIdentity}
