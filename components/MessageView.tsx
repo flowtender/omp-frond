@@ -51,6 +51,7 @@ import { isApplyPatchToolName, isBashToolName, isEditToolName, isWriteToolName }
 import { normalizeCustomPanelLines, parseAnsiLine, stripAnsi } from "@/lib/ansi";
 import { isToolCallExpanded, setToolCallExpanded, toolCallExpandedByDefault, toolCallFailureCount } from "@/lib/tool-call-expansion";
 import { useExpansionPreference, useToolExpansionPreference } from "@/lib/expansion-preference";
+import { todoCallTitle } from "@/lib/todo-display";
 import { TurnWrittenFiles } from "./TurnWrittenFiles";
 import type { WrittenFile } from "@/lib/turn-written-files";
 import { skillExpansionBody, skillExpansionToCommand } from "@/lib/slash-display";
@@ -1494,8 +1495,9 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, hasFailure, to
     />;
   }
 
+  const todoTitle = isTodoTool && !isStreamingInput ? todoCallTitle(block.input, t) : "";
   if (todoPhases) {
-    return <ToolCard callId={block.toolCallId} toolName={block.toolName} isError={isError} spark={spark}>
+    return <ToolCard callId={block.toolCallId} toolName={block.toolName} isError={isError} spark={spark} target={todoTitle || undefined} facts={todoProgress(todoPhases)}>
       {(expanded) => expanded && <TodoChecklistPreview phases={todoPhases} />}
     </ToolCard>;
   }
@@ -1529,7 +1531,7 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, hasFailure, to
       hasFailure={hasFailure}
       target={isStreamingInput
         ? fileTarget || t("chat.generatingToolInput")
-        : (readTarget ?? (patchLabel || (codemode ? codemodeScriptPreview(codemode.code) : inputView.target ?? (inlineTarget || getStructuredToolPreview(block, todoPhases)))))}
+        : (readTarget ?? (patchLabel || (codemode ? codemodeScriptPreview(codemode.code) : inputView.target ?? (inlineTarget || todoTitle || getToolPreview(block)))))}
       targetLanguage={inputView.targetLanguage}
       targetTail={inputView.targetTail}
       facts={inlineResult}
@@ -2164,13 +2166,10 @@ function ShellToolArguments({ tool, args, sourceArgs }: { tool: string; args: Re
 }
 
 
-function getStructuredToolPreview(block: ToolCallContent, phases: TodoPreviewPhase[] | null): string {
-  if (phases) {
-    const tasks = phases.flatMap((phase) => phase.tasks);
-    const completed = tasks.filter((task) => task.status === "completed" || task.status === "abandoned").length;
-    return `${completed}/${tasks.length} tasks`;
-  }
-  return getToolPreview(block);
+function todoProgress(phases: TodoPreviewPhase[]): string {
+  const tasks = phases.flatMap((phase) => phase.tasks);
+  const closed = tasks.filter((task) => task.status === "completed" || task.status === "abandoned").length;
+  return `${closed}/${tasks.length}`;
 }
 
 interface ResultDiff {

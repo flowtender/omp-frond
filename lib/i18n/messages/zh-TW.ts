@@ -1641,6 +1641,8 @@ export const zhTWLocale: LocalePlugin = {
     "chat.askNoAnswer": "（無回答）",
     "chat.askTimedOut": "逾時後自動提交：並非使用者的選擇",
     "chat.askQuestionCount": "{count} 個問題",
+    "chat.todoTaskCountOne": "1 項任務",
+    "chat.todoTaskCount": "{count} 項任務",
     "chat.planApproval": "計畫核准",
     "chat.planFeedback": "供下一輪規劃的回饋（選填）",
     "chat.refinePlan": "繼續規劃",

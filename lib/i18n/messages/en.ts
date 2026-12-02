@@ -685,6 +685,8 @@ export const enLocale: LocalePlugin = {
     "chat.askNoAnswer": "(no answer)",
     "chat.askTimedOut": "Submitted after the timeout: not a user choice",
     "chat.askQuestionCount": "{count} questions",
+    "chat.todoTaskCountOne": "1 task",
+    "chat.todoTaskCount": "{count} tasks",
     "chat.planApproval": "Plan approval",
     "chat.planFeedback": "Feedback for another planning pass (optional)",
     "chat.refinePlan": "Continue planning",

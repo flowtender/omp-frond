@@ -685,6 +685,8 @@ export const zhCNLocale: LocalePlugin = {
     "chat.askNoAnswer": "（无回答）",
     "chat.askTimedOut": "超时后自动提交：并非用户的选择",
     "chat.askQuestionCount": "{count} 个问题",
+    "chat.todoTaskCountOne": "1 项任务",
+    "chat.todoTaskCount": "{count} 项任务",
     "chat.planApproval": "计划审批",
     "chat.planFeedback": "下一轮计划的反馈（可选）",
     "chat.refinePlan": "继续规划",
