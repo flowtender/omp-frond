@@ -45,13 +45,15 @@ function ActivityIcon() {
 }
 
 /** A panel that slides in from one edge of the column; its tab stays visible when closed and can be tapped or pulled. */
-function EdgeDrawer({ side, tabLabel, closeLabel, tab, open, onOpenChange, children }: {
+function EdgeDrawer({ side, tabLabel, closeLabel, tab, open, onOpenChange, bottom, children }: {
   side: "left" | "right";
   tabLabel: string;
   closeLabel: string;
   tab: ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Distance from the column's bottom edge to the drawer's bottom edge. */
+  bottom: number;
   children: ReactNode;
 }) {
   const drawerRef = useRef<HTMLDivElement>(null);
@@ -101,7 +103,7 @@ function EdgeDrawer({ side, tabLabel, closeLabel, tab, open, onOpenChange, child
       data-side={side}
       data-open={open || undefined}
       data-pulling={pulled !== null || undefined}
-      style={pulled === null ? undefined : { "--drawer-pull": `${pulled}px` } as CSSProperties}
+      style={{ "--drawer-bottom": `${bottom}px`, ...(pulled === null ? {} : { "--drawer-pull": `${pulled}px` }) } as CSSProperties}
       onKeyDown={(event) => { if (event.key === "Escape") onOpenChange(false); }}
     >
       <button
@@ -199,6 +201,7 @@ export function SessionDock({ columnRef, todoPhases, activity }: {
           closeLabel={t("dock.close")}
           tab={<><TodoIcon /><span>{todoDone}/{todoTotal}</span></>}
           open={drawerOpen("todo", hasTodo)}
+          bottom={bottom}
           onOpenChange={setDrawer("todo")}
         >
           <TodoChecklistPreview phases={todoPhases} />
@@ -211,6 +214,7 @@ export function SessionDock({ columnRef, todoPhases, activity }: {
           closeLabel={t("dock.close")}
           tab={<><ActivityIcon /><span>{activityRunning}</span></>}
           open={drawerOpen("activity", hasActivity)}
+          bottom={bottom}
           onOpenChange={setDrawer("activity")}
         >
           <SubagentPanel {...activity} />
