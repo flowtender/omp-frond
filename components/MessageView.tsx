@@ -47,7 +47,7 @@ import { canHighlightDiff, highlightDiffFile, MAX_STREAMING_HIGHLIGHT_CHARS, typ
 import { highlightChunked, sameTokens, type SyntaxToken } from "@/lib/syntax-lines";
 import { sourceFamily } from "@/lib/source-scan";
 import { applyPatchPreviewToFiles, applyPatchResultHasFailures, editResultDiffFiles, extractApplyPatchPaths, extractEditInputPaths, getApplyPatchInputText, parseApplyPatchInput, parseNumberedDiff, previewEditInput } from "@/lib/apply-patch";
-import { isApplyPatchToolName, isBashToolName, isEditToolName, isTodoToolName, isWriteToolName } from "@/lib/tool-names";
+import { isApplyPatchToolName, isBashToolName, isEditToolName, isWriteToolName } from "@/lib/tool-names";
 import { normalizeCustomPanelLines, parseAnsiLine, stripAnsi } from "@/lib/ansi";
 import { isToolCallExpanded, setToolCallExpanded, toolCallExpandedByDefault, toolCallFailureCount } from "@/lib/tool-call-expansion";
 import { useExpansionPreference, useToolExpansionPreference } from "@/lib/expansion-preference";
@@ -1470,7 +1470,7 @@ function ToolCallBody({ block, result, duration, liveTiming, cwd, hasFailure, to
   // omp keeps a live console card for bash and a checklist card for todo.
   const normalizedToolName = block.toolName.toLowerCase();
   const isBashTool = isBashToolName(normalizedToolName);
-  const isTodoTool = isTodoToolName(block.toolName);
+  const isTodoTool = normalizedToolName === "todo" || normalizedToolName.endsWith(".todo") || normalizedToolName.endsWith("_todo");
   const todoPhases = isTodoTool && !isStreamingInput ? getTodoPreviewPhases(block, result) : null;
 
   const askView = useAskAnswersView(block.toolCallId, !isStreamingInput && toolNameIs(block.toolName, "ask") ? result?.details : undefined, block.input);
