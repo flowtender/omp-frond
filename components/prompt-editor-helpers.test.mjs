@@ -4,6 +4,9 @@ import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true });
 const {
+  baseSourceText,
+  draftsAfterEdit,
+  draftsAfterSave,
   initialTabPath,
   matchingTemplatePattern,
   needsBlankPromptConfirmation,
@@ -11,6 +14,7 @@ const {
   previewKindOf,
   suggestedTemplateFileName,
   tabForFile,
+  tabKeyOf,
   tabTone,
   templateFileProblem,
   templateTabs,
@@ -114,13 +118,54 @@ test("the pattern the editor marks matches omp's own choice for every model name
 
 const entry = (pattern, extra = {}) => ({ pattern, configuredPath: `/a/${pattern}.md`, path: `/a/${pattern}.md`, editable: true, exists: true, content: "x", hash: "h", ...extra });
 
-test("template tabs mark only the entry the open chat's model selects, and flag files omp ignores", () => {
-  const tabs = templateTabs([entry("claude"), entry("gpt", { exists: false, content: "", hash: null })], "claude");
-  assert.deepEqual(tabs.map((tab) => [tab.pattern, tab.state, tab.level, tab.kind]), [["claude", "winner", "user", "template"], ["gpt", "open", "user", "template"]]);
+test("a template tab is in effect only when the chat's base prompt was built from its pattern and file, and flags files omp ignores", () => {
+  const entries = [entry("claude"), entry("gpt", { exists: false, content: "", hash: null })];
+  const tabs = templateTabs(entries, "claude", { kind: "model-template", pattern: "claude", path: "/a/claude.md" });
+  assert.deepEqual(tabs.map((tab) => [tab.pattern, tab.state, tab.matchesModel, tab.level, tab.kind]), [["claude", "winner", true, "user", "template"], ["gpt", "open", false, "user", "template"]]);
   assert.equal(templateFileProblem(tabs[0]), null);
   assert.equal(templateFileProblem(tabs[1]), "missing");
   assert.equal(templateFileProblem({ exists: true, content: " \n" }), "empty");
-  assert.equal(templateTabs([entry("claude")], undefined)[0].state, "open");
+
+  // The global map matches the chat's model, but the chat's prompt came from elsewhere.
+  for (const base of [undefined, { kind: "bundled" }, { kind: "file", path: "/p/.omp/SYSTEM.md", template: false }, { kind: "model-template", pattern: "claude", path: "/p/other.md" }]) {
+    const [claude] = templateTabs([entry("claude")], "claude", base);
+    assert.deepEqual([claude.state, claude.matchesModel], ["open", true], JSON.stringify(base));
+  }
+});
+
+test("two patterns that name one file stay separate tabs, and the file's draft is shared", () => {
+  const [first, second] = templateTabs([entry("claude", { path: "/a/shared.md" }), entry("sonnet", { path: "/a/shared.md" })], undefined, undefined);
+  assert.notEqual(tabKeyOf(first), tabKeyOf(second));
+  assert.equal(tabKeyOf(first), "claude");
+  assert.equal(tabKeyOf({ path: "/p/.omp/SYSTEM.md" }), "/p/.omp/SYSTEM.md");
+  assert.deepEqual(Object.keys(draftsAfterEdit({}, first, "typed")), ["/a/shared.md"]);
+});
+
+test("a draft begun on a missing file keeps checking against the missing file after the file appears", () => {
+  const missing = { path: "/a/new.md", content: "", hash: null };
+  const started = draftsAfterEdit({}, missing, "mine");
+  assert.deepEqual(started["/a/new.md"], { content: "mine", baseHash: null });
+  // Another writer created the file and the editor reloaded it; typing on goes on checking against the hash the draft began from.
+  const appeared = { path: "/a/new.md", content: "theirs", hash: "their-hash" };
+  assert.equal(draftsAfterEdit(started, appeared, "mine, more")["/a/new.md"].baseHash, null);
+});
+
+test("typing that arrives while a save is pending survives it and is based on the saved version", () => {
+  const tab = { path: "/a/x.md", content: "old", hash: "old-hash" };
+  const submitted = "first";
+  const sent = draftsAfterEdit({}, tab, submitted);
+  assert.deepEqual(draftsAfterSave(sent, "/a/x.md", submitted, "saved-hash"), {});
+  const typedMeanwhile = draftsAfterEdit(sent, tab, "first and more");
+  assert.deepEqual(draftsAfterSave(typedMeanwhile, "/a/x.md", submitted, "saved-hash"), { "/a/x.md": { content: "first and more", baseHash: "saved-hash" } });
+  assert.deepEqual(draftsAfterSave({}, "/a/x.md", submitted, "saved-hash"), {});
+});
+
+test("the base source reads as the file, the model template, or the bundled prompt with the reason a template was dropped", () => {
+  const translate = (key, params = {}) => `${key}:${Object.values(params).join("|")}`;
+  assert.equal(baseSourceText({ kind: "file", path: "/p/SYSTEM.md", template: false }, translate), "system.baseFile:/p/SYSTEM.md");
+  assert.equal(baseSourceText({ kind: "model-template", path: "/t.md", pattern: "claude" }, translate), "system.baseModelTemplate:/t.md|claude");
+  assert.equal(baseSourceText({ kind: "bundled" }, translate), "system.baseBundled:");
+  assert.equal(baseSourceText({ kind: "bundled", fallback: { path: "/t.md", reason: "invalid" } }, translate), "system.baseFallback.invalid:/t.md");
 });
 
 test("a suggested template file name is a single lowercase .md name the write route accepts", () => {

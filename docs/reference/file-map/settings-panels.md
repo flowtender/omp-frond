@@ -9,7 +9,6 @@ lib/display-path.ts                Display-only path shortening for the settings
 lib/expansion-preference.ts        Persists per-kind expansion modes for thinking, tool, process, and compaction panels, plus per-tool overrides of the tool mode (including icon-only), in browser storage and exposes them to React components.
 lib/font-preferences.ts            Stores and sanitizes UI and monospace font family and weight preferences, converting them into safe CSS font-family values for the app's styles.
 lib/plugin-package-settings.ts     Reads and normalizes the configured plugin package list from user and project settings files, supporting omp-frond's pi-compatible storage.
-lib/prompt-provenance.ts           Names the file that supplies a chat's base prompt and the context files and skills omp built into it.
 lib/python-formatter.ts            Formats Python source by piping it through an installed ruff or black formatter, caching which formatters are available.
 lib/skills-service.ts              Loads the skills an omp session sees for a working directory, with install info, warnings, and per-skill model-invocation flags for the skills panel.
 worker/api/format/python/route.ts  GET/POST Serves the Python formatter API, reporting installed ruff and black versions and formatting posted eval-cell source for display.

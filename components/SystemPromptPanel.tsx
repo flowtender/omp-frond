@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { sendAgentCommand, type RuntimeSessionBinding } from "@/lib/agent-client";
 import type { PromptProvenance } from "@/lib/api-types";
+import { baseSourceText } from "./prompt-editor-helpers";
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
@@ -43,11 +44,7 @@ export function SystemPromptPanel({ loading, prompt, translate, sessionId, runti
     <section className="system-prompt-panel" aria-label={translate("system.prompt")}>
       {provenance && (
         <div className="system-prompt-sources">
-          <div>
-            {provenance.baseFile
-              ? translate("system.baseFile", { file: provenance.baseFile })
-              : translate("system.baseBundled")}
-          </div>
+          <div>{baseSourceText(provenance.base, translate)}</div>
           {contextFiles.length > 0 && (
             <div>{translate("system.contextFiles")}: {contextFiles.map((source) => source.path ?? source.label).join(", ")}</div>
           )}

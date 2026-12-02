@@ -12,7 +12,7 @@ lib/blob-images.ts                     Maps images that omp stored in its conten
 lib/compact-modes.ts                   omp's one-off compaction modes (`session/compact-modes.ts` in the SDK), kept here because the browser cannot bundle the SDK.
 lib/message-signatures.ts              Strips provider signature fields from message content blocks so browser-facing copies omit model-context signatures.
 lib/normalize.ts                       NormalizeToolCalls() — field name mismatch between file format and our types.
-lib/rpc-manager.ts                     AgentSessionWrapper + registry + startRpcSession. (also: mcp, prompt-cache, session-dock, client, extensions-and-tools, models-and-auth, prompt-files, subagents, transcript)
+lib/rpc-manager.ts                     AgentSessionWrapper + registry + startRpcSession. (also: mcp, prompt-files, prompt-cache, session-dock, client, extensions-and-tools, models-and-auth, subagents, transcript)
 lib/session-family.ts                  Wraps each session in a family row for the sidebar, sorted by latest activity.
 lib/session-fork-name.ts               Builds the display name for a forked session copy, pairing a shortened source title with a random hex suffix so the copy can be told apart in the sidebar tree.
 lib/session-fork.ts                    Writes a session fork to disk as a named copy of a session's branch, beside the source, without starting an agent.

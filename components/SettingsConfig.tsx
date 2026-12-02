@@ -28,6 +28,7 @@ import { useMcpOAuth } from "@/hooks/useMcpOAuth";
 import { McpOAuthStatus } from "./McpOAuthStatus";
 import { PromptsSettings } from "./PromptsSettings";
 import { ApplyToChatOffer } from "./ApplyToChatOffer";
+import { useApplyOffer } from "@/hooks/useApplyOffer";
 import { loadMcpDrafts, mcpDraftProblem, newDraftKey, savedDraftKey, saveMcpDrafts, type McpDraft } from "@/lib/mcp-drafts";
 import type { ProjectTrustStatus } from "@/lib/api-types";
 import { focusModalPanel, listenForPanelEscape } from "@/lib/stacked-dialog";
@@ -625,7 +626,7 @@ function McpSettings({ cwd, sessionId, chatName, runtimeId, openingId, onRuntime
   const [stored, setStored] = useState<{ key: string; drafts: Record<string, McpDraft> }>({ key: "", drafts: {} });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [applyPending, setApplyPending] = useState(false);
+  const applyOffer = useApplyOffer({ sessionId, runtimeId, openingId, chatName });
   const [toggling, setToggling] = useState<string | null>(null);
   const [authNote, setAuthNote] = useState<string | null>(null);
 
@@ -739,7 +740,7 @@ function McpSettings({ cwd, sessionId, chatName, runtimeId, openingId, onRuntime
       if (!response.ok || result.error) throw new Error(result.error ?? `HTTP ${response.status}`);
       dropDraft(item.key);
       setSelectedKey(savedDraftKey(shownName));
-      setApplyPending(true);
+      applyOffer.offer();
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -760,7 +761,7 @@ function McpSettings({ cwd, sessionId, chatName, runtimeId, openingId, onRuntime
       });
       const result = await response.json() as { error?: string };
       if (!response.ok || result.error) throw new Error(result.error ?? `HTTP ${response.status}`);
-      setApplyPending(true);
+      applyOffer.offer();
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -795,13 +796,9 @@ function McpSettings({ cwd, sessionId, chatName, runtimeId, openingId, onRuntime
         <p className={styles.contentDescription}>Edit native OMP MCP configuration files by scope and enable or disable their servers. Values that may contain credentials are redacted; leave a redaction unchanged to keep the stored value. A saved edit reaches the chat you have open only if you apply it; the chat&apos;s servers, with their status and Reconnect, are in the MCP panel on its toolbar.</p>
       </header>
       <ApplyToChatOffer
-        pending={applyPending}
-        onDone={() => setApplyPending(false)}
+        target={applyOffer.target}
+        onDone={applyOffer.dismiss}
         command="reload_mcp"
-        chatName={chatName}
-        sessionId={sessionId}
-        runtimeId={runtimeId}
-        openingId={openingId}
         onRuntimeIdentity={onRuntimeIdentity}
       />
       <div className={styles.settingsBody}>

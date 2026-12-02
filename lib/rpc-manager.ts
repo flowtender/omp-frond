@@ -51,7 +51,7 @@ import { isMcpReconnectCommand } from "./mcp-command";
 import { isStreamingBuiltinSlashCommand } from "./slash-command-streaming";
 import { readMcpStatus, restartMcpServer } from "./mcp-status";
 import { previewSessionOf, renderPromptPreview } from "./prompt-preview";
-import { readPromptProvenance } from "./prompt-provenance";
+import { PromptBaseTracker, readPromptProvenance } from "./prompt-provenance";
 import { invalidatePromptFileCache } from "./prompt-sources";
 import { isPathWithinRoots } from "./path-security";
 import { assertPromptCacheLossConfirmed, livePromptCacheReport } from "./prompt-cache";
@@ -431,6 +431,8 @@ type AgentSessionWrapperOptions = {
   projectTrusted?: boolean;
   /** The MCP manager the SDK created for this session; absent when MCP is disabled or the session shares one. */
   mcpManager?: McpManagerLike;
+  /** The options object `createAgentSession` was given; the SDK reads `appendSystemPrompt` from it on every prompt rebuild. */
+  systemPromptInputs?: Pick<CreateAgentSessionOptions, "appendSystemPrompt">;
 };
 
 export class AgentSessionWrapper {
@@ -500,6 +502,8 @@ export class AgentSessionWrapper {
   private readonly suppressCompletionNotifications: boolean = false;
   readonly projectTrusted: boolean;
   private readonly mcpManager?: McpManagerLike;
+  private readonly systemPromptInputs?: Pick<CreateAgentSessionOptions, "appendSystemPrompt">;
+  private readonly promptBase: PromptBaseTracker;
   private projectPolicyLeases = 0;
   private extensionsBound = false;
   private extensionBindingPromise: Promise<void> | null = null;
@@ -544,6 +548,8 @@ export class AgentSessionWrapper {
     this.suppressCompletionNotifications = asOptions.suppressCompletionNotifications ?? false;
     this.projectTrusted = asOptions.projectTrusted ?? false;
     this.mcpManager = asOptions.mcpManager;
+    this.systemPromptInputs = asOptions.systemPromptInputs;
+    this.promptBase = new PromptBaseTracker(this.inner, () => this.cwd);
     this.subagents = new RpcSubagentRegistry(eventBus as EventBus, (frame) => {
       const event = frame as unknown as AgentEvent;
       this.rememberSubagentFrame(event);
@@ -682,6 +688,24 @@ export class AgentSessionWrapper {
 
   get cwd(): string {
     return this.inner.sessionManager.getCwd();
+  }
+
+  /** Records which base prompt source the session was just built from; if that fails, the source is found when the inspector asks. */
+  async capturePromptBase(): Promise<void> {
+    await this.promptBase.capture().catch(() => undefined);
+  }
+
+  /**
+   * Re-reads what the prompt builds from that the SDK holds apart from the files it discovers on every build:
+   * this chat's settings, which can be a copy made for its cwd that lacks a template map saved since, and the
+   * append and title prompts the session was created with.
+   */
+  private async reloadPromptInputs(): Promise<void> {
+    await this.inner.settings.reloadFromDisk();
+    invalidatePromptFileCache(this.cwd);
+    const { appendPrompt, titlePrompt } = await resolveSessionSystemPrompts(this.cwd);
+    if (this.systemPromptInputs) this.systemPromptInputs.appendSystemPrompt = appendPrompt || undefined;
+    this.inner.setTitleSystemPrompt?.(titlePrompt);
   }
 
   /**
@@ -1965,7 +1989,9 @@ export class AgentSessionWrapper {
           throw new Error("Wait for the current response to finish before applying the system prompt.");
         }
         this.confirmPromptCacheLoss({ kind: "prompt" }, command.confirmCacheLoss === true);
+        await this.reloadPromptInputs();
         await this.inner.refreshBaseSystemPrompt?.();
+        await this.capturePromptBase();
         return { success: true };
       }
 
@@ -1981,7 +2007,7 @@ export class AgentSessionWrapper {
       }
 
       case "get_prompt_provenance": {
-        return readPromptProvenance(this.cwd, this.inner.systemPromptSources);
+        return readPromptProvenance(this.promptBase, this.inner.systemPromptSources);
       }
 
       case "restart_mcp_server": {
@@ -3317,7 +3343,7 @@ export async function startRpcSession(
     if (!policy.decided) throw new RpcProjectTrustError(428);
     const projectTrusted = policy.trusted;
     // omp caches file contents for the process; a prompt file edited elsewhere must reach this session.
-    await invalidatePromptFileCache(sessionCwd);
+    invalidatePromptFileCache(sessionCwd);
 
     {
       const runtime = await getOmpRuntime();
@@ -3403,11 +3429,12 @@ export async function startRpcSession(
 
       const session = inner as unknown as AgentSessionLike;
 
-      const wrapper = new AgentSessionWrapper(session, { eventBus, projectTrusted, mcpManager });
+      const wrapper = new AgentSessionWrapper(session, { eventBus, projectTrusted, mcpManager, systemPromptInputs: sessionOptions });
       wrapper.bindToolUiContext(
         setToolUIContext as unknown as (uiContext: ExtensionUiContextLike, hasUI: boolean) => void,
       );
       wrapper.start();
+      await wrapper.capturePromptBase();
 
       const realSessionId = inner.sessionId as string;
       if (!sessionFile) bindProjectOpening(options.openingId, realSessionId);

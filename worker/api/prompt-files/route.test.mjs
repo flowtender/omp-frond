@@ -163,6 +163,49 @@ test("a symlinked .omp directory or prompt file pointing outside the allowed roo
   await rm(outside, { recursive: true, force: true });
 });
 
+test("a listing marks a project file that links outside the allowed roots as restricted and never returns its text", async () => {
+  const dir = await project("restricted-read");
+  const outside = await mkdtemp(join(tmpdir(), "omp-frond-outside-"));
+  await writeFile(join(outside, "secret.md"), "secret marker");
+  await mkdir(join(dir, ".omp"));
+  await symlink(join(outside, "secret.md"), join(dir, ".omp", "SYSTEM.md"));
+  const response = await GET(new Request(url({ cwd: dir })));
+  const text = await response.text();
+  assert.equal(response.status, 200);
+  assert.equal(text.includes("secret marker"), false);
+  const [base] = JSON.parse(text).blocks;
+  const linked = base.candidates.find((candidate) => candidate.path === join(dir, ".omp", "SYSTEM.md"));
+  assert.deepEqual([linked.exists, linked.restricted, linked.content, linked.hash], [true, true, "", null]);
+  await rm(outside, { recursive: true, force: true });
+});
+
+test("saves that start from the same hash let one through and answer 409 to the rest", async () => {
+  const dir = await project("race");
+  const file = join(dir, ".omp", "APPEND_SYSTEM.md");
+  await mkdir(join(dir, ".omp"));
+  await writeFile(file, "base");
+  const texts = ["a", "b", "c"];
+  const answers = await Promise.all(texts.map((content) => put({ cwd: dir, path: file, content, baseHash: sha256("base") })));
+  assert.deepEqual(answers.map((answer) => answer.status).sort(), [200, 409, 409]);
+  assert.equal(await readFile(file, "utf8"), texts[answers.findIndex((answer) => answer.status === 200)]);
+});
+
+test("a template file saves in the templates directory, and a link out of that directory is refused", async () => {
+  const dir = await project("templates");
+  const promptsDir = join(agentDir, "prompts");
+  await mkdir(promptsDir, { recursive: true });
+  const file = join(promptsDir, "claude.md");
+  assert.equal((await put({ cwd: dir, path: file, content: "template", baseHash: null })).status, 200);
+  assert.equal(await readFile(file, "utf8"), "template");
+
+  const outside = await mkdtemp(join(tmpdir(), "omp-frond-outside-"));
+  await writeFile(join(outside, "target.md"), "precious");
+  await symlink(join(outside, "target.md"), join(promptsDir, "linked.md"));
+  assert.equal((await put({ cwd: dir, path: join(promptsDir, "linked.md"), content: "x", baseHash: sha256("precious"), force: true })).status, 403);
+  assert.equal(await readFile(join(outside, "target.md"), "utf8"), "precious");
+  await rm(outside, { recursive: true, force: true });
+});
+
 test("a body missing a field or carrying a wrongly typed one is a 400", async () => {
   const dir = await project("malformed");
   const file = join(dir, ".omp", "SYSTEM.md");

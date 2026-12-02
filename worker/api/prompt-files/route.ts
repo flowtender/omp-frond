@@ -16,7 +16,7 @@ export async function GET(req: Request) {
     return Response.json({ error: "Access denied" }, { status: 403 });
   }
   try {
-    const body: PromptBlocksResponse = { blocks: await readPromptBlocks(cwd), templates: await readPromptTemplates() };
+    const body: PromptBlocksResponse = { blocks: await readPromptBlocks(cwd, await getAllowedFileRoots()), templates: await readPromptTemplates() };
     return Response.json(body);
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });

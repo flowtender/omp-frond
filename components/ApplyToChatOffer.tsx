@@ -1,21 +1,18 @@
 "use client";
 
-/** Offers to apply a saved prompt-file or MCP edit to the open chat, naming it and asking first while its prompt cache is warm. */
+/** Offers to apply a saved prompt-file or MCP edit to the chat that was open when it was saved, asking first while its prompt cache is warm. */
 
 import { useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import type { ApplyTarget } from "@/hooks/useApplyOffer";
 import { useSessionReload, type SessionApplyCommand } from "@/hooks/useSessionReload";
 import type { RuntimeSessionBinding } from "@/lib/agent-client";
 
 interface Props {
-  /** True after a save; the offer shows until the edit is applied or dismissed. */
-  pending: boolean;
+  /** The chat the edit was saved for; the offer shows until the edit is applied or dismissed. */
+  target: ApplyTarget | null;
   onDone: () => void;
   command: Exclude<SessionApplyCommand, "reload">;
-  chatName: string | undefined;
-  sessionId: string | null | undefined;
-  runtimeId?: string;
-  openingId?: string;
   onRuntimeIdentity?: RuntimeSessionBinding["onIdentity"];
 }
 
@@ -24,13 +21,19 @@ const OFFER_TEXT_KEYS = {
   reload_mcp: "applyOffer.mcp",
 } as const;
 
-export function ApplyToChatOffer({ pending, onDone, command, chatName, sessionId, runtimeId, openingId, onRuntimeIdentity }: Props) {
+export function ApplyToChatOffer({ target, onDone, command, onRuntimeIdentity }: Props) {
   const { t } = useI18n();
-  const { reload, dialog } = useSessionReload({ sessionId, runtimeId, openingId, onRuntimeIdentity, command });
+  const { reload, dialog } = useSessionReload({
+    sessionId: target?.sessionId,
+    runtimeId: target?.runtimeId,
+    openingId: target?.openingId,
+    onRuntimeIdentity,
+    command,
+  });
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!pending || !sessionId) return null;
+  if (!target) return null;
 
   const apply = async () => {
     setApplying(true);
@@ -48,7 +51,7 @@ export function ApplyToChatOffer({ pending, onDone, command, chatName, sessionId
   return (
     <div className="apply-offer" role="status">
       {dialog}
-      <span>{t(OFFER_TEXT_KEYS[command], { chat: chatName || t("applyOffer.thisChat") })}{error && <> {error}</>}</span>
+      <span>{t(OFFER_TEXT_KEYS[command], { chat: target.chatName || t("applyOffer.thisChat") })}{error && <> {error}</>}</span>
       <div className="apply-offer-actions">
         <button type="button" className="apply-offer-dismiss" onClick={onDone} disabled={applying}>{t("applyOffer.dismiss")}</button>
         <button type="button" onClick={() => void apply()} disabled={applying}>{applying ? t("applyOffer.applying") : t("applyOffer.apply")}</button>

@@ -235,6 +235,8 @@ export interface AgentSessionLike {
   /** Reconnects the session's own MCP servers against the current config files and rebinds their tools; undefined when the session shares or disables MCP. */
   reloadMCPServers?(): Promise<{ errors: ReadonlyMap<string, string> } | undefined>;
   refreshBaseSystemPrompt?(): Promise<void>;
+  /** Replaces the title-generation prompt the session was created with; `undefined` returns it to omp's bundled one. */
+  setTitleSystemPrompt?(prompt: string | undefined): void;
   /** The context files and skills omp built into the system prompt; absent before the first build. */
   readonly systemPromptSources?: { readonly sources: ReadonlyArray<{ kind: "instruction-files" | "skills"; label: string; path?: string }> };
   subscribe(listener: (event: AgentSessionEvent) => void): () => void;

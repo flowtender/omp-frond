@@ -1,5 +1,6 @@
 /** Lists each prompt block's candidate files with content hashes and whether omp uses, overrides or would be overridden by each. */
 
+import { existsSync } from "fs";
 import { createHash } from "crypto";
 import { readdir, readFile, stat } from "fs/promises";
 import { homedir } from "os";
@@ -7,10 +8,12 @@ import path from "path";
 import { clearCache, findRepoRoot, invalidate } from "@oh-my-pi/pi-coding-agent/capability/fs";
 import type { SystemPrompt } from "@oh-my-pi/pi-coding-agent/capability/system-prompt";
 import { loadCapability } from "@oh-my-pi/pi-coding-agent/discovery";
+import { getProjectPathCandidates, getUserPathCandidates } from "@oh-my-pi/pi-coding-agent/discovery/agents";
 import { getProjectAncestorDirs } from "@oh-my-pi/pi-coding-agent/discovery/builtin";
 import { discoverSystemPromptOverride, discoverTitleSystemPromptFile } from "@oh-my-pi/pi-coding-agent/system-prompt";
 import { CONFIG_DIR_NAME, getAgentDir } from "@oh-my-pi/pi-utils";
 import type { PromptBlockId, PromptBlockView, PromptCandidate, PromptScope } from "./api-types";
+import { isPathWithinRoots, resolveRealLocation, resolveRealRoots } from "./path-security";
 import { discoverPromptFile } from "./session-system-prompt";
 
 /**
@@ -31,7 +34,16 @@ interface ProjectConfigLocation {
   nearest: string | undefined;
 }
 
+/** The allowed file roots, lexical and with links resolved, that a project candidate must lie inside. */
+interface Containment {
+  roots: Set<string>;
+  realRoots: Set<string>;
+}
+
 type Unstated = Omit<PromptCandidate, "state">;
+
+const BASE_FILE_NAMES = ["SYSTEM.md", "SYSTEM_TEMPLATE.md"] as const;
+const APPEND_AND_TITLE_FILE_NAMES = ["APPEND_SYSTEM.md", "TITLE_SYSTEM.md"] as const;
 
 const BASE_GROUPS = [
   { level: "project", kind: "text", file: "SYSTEM.md" },
@@ -39,6 +51,8 @@ const BASE_GROUPS = [
   { level: "user", kind: "text", file: "SYSTEM.md" },
   { level: "user", kind: "template", file: "SYSTEM_TEMPLATE.md" },
 ] as const;
+
+const RESTRICTED = Symbol("restricted");
 
 export function hashPromptContent(content: string): string {
   return createHash("sha256").update(content).digest("hex");
@@ -56,20 +70,34 @@ export async function readIfPresent(file: string): Promise<string | null> {
   }
 }
 
+/**
+ * A candidate's text, `null` when absent, or `RESTRICTED` when a project file or one of its directories links
+ * outside the allowed roots. The text comes from the resolved path that was checked, not from the link.
+ */
+async function readCandidate(file: string, level: PromptCandidate["level"], containment: Containment): Promise<string | null | typeof RESTRICTED> {
+  if (level === "user") return readIfPresent(file);
+  const real = resolveRealLocation(file);
+  if (isPathWithinRoots(file, containment.roots) && isPathWithinRoots(real, containment.realRoots)) return readIfPresent(real);
+  return existsSync(real) ? RESTRICTED : null;
+}
+
 async function candidateFor(
   file: string,
   level: PromptCandidate["level"],
   kind: PromptCandidate["kind"],
+  containment: Containment,
   provider: { id: string; name: string } = NATIVE_PROVIDER,
 ): Promise<Unstated> {
-  const content = await readIfPresent(file);
+  const read = await readCandidate(file, level, containment);
+  const content = typeof read === "string" ? read : null;
   return {
     path: file,
     level,
     kind,
     providerId: provider.id,
     providerName: provider.name,
-    exists: content !== null,
+    exists: read !== null,
+    ...(read === RESTRICTED ? { restricted: true as const } : {}),
     content: content ?? "",
     hash: content === null ? null : hashPromptContent(content),
   };
@@ -129,7 +157,7 @@ function scopesFor(cwd: string, repoRoot: string | null, nearest: string | undef
   return scopes;
 }
 
-async function baseBlock(cwd: string, project: ProjectConfigLocation): Promise<PromptBlockView> {
+async function baseBlock(cwd: string, project: ProjectConfigLocation, containment: Containment): Promise<PromptBlockView> {
   const [override, loaded] = await Promise.all([
     discoverSystemPromptOverride(cwd),
     loadCapability<SystemPrompt>("system-prompt", { cwd }),
@@ -137,12 +165,12 @@ async function baseBlock(cwd: string, project: ProjectConfigLocation): Promise<P
   const ordered: Unstated[] = [];
   for (const { level, kind, file } of BASE_GROUPS) {
     const dir = level === "project" ? project.nearest : getAgentDir();
-    if (dir) ordered.push(await candidateFor(path.join(dir, file), level, kind));
+    if (dir) ordered.push(await candidateFor(path.join(dir, file), level, kind, containment));
     const native = ordered.at(-1)?.path;
     for (const item of loaded.all) {
       if (item.level !== level || (item.kind ?? "text") !== kind || item._source.provider === NATIVE_PROVIDER.id) continue;
       if (item.path === native) continue;
-      ordered.push(await candidateFor(item.path, level, kind, { id: item._source.provider, name: item._source.providerName }));
+      ordered.push(await candidateFor(item.path, level, kind, containment, { id: item._source.provider, name: item._source.providerName }));
     }
   }
   return {
@@ -159,10 +187,11 @@ async function appendOrTitleBlock(
   winnerPath: string | undefined,
   cwd: string,
   project: ProjectConfigLocation,
+  containment: Containment,
 ): Promise<PromptBlockView> {
   const ordered = await Promise.all([
-    candidateFor(path.join(cwd, CONFIG_DIR_NAME, file), "project", "text"),
-    candidateFor(path.join(getAgentDir(), file), "user", "text"),
+    candidateFor(path.join(cwd, CONFIG_DIR_NAME, file), "project", "text", containment),
+    candidateFor(path.join(getAgentDir(), file), "user", "text", containment),
   ]);
   return {
     id,
@@ -172,27 +201,54 @@ async function appendOrTitleBlock(
   };
 }
 
-async function buildPromptBlocks(cwd: string): Promise<PromptBlockView[]> {
+/**
+ * Every block's candidates for a session started in `cwd`, read fresh from disk. A project candidate
+ * that links outside `roots` is listed as `restricted` and its text is never read.
+ */
+export async function readPromptBlocks(cwd: string, roots: Set<string>): Promise<PromptBlockView[]> {
+  clearCache();
   const project = await locateProjectConfig(cwd);
+  const containment: Containment = { roots, realRoots: resolveRealRoots(roots) };
   return Promise.all([
-    baseBlock(cwd, project),
-    appendOrTitleBlock("append", "APPEND_SYSTEM.md", discoverPromptFile("APPEND_SYSTEM.md", cwd), cwd, project),
-    appendOrTitleBlock("title", "TITLE_SYSTEM.md", discoverTitleSystemPromptFile(cwd), cwd, project),
+    baseBlock(cwd, project, containment),
+    appendOrTitleBlock("append", "APPEND_SYSTEM.md", discoverPromptFile("APPEND_SYSTEM.md", cwd), cwd, project, containment),
+    appendOrTitleBlock("title", "TITLE_SYSTEM.md", discoverTitleSystemPromptFile(cwd), cwd, project, containment),
   ]);
 }
 
-/** Every block's candidates for a session started in `cwd`, read fresh from disk. */
-export async function readPromptBlocks(cwd: string): Promise<PromptBlockView[]> {
-  clearCache();
-  return buildPromptBlocks(cwd);
+/** `cwd` and every directory above it. */
+function ancestorDirs(cwd: string): string[] {
+  const dirs: string[] = [];
+  for (let current = path.resolve(cwd); !dirs.includes(current); current = path.dirname(current)) dirs.push(current);
+  return dirs;
+}
+
+/** Every path omp could read a prompt file from for `cwd`, whether or not a file is there, listed from the path rules alone. */
+function promptFilePaths(cwd: string): string[] {
+  const context = { cwd, home: homedir(), repoRoot: null };
+  const paths = new Set<string>();
+  for (const file of BASE_FILE_NAMES) {
+    for (const candidate of [...getProjectPathCandidates(context, file), ...getUserPathCandidates(context, file), path.join(getAgentDir(), file)]) {
+      paths.add(candidate);
+    }
+    for (const dir of ancestorDirs(cwd)) paths.add(path.join(dir, CONFIG_DIR_NAME, file));
+  }
+  for (const file of APPEND_AND_TITLE_FILE_NAMES) {
+    paths.add(path.join(cwd, CONFIG_DIR_NAME, file));
+    paths.add(path.join(getAgentDir(), file));
+  }
+  return [...paths];
 }
 
 /**
- * Drops omp's cached contents of every prompt-file candidate for `cwd`, so a session started now reads
- * edits made outside omp-frond. Other cached files and listings stay.
+ * Drops omp's cached contents and directory listings for every path a prompt file for `cwd` could be read
+ * from, so a session started now reads edits and new files made outside omp-frond. A cached absence
+ * hides a file created since, so the paths are listed without asking omp's discovery, which reads the
+ * cache, and without reading any file. Other cached files and listings stay.
  */
-export async function invalidatePromptFileCache(cwd: string): Promise<void> {
-  for (const block of await buildPromptBlocks(cwd)) {
-    for (const candidate of block.candidates) invalidate(candidate.path);
+export function invalidatePromptFileCache(cwd: string): void {
+  for (const file of promptFilePaths(cwd)) {
+    invalidate(file);
+    invalidate(path.dirname(file));
   }
 }

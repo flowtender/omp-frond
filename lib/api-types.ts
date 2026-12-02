@@ -739,9 +739,11 @@ export interface PromptCandidate {
   providerId: string;
   providerName: string;
   exists: boolean;
-  /** Empty when the file does not exist. */
+  /** The file exists but lies outside the allowed file roots (a project link pointing elsewhere), so its text is withheld and it cannot be saved. */
+  restricted?: true;
+  /** Empty when the file does not exist or is restricted. */
   content: string;
-  /** sha256 of `content`; `null` when the file does not exist. */
+  /** sha256 of `content`; `null` when the file does not exist or is restricted. */
   hash: string | null;
   state: PromptCandidateState;
 }
@@ -761,10 +763,18 @@ export interface PromptBlockView {
   scopes: PromptScope[];
 }
 
-/** Where a chat's system prompt came from: the file behind its base prompt and the context files and skills built into it. */
+/**
+ * The base prompt a chat was built with. `file`: a `SYSTEM.md` or `SYSTEM_TEMPLATE.md`. `model-template`: the
+ * `systemPromptTemplates` file for the chat's model. `bundled`: omp's own prompt, with the template omp tried and dropped, if any.
+ */
+export type PromptBaseSource =
+  | { kind: "file"; path: string; template: boolean }
+  | { kind: "model-template"; path: string; pattern: string }
+  | { kind: "bundled"; fallback?: { path: string; reason: "missing" | "empty" | "invalid" } };
+
+/** Where a chat's system prompt came from: the base prompt's source and the context files and skills built into it. */
 export interface PromptProvenance {
-  /** The `SYSTEM.md` or `SYSTEM_TEMPLATE.md` omp uses; `null` when omp uses its bundled prompt. */
-  baseFile: string | null;
+  base: PromptBaseSource;
   sources: Array<{ kind: "instruction-files" | "skills"; label: string; path?: string }>;
 }
 

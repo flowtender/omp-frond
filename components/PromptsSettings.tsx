@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import { useApplyOffer } from "@/hooks/useApplyOffer";
 import { sendAgentCommand, type RuntimeSessionBinding } from "@/lib/agent-client";
 import type {
   PromptBlockId,
@@ -12,10 +13,14 @@ import type {
   PromptFileConflictResponse,
   PromptFileSaveResponse,
   PromptPreviewResult,
+  PromptProvenance,
   PromptTemplatesView,
 } from "@/lib/api-types";
 import { PromptEditorDialog } from "./PromptEditorDialog";
 import {
+  baseSourceText,
+  draftsAfterEdit,
+  draftsAfterSave,
   fileNameOf,
   initialTabPath,
   matchingTemplatePattern,
@@ -24,11 +29,13 @@ import {
   previewKindOf,
   suggestedTemplateFileName,
   tabForFile,
+  tabKeyOf,
   tabTone,
   templateFileProblem,
   templateTabs,
   typedDirectoryProblem,
   type PromptNewFile,
+  type PromptDrafts,
   type PromptTab,
 } from "./prompt-editor-helpers";
 import { ApplyToChatOffer } from "./ApplyToChatOffer";
@@ -40,12 +47,6 @@ const VIEW_IDS: readonly PromptView[] = ["base", "append", "title", "templates"]
 const PREVIEW_DEBOUNCE_MS = 400;
 const TEMPLATES_URL = "/api/prompt-files/templates";
 const JSON_HEADERS = { "Content-Type": "application/json" };
-
-interface Draft {
-  content: string;
-  /** The hash the tab had when editing began, which the save sends so a change made meanwhile is caught. */
-  baseHash: string | null;
-}
 
 type Dialog =
   | { kind: "blank"; tab: PromptTab }
@@ -81,11 +82,11 @@ export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId
   const [viewId, setViewId] = useState<PromptView>("base");
   const [selected, setSelected] = useState<Partial<Record<PromptView, string>>>({});
   const [extraTabs, setExtraTabs] = useState<Array<{ blockId: PromptBlockId; tab: PromptTab }>>([]);
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [drafts, setDrafts] = useState<PromptDrafts>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  const [applyPending, setApplyPending] = useState(false);
+  const applyOffer = useApplyOffer({ sessionId, runtimeId, openingId, chatName });
   const [adding, setAdding] = useState(false);
   const [typedDirectory, setTypedDirectory] = useState("");
   const [newBaseFile, setNewBaseFile] = useState<PromptNewFile>("SYSTEM.md");
@@ -93,7 +94,8 @@ export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId
   /** `null` until the user edits the file name, so the proposal keeps following the pattern. */
   const [newFileName, setNewFileName] = useState<string | null>(null);
   const [modelSuggestions, setModelSuggestions] = useState<string[]>([]);
-  const [activeModel, setActiveModel] = useState<string | undefined>(undefined);
+  /** What the open chat reports for the templates view: its model and the source its base prompt was built from. */
+  const [chatPrompt, setChatPrompt] = useState<{ model?: string; provenance?: PromptProvenance }>({});
   const [addProblem, setAddProblem] = useState<string | null>(null);
   const [preview, setPreview] = useState<PreviewState>({ status: "idle" });
   const binding = useRef<RuntimeSessionBinding>({ current: null });
@@ -114,15 +116,17 @@ export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId
   }, [cwd]);
   useEffect(() => { void load(); }, [load]);
 
-  // The open chat's model marks the template tab omp applies to it; opening a dormant chat's state is what the preview does too.
+  // The open chat's model and the base prompt it was built from mark the template tab in effect; opening a dormant chat's state is what the preview does too.
   useEffect(() => {
     if (viewId !== "templates" || !sessionId) return;
     let current = true;
-    sendAgentCommand<{ model?: { provider: string; id: string } }>(sessionId, { type: "get_state" }, binding.current)
-      .then((state) => { if (current) setActiveModel(state?.model ? `${state.model.provider}/${state.model.id}` : undefined); })
-      .catch(() => { if (current) setActiveModel(undefined); });
+    (async () => {
+      const state = await sendAgentCommand<{ model?: { provider: string; id: string } }>(sessionId, { type: "get_state" }, binding.current);
+      const provenance = await sendAgentCommand<PromptProvenance>(sessionId, { type: "get_prompt_provenance" }, binding.current);
+      if (current) setChatPrompt({ model: state?.model ? `${state.model.provider}/${state.model.id}` : undefined, provenance });
+    })().catch(() => { if (current) setChatPrompt({}); });
     return () => { current = false; };
-  }, [viewId, sessionId]);
+  }, [viewId, sessionId, applyOffer.target]);
 
   // Model ids only suggest a fragment; the user can type any.
   useEffect(() => {
@@ -135,34 +139,29 @@ export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId
   }, [adding, viewId, cwd, modelSuggestions.length]);
 
   const block = viewId === "templates" ? undefined : blocks?.find((item) => item.id === viewId);
-  const activePattern = matchingTemplatePattern(templates?.entries.map((entry) => entry.pattern) ?? [], activeModel);
+  const matchingPattern = matchingTemplatePattern(templates?.entries.map((entry) => entry.pattern) ?? [], chatPrompt.model);
+  const chatBase = chatPrompt.provenance?.base;
   const tabs = useMemo((): PromptTab[] => {
-    if (viewId === "templates") return templateTabs(templates?.entries ?? [], activePattern);
+    if (viewId === "templates") return templateTabs(templates?.entries ?? [], matchingPattern, chatBase);
     if (!block) return [];
     const extras = extraTabs
       .filter((extra) => extra.blockId === block.id && !block.candidates.some((candidate) => candidate.path === extra.tab.path))
       .map((extra) => extra.tab);
     return [...block.candidates, ...extras];
-  }, [viewId, block, extraTabs, templates, activePattern]);
-  const defaultPath = viewId === "templates" ? tabs.find((item) => item.state === "winner")?.path : block && initialTabPath(block);
-  const tab = tabs.find((item) => item.path === (selected[viewId] ?? defaultPath)) ?? tabs[0];
+  }, [viewId, block, extraTabs, templates, matchingPattern, chatBase]);
+  const defaultKey = viewId === "templates" ? tabs.find((item) => item.state === "winner")?.pattern : block && initialTabPath(block);
+  const tab = tabs.find((item) => tabKeyOf(item) === (selected[viewId] ?? defaultKey)) ?? tabs[0];
   const draft = tab ? drafts[tab.path] : undefined;
   const content = draft?.content ?? tab?.content ?? "";
   const dirty = draft !== undefined;
-  const readOnly = tab?.editable === false;
+  const readOnly = tab?.editable === false || tab?.restricted === true;
   const previewKind = viewId === "templates" ? "template" : tab ? previewKindOf(tab.path) : "text";
   const previews = viewId === "base" || viewId === "templates";
   const baseWinnerPath = blocks?.find((item) => item.id === "base")?.winnerPath ?? null;
   const problem = viewId === "templates" && tab ? templateFileProblem(tab) : null;
 
   const edit = (value: string) => {
-    if (!tab) return;
-    setDrafts((current) => {
-      const next = { ...current };
-      if (value === tab.content) delete next[tab.path];
-      else next[tab.path] = { content: value, baseHash: current[tab.path]?.baseHash ?? tab.hash };
-      return next;
-    });
+    if (tab) setDrafts((current) => draftsAfterEdit(current, tab, value));
   };
 
   const discard = (path: string) => setDrafts((current) => {
@@ -218,8 +217,9 @@ export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId
       setExtraTabs((current) => current.map((extra) => extra.tab.path === target.path
         ? { ...extra, tab: { ...extra.tab, exists: true, content: pending.content, hash: body.hash } }
         : extra));
-      discard(target.path);
-      setApplyPending(true);
+      // Typing that arrived while the request was pending stays as a draft on the saved version.
+      setDrafts((current) => draftsAfterSave(current, target.path, pending.content, body.hash));
+      applyOffer.offer();
       await load();
     } catch (error) {
       setSaveError(errorText(error));
@@ -273,9 +273,9 @@ export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId
       });
       if (!ok) throw new Error(body.error ?? "Could not add the template");
       setTemplates(body);
-      setApplyPending(true);
+      applyOffer.offer();
       const added = body.entries.find((entry) => entry.pattern === pattern);
-      if (added) setSelected((current) => ({ ...current, templates: added.path }));
+      if (added) setSelected((current) => ({ ...current, templates: added.pattern }));
       setAdding(false);
       setNewPattern("");
       setNewFileName(null);
@@ -294,8 +294,9 @@ export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId
       });
       if (!ok) throw new Error(body.error ?? "Could not remove the template");
       setTemplates(body);
-      discard(target.path);
-      setApplyPending(true);
+      // Another pattern can share the file, and its draft is the same text.
+      if (!body.entries.some((entry) => entry.path === target.path)) discard(target.path);
+      applyOffer.offer();
     } catch (error) {
       setSaveError(errorText(error));
     }
@@ -312,13 +313,9 @@ export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId
       </header>
 
       <ApplyToChatOffer
-        pending={applyPending}
-        onDone={() => setApplyPending(false)}
+        target={applyOffer.target}
+        onDone={applyOffer.dismiss}
         command="refresh_system_prompt"
-        chatName={chatName}
-        sessionId={sessionId}
-        runtimeId={runtimeId}
-        openingId={openingId}
         onRuntimeIdentity={onRuntimeIdentity}
       />
 
@@ -331,20 +328,22 @@ export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId
       </div>
       <p className="prompt-editor-block-description">{t(`prompts.blockDescription.${viewId}`)}</p>
       {viewId === "templates" && baseWinnerPath && <p role="status" className="prompt-editor-hint">{t("prompts.templates.baseOverrides")}</p>}
+      {viewId === "templates" && chatBase && <p role="status" className="prompt-editor-hint">{baseSourceText(chatBase, t)}</p>}
 
       <div role="tablist" aria-label={t("prompts.files")} className="prompt-editor-tabs">
         {tabs.map((item) => {
           const itemProblem = item.pattern === undefined ? null : templateFileProblem(item);
+          const key = tabKeyOf(item);
           return (
             <button
-              key={item.path}
+              key={key}
               type="button"
               role="tab"
-              aria-selected={item.path === tab?.path}
+              aria-selected={tab !== undefined && key === tabKeyOf(tab)}
               data-tone={tabTone(item.state)}
               title={item.path}
               className="prompt-editor-tab"
-              onClick={() => { setSelected((current) => ({ ...current, [viewId]: item.path })); setAdding(false); }}
+              onClick={() => { setSelected((current) => ({ ...current, [viewId]: key })); setAdding(false); }}
             >
               <span>{t(`prompts.level.${item.level}`)} · {item.pattern ?? fileNameOf(item.path)}</span>
               {item.providerId !== "native" && <span className="prompt-editor-tab-provider">{item.providerName}</span>}
@@ -428,12 +427,13 @@ export function PromptsSettings({ cwd, sessionId, chatName, runtimeId, openingId
             <span className="prompt-editor-state" data-tone={tabTone(tab.state)}>
               {tab.pattern === undefined
                 ? t(`prompts.state.${tab.state}`)
-                : tab.state === "winner" ? t("prompts.templates.matches") : t("prompts.templates.applies", { pattern: tab.pattern })}
+                : tab.state === "winner" ? t("prompts.templates.matches") : tab.matchesModel ? t("prompts.templates.matchesIdle") : t("prompts.templates.applies", { pattern: tab.pattern })}
               {!tab.exists && ` · ${t("prompts.notCreated")}`}
             </span>
           </div>
           {problem && <p role="status" className="prompt-editor-hint">{t(`prompts.templates.${problem}`)}</p>}
-          {readOnly && <p role="status" className="prompt-editor-hint">{t("prompts.templates.readOnly")}</p>}
+          {tab.restricted && <p role="status" className="prompt-editor-hint">{t("prompts.restricted")}</p>}
+          {tab.editable === false && <p role="status" className="prompt-editor-hint">{t("prompts.templates.readOnly")}</p>}
           {previewKind === "template" && <p className="prompt-editor-hint">{t("prompts.templateSyntax")}</p>}
           <textarea
             className="prompt-editor-textarea"
