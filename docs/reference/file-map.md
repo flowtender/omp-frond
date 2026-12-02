@@ -36,7 +36,7 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [lib: file-*](file-map/lib-file.md), 3 files
 - [lib: model-*](file-map/lib-model.md), 5 files
 - [lib: omp-*](file-map/lib-omp.md), 3 files
-- [lib: other](file-map/lib-other.md), 51 files
+- [lib: other](file-map/lib-other.md), 52 files
 - [lib: project-*](file-map/lib-project.md), 3 files
 - [lib: session-*](file-map/lib-session.md), 7 files
 - [lib: terminal-*](file-map/lib-terminal.md), 3 files

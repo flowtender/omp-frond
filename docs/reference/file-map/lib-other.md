@@ -48,6 +48,7 @@ lib/source-scan.ts                 Finds the line breaks of JavaScript, JSON and
 lib/stream-block-times.ts          When each block of a streaming reply first appeared.
 lib/syntax-lines.ts                Tokenizes source text with Prism into one token list per line, and compares token lists by content so unchanged lines can skip rendering.
 lib/tab-session.ts                 Per-tab "open session" memory.
+lib/todo-display.ts                Builds the title of a todo tool card from its call input: the new list's phases, or the task an update names.
 lib/tool-call-expansion.ts         Counts failed tool calls and their nested child failures, and remembers which tool-call cards the user has expanded across remounts.
 lib/tool-execution-progress.ts     Extracts the latest non-empty text line from a tool's partial result, normalized and truncated to 500 characters, for displaying live execution progress.
 lib/types.ts                       Shared TypeScript types.
