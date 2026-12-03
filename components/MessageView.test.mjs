@@ -1627,6 +1627,7 @@ test("highlights tool code and JSON, including streaming text within the live li
   assert.doesNotMatch(grep, /tool-path-list/);
   assert.doesNotMatch(grep, />(?:pattern|case|gitignore|skip)<\/td>/);
   assert.match(grep, /grep<\/span><span class="tool-card-badges">.*<\/span><\/span>/s);
+  assert.match(grep, /<span class="tool-card-end-stack"><span class="tool-card-end-row">.*<\/span><span class="tool-card-badges"><span class="tool-card-badge" title="Start on the first page/s, "skip sits under the timer and caret");
   const offset = renderTool("grep-offset", "grep", { pattern: "foo", gitignore: false, skip: 20 });
   assert.match(offset, /data-state="on"[^>]*aria-label="Skip the first 20 matching files\."><svg.*<\/svg>20<\/span>/);
   assert.match(offset, /data-state="off"[^>]*aria-label="Do not use gitignore rules\."><svg/);

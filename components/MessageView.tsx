@@ -1532,6 +1532,7 @@ function ToolCallBody({ block, result, duration, liveTiming, pendingShellToolNam
       metadata={readPreviews && readPreview && <ReadHeaderMetadata preview={readPreview} target={readTarget} />}
       labelBadge={inputView.labelBadge}
       labelFooter={inputView.labelFooter}
+      endFooter={inputView.endFooter}
       timeout={inputView.timeout}
       badge={inputView.badge}
       duration={toolNameIs(block.toolName, "eval") ? recordedDurationMs(result?.durationMs) ?? duration : duration}
@@ -1703,7 +1704,7 @@ function formatToolTime(duration: number | undefined, timeout: number | null | u
   return `${duration === undefined ? "—" : (duration / 1000).toFixed(1)}/${timeout === null ? "-" : timeout === 0 ? "∞" : `${timeout}s`}`;
 }
 
-function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isError, target, targetLanguage, targetTail, facts, metadata, labelBadge, labelFooter, badge, timeout, duration, liveTiming, count = 0, children, spark, repeatSpark, wide }: {
+function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isError, target, targetLanguage, targetTail, facts, metadata, labelBadge, labelFooter, endFooter, badge, timeout, duration, liveTiming, count = 0, children, spark, repeatSpark, wide }: {
   callId: string;
   toolName: string;
   label?: string;
@@ -1718,6 +1719,8 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
   metadata?: ReactNode;
   labelBadge?: ReactNode;
   labelFooter?: ReactNode;
+  /** Badges shown on their own line under the timer and expansion caret. */
+  endFooter?: ReactNode;
   badge?: ReactNode;
   timeout?: number | null;
   duration?: number;
@@ -1782,14 +1785,21 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
               {count === 1 ? t("codemode.callCountOne") : t("codemode.callCount", { count })}
             </span>
           )}
-          {(duration !== undefined || liveTiming || timeout !== undefined) && (
-            <span className="tool-card-time" title={timeout == null ? undefined : t(timeout === 0 ? "chat.eval.noTimeout" : "chat.eval.requestedTimeout")}>
-              {duration === undefined && liveTiming ? <LiveToolElapsed timing={liveTiming} timeout={timeout} /> : formatToolTime(duration, timeout)}
-            </span>
-          )}
-          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="var(--text-dim)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, transform: expanded ? "rotate(180deg)" : "none", transition: "transform 0.15s" }}>
-            <polyline points="2 3.5 5 6.5 8 3.5" />
-          </svg>
+          {(() => {
+            const timeAndCaret = <>
+              {(duration !== undefined || liveTiming || timeout !== undefined) && (
+                <span className="tool-card-time" title={timeout == null ? undefined : t(timeout === 0 ? "chat.eval.noTimeout" : "chat.eval.requestedTimeout")}>
+                  {duration === undefined && liveTiming ? <LiveToolElapsed timing={liveTiming} timeout={timeout} /> : formatToolTime(duration, timeout)}
+                </span>
+              )}
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="var(--text-dim)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, transform: expanded ? "rotate(180deg)" : "none", transition: "transform 0.15s" }}>
+                <polyline points="2 3.5 5 6.5 8 3.5" />
+              </svg>
+            </>;
+            return endFooter
+              ? <span className="tool-card-end-stack"><span className="tool-card-end-row">{timeAndCaret}</span>{endFooter}</span>
+              : timeAndCaret;
+          })()}
         </button>
       </div>
       {children(expanded)}
@@ -2140,6 +2150,7 @@ function MountedToolCards({ callId, toolName, dispatches, result, command, outpu
             metadata={readPreviews && preview && <ReadHeaderMetadata preview={preview} target={target} />}
             labelBadge={inputView?.labelBadge}
             labelFooter={inputView?.labelFooter}
+            endFooter={inputView?.endFooter}
             badge={inputView?.badge}
             timeout={inputView?.timeout}
             facts={facts}
@@ -3049,6 +3060,8 @@ interface ToolInputView {
   labelBadge?: ReactNode;
   /** Badges shown on their own line under the tool-name label. */
   labelFooter?: ReactNode;
+  /** Badges shown on their own line under the timer and expansion caret. */
+  endFooter?: ReactNode;
   badge?: ReactNode;
   timeout?: number | null;
 }
@@ -3149,11 +3162,11 @@ function describeToolInput(tool: string, args: Record<string, unknown>, t: (key:
     view.labelFooter = <span className="tool-card-badges">
       {caseBadge}
       {gitignoreBadge}
-      {skipBadge()}
     </span>;
+    view.endFooter = <span className="tool-card-badges">{skipBadge()}</span>;
   } else if (kind === "ast_grep") {
     view.target = headerText("pat");
-    view.badge = <span className="tool-card-badges">{skipBadge()}</span>;
+    view.endFooter = <span className="tool-card-badges">{skipBadge()}</span>;
   } else if (kind === "ast_edit") {
     const patterns = Array.isArray(args.ops) ? args.ops.flatMap((op) => isRecord(op) && typeof op.pat === "string" && op.pat ? [op.pat] : []) : [];
     view.target = patterns.join(" · ") || undefined;
