@@ -862,8 +862,8 @@ pre, code {
   height: 32px;
   padding: 0;
   border: 1px solid var(--border);
-  border-right: 0;
-  border-radius: 8px 0 0 8px;
+  border-left: 0;
+  border-radius: 0 8px 8px 0;
   background: var(--bg-panel);
   color: var(--text-muted);
   cursor: pointer;
