@@ -394,24 +394,23 @@ export function FormDialog({
               ))}
             </section>
           ))}
-        </div>
-
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 8, padding: "10px 16px", borderTop: "1px solid var(--border)", background: "var(--bg-panel)" }}>
-          {(remainingSeconds !== null || moreCount > 0) && (
-            <span style={{ marginRight: "auto", display: "flex", alignItems: "center", gap: 10 }}>
-              <ExtensionMoreHint count={moreCount} />
-              {remainingSeconds !== null && (
-                <span style={{ fontSize: 11, color: "var(--text-dim)" }}>{t("chat.extensionExpiresIn", { seconds: remainingSeconds })}</span>
-              )}
-            </span>
-          )}
-          <button type="button" onClick={() => onRespond({ cancelled: true })} style={buttonStyle}>{t("chat.cancel")}</button>
-          <button
-            type="submit"
-            style={{ ...buttonStyle, border: "1px solid var(--accent)", background: "var(--accent)", color: "#fff", fontWeight: 650 }}
-          >
-            {t("chat.submit")}
-          </button>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 8, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
+            {(remainingSeconds !== null || moreCount > 0) && (
+              <span style={{ marginRight: "auto", display: "flex", alignItems: "center", gap: 10 }}>
+                <ExtensionMoreHint count={moreCount} />
+                {remainingSeconds !== null && (
+                  <span style={{ fontSize: 11, color: "var(--text-dim)" }}>{t("chat.extensionExpiresIn", { seconds: remainingSeconds })}</span>
+                )}
+              </span>
+            )}
+            <button type="button" onClick={() => onRespond({ cancelled: true })} style={buttonStyle}>{t("chat.cancel")}</button>
+            <button
+              type="submit"
+              style={{ ...buttonStyle, border: "1px solid var(--accent)", background: "var(--accent)", color: "#fff", fontWeight: 650 }}
+            >
+              {t("chat.submit")}
+            </button>
+          </div>
         </div>
       </form>
     </div>
