@@ -15,7 +15,7 @@ components/TokenFlow.tsx                A React component that renders a token-u
 components/ToolCallIcons.tsx            Draws a batch of tool calls as handoff icons: a running call sparks, a failed call is tinted, and an icon-only call opens its card on click.
 components/TranscriptFind.tsx           Renders the conversation find bar above the composer: query field, hit count, previous and next, a thinking-and-tools toggle, and a magnifier that opens it on phones.
 components/TranscriptNotices.tsx        Renders muted inline notice lines for transcript events such as cache misses and model changes, and translates them into display text.
-components/TranscriptViewportRow.tsx    A React component that virtualizes chat transcript rows by unmounting off-screen content while preserving their height, keeping rows mounted when pinned, focused, or expanded by the reader.
+components/TranscriptViewportRow.tsx    A React component that virtualizes chat transcript rows by unmounting off-screen content while preserving their height, keeping rows mounted when pinned, focused, selected, or expanded by the reader.
 components/WireDraw.tsx                 Draws a live token-flow rail in with compositor-only scale and opacity animations on overlay pieces, while the real rail stays hidden until the draw ends.
 components/useTranscriptFold.ts         Animates the collapse and expand of transcript sections: the content tilts about its top edge while the rows below follow it, with bracket sweeps in flow mode.
 hooks/useChatAnimations.ts              Stores the chat animation toggle, duration and card glow style in localStorage; its hooks return the effective animation length, zero when motion is off or reduced.
@@ -43,6 +43,7 @@ lib/project-tree.ts                     Projects the session tree into a shallow
 lib/row-expansion.ts                    Names the expansion state a transcript row renders in, so its measured height is stored per state, and signals when that state changes.
 lib/row-height-cache.ts                 Remembers the last measured height of each transcript row by render key, so a row that unmounts or scrolls away gets its real height back as a placeholder.
 lib/row-height-estimate.ts              Estimates the rendered height of a transcript row from its text and the column width, so a row that was never measured still gets a plausible placeholder.
+lib/row-selection.ts                    Tracks which mounted transcript rows a text selection touches, so scrolling away does not unmount selected text.
 lib/row-warmup.ts                       Mounts transcript rows that have no measured height one at a time in idle slices, then rewrites every placeholder height in one pass with the scroll pinned.
 lib/session-search.ts                   Scans recent session transcript files line by line for a literal query, returning matched message snippets with a title-match fallback.
 lib/stream-token-rate.ts                Where a streaming reply's tokens-per-second measurement starts: when its first tokens showed, and how many there were.
