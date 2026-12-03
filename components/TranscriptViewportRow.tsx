@@ -1,4 +1,4 @@
-/** A React component that virtualizes chat transcript rows by unmounting off-screen content while preserving their height, keeping rows mounted when pinned, focused, or expanded by the reader. */
+/** A React component that virtualizes chat transcript rows by unmounting off-screen content while preserving their height, keeping rows mounted when pinned, focused, selected, or expanded by the reader. */
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ROW_SETTLED_EVENT, ROW_SETTLING_EVENT } from "@/hooks/useSettling";
@@ -9,6 +9,7 @@ import {
   reportRowHeightAfterInteraction, reportRowHeightSettled, requestRowHeightSettle, subscribeRowEstimates,
   subscribeRowHeights,
 } from "@/lib/row-height-cache";
+import { trackRowSelection } from "@/lib/row-selection";
 import { finishWarmRow, getWarmingRow, subscribeRowWarmup } from "@/lib/row-warmup";
 import { StickyPromptToggle } from "./StickyPromptToggle";
 
@@ -103,10 +104,12 @@ export function TranscriptViewportRow({ pinned, sticky, cacheKey, absorbedKeys, 
   const warming = useSyncExternalStore(subscribeRowWarmup, () => getWarmingRow() === cacheKey, () => false);
   const [focused, setFocused] = useState(false);
   const [unfoldedByReader, setUnfoldedByReader] = useState(false);
+  // Text the reader has selected in this row stays mounted, or scrolling away would drop it from the selection.
+  const [selected, setSelected] = useState(false);
   // Cards that announced they are still changing (hooks/useSettling.ts) keep the row mounted until they stop.
   const [settling, setSettling] = useState(false);
   const pendingCards = useRef(new Set<EventTarget>());
-  const keepMounted = pinned || focused || unfoldedByReader;
+  const keepMounted = pinned || focused || unfoldedByReader || selected;
   const mounted = keepMounted || near || warming || settling;
   // A row mounted only to be measured keeps its placeholder's height and stays out of the wires, so nothing on screen moves.
   const warmingOnly = warming && !keepMounted && !near && !settling;
@@ -131,6 +134,13 @@ export function TranscriptViewportRow({ pinned, sticky, cacheKey, absorbedKeys, 
     if (inView) setNear(true);
     return observeRow(root, row, { enter: () => setNear(true), leave: () => setNear(false) });
   }, [keepMounted]);
+
+  // Only mounted content can hold selected text.
+  useEffect(() => {
+    const row = ref.current;
+    if (!mounted || !row) return;
+    return trackRowSelection(row, setSelected);
+  }, [mounted]);
 
   // The row's own element outlives its content, so it hears a card's first announcement, made while the content mounts.
   useEffect(() => {
