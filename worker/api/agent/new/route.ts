@@ -5,6 +5,7 @@ import type { ConfiguredThinkingLevel } from "@oh-my-pi/pi-coding-agent/utils/re
 import { existsSync } from "fs";
 import { randomUUID } from "crypto";
 import { allowFileRoot, getAllowedFileRoots, isExistingFilePathAllowed } from "@/lib/file-access";
+import { parseChatModelRolesInput } from "@/lib/chat-model-roles";
 import { invalidateSessionListCache } from "@/lib/session-reader";
 import { startRpcSession } from "@/lib/rpc-manager";
 import { isProjectOpeningId, RpcProjectTrustError } from "@/lib/project-trust";
@@ -58,11 +59,12 @@ export async function POST(req: Request) {
     }
 
     // Use a one-time key so startRpcSession's lock doesn't conflict with real session ids
-    const { provider, modelId, thinkingLevel, ...promptCommand } = command as { provider?: string; modelId?: string; thinkingLevel?: unknown; [key: string]: unknown };
+    const { provider, modelId, thinkingLevel, modelRoles, ...promptCommand } = command as { provider?: string; modelId?: string; thinkingLevel?: unknown; modelRoles?: unknown; [key: string]: unknown };
     if ((provider && !modelId) || (!provider && modelId)) {
       throw new Error("provider and modelId must be provided together");
     }
     const explicitThinkingLevel = parseThinkingLevel(thinkingLevel);
+    const chatModelRoles = modelRoles === undefined ? undefined : parseChatModelRolesInput(modelRoles);
 
     const header = req.headers.get("X-OMP-Project-Opening");
     const openingId = isProjectOpeningId(header) ? header : undefined;
@@ -72,6 +74,7 @@ export async function POST(req: Request) {
       openingId,
       ...(provider && modelId ? { initialModel: { provider, modelId } } : {}),
       ...(explicitThinkingLevel ? { thinkingLevel: explicitThinkingLevel } : {}),
+      ...(chatModelRoles ? { modelRoles: chatModelRoles } : {}),
     });
 
     // Keep the files-route allowed-roots cache (see app/api/files/[...path]/route.ts)

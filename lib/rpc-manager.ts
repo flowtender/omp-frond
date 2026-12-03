@@ -48,6 +48,7 @@ import { hasActiveSessionLivenessProvider } from "./session-liveness";
 import { isNestedToolExecutionEvent } from "./tool-execution-events";
 import { resolveSessionSystemPrompts } from "./session-system-prompt";
 import { readDefaultModelRole } from "./model-roles";
+import { appendChatModelRoles, overlayChatModelRoles, readChatModelRoles, type ChatModelRoles } from "./chat-model-roles";
 import { getOmpRuntime, getSettingsForCwd } from "./omp-runtime";
 import { isMcpReconnectCommand } from "./mcp-command";
 import { isStreamingBuiltinSlashCommand } from "./slash-command-streaming";
@@ -235,6 +236,8 @@ export function resolveForkEntryId(
 export interface RpcSessionStartOptions {
   initialModel?: { provider: string; modelId: string };
   thinkingLevel?: ConfiguredThinkingLevel;
+  /** Roles to pin to a new chat; an existing chat reads its own from the session file. */
+  modelRoles?: ChatModelRoles;
   openingId?: string;
 }
 
@@ -3371,7 +3374,9 @@ export async function startRpcSession(
       const scopedSettings = projectTrusted || !policy.requiresTrust
         ? await getSettingsForCwd(sessionCwd)
         : userSettings;
-      const settings = projectTrusted ? scopedSettings : scopedSettings.overlay({ "mcp.enableProjectConfig": false });
+      const baseSettings = projectTrusted ? scopedSettings : scopedSettings.overlay({ "mcp.enableProjectConfig": false });
+      const chatModelRoles = sessionFile ? readChatModelRoles(sessionManager.getBranch()) : options.modelRoles;
+      const settings = chatModelRoles ? overlayChatModelRoles(baseSettings, chatModelRoles) : baseSettings;
 
       // Never scan project executable sources until the opening has consent.
       // Explicit-only roots also constrain reloads and child sessions, not just
@@ -3428,6 +3433,8 @@ export async function startRpcSession(
       // CLI renders it with instead of overwriting the whole system prompt.
       applyResolvedSystemPromptInputs(sessionOptions, undefined, systemPrompts.appendPrompt);
       const { session: inner, eventBus, setToolUIContext, mcpManager } = await createAgentSession(sessionOptions);
+      // Appended after the SDK has recorded the initial model: an earlier entry would make it treat the new chat as a restored one.
+      if (!sessionFile && options.modelRoles) appendChatModelRoles(sessionManager, options.modelRoles);
 
       const persistedPreferences = await persistExplicitStartupPreferences(
         runtime.settings,
