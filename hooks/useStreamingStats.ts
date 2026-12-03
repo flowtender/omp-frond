@@ -25,9 +25,14 @@ interface TokenEstimateCacheEntry {
 
 export function getTokenEstimateText(block: AssistantContentBlock): string | null {
   if (block.type === "text") return block.text;
-  if (block.type === "thinking") return block.thinking;
+  if (block.type === "thinking") return block.summary === true || block.redacted === true ? null : block.thinking;
   if (block.type === "toolCall") return block.rawInput ?? JSON.stringify(block.input ?? {}) ?? "";
   return null;
+}
+
+/** A summarized or redacted thinking block hides most of what the model generated, so its text says nothing about the token rate. */
+export function hidesReasoning(content: readonly AssistantContentBlock[]): boolean {
+  return content.some((block) => block.type === "thinking" && (block.summary === true || block.redacted === true));
 }
 
 function isHighSurrogate(codeUnit: number): boolean {
@@ -102,5 +107,5 @@ export function useStreamingStats(message: AssistantMessage, isStreaming: boolea
     return () => clearInterval(id);
   }, [isStreaming, rateKey]);
 
-  return { estimatedTokens, tps };
+  return { estimatedTokens, tps, rateHidden: hidesReasoning(message.content) };
 }

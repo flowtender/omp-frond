@@ -23,15 +23,17 @@ function WireSvg({ width, height, className = "token-flow-wire", children }: { w
   );
 }
 
-type TokenTotals = Pick<AgentUsage, "input" | "output" | "cacheRead" | "cacheWrite">;
+type TokenTotals = Pick<AgentUsage, "input" | "output" | "cacheRead" | "cacheWrite" | "reasoningTokens">;
 
-export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, tokensPerSecond, time, live, arrow = false, request }: {
+export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, tokensPerSecond, rateHidden, time, live, arrow = false, request }: {
   usage?: AgentUsage;
   provider: string;
   model: string;
   modelName: string;
   estimatedOutput?: number;
   tokensPerSecond?: number | null;
+  /** The reply's reasoning is summarized or redacted, so a rate would mislead. */
+  rateHidden?: boolean;
   time?: string | null;
   live?: "waiting" | "output";
   /** The wire ends in an arrow into the card that follows. */
@@ -63,7 +65,8 @@ export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, 
       <InputCounts usage={usage} />
       <ModelMark icon={modelIconProviders(provider, model).at(-1)} title={modelName} active={Boolean(live)} />
       <OutputCounts usage={usage} estimatedOutput={estimatedOutput} />
-      {tokensPerSecond != null && <span className="token-flow-rate">{tokensPerSecond.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} t/s</span>}
+      {rateHidden ? <span className="token-flow-rate" title={t("chat.rateHidden")}>? t/s</span>
+        : tokensPerSecond != null && <span className="token-flow-rate">{tokensPerSecond.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} t/s</span>}
       <FlowTime time={time} />
     </div>
   );
@@ -219,6 +222,7 @@ function OutputCounts({ usage, estimatedOutput, partial }: { usage?: TokenTotals
   const { t, locale } = useI18n();
   return (
     <div className="token-flow-counts">
+      <FlowCount row={1} label={t("chat.reasoningTokens")} shortLabel={t("chat.tokenFlowReasoning")} count={usage?.reasoningTokens || undefined} locale={locale} partial={partial} hide />
       <FlowCount row={2} label={t("session.output")} shortLabel={t("chat.tokenFlowOut")} count={usage?.output ?? estimatedOutput} estimated={estimatedOutput !== undefined} locale={locale} partial={partial} />
     </div>
   );
@@ -241,7 +245,7 @@ function FlowTime({ time }: { time?: string | null }) {
   return time ? <span className="token-flow-time">{time}</span> : null;
 }
 
-function FlowCount({ row, label, shortLabel, cache, count, estimated, locale, partial }: {
+function FlowCount({ row, label, shortLabel, cache, count, estimated, locale, partial, hide }: {
   /** Grid row above (1) or below (2) the wire; a hidden neighbour must not move this count. */
   row?: 1 | 2;
   label: string;
@@ -251,9 +255,11 @@ function FlowCount({ row, label, shortLabel, cache, count, estimated, locale, pa
   estimated?: boolean;
   locale: string;
   partial?: boolean;
+  /** Draws nothing while there is no count, instead of a dash. */
+  hide?: boolean;
 }) {
   const { t } = useI18n();
-  if (cache && !count) return null;
+  if ((cache || hide) && !count) return null;
   const formatted = count?.toLocaleString(locale) ?? "—";
   const title = `${label}: ${count === undefined ? t("chat.tokenCountNotReported") : formatted}`;
   const incomplete = partial && count !== undefined;

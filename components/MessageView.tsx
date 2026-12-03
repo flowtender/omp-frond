@@ -800,7 +800,7 @@ function AssistantMessageView({
   const unansweredTruncation = truncated && !hasAssistantAnswer(message);
   const [hovered, setHovered] = useState(false);
   const [copied, setCopied] = useState(false);
-  const { estimatedTokens, tps } = useStreamingStats(message, Boolean(isStreaming));
+  const { estimatedTokens, tps, rateHidden } = useStreamingStats(message, Boolean(isStreaming));
 
   // Thinking duration of a completed message: the whole response's generation time, which pi
   // records since 1.1 (`durationMs`, from the request's start). Older messages only have
@@ -975,7 +975,9 @@ function AssistantMessageView({
                     </svg>
                     {est}
                   </span>
-                  {tps !== null && (() => {
+                  {rateHidden ? (
+                    <span style={{ marginLeft: 6, padding: "1px 6px", borderRadius: 4, background: "var(--bg-hover)", fontSize: 11, fontWeight: 400 }} title={t("chat.rateHidden")}>? t/s</span>
+                  ) : tps !== null && (() => {
                     const bg = tps >= 50 ? "#53b3cb" : tps >= 30 ? "#9bc53d" : tps >= 15 ? "#f9c22e" : "#e01a4f";
                     return (
                       <span style={{ marginLeft: 6, padding: "1px 6px", borderRadius: 4, background: bg, color: "#fff", fontSize: 11, fontWeight: 400 }}>
