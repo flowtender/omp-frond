@@ -543,4 +543,6 @@ export interface SessionContext {
   configuredThinkingLevel: string | null;
   model: { provider: string; modelId: string } | null;
   modelRole: string | null;
+  /** The preset the chat's latest `model-roles` entry was copied from; null without an entry or a preset name. */
+  presetName: string | null;
 }

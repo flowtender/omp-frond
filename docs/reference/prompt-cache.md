@@ -50,3 +50,5 @@ Settings › Model roles › Activate uses `activateModelPresetAskingCacheLoss()
 | **Cancel** | The browser sends no second request and the route writes nothing. |
 
 When no live wrapper exists, the route saves the settings without starting a chat. See [model roles](models-and-auth.md#model-roles-are-the-model-selector) for role resolution.
+
+The composer's preset chip switches only the open chat. It sends `set_chat_model_roles` through `sendConfirmingCacheLoss()`, so the same dialog appears and Cancel leaves the chat's roles and entry unchanged.

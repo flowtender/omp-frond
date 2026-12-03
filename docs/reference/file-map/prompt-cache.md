@@ -7,7 +7,7 @@ components/PromptCacheIndicator.tsx        The cache marker (composer + sidebar 
 components/UiSettings.tsx                  Renders browser settings for appearance, animations, input, tool display, notifications, and language. (also: settings-panels)
 hooks/usePromptCacheIndicator.ts           Prompt-cache marker settings (localStorage).
 lib/agent-client.ts                        Typed fetch helper for /api/agent commands.
-lib/model-preset-client.ts                 Activates a model preset via the activate API, asking the user before switching an open chat whose warm prompt cache would be lost.
+lib/model-preset-client.ts                 Activates a model preset via the activate API, asking the user before switching an open chat whose warm prompt cache would be lost; turns a preset into the role snapshot a chat pins.
 lib/model-preset-http.ts                   Request helpers shared by the model-presets routes.
 lib/prompt-cache-shared.ts                 Client-safe view of omp's prompt-cache status (the terminal's `cache` marker).
 lib/prompt-cache.ts                        Prompt-cache status for the browser's `cache` marker, from a live session's own warmer or, for a session nobody has open, from its transcript.
@@ -23,7 +23,6 @@ app/api/workers/[id]/restart/route.ts  POST Restarts a launcher-managed worker b
 components/CacheGlyph.tsx              Database drum used for prompt-cache status and token counts.
 components/ModelRolesConfig.tsx        Settings › Model roles: current roles + presets list (draft, Apply; Activate per row).
 hooks/createLocalSettingsStore.ts      Shared localStorage store behind those per-browser settings.
-hooks/useModelPresets.ts               A React hook that loads the model presets for a chat and activates one into its project, reporting the result through a notice callback.
 lib/i18n/format.ts                     Formats interpolated i18n messages and locale-aware relative and short timestamps for the app's UI strings.
 worker/api/model-presets/route.ts      GET/POST/PUT/DELETE Omp's modelPresets (saved in the global config).
 ```

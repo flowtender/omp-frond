@@ -1,7 +1,7 @@
 /** Snapshots a chat's model roles into its session file and applies them as that chat's settings overlay. */
 
 import type { Settings } from "@oh-my-pi/pi-coding-agent";
-import type { ModelPreset } from "@oh-my-pi/pi-coding-agent/config/model-settings";
+import { cfgModelRoles, type ModelPreset } from "@oh-my-pi/pi-coding-agent/config/model-settings";
 import type { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
 import { cfgDefaultThinkingLevel } from "@oh-my-pi/pi-coding-agent/session/settings";
 import { isRecord } from "@oh-my-pi/pi-utils";
@@ -44,18 +44,41 @@ export function appendChatModelRoles(sessionManager: Pick<SessionManager, "appen
 }
 
 /**
- * A settings overlay whose roles are exactly `roles`, as omp's `--preset` seeds
- * them: a role the snapshot leaves out is hidden from the layers below instead of
- * falling through. Nothing is written to any config file. Subagents derive their
- * settings from the chat's, so they run on the same roles.
+ * Gives `chat`'s overrides exactly `roles`, as omp's `--preset` seeds them: a role
+ * the snapshot leaves out is hidden from the layers below instead of falling
+ * through, and a snapshot without a thinking level leaves the layers below in
+ * charge of it. Earlier overrides are dropped first, so a later snapshot replaces
+ * an earlier one.
  */
-export function overlayChatModelRoles(settings: Settings, roles: ChatModelRoles): Settings {
-  const overlay = settings.overlay();
+export function applyChatModelRoles(chat: Settings, roles: ChatModelRoles): void {
+  resetChatModelRoles(chat);
   const whole: Record<string, string | null> = {};
-  for (const role of Object.keys(settings.getModelRoles())) {
+  for (const role of Object.keys(chat.getModelRoles())) {
     if (!Object.hasOwn(roles.modelRoles, role)) whole[role] = null;
   }
-  overlay.overrideModelRolesWhole({ ...whole, ...roles.modelRoles });
-  if (roles.defaultThinkingLevel !== undefined) cfgDefaultThinkingLevel.override(overlay, roles.defaultThinkingLevel);
+  chat.overrideModelRolesWhole({ ...whole, ...roles.modelRoles });
+  if (roles.defaultThinkingLevel !== undefined) cfgDefaultThinkingLevel.override(chat, roles.defaultThinkingLevel);
+}
+
+/** Drops the roles and thinking level `applyChatModelRoles` set, so the layers below decide again. */
+export function resetChatModelRoles(chat: Settings): void {
+  cfgModelRoles.clearOverride(chat);
+  cfgDefaultThinkingLevel.clearOverride(chat);
+}
+
+/**
+ * The chat's own settings layer: reads fall through to `settings` live, while the
+ * chat's writes stay in it and never reach a config file. Nothing is written to
+ * any config file for `roles` either. Subagents derive their settings from the
+ * chat's, so they run on the same roles.
+ */
+export function overlayChatModelRoles(settings: Settings, roles?: ChatModelRoles): Settings {
+  const overlay = settings.overlay();
+  if (roles) applyChatModelRoles(overlay, roles);
   return overlay;
+}
+
+/** What the chat wrote to its own settings layer, as text that compares equal while it is unchanged. */
+export function chatLocalSettings(chat: Settings): string {
+  return JSON.stringify(chat.overlayLayers().global);
 }

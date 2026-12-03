@@ -90,6 +90,8 @@ interface Props {
   onRoleModelChange?: (role: string) => void;
   /** omp's model presets; the composer lists them beside the role picker. */
   modelPresets?: ModelPresetView[];
+  /** The preset the open chat was pinned to, or the one the next new chat will use. */
+  activeModelPresetName?: string | null;
   onActivateModelPreset?: (name: string) => void;
   modelPresetBusy?: boolean;
   modelSwitching?: boolean;
@@ -678,7 +680,7 @@ export function ModelScopeWarningBanner({ warnings }: { warnings?: string[] }) {
 export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatInput({
   onSend, onAbort, onSteer, onFollowUp, isStreaming, model, isAutoModelSelection, modelNames, modelList, modelError, modelScopeWarnings, onModelChange,
   modelRoles, composerStatus, sessionAccent, onRoleModelChange, modelSwitching,
-  modelPresets, onActivateModelPreset, modelPresetBusy,
+  modelPresets, activeModelPresetName, onActivateModelPreset, modelPresetBusy,
   defaultModel, onSetDefaultModel,
   onCompact, onAbortCompaction, isCompacting, compactError, onDismissCompactError, compactResult,
   thinkingLevel, effectiveThinkingLevel, isAutoThinkingSelection = false, onThinkingLevelChange, availableThinkingLevels, thinkingLevelMap,
@@ -2727,6 +2729,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
               {onActivateModelPreset && (
                 <ModelPresetSwitcher
                   presets={modelPresets ?? []}
+                  activeName={activeModelPresetName ?? null}
                   disabled={isStreaming}
                   busy={modelPresetBusy === true}
                   onActivate={onActivateModelPreset}

@@ -1,6 +1,6 @@
-/** Activates a model preset via the activate API, asking the user before switching an open chat whose warm prompt cache would be lost. */
+/** Activates a model preset via the activate API, asking the user before switching an open chat whose warm prompt cache would be lost; turns a preset into the role snapshot a chat pins. */
 
-import type { ModelPresetActivateResponse, ModelRoleScope } from "./api-types";
+import type { ModelPresetActivateResponse, ModelPresetView, ModelRoleScope } from "./api-types";
 import { PROMPT_CACHE_WARM_CODE, type PromptCacheLossWarning } from "./prompt-cache-shared";
 
 export interface ModelPresetActivation {
@@ -59,4 +59,20 @@ export async function activateModelPresetAskingCacheLoss(
   const second = await postActivation({ ...request, liveSwitch: keptChat ? "skip" : "switch" }, openingId);
   if ("cacheLoss" in second) throw new Error("The activation was held back again");
   return { response: second, keptChat };
+}
+
+/** A preset as the snapshot a chat pins at start: the `modelRoles` the new-chat route and `set_chat_model_roles` accept. */
+export function chatModelRolesOf(preset: ModelPresetView) {
+  return {
+    presetName: preset.name,
+    modelRoles: preset.modelRoles,
+    ...(preset.defaultThinkingLevel ? { defaultThinkingLevel: preset.defaultThinkingLevel } : {}),
+  };
+}
+
+/** The model a preset's `default` role resolves to, or null when it resolves to none. */
+export function presetDefaultModel(preset: ModelPresetView): { provider: string; modelId: string } | null {
+  const resolved = preset.resolved.default;
+  const slash = resolved?.indexOf("/") ?? -1;
+  return resolved && slash > 0 ? { provider: resolved.slice(0, slash), modelId: resolved.slice(slash + 1) } : null;
 }

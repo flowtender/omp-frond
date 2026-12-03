@@ -1,6 +1,6 @@
 "use client";
 
-/** Composer chip that shows the active model preset and lets users switch to another usable preset from a popup menu. */
+/** Composer chip that shows the model preset a chat is pinned to, or the one the next chat will use, and lets users pick another usable preset from a popup menu. */
 
 import { useEffect, useRef, useState } from "react";
 import type { ModelPresetView } from "@/lib/api-types";
@@ -11,13 +11,14 @@ import { popupOffset } from "@/lib/popup-placement";
 import { SelectorRow } from "./SelectorRow";
 
 /**
- * The composer's chip for omp's model presets: names the preset the role setup
- * matches and activates another with one click.
+ * The composer's chip for omp's model presets: names the preset the chat (or,
+ * before one exists, the next chat) runs on and picks another with one click.
  */
-export function ModelPresetSwitcher({ presets, disabled, busy, onActivate }: {
+export function ModelPresetSwitcher({ presets, activeName, disabled, busy, onActivate }: {
   presets: ModelPresetView[];
+  activeName: string | null;
   disabled: boolean;
-  /** A preset is being activated. */
+  /** A preset is being applied. */
   busy: boolean;
   onActivate: (name: string) => void;
 }) {
@@ -39,7 +40,7 @@ export function ModelPresetSwitcher({ presets, disabled, busy, onActivate }: {
 
   const usable = presets.filter((preset) => !preset.invalid);
   if (usable.length === 0) return null;
-  const activePreset = usable.find((preset) => preset.active);
+  const activePreset = usable.find((preset) => preset.name === activeName);
 
   return (
     <div ref={ref} style={{ position: "relative", minWidth: 0, flexShrink: 0 }}>
@@ -101,13 +102,13 @@ export function ModelPresetSwitcher({ presets, disabled, busy, onActivate }: {
           {usable.map((preset) => (
             <SelectorRow
               key={preset.name}
-              active={preset.active}
+              active={preset.name === activeName}
               onSelect={() => {
                 setOpen(false);
-                if (!preset.active) onActivate(preset.name);
+                if (preset.name !== activeName) onActivate(preset.name);
               }}
             >
-              <span style={{ fontWeight: preset.active ? 600 : 500 }}>{preset.name}</span>
+              <span style={{ fontWeight: preset.name === activeName ? 600 : 500 }}>{preset.name}</span>
               <span style={{
                 flexShrink: 0,
                 padding: "1px 6px",

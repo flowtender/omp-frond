@@ -1,5 +1,6 @@
 /** AgentSessionWrapper + registry + startRpcSession. */
 
+import "./debug-request-log";
 import { isDeepStrictEqual } from "node:util";
 import { resolveAgentDir } from "../bin/web-auth-store";
 import { getSetting } from "@/lib/omp-settings";
@@ -48,7 +49,7 @@ import { hasActiveSessionLivenessProvider } from "./session-liveness";
 import { isNestedToolExecutionEvent } from "./tool-execution-events";
 import { resolveSessionSystemPrompts } from "./session-system-prompt";
 import { readDefaultModelRole } from "./model-roles";
-import { appendChatModelRoles, overlayChatModelRoles, readChatModelRoles, type ChatModelRoles } from "./chat-model-roles";
+import { appendChatModelRoles, applyChatModelRoles, chatLocalSettings, overlayChatModelRoles, parseChatModelRolesInput, readChatModelRoles, resetChatModelRoles, type ChatModelRoles } from "./chat-model-roles";
 import { getOmpRuntime, getSettingsForCwd } from "./omp-runtime";
 import { isMcpReconnectCommand } from "./mcp-command";
 import { isStreamingBuiltinSlashCommand } from "./slash-command-streaming";
@@ -169,6 +170,9 @@ type ExtensionUiRequestBody = Record<string, unknown> & {
 // After a form's ask timeout the browser submits what is typed; the server only
 // steps in with the defaults once this much later, when no browser answered.
 const FORM_TIMEOUT_GRACE_MS = 3_000;
+
+/** Appended to a slash command's output when it changed a setting: the chat's settings layer is never saved. */
+const CHAT_ONLY_SETTING_NOTICE = "This setting applies to this chat only; the saved settings are unchanged.";
 
 /** Mirrors omp's RPC `select` wire: labels stay strings, descriptions travel positionally. */
 function toSelectRequestOptions(options: ExtensionUISelectItem[]): { options: string[]; optionDetails?: ExtensionUiSelectOptionDetail[] } {
@@ -706,11 +710,27 @@ export class AgentSessionWrapper {
    * append and title prompts the session was created with.
    */
   private async reloadPromptInputs(): Promise<void> {
-    await this.inner.settings.reloadFromDisk();
+    await this.inner.settings.reloadFromDisk({ includeParents: true });
     invalidatePromptFileCache(this.cwd);
     const { appendPrompt, titlePrompt } = await resolveSessionSystemPrompts(this.cwd);
     if (this.systemPromptInputs) this.systemPromptInputs.appendSystemPrompt = appendPrompt || undefined;
     this.inner.setTitleSystemPrompt?.(titlePrompt);
+  }
+
+  /** The model the `default` role resolves to now, and the thinking level a switch to it applies. */
+  private resolveDefaultRoleSwitch(presetThinkingLevel: string | undefined) {
+    const resolved = this.inner.resolveRoleModelWithThinking("default");
+    if (!resolved.model) throw new Error(`No model configured for role "default"`);
+    const thinkingLevel = defaultRoleThinkingLevel(resolved, presetThinkingLevel, getSetting<string>(this.inner.settings, "defaultThinkingLevel"));
+    return { model: resolved.model, thinkingLevel };
+  }
+
+  private async switchToDefaultRole(target: { model: ModelLike; thinkingLevel: string | undefined }) {
+    await this.inner.setModel(target.model, "default");
+    if (target.thinkingLevel) this.inner.setThinkingLevel(target.thinkingLevel);
+    invalidateModelsCache();
+    invalidateSessionListCache();
+    return { provider: target.model.provider, modelId: target.model.id };
   }
 
   /**
@@ -1481,7 +1501,7 @@ export class AgentSessionWrapper {
             return { deduplicated: true };
           }
           // Scoped SDK settings cannot watch files yet, so refresh them here.
-          await this.inner.settings.reloadFromDisk();
+          await this.inner.settings.reloadFromDisk({ includeParents: true });
           // A turn the operator asked for means the next continuation is wanted,
           // and supersedes one already scheduled.
           this.goalMode.onUserPrompt();
@@ -1744,19 +1764,27 @@ export class AgentSessionWrapper {
         // Settings › Model roles › Activate rewrote the role setup on disk: re-read it and
         // switch to the default role, as omp's `/modelpreset switch` does. The route asked
         // about a warm cache before writing anything.
-        await this.inner.settings.reloadFromDisk();
-        const resolved = this.inner.resolveRoleModelWithThinking("default");
-        if (!resolved.model) throw new Error(`No model configured for role "default"`);
-        await this.inner.setModel(resolved.model, "default");
-        const thinkingLevel = defaultRoleThinkingLevel(
-          resolved,
-          typeof command.thinkingLevel === "string" ? command.thinkingLevel : undefined,
-          getSetting<string>(this.inner.settings, "defaultThinkingLevel"),
-        );
-        if (thinkingLevel) this.inner.setThinkingLevel(thinkingLevel);
-        invalidateModelsCache();
-        invalidateSessionListCache();
-        return { provider: resolved.model.provider, modelId: resolved.model.id };
+        await this.inner.settings.reloadFromDisk({ includeParents: true });
+        return this.switchToDefaultRole(this.resolveDefaultRoleSwitch(typeof command.thinkingLevel === "string" ? command.thinkingLevel : undefined));
+      }
+
+      case "set_chat_model_roles": {
+        // The composer's preset selector pins this chat to a new role snapshot (ADR 0012). The
+        // roles are applied before the switch is resolved and put back when it is refused.
+        const roles = parseChatModelRolesInput(command.modelRoles);
+        const previous = readChatModelRoles(this.inner.sessionManager.getBranch());
+        applyChatModelRoles(this.inner.settings, roles);
+        try {
+          const target = this.resolveDefaultRoleSwitch(roles.defaultThinkingLevel);
+          this.confirmPromptCacheLoss(this.promptCacheChangeFor({ model: target.model, thinkingLevel: target.thinkingLevel }), command.confirmCacheLoss === true);
+          const switched = await this.switchToDefaultRole(target);
+          appendChatModelRoles(this.inner.sessionManager, roles);
+          return switched;
+        } catch (error) {
+          if (previous) applyChatModelRoles(this.inner.settings, previous);
+          else resetChatModelRoles(this.inner.settings);
+          throw error;
+        }
       }
 
       case "fork": {
@@ -1779,16 +1807,20 @@ export class AgentSessionWrapper {
         const sessionDir = sessionManager.getSessionDir();
         let newSessionFile: string;
 
-        if (!entry.parentId) {
-          // Fork before the first message: create an empty session linked to this one
+        const { parentId } = entry;
+        const branchBeforeFork = parentId ? sessionManager.getBranch(parentId) : [];
+        if (!parentId || !branchBeforeFork.some((branchEntry) => branchEntry.type === "message")) {
+          // Fork before the first message: pi writes no file for a branch without messages, so create an empty session linked to this one
           const newManager = SessionManager.create(sessionManager.getCwd(), sessionDir);
           await newManager.newSession({ parentSession: currentSessionFile });
+          const roles = readChatModelRoles(branchBeforeFork);
+          if (roles) appendChatModelRoles(newManager, roles);
           await newManager.ensureOnDisk();
           newSessionFile = newManager.getSessionFile() as string;
         } else {
           // Fork after some history: copy path up to (but not including) the fork point
           const sourceManager = await SessionManager.open(currentSessionFile, sessionDir);
-          const forkedPath = sourceManager.createBranchedSession(entry.parentId);
+          const forkedPath = sourceManager.createBranchedSession(parentId);
           if (!forkedPath) throw new Error("Failed to create forked session");
           newSessionFile = forkedPath;
         }
@@ -1937,6 +1969,7 @@ export class AgentSessionWrapper {
         if (slash?.name === "mcp" && isMcpReconnectCommand(slash.args ?? "") && !this.isSessionRunningForReplacement()) {
           this.confirmPromptCacheLoss({ kind: "reload" }, command.confirmCacheLoss === true);
         }
+        const chatSettingsBefore = chatLocalSettings(this.inner.settings);
         const result: AcpBuiltinSlashCommandResult = await executeAcpBuiltinSlashCommand(command.message as string, {
           session: this.inner as never,
           sessionManager: this.inner.sessionManager,
@@ -1955,6 +1988,8 @@ export class AgentSessionWrapper {
             invalidateModelsCache();
           },
         });
+        // A chat's settings layer is never saved, so a setting the command changed holds for this chat only.
+        if (chatLocalSettings(this.inner.settings) !== chatSettingsBefore) output.push(CHAT_ONLY_SETTING_NOTICE);
         if (result === false) return { handled: false, output };
         const reconnects = slash?.name === "mcp" && isMcpReconnectCommand(slash.args ?? "");
         if (!("prompt" in result) && !result.failed && reconnects) {
@@ -3376,7 +3411,7 @@ export async function startRpcSession(
         : userSettings;
       const baseSettings = projectTrusted ? scopedSettings : scopedSettings.overlay({ "mcp.enableProjectConfig": false });
       const chatModelRoles = sessionFile ? readChatModelRoles(sessionManager.getBranch()) : options.modelRoles;
-      const settings = chatModelRoles ? overlayChatModelRoles(baseSettings, chatModelRoles) : baseSettings;
+      const settings = overlayChatModelRoles(baseSettings, chatModelRoles);
 
       // Never scan project executable sources until the opening has consent.
       // Explicit-only roots also constrain reloads and child sessions, not just

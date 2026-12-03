@@ -249,6 +249,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   const [restoreAnchorReady, setRestoreAnchorReady] = useState(false);
   const [toolsReport, setToolsReport] = useState<string | null>(null);
   const cacheLoss = usePromptCacheLossDialog();
+  const modelPresets = useModelPresets(session?.cwd ?? newSessionCwd, modelsRefreshKey);
 
   const {
     loading, error, messages, activeToolResults, entryIds, messageKeys, historyCursor, hasEarlierMessages, earlierTurnCount, streamingStore,
@@ -272,7 +273,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     goalStatus,
     sessionIdRef, scrollContainerRef,
     lastUserMsgRef, promptAnchorActive,
-    handleSend, handleAbort, handleFork, handleEditContent, cancelEdit, handleModelChange, handleRoleModelChange, reloadAfterModelRolesChange,
+    handleSend, handleAbort, handleFork, handleEditContent, cancelEdit, handleModelChange, handleRoleModelChange, handleModelPresetChange, activePresetName, presetSwitching,
     handleCompact, handleSteer, handleFollowUp, handlePromptWithStreamingBehavior, handleAbortCompaction,
     dismissCompactError,
     handleRecallQueue,
@@ -286,15 +287,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     onOpenSettings, onToolsReport: setToolsReport,
     deferInitialScroll: Boolean(pendingScrollRestore),
     confirmPromptCacheLoss: cacheLoss.confirm,
-  });
-  const modelPresets = useModelPresets({
-    cwd: session?.cwd ?? newSessionCwd,
-    sessionId: session?.runtimeId ?? session?.id ?? sessionIdRef.current,
-    openingId,
-    modelRoles,
-    askCacheLoss: cacheLoss.ask,
-    onActivated: reloadAfterModelRolesChange,
-    notify: addNotice,
+    modelPresets,
   });
   // The truncation notice offers omp's configured compaction method, not a menu of them.
   const compactWithConfiguredMethod = useCallback(() => { void handleCompact(); }, [handleCompact]);
@@ -1133,9 +1126,10 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
       composerStatus={composerStatus}
       sessionAccent={sessionAccent}
       onRoleModelChange={handleRoleModelChange}
-      modelPresets={modelPresets.presets}
-      onActivateModelPreset={modelPresets.activate}
-      modelPresetBusy={modelPresets.activating}
+      modelPresets={modelPresets}
+      activeModelPresetName={activePresetName}
+      onActivateModelPreset={handleModelPresetChange}
+      modelPresetBusy={presetSwitching}
       modelSwitching={modelSwitching}
       defaultModel={defaultModel}
       onSetDefaultModel={handleSetDefaultModel}

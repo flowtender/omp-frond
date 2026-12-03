@@ -46,7 +46,9 @@ import {
   type StreamingStore,
 } from "@/lib/streaming-message";
 import type { ContextUsage, GoalStatusInfo, SessionStatsInfo, SlashCommandInfo, ToolEntry } from "@/lib/omp-types";
-import type { ModelRoleAssignment } from "@/lib/api-types";
+import type { ModelPresetView, ModelRoleAssignment } from "@/lib/api-types";
+import { chatModelRolesOf, presetDefaultModel } from "@/lib/model-preset-client";
+import { getNextChatPreset, setNextChatPreset, useNextChatPreset } from "./useNextChatPreset";
 import { bareMcpOpensSettings, isMcpReconnectCommand, isMcpSettingsCommand } from "@/lib/mcp-command";
 import type { OmpSettingsShortcut } from "@/lib/settings-navigation";
 import type { RunHint } from "@/lib/session-run-hint";
@@ -76,6 +78,8 @@ type SessionHistoryContext = {
   configuredThinkingLevel: string | null;
   model: { provider: string; modelId: string } | null;
   modelRole: string | null;
+  /** The preset the chat's latest `model-roles` entry was copied from. */
+  presetName?: string | null;
   /** Cursor for paging upward: the oldest entry currently loaded. */
   oldestEntryId?: string | null;
   /** Whether the session has entries older than the loaded window. */
@@ -211,6 +215,8 @@ export interface UseAgentSessionOptions {
   onSessionCreated?: (session: SessionInfo, sourceDraftKey: string) => void;
   onSessionForked?: (newSessionId: string, runtimeId?: string | null) => void;
   modelsRefreshKey?: number;
+  /** omp's model presets: the preset the next new chat starts with is pinned from this list. */
+  modelPresets?: ModelPresetView[];
   /** Opens a section of the omp config browser from a composer shortcut. */
   onOpenSettings?: (section: OmpSettingsShortcut) => void;
   chatInputRef?: React.RefObject<ChatInputHandle | null>;
@@ -428,7 +434,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   /** Sends a cache-breaking command, asking first while the chat's cache is warm; false when the user kept it. */
   const sendAskingCacheLoss = useCallback((sid: string, command: Record<string, unknown>, onResult?: (result: unknown) => void) => sendConfirmingCacheLoss(
     async (confirmCacheLoss) => {
-      onResult?.(await sendAgentCommand(sid, confirmCacheLoss ? { ...command, confirmCacheLoss } : command, runtimeIdRef));
+      const result = await sendAgentCommand(sid, confirmCacheLoss ? { ...command, confirmCacheLoss } : command, runtimeIdRef);
+      onResult?.(result);
     },
     (warning) => confirmPromptCacheLossRef.current?.(warning) ?? Promise.resolve(true),
   ), []);
@@ -649,8 +656,19 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     setEffectiveThinkingLevel(snapshot.thinkingLevel);
   }, []);
 
+  const modelPresets = opts.modelPresets;
+  const modelPresetsRef = useRef(modelPresets);
+  modelPresetsRef.current = modelPresets;
+  const nextChatPresetName = useNextChatPreset();
+  // The preset a fresh composer will pin to its chat; one removed or broken since it was chosen is ignored.
+  const nextChatPreset = isNew ? modelPresets?.find((preset) => preset.name === nextChatPresetName && !preset.invalid) : undefined;
+  const activePresetName = isNew ? nextChatPreset?.name ?? null : data?.context.presetName ?? null;
+  const [presetSwitching, setPresetSwitching] = useState(false);
+
   const currentModel = currentModelOverride ?? data?.context.model ?? pendingModel ?? null;
-  const displayModel = isNew ? (newSessionModel ?? newSessionDefaultModel) : currentModel;
+  const displayModel = isNew
+    ? (newSessionModel ?? (nextChatPreset ? presetDefaultModel(nextChatPreset) : null) ?? newSessionDefaultModel)
+    : currentModel;
 
   const sessionStats = useMemo(() => {
     if (sessionStatsOverride) {
@@ -983,6 +1001,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       // enabledModels scope atomically with AgentSession construction.
       const selectedModel = newSessionModelOverrideRef.current;
       const selectedThinkingLevel = thinkingLevelOverrideRef.current;
+      const nextPreset = modelPresetsRef.current?.find((preset) => preset.name === getNextChatPreset() && !preset.invalid);
       if (selectedModel) setPendingModel(selectedModel);
       const res = await fetch("/api/agent/new", {
         method: "POST",
@@ -994,6 +1013,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           ...(selectedThinkingLevel
             ? { thinkingLevel: selectedThinkingLevel }
             : {}),
+          ...(nextPreset ? { modelRoles: chatModelRolesOf(nextPreset) } : {}),
         }),
       });
       if (!res.ok) {
@@ -2640,6 +2660,34 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   }, [isNew, loadSession, modelRoles, sendAskingCacheLoss, setNewSessionModel]);
 
   /**
+   * Pin the chat to a model preset's roles. A fresh composer only remembers the
+   * choice for the chat it is about to create; an open chat switches its model and
+   * roles now, which the server records as a new `model-roles` entry.
+   */
+  const handleModelPresetChange = useCallback(async (name: string) => {
+    const preset = modelPresetsRef.current?.find((candidate) => candidate.name === name && !candidate.invalid);
+    if (!preset) return;
+    if (isNew) {
+      setNextChatPreset(name);
+      // The preset decides the first model and thinking level, unless the user picks again.
+      newSessionModelOverrideRef.current = null;
+      thinkingLevelOverrideRef.current = null;
+      setNewSessionModel(null);
+    }
+    const sid = sessionIdRef.current ?? (isNew ? await ensuringNewSessionRef.current : null);
+    if (!sid) return;
+    setPresetSwitching(true);
+    try {
+      if (!await sendAskingCacheLoss(sid, { type: "set_chat_model_roles", modelRoles: chatModelRolesOf(preset) })) return;
+      if (!isNew) await loadSession(sessionIdRef.current ?? sid);
+    } catch (e) {
+      addNotice({ type: "error", message: `Failed to switch preset: ${e instanceof Error ? e.message : String(e)}` });
+    } finally {
+      setPresetSwitching(false);
+    }
+  }, [addNotice, isNew, loadSession, sendAskingCacheLoss, setNewSessionModel]);
+
+  /**
    * Handoff compaction keeps the composer busy through the existing agent-running
    * state: the summary is one long generation, and a prompt must not race the
    * compaction entry it commits.
@@ -2772,13 +2820,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       }
     }
   }, [isNew, newSessionCwd, session?.cwd]);
-
-  /** The role setup changed under this chat (a preset was activated): re-read the role table and the model the chat now runs. */
-  const reloadAfterModelRolesChange = useCallback(async () => {
-    await loadModels();
-    const sid = sessionIdRef.current;
-    if (sid && !isNew) await loadSession(sid);
-  }, [isNew, loadModels, loadSession]);
 
   const handleBuiltinSlashCommand = useCallback(async (text: string): Promise<BuiltinSlashCommandResult> => {
     if (!text.startsWith("/")) return { handled: false };
@@ -3577,7 +3618,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     sessionIdRef, eventSourceRef, scrollContainerRef,
     lastUserMsgRef,
     // Actions
-    handleSend, handleAbort, handleFork, handleNavigate, handleModelChange, handleRoleModelChange, reloadAfterModelRolesChange,
+    handleSend, handleAbort, handleFork, handleNavigate, handleModelChange, handleRoleModelChange, handleModelPresetChange, activePresetName, presetSwitching,
     handleCompact, handleSteer, handleFollowUp, handlePromptWithStreamingBehavior, handleAbortCompaction,
     dismissCompactError,
     handleRecallQueue,

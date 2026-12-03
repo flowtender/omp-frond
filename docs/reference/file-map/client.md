@@ -37,7 +37,7 @@ components/AuthSessionGuard.tsx     A client component that polls the session en
 components/DismissButton.tsx        Close button for an inline error or result notice.
 components/FileIcons.tsx            File icon helpers.
 components/FileViewer.tsx           File content in a tab.
-components/ModelPresetSwitcher.tsx  Composer chip that shows the active model preset and lets users switch to another usable preset from a popup menu.
+components/ModelPresetSwitcher.tsx  Composer chip that shows the model preset a chat is pinned to, or the one the next chat will use, and lets users pick another usable preset from a popup menu.
 components/ModelSelector.tsx        A React dropdown component that lets users pick, reselect, clear, or set a default AI model from a provider-grouped, optionally filterable list.
 components/PwaRegistration.tsx      Registers the production service worker and removes leftover ones and their caches in development.
 components/SlashArgumentPanel.tsx   Popup above the composer that shows the arguments of the slash command being typed: its hint, whether it takes any, and subcommands to pick.

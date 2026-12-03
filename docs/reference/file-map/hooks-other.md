@@ -13,6 +13,7 @@ hooks/useHeaderControls.ts         Creates persisted, cross-component visibility
 hooks/useI18n.tsx                  Provides React context for the UI locale, including persisted language selection, browser-language detection, and translation lookup.
 hooks/useMcpOAuth.ts               Runs an MCP server's OAuth sign-in and sign-out over `/api/mcp/oauth` and exposes the step the sign-in waits on.
 hooks/useMobileCloseRequest.ts     React hook that wires the browser's CloseWatcher API so Android Back triggers an open surface's close handler without touching history.
+hooks/useModelPresets.ts           A React hook that loads omp's model presets for a working directory, re-reading them when the model configuration changes.
 hooks/usePopupPlacement.ts         React hook that tracks whether a popup anchored to an element opens above or below it, and how tall it may be.
 hooks/useProviderUsage.ts          A React hook that polls the server each minute for the subscription usage report of the active model's provider account.
 hooks/usePythonFormat.ts           A React hook module that stores the user's Python formatting preference in local storage, syncs it across browser tabs, and reports which formatters the server has installed.

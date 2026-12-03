@@ -19,6 +19,7 @@ The goal is that each chat draws on a different provider's quota, chosen by the 
 - When the worker creates or resumes a chat, it applies the latest `model-roles` entry as that chat's `Settings.overlay({ modelRoles, defaultThinkingLevel })` (`lib/rpc-manager.ts`). Subagents inherit the overlay because the task executor derives a child's settings from its owner's.
 - With a chat open, selecting a preset switches that chat's main model and roles and appends a new `model-roles` entry; the latest entry wins. The existing prompt-cache-loss check applies first ([ADR 0008](0008-ask-before-applying-config-edits-to-an-open-chat.md)).
 - The selector never writes project settings. Global config keeps its own model roles and presets, edited in Settings, and is the fallback for a chat with no `model-roles` entry.
+- Every chat gets its own `Settings.overlay()` when it starts, with or without an entry, because the SDK passes the session's settings object to its tools and subagents at creation and cannot replace it later. Reads fall through to global and project settings live. A setting the chat writes (such as `/extended-context`) stays in the overlay and is not saved; Frond appends a notice saying so to the slash command's output.
 - Forking a chat copies its `model-roles` entry to the fork.
 
 ## Consequences

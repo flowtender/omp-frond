@@ -24,6 +24,7 @@ import { checkSessionMembership, listSessionsIncremental, scanSessionFileInfo, t
 import { isMessageGroupAnchor } from "./message-display";
 import { blobImageUrl } from "./blob-images";
 import { withoutMessageSignatures } from "./message-signatures";
+import { readChatModelRoles } from "./chat-model-roles";
 
 export { getAgentDir };
 
@@ -614,8 +615,8 @@ type SessionModelSettings = Pick<SessionContext, "model" | "modelRole">;
 function getSessionSettings(
   entries: SessionEntry[],
   leafId?: string | null,
-): Pick<SessionContext, "thinkingLevel" | "configuredThinkingLevel"> & SessionModelSettings {
-  if (leafId === null) return { thinkingLevel: null, configuredThinkingLevel: null, model: null, modelRole: null };
+): Pick<SessionContext, "thinkingLevel" | "configuredThinkingLevel" | "presetName"> & SessionModelSettings {
+  if (leafId === null) return { thinkingLevel: null, configuredThinkingLevel: null, model: null, modelRole: null, presetName: null };
   const branch = sliceActiveBranch(entries, leafId ?? null, entries.length);
   let thinkingLevel: string | undefined;
   let configuredThinkingLevel: string | undefined;
@@ -652,6 +653,7 @@ function getSessionSettings(
   return {
     thinkingLevel: thinkingLevel ?? null,
     configuredThinkingLevel: configuredThinkingLevel ?? thinkingLevel ?? null,
+    presetName: readChatModelRoles(branch)?.presetName ?? null,
     ...(selected ?? { model: responseModel ?? null, modelRole: null }),
   };
 }

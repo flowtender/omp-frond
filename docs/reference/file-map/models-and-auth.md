@@ -5,6 +5,7 @@ Files that the reference doc [models-and-auth.md](../models-and-auth.md) names. 
 ```
 components/ModelsConfig.tsx             Modal for providers/auth (opened from sidebar bottom).
 components/ProviderLogin.tsx            Runs a provider's browser login over `/api/auth/login/[provider]` and renders the step it is waiting on.
+hooks/useNextChatPreset.ts              A shared store, kept in localStorage, for the model preset the next new chat starts with.
 lib/enabled-models-presentation.ts      Orders each provider's enabled-model switch rows like the omp model browser and tags recent models and role assignments.
 lib/enabled-models-runtime.ts           Omp SDK adapter for it: per-pattern resolution, config.yml read/write.
 lib/enabled-models.ts                   Editing of the `enabledModels` setting for the Models panel.
