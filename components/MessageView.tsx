@@ -3134,10 +3134,12 @@ function describeToolInput(tool: string, args: Record<string, unknown>, t: (key:
     displayed.add(key);
     return value;
   }
-  function flagBadge(key: ToolFlag, defaultValue?: boolean) {
+  /** `hideDefault` omits a flag that holds its default, so the header shows only what the model changed. */
+  function flagBadge(key: ToolFlag, defaultValue?: boolean, hideDefault = false) {
     const state = toolFlagState(args[key], defaultValue);
     if (state === undefined) return null;
     displayed.add(key);
+    if (hideDefault && state === (defaultValue ? "on" : "off")) return null;
     const title = state === "invalid" ? `${key}: ${t("chat.toolFlag.booleanOnly")}` : t(`chat.toolFlag.${key}.${state}`);
     return <ToolHeaderBadge title={title} icon state={state === "invalid" ? undefined : state}><ToolFlagIcon kind={key} state={state} /></ToolHeaderBadge>;
   }
@@ -3149,7 +3151,7 @@ function describeToolInput(tool: string, args: Record<string, unknown>, t: (key:
     const count = validSkip ? Math.floor(skip ?? 0) : 0;
     return validSkip && <ToolHeaderBadge
       title={count > 0 ? t("chat.grep.skipFiles", { count }) : t("chat.grep.firstPage")}
-      icon state={skip === null ? undefined : count > 0 ? "on" : "off"}
+      icon state={count > 0 ? "on" : undefined}
     ><ToolFlagIcon kind="skip" />{count}</ToolHeaderBadge>;
   }
 
@@ -3157,12 +3159,9 @@ function describeToolInput(tool: string, args: Record<string, unknown>, t: (key:
     view.target = headerText("pattern");
     if (view.target) view.targetTail = headerText("path")?.split(";").map((path) => path.trim()).filter(Boolean);
     view.targetLanguage = "regex";
-    const caseBadge = flagBadge("case", true);
-    const gitignoreBadge = flagBadge("gitignore", true);
-    view.labelFooter = <span className="tool-card-badges">
-      {caseBadge}
-      {gitignoreBadge}
-    </span>;
+    const caseBadge = flagBadge("case", true, true);
+    const gitignoreBadge = flagBadge("gitignore", true, true);
+    if (caseBadge || gitignoreBadge) view.labelFooter = <span className="tool-card-badges">{caseBadge}{gitignoreBadge}</span>;
     view.endFooter = <span className="tool-card-badges">{skipBadge()}</span>;
   } else if (kind === "ast_grep") {
     view.target = headerText("pat");
