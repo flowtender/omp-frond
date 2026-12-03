@@ -844,43 +844,48 @@ pre, code {
 .transcript-viewport-row[data-transcript-sticky] { position: sticky; top: 8px; z-index: 5; pointer-events: none; }
 .transcript-viewport-row[data-transcript-sticky] :is(.transcript-user-bubble, button) { pointer-events: auto; }
 .transcript-viewport-row[data-transcript-sticky] .transcript-user-bubble { box-shadow: 0 1px 8px color-mix(in srgb, var(--text) 16%, transparent); }
-/* A collapsed prompt slides off to the right and leaves the toggle as a pull-tab against the column's right edge; expanded, the toggle sits in the same place. */
+/* The toggle looks like the find and scroll-to-latest buttons and sits just outside the column beside the prompt. Collapsed, the prompt moves out to the right of the toggle, where the scroller may cut it off. */
 .transcript-viewport-row[data-transcript-sticky] {
-  /* The column is centred in the scroller, so half the difference is the gutter to its right edge. The tab fills as much of it as fits, stopping 12px short of the scrollbar. */
+  /* The column is centred in the scroller, so half the difference is the gutter to its right edge. The toggle uses as much of it as fits, stopping 12px short of the scrollbar. */
   --transcript-edge-gutter: calc((100cqw - 100%) / 2);
-  --transcript-toggle-out: min(24px, max(0px, var(--transcript-edge-gutter) - 12px));
-  clip-path: inset(-16px calc(-1 * var(--transcript-toggle-out)) -16px 0);
+  --transcript-toggle-out: min(38px, max(0px, var(--transcript-edge-gutter) - 12px));
 }
 .transcript-sticky-toggle { display: none; }
 .transcript-viewport-row[data-transcript-sticky] .transcript-sticky-toggle {
   position: absolute;
-  top: 0;
+  top: 4px;
   right: calc(-1 * var(--transcript-toggle-out));
-  display: grid;
-  place-items: center;
-  width: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
   height: 32px;
   padding: 0;
+  box-sizing: border-box;
   border: 1px solid var(--border);
-  border-left: 0;
-  border-radius: 0 8px 8px 0;
+  border-radius: 999px;
   background: var(--bg-panel);
   color: var(--text-muted);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 16%, transparent);
+  opacity: 0.5;
   cursor: pointer;
   pointer-events: auto;
+  transition: background 0.12s, color 0.12s, opacity 0.16s;
+}
+.transcript-viewport-row[data-transcript-sticky] .transcript-sticky-toggle:hover,
+.transcript-viewport-row[data-transcript-sticky] .transcript-sticky-toggle:focus-visible {
+  opacity: 1;
+  background: var(--bg-hover);
+  color: var(--text);
 }
 .transcript-viewport-row[data-transcript-collapsed] .transcript-sticky-toggle svg { transform: rotate(180deg); }
-.transcript-viewport-row[data-transcript-stuck][data-transcript-collapsed] .transcript-viewport-content {
-  transform: translateX(105%);
-  visibility: hidden;
+.transcript-viewport-row[data-transcript-stuck][data-transcript-collapsed] .transcript-user-bubble {
+  transform: translateX(calc(100% + var(--transcript-toggle-out) + 12px));
+  pointer-events: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  :where([data-chat-animations]) .transcript-viewport-row[data-transcript-sticky] .transcript-viewport-content {
+  :where([data-chat-animations]) .transcript-viewport-row[data-transcript-sticky] .transcript-user-bubble {
     transition: transform var(--chat-animation-duration) ease;
-  }
-  /* Hidden only once the slide has finished, so the prompt is seen leaving. */
-  :where([data-chat-animations]) .transcript-viewport-row[data-transcript-stuck][data-transcript-collapsed] .transcript-viewport-content {
-    transition: transform var(--chat-animation-duration) ease, visibility 0s linear var(--chat-animation-duration);
   }
 }
 

@@ -107,9 +107,9 @@ function layoutRect(element: Element): DOMRect {
   const floating = element.closest("[data-transcript-sticky]");
   const flowTop = floating?.previousElementSibling?.getBoundingClientRect().top;
   if (floating && flowTop !== undefined) shift += floating.getBoundingClientRect().top - flowTop;
-  // A collapsed prompt slides aside by transform; the wires keep pointing at the row where it was.
-  const sliding = floating?.querySelector(":scope > .transcript-viewport-content");
-  if (sliding) shiftX += new DOMMatrix(getComputedStyle(sliding).transform).m41;
+  // A collapsed prompt's bubble is moved aside by transform; the wires keep pointing at the row where it was.
+  const sliding = floating && element.closest(".transcript-user-bubble");
+  if (sliding && floating.contains(sliding)) shiftX += new DOMMatrix(getComputedStyle(sliding).transform).m41;
   return shift === 0 && shiftX === 0 ? rect : new DOMRect(rect.x - shiftX, rect.y - shift, rect.width, rect.height);
 }
 
