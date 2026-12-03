@@ -1,2 +1,4 @@
 [test]
+# Tests that start real SDK sessions or import routes take longer than bun's 5s default when 8 files load at once.
+timeout = 30000
 preload = ["./scripts/test-preload.mjs"]
