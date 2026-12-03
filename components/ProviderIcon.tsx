@@ -1,6 +1,6 @@
 /** Maps model provider IDs to brand icons and renders each as an SVG, with an initials badge for unknown providers. */
 
-import { modelFamilyProvider } from "@/lib/model-family";
+import { modelFamilyIcon, modelFamilyProvider } from "@/lib/model-family";
 
 const PROVIDER_ICONS: Record<string, { symbol: string; color: boolean }> = {
   anthropic: { symbol: "anthropic", color: false },
@@ -47,22 +47,27 @@ const PROVIDER_ICONS: Record<string, { symbol: string; color: boolean }> = {
   together: { symbol: "together", color: true },
   grok: { symbol: "grok", color: false },
   strata: { symbol: "strata", color: true },
+  claude: { symbol: "claude", color: true },
+  gemini: { symbol: "gemini", color: true },
+  gemma: { symbol: "gemma", color: true },
   meta: { symbol: "meta", color: true },
   "muse-code": { symbol: "meta", color: true },
 };
 
 /**
- * Icons for a model chip: the provider's, then the model vendor's when it
- * differs (Claude through Copilot shows both). Ids without an icon are left
- * out, so the list may be empty.
+ * Icons for a model chip: the model's own icon, preceded by the provider's when
+ * the provider is not the model's vendor (Claude through Copilot shows both,
+ * Claude through Anthropic only the burst). Ids without an icon are left out,
+ * so the list may be empty.
  */
 export function modelIconProviders(provider: string, modelId: string): string[] {
-  const familyProvider = modelFamilyProvider(modelId);
+  const vendor = modelFamilyProvider(modelId);
+  const modelIcon = modelFamilyIcon(modelId);
   const providerSymbol = PROVIDER_ICONS[provider]?.symbol;
-  const familySymbol = familyProvider ? PROVIDER_ICONS[familyProvider]?.symbol : undefined;
-  const icons = providerSymbol ? [provider] : [];
-  if (familyProvider && familySymbol && familySymbol !== providerSymbol) icons.push(familyProvider);
-  return icons;
+  const modelSymbol = modelIcon ? PROVIDER_ICONS[modelIcon]?.symbol : undefined;
+  if (!modelIcon || !modelSymbol) return providerSymbol ? [provider] : [];
+  const providerIsVendor = vendor !== undefined && providerSymbol === PROVIDER_ICONS[vendor]?.symbol;
+  return providerSymbol && !providerIsVendor && providerSymbol !== modelSymbol ? [provider, modelIcon] : [modelIcon];
 }
 
 export function ProviderIcon({ id, size }: { id: string; size: number }) {
