@@ -95,10 +95,11 @@ function drawRow(row: Row) {
     arrowPath: target?.port === "output" ? arrow(toX, endY) : undefined } as const;
 }
 
-/** The element's box without the slide of any entrance running on it or an ancestor, and without the float of a sticky row, so wires land where the content settles in the flow. */
+/** The element's box without the slide of any entrance running on it or an ancestor, and without the float and sideways slide of a sticky row, so wires land where the content settles in the flow. */
 function layoutRect(element: Element): DOMRect {
   const rect = element.getBoundingClientRect();
   let shift = 0;
+  let shiftX = 0;
   for (let entering = element.closest("[data-entrance]"); entering; entering = entering.parentElement?.closest("[data-entrance]") ?? null) {
     shift += new DOMMatrix(getComputedStyle(entering).transform).m42;
   }
@@ -106,7 +107,10 @@ function layoutRect(element: Element): DOMRect {
   const floating = element.closest("[data-transcript-sticky]");
   const flowTop = floating?.previousElementSibling?.getBoundingClientRect().top;
   if (floating && flowTop !== undefined) shift += floating.getBoundingClientRect().top - flowTop;
-  return shift === 0 ? rect : new DOMRect(rect.x, rect.y - shift, rect.width, rect.height);
+  // A collapsed prompt slides aside by transform; the wires keep pointing at the row where it was.
+  const sliding = floating?.querySelector(":scope > .transcript-viewport-content");
+  if (sliding) shiftX += new DOMMatrix(getComputedStyle(sliding).transform).m41;
+  return shift === 0 && shiftX === 0 ? rect : new DOMRect(rect.x - shiftX, rect.y - shift, rect.width, rect.height);
 }
 
 function updatePath(path: Element | null | undefined, drawing?: string) {

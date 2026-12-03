@@ -844,45 +844,42 @@ pre, code {
 .transcript-viewport-row[data-transcript-sticky] { position: sticky; top: 8px; z-index: 5; pointer-events: none; }
 .transcript-viewport-row[data-transcript-sticky] :is(.transcript-user-bubble, button) { pointer-events: auto; }
 .transcript-viewport-row[data-transcript-sticky] .transcript-user-bubble { box-shadow: 0 1px 8px color-mix(in srgb, var(--text) 16%, transparent); }
+/* A collapsed prompt slides off to the right and leaves the toggle as a pull-tab on the transcript's edge; expanded, the toggle sits on the same edge. */
+.transcript-viewport-row[data-transcript-sticky] {
+  /* The column is centred in the scroller, so half the difference is the gutter to its right edge. */
+  --transcript-edge-gutter: calc((100cqw - 100%) / 2);
+  clip-path: inset(-16px calc(-1 * var(--transcript-edge-gutter)) -16px 0);
+}
 .transcript-sticky-toggle { display: none; }
-@media (max-width: 640px) {
-  /* A collapsed prompt slides off to the right and leaves the toggle as a pull-tab on the edge. */
-  .transcript-viewport-row[data-transcript-sticky] { overflow-x: clip; }
-  .transcript-viewport-row[data-transcript-sticky] .transcript-sticky-toggle {
-    position: absolute;
-    top: 0;
-    left: 0;
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 32px;
-    padding: 0;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--bg-panel);
-    color: var(--text-muted);
-    cursor: pointer;
-    pointer-events: auto;
+.transcript-viewport-row[data-transcript-sticky] .transcript-sticky-toggle {
+  position: absolute;
+  top: 0;
+  right: calc(-1 * var(--transcript-edge-gutter));
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-right: 0;
+  border-radius: 8px 0 0 8px;
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.transcript-viewport-row[data-transcript-collapsed] .transcript-sticky-toggle svg { transform: rotate(180deg); }
+.transcript-viewport-row[data-transcript-stuck][data-transcript-collapsed] .transcript-viewport-content {
+  transform: translateX(105%);
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-chat-animations]) .transcript-viewport-row[data-transcript-sticky] .transcript-viewport-content {
+    transition: transform var(--chat-animation-duration) ease;
   }
-  .transcript-viewport-row[data-transcript-collapsed] .transcript-sticky-toggle {
-    left: auto;
-    right: 0;
-    border-right: 0;
-    border-radius: 8px 0 0 8px;
-  }
-  .transcript-viewport-row[data-transcript-collapsed] .transcript-sticky-toggle svg { transform: rotate(180deg); }
-  .transcript-viewport-row[data-transcript-stuck][data-transcript-collapsed] .transcript-viewport-content {
-    transform: translateX(105%);
-    visibility: hidden;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    :where([data-chat-animations]) .transcript-viewport-row[data-transcript-sticky] .transcript-viewport-content {
-      transition: transform var(--chat-animation-duration) ease;
-    }
-    /* Hidden only once the slide has finished, so the prompt is seen leaving. */
-    :where([data-chat-animations]) .transcript-viewport-row[data-transcript-stuck][data-transcript-collapsed] .transcript-viewport-content {
-      transition: transform var(--chat-animation-duration) ease, visibility 0s linear var(--chat-animation-duration);
-    }
+  /* Hidden only once the slide has finished, so the prompt is seen leaving. */
+  :where([data-chat-animations]) .transcript-viewport-row[data-transcript-stuck][data-transcript-collapsed] .transcript-viewport-content {
+    transition: transform var(--chat-animation-duration) ease, visibility 0s linear var(--chat-animation-duration);
   }
 }
 

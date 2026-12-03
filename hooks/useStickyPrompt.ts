@@ -1,4 +1,4 @@
-/** React hooks and persisted setters for floating the latest prompt at the top of the transcript, and for pushing a floating prompt aside on mobile. */
+/** React hooks and persisted setters for floating the latest prompt at the top of the transcript, and for pushing a floating prompt aside. */
 
 import { useSyncExternalStore } from "react";
 
@@ -43,5 +43,5 @@ export const setStickyPromptCollapsed = collapsed.set;
 /** Whether the latest prompt floats at the top of the transcript. On by default. */
 export const useStickyPrompt = sticky.use;
 
-/** Whether a floating prompt is pushed to the side (mobile layout only; the stylesheet applies it). */
+/** Whether a floating prompt is pushed to the side (the stylesheet applies it). */
 export const useStickyPromptCollapsed = collapsed.use;
