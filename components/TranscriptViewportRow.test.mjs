@@ -157,6 +157,37 @@ test("content mounts near the viewport and stays until its row is far outside it
   });
 });
 
+test("content holding selected text stays mounted outside the viewport until the selection ends", () => {
+  withDom((host) => {
+    const observers = [];
+    globalThis.IntersectionObserver = class {
+      constructor(callback, { rootMargin }) { observers.push({ callback, rootMargin }); }
+      observe() {}
+      unobserve() {}
+    };
+    try {
+      const root = createRoot(host);
+      act(() => root.render(createElement(TranscriptViewportRow, { cacheKey: "selected-row", render: () => createElement("p", null, "details") })));
+      const row = host.querySelector(".transcript-viewport-row");
+      const [mountObserver, keepObserver] = [...observers].sort((a, b) => parseInt(a.rootMargin) - parseInt(b.rootMargin));
+      const report = (observer, isIntersecting) => act(() => observer.callback([{ target: row, isIntersecting }]));
+      const select = (change) => act(change);
+      report(mountObserver, true);
+
+      select(() => window.getSelection().selectAllChildren(row.querySelector("p")));
+      report(keepObserver, false);
+      assert.ok(row.querySelector("p"), "selected text is not unmounted");
+
+      select(() => window.getSelection().removeAllRanges());
+      report(keepObserver, false);
+      assert.equal(row.querySelector("p"), null, "the row unmounts once the selection is gone");
+      act(() => root.unmount());
+    } finally {
+      delete globalThis.IntersectionObserver;
+    }
+  });
+});
+
 test("a card that announced it is settling keeps its row mounted outside the viewport, and its height is stored when it settles", () => {
   withDom((host) => {
     const observers = [];
