@@ -21,5 +21,6 @@ lib/task-tool-display.ts      Parses omp task-tool results and async delivery re
 No reference doc names these files, but most of the files they import or that import them are named above.
 
 ```
-hooks/useResizablePanel.ts  A React hook that makes a panel resizable by pointer drag or keyboard, clamping its width to window limits and persisting the user's choice in local storage.
+components/TranscriptGrowth.tsx  Fades and slides newly arrived transcript content in once per key, staggering tool outputs, or flies it from the dock row it answers.
+hooks/useResizablePanel.ts       A React hook that makes a panel resizable by pointer drag or keyboard, clamping its width to window limits and persisting the user's choice in local storage.
 ```

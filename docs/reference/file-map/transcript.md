@@ -20,12 +20,12 @@ components/WireDraw.tsx                 Draws a live token-flow rail in with com
 components/useTranscriptFold.ts         Animates the collapse and expand of transcript sections: the content tilts about its top edge while the rows below follow it, with bracket sweeps in flow mode.
 hooks/useChatAnimations.ts              Stores the chat animation toggle, duration and card glow style in localStorage; its hooks return the effective animation length, zero when motion is off or reduced.
 hooks/useFindHighlights.ts              Marks the conversation find's hits in the mounted transcript: a tint and rule on each hit block, and highlights on the matched text.
+hooks/useFlowWidth.ts                   Tracks the transcript column's width for the token-flow wires and re-renders only them when it changes.
 hooks/useSettling.ts                    Lets a card tell its transcript row that its height is still changing (a fetch, a diagram render) and when it has stopped, through bubbling DOM events.
 hooks/useStickyPrompt.ts                React hooks and persisted setters for floating the latest prompt at the top of the transcript, and for pushing a floating prompt aside.
 hooks/useStreamingSelector.ts           Provides React hooks that subscribe components to slices of the streaming chat store and pace the reveal of streamed reply text.
 hooks/useStreamingStats.ts              Estimates a streaming reply's token count from its blocks and smooths its tokens-per-second rate while it streams.
 hooks/useStuckRow.ts                    Reports whether a sticky transcript row is floating at the top of the scroller, by watching the empty marker ChatTranscript places at the row's place in the flow.
-hooks/useTokenFlowConnections.ts        A React layout hook that draws SVG connector paths between transcript rows, bubbles, and the composer in a token-flow view.
 hooks/useTranscriptFind.ts              Holds the conversation find bar's state: instant hits in the loaded messages, the server's hits for the rest of the branch, and the hit the reader is on.
 lib/apply-patch.ts                      Rendering support for Codex-style `apply_patch` tools (e.g.
 lib/cache-miss-markers.ts               Omp's cache-miss marker per assistant entry (history routes + live message_end).
@@ -33,6 +33,7 @@ lib/chat-transcript.ts                  Builds the chat transcript rows for an a
 lib/codemode-view.ts                    Display helpers for pi's `codemode` tool, whose calls carry a JavaScript script and whose results list the tool calls the script made.
 lib/entry-notices.ts                    Notices for model usage and model/thinking/service-tier changes, per message.
 lib/find-highlights.ts                  Locates the blocks and text a conversation find hit marks in the mounted transcript, and announces the current hit.
+lib/flow-wires.ts                       Builds the token-flow wires' fixed-shape SVG paths from the transcript's width alone, measuring no row, gap or neighbour.
 lib/fold-motion.ts                      Computes the tilt of a transcript fold's content and the shifts of the rows below it.
 lib/markdown-blocks.ts                  Splits streaming markdown into top-level blocks at safe blank-line boundaries, so finished blocks are not reparsed as chunks arrive.
 lib/message-display.ts                  Provides the display helpers for assistant messages in the chat transcript, covering thinking previews and pieces, block filtering, answer splitting, and error or truncation notices.
@@ -68,7 +69,6 @@ components/SidebarIcons.tsx                Exports the session sidebar's stroke 
 components/SparkOutline.tsx                Renders the ring that a spinning light orbits around the model icon while a reply streams.
 components/StreamingTranscript.tsx         Appends the reply still streaming to the chat transcript as its last message, so it renders through the same rows and keys as when it commits.
 components/WireSpark.tsx                   Animates a bead and its trail along a token-flow wire rail using translate and opacity keyframes sampled from the rail's path.
-hooks/useSnapshotLines.ts                  Provides the transcript's file-line lookup to tool cards, so a streaming edit can show the lines it replaces.
 hooks/useTokenDisplay.ts                   React hook that persists and subscribes to the user's token display mode (flow, text, or off) via localStorage.
 lib/animation-clock.ts                     Starts follower animations on a leader animation's clock once the leader is ready, and leaves them on their own clocks if the leader is cancelled first.
 lib/diff-syntax.ts                         Tokenizes split-view diff hunks into syntax-highlighted old and new source fragments, and gates highlighting by total patch size.
