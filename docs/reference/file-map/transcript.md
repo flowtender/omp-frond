@@ -10,6 +10,7 @@ components/MarkdownBody.tsx             Markdown renderer.
 components/MessageView.tsx              Renders one message (user/assistant/toolCall/toolResult). (also: session-dock)
 components/ProcessDetailsGroup.tsx      A collapsible React component that groups a turn's chat messages, model requests, tool calls, and token usage into one expandable transcript fold, with a flow-mode variant that draws the group along a token-flow wire.
 components/ReorderSlide.tsx             Wraps keyed children and, when `order` changes, slides each child marked `data-slide-id` from where it was drawn to its new place with a transform animation.
+components/StickyPromptToggle.tsx       Renders the button on a floating prompt that pushes it to the side, and the pull-tab that brings it back.
 components/TokenFlow.tsx                A React component that renders a token-usage flow diagram, showing input, output, and cache token counts around a model icon, with optional live animation and collapsible fold support.
 components/ToolCallIcons.tsx            Draws a batch of tool calls as handoff icons: a running call sparks, a failed call is tinted, and an icon-only call opens its card on click.
 components/TranscriptFind.tsx           Renders the conversation find bar above the composer: query field, hit count, previous and next, a thinking-and-tools toggle, and a magnifier that opens it on phones.
@@ -20,9 +21,10 @@ components/useTranscriptFold.ts         Animates the collapse and expand of tran
 hooks/useChatAnimations.ts              Stores the chat animation toggle, duration and card glow style in localStorage; its hooks return the effective animation length, zero when motion is off or reduced.
 hooks/useFindHighlights.ts              Marks the conversation find's hits in the mounted transcript: a tint and rule on each hit block, and highlights on the matched text.
 hooks/useSettling.ts                    Lets a card tell its transcript row that its height is still changing (a fetch, a diagram render) and when it has stopped, through bubbling DOM events.
-hooks/useStickyPrompt.ts                A React hook and persisted setter for floating the latest prompt at the top of the transcript while its reply scrolls beneath it.
+hooks/useStickyPrompt.ts                React hooks and persisted setters for floating the latest prompt at the top of the transcript, and for pushing a floating prompt aside on mobile.
 hooks/useStreamingSelector.ts           Provides React hooks that subscribe components to slices of the streaming chat store and pace the reveal of streamed reply text.
 hooks/useStreamingStats.ts              Estimates a streaming reply's token count from its blocks and smooths its tokens-per-second rate while it streams.
+hooks/useStuckRow.ts                    Reports whether a sticky transcript row is floating at the top of the scroller, by watching the empty marker ChatTranscript places at the row's place in the flow.
 hooks/useTokenFlowConnections.ts        A React layout hook that draws SVG connector paths between transcript rows, bubbles, and the composer in a token-flow view.
 hooks/useTranscriptFind.ts              Holds the conversation find bar's state: instant hits in the loaded messages, the server's hits for the rest of the branch, and the hit the reader is on.
 lib/apply-patch.ts                      Rendering support for Codex-style `apply_patch` tools (e.g.
@@ -62,6 +64,7 @@ components/ImagePreview.tsx                A React component that wraps children
 components/ModelTokenFlow.tsx              Draws a request's model row of the token flow, with live token estimate, rate and wire spark while its reply streams.
 components/OmpUpdateIndicator.tsx          A client-side React indicator that shows an OMP update badge and a dialog with changelog, install, and copy-command actions.
 components/SessionSearch.tsx               A React sidebar component that runs debounced full-text searches over sessions and renders the matching results as selectable rows.
+components/SidebarIcons.tsx                Exports the session sidebar's stroke icons, drawn on a 24-unit grid in `currentColor`, for rows, group headers, menus and the files tab.
 components/SparkOutline.tsx                Renders the ring that a spinning light orbits around the model icon while a reply streams.
 components/StreamingTranscript.tsx         Appends the reply still streaming to the chat transcript as its last message, so it renders through the same rows and keys as when it commits.
 components/WireSpark.tsx                   Animates a bead and its trail along a token-flow wire rail using translate and opacity keyframes sampled from the rail's path.

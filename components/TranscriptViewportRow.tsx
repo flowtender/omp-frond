@@ -2,12 +2,15 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ROW_SETTLED_EVENT, ROW_SETTLING_EVENT } from "@/hooks/useSettling";
+import { useStickyPromptCollapsed } from "@/hooks/useStickyPrompt";
+import { useStuckRow } from "@/hooks/useStuckRow";
 import {
   getRowEstimate, getRowEstimatesGeneration, getRowHeight, getRowHeightsGeneration, getRowSettleAge, layoutAccepts, readFontSize, reportRowHeight,
   reportRowHeightAfterInteraction, reportRowHeightSettled, requestRowHeightSettle, subscribeRowEstimates,
   subscribeRowHeights,
 } from "@/lib/row-height-cache";
 import { finishWarmRow, getWarmingRow, subscribeRowWarmup } from "@/lib/row-warmup";
+import { StickyPromptToggle } from "./StickyPromptToggle";
 
 const ROW_OVERSCAN_PX = 700;
 // Content that has mounted stays until its row is this far from the scrollport, so a short scroll back does not remount it.
@@ -91,6 +94,8 @@ export function TranscriptViewportRow({ pinned, sticky, cacheKey, absorbedKeys, 
   render: () => ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const stuck = useStuckRow(ref, Boolean(sticky));
+  const collapsed = useStickyPromptCollapsed();
   const contentRef = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const generation = useSyncExternalStore(subscribeRowHeights, getRowHeightsGeneration, () => 0);
@@ -218,6 +223,8 @@ export function TranscriptViewportRow({ pinned, sticky, cacheKey, absorbedKeys, 
       ref={ref}
       className="transcript-viewport-row"
       data-transcript-sticky={sticky ? "" : undefined}
+      data-transcript-stuck={sticky && stuck ? "" : undefined}
+      data-transcript-collapsed={sticky && collapsed ? "" : undefined}
       data-transcript-gap={shown ? undefined : ""}
       style={shown ? undefined : { height: warmingHeight.current ?? placeholderHeight, overflow: warmingOnly ? "hidden" : undefined }}
       onFocusCapture={() => setFocused(true)}
@@ -239,6 +246,7 @@ export function TranscriptViewportRow({ pinned, sticky, cacheKey, absorbedKeys, 
     >
       {mounted && <div ref={contentRef} className="transcript-viewport-content"
         data-transcript-warming={warmingOnly ? "" : undefined} style={warmingOnly ? { visibility: "hidden" } : undefined}>{render()}</div>}
+      {sticky && stuck && <StickyPromptToggle collapsed={collapsed} />}
     </div>
   );
 }

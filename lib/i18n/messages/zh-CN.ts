@@ -989,6 +989,8 @@ export const zhCNLocale: LocalePlugin = {
     "chat.currentReasoning": "本轮使用的推理级别：{level}",
     "chat.stopCompaction": "停止压缩",
     "chat.compactContext": "压缩上下文",
+    "chat.stickyPromptCollapse": "将提问收到一侧",
+    "chat.stickyPromptExpand": "展开提问",
     "chat.compacting": "正在压缩…",
     "chat.compact": "压缩",
     "chat.compactMenu": "压缩方式",

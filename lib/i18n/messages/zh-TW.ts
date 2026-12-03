@@ -804,6 +804,8 @@ export const zhTWLocale: LocalePlugin = {
     "chat.currentReasoning": "本輪使用的推理層級：{level}",
     "chat.stopCompaction": "停止壓縮",
     "chat.compactContext": "壓縮上下文",
+    "chat.stickyPromptCollapse": "將提問收到一側",
+    "chat.stickyPromptExpand": "展開提問",
     "chat.compacting": "正在壓縮…",
     "chat.compact": "壓縮",
     "chat.compactMenu": "壓縮方式",

@@ -989,6 +989,8 @@ export const enLocale: LocalePlugin = {
     "chat.currentReasoning": "Reasoning level for this turn: {level}",
     "chat.stopCompaction": "Stop compaction",
     "chat.compactContext": "Compact context",
+    "chat.stickyPromptCollapse": "Push prompt to the side",
+    "chat.stickyPromptExpand": "Bring prompt back",
     "chat.compacting": "Compacting…",
     "chat.compact": "Compact",
     "chat.compactMenu": "Compaction method",
