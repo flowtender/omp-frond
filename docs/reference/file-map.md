@@ -21,15 +21,14 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [Settings panels](file-map/settings-panels.md), 9 files named, 8 by imports
 - [Session sidebar](file-map/sidebar.md), 18 files named, 11 by imports
 - [Subagents and background jobs](file-map/subagents.md), 4 files: omp's task tool runs subagents.
-- [Transcript rendering](file-map/transcript.md), 47 files named, 30 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
+- [Transcript rendering](file-map/transcript.md), 49 files named, 31 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
 
 ## Areas no reference doc covers
 
 - [app: other](file-map/app-other.md), 4 files
 - [app/api: other](file-map/app-api-other.md), 4 files
 - [bin: other](file-map/bin-other.md), 4 files
-- [components: other](file-map/components-other.md), 31 files
-- [components: Sidebar*](file-map/components-sidebar.md), 3 files
+- [components: other](file-map/components-other.md), 33 files
 - [hooks: other](file-map/hooks-other.md), 18 files
 - [hooks: useSession*](file-map/hooks-usesession.md), 3 files
 - [lib: eval-*](file-map/lib-eval.md), 3 files
