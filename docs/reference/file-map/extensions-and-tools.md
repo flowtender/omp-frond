@@ -43,7 +43,6 @@ lib/ansi.ts                                  Parses ANSI escape sequences into s
 lib/form-dialog.ts                           Ask form: SDK parse -> browser shape, browser state -> form data, picture loading.
 lib/node-cli.ts                              Locates the bundled npm and npx CLI scripts so they can run directly through Node.js without a shell.
 lib/project-identity.ts                      Builds a normalized, comparison-only key for project paths, case-folded on Windows so equal projects group together.
-worker/api/agent/new/route.ts                POST Starts a new agent session in a working directory and sends its first message.
 worker/api/ask/answers/route.ts              POST Reads an ask call's form and result details into the questions and answers the transcript card shows.
 worker/api/plugins/source/route.ts           GET Serves read-only source text for one file of a standalone plugin extension, restricted to that extension's listed files.
 worker/api/sessions/[id]/auto-name/route.ts  POST Handles the POST request that auto-generates and saves a title for a session by starting its RPC runtime, holding a project policy lease while the title is written.
