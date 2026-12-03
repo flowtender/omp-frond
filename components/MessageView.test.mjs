@@ -1621,7 +1621,9 @@ test("highlights tool code and JSON, including streaming text within the live li
   assert.match(grep, /<button[^>]*>.*language-regex.*<\/button>/s);
   assert.equal(textOf(grep).split("^foo[0-9]+$").length, 2);
   assert.match(grep, /data-state="off"[^>]*aria-label="Ignore case\."><svg/);
-  assert.match(grep, /data-state="on"[^>]*aria-label="Respect gitignore rules \(default\)\."><svg/);
+  assert.doesNotMatch(grep, /Respect gitignore rules/, "a flag at its default is not shown");
+  const plain = renderTool("grep-defaults", "grep", { pattern: "foo", case: true, gitignore: true });
+  assert.doesNotMatch(plain, /Ignore case|gitignore rules|tool-card-label-stack/);
   assert.match(grep, /class="tool-card-badge" title="Start on the first page; skip no matching files\."/);
   assert.match(grep, /padding-left:2ch">src<\/span><span[^>]*>test<\/span><span[^>]*>!vendor<\/span>/);
   assert.doesNotMatch(grep, /tool-path-list/);
@@ -1634,7 +1636,7 @@ test("highlights tool code and JSON, including streaming text within the live li
   const nullFlags = renderTool("grep-null-flags", "grep", { pattern: "foo", case: null, gitignore: null, skip: 0 });
   assert.match(nullFlags, /class="tool-card-badge" title="case: This flag takes true or false, not null\."/);
   assert.match(nullFlags, /class="tool-card-badge" title="gitignore: This flag takes true or false, not null\."/);
-  assert.match(nullFlags, /data-state="off"[^>]*aria-label="Start on the first page; skip no matching files\."/);
+  assert.match(nullFlags, /class="tool-card-badge" title="Start on the first page; skip no matching files\."/);
   const recall = renderTool("recall-header", "recall", { query: "find the original rationale" }, "A memory");
   assert.equal(textOf(recall).match(/find the original rationale/g)?.length, 1);
   assert.match(recall, /A memory/);
