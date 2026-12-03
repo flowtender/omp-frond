@@ -95,13 +95,17 @@ function drawRow(row: Row) {
     arrowPath: target?.port === "output" ? arrow(toX, endY) : undefined } as const;
 }
 
-/** The element's box without the slide of any entrance running on it or an ancestor, so wires land where the content settles. */
+/** The element's box without the slide of any entrance running on it or an ancestor, and without the float of a sticky row, so wires land where the content settles in the flow. */
 function layoutRect(element: Element): DOMRect {
   const rect = element.getBoundingClientRect();
   let shift = 0;
   for (let entering = element.closest("[data-entrance]"); entering; entering = entering.parentElement?.closest("[data-entrance]") ?? null) {
     shift += new DOMMatrix(getComputedStyle(entering).transform).m42;
   }
+  // The empty sibling before a sticky row marks the row's place in the flow (see ChatTranscript).
+  const floating = element.closest("[data-transcript-sticky]");
+  const flowTop = floating?.previousElementSibling?.getBoundingClientRect().top;
+  if (floating && flowTop !== undefined) shift += floating.getBoundingClientRect().top - flowTop;
   return shift === 0 ? rect : new DOMRect(rect.x, rect.y - shift, rect.width, rect.height);
 }
 
