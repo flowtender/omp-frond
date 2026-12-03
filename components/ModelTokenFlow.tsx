@@ -18,5 +18,5 @@ export function ModelTokenFlow({ message, modelNames, streaming, arrow }: {
     modelName={message.provider ? getModelDisplayName(message.provider, message.model, modelNames) : message.model}
     estimatedOutput={streaming && estimatedTokens > 0 ? Math.round(estimatedTokens) : undefined}
     tokensPerSecond={streaming ? tps : undefined} time={formatTime(message.timestamp)}
-    live={streaming ? (hasOutput ? "output" : "waiting") : undefined} arrow={arrow} />;
+    live={streaming ? (hasOutput ? "output" : "waiting") : undefined} arrow={arrow} request={message.timestamp} />;
 }

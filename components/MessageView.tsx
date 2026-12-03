@@ -1061,7 +1061,7 @@ function AssistantMessageView({
       {toolBlocks && toolBlocks.length > 0 && (
         <>
           <TokenFlowHandoff kind="tools" label={`${toolBlocks.length} ${t(toolBlocks.length === 1 ? "chat.toolCall" : "chat.toolCalls")}`} time={handoffTime}
-            drawIn={toolArrival ? toolBlocks[0].block.toolCallId : undefined}>
+            drawIn={toolArrival ? toolBlocks[0].block.toolCallId : undefined} afterRequest={message.timestamp}>
             <ToolCallIcons className="contents" items={toolBlocks} toolResults={toolResults} />
           </TokenFlowHandoff>
           <ReorderSlide className="token-flow-tool-cards flex flex-col gap-2" order={toolCards.map(({ originalIndex }) => originalIndex).join()}>{toolCards.map(renderBlock)}</ReorderSlide>

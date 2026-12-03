@@ -76,6 +76,7 @@ lib/diff-syntax.ts                         Tokenizes split-view diff hunks into 
 lib/file-links.ts                          Resolves local file hrefs and click events into normalized filesystem paths, keeping in-app previews for Frond's HTTP origin.
 lib/hold-scroll-target.ts                  Keeps a scrolled-to element at a fixed offset from the top of its scroller while rows above it mount and change height, until the offset stops moving or the reader scrolls.
 lib/i18n/types.ts                          内置的可用界面语言。
+lib/live-request-wires.ts                  Tracks which live model requests are still drawing their wires, so a tool handoff waits only for the request it follows.
 lib/optimization-preferences.ts            Reads and writes the browser-local switches for features that trade storage or work for speed, and notifies subscribers when one changes.
 lib/played-keys.ts                         Remembers the most recent keys of effects that play once, so a row that remounts does not play its effect again.
 lib/prompt-recovery.ts                     Builds stable keys identifying user messages by their text and image content, so prompts can be matched during recovery.
