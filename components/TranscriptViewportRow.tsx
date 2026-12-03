@@ -225,7 +225,6 @@ export function TranscriptViewportRow({ pinned, sticky, cacheKey, absorbedKeys, 
       data-transcript-sticky={sticky ? "" : undefined}
       data-transcript-stuck={sticky && stuck ? "" : undefined}
       data-transcript-collapsed={sticky && collapsed ? "" : undefined}
-      data-transcript-gap={shown ? undefined : ""}
       style={shown ? undefined : { height: warmingHeight.current ?? placeholderHeight, overflow: warmingOnly ? "hidden" : undefined }}
       onFocusCapture={() => setFocused(true)}
       onBlurCapture={(event) => {

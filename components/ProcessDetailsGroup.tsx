@@ -3,6 +3,7 @@
 import { useId, useLayoutEffect, useState, type MouseEvent, type ReactNode } from "react";
 import type { TokenDisplayMode } from "@/hooks/useTokenDisplay";
 import { useExpansionPreference } from "@/lib/expansion-preference";
+import type { FoldEdges } from "@/lib/flow-rails";
 import type { CacheMissSummary } from "@/lib/transcript-notices";
 import { formatTurnDuration } from "@/lib/turn-duration";
 import type { AgentUsage } from "@/lib/types";
@@ -10,7 +11,7 @@ import { FoldTokenTotals, TokenFlowFold, TokenFlowHandoff } from "./TokenFlow";
 import { cacheMissSummaryText, TRANSCRIPT_NOTICE_WARNING_COLOR } from "./TranscriptNotices";
 import { FOLD_DETAILS_MARGIN, useTranscriptFold } from "./useTranscriptFold";
 
-export function ProcessDetailsGroup({ messageCount, requestCount = 0, toolCallCount, failureCount, compaction = false, status, durationMs, cacheMisses, tokenDisplay = "text", usage, missingUsage = false, models = [], defaultExpanded = false, reveal = false, renderDetails, t }: {
+export function ProcessDetailsGroup({ messageCount, requestCount = 0, toolCallCount, failureCount, compaction = false, status, durationMs, cacheMisses, tokenDisplay = "text", usage, missingUsage = false, models = [], defaultExpanded = false, reveal = false, edges, renderDetails, t }: {
   messageCount: number;
   requestCount?: number;
   toolCallCount: number;
@@ -25,6 +26,8 @@ export function ProcessDetailsGroup({ messageCount, requestCount = 0, toolCallCo
   defaultExpanded?: boolean;
   models?: { provider: string; model: string }[];
   reveal?: boolean;
+  /** The rails the fold's wires take from the elements around it; Flow mode draws them. */
+  edges: FoldEdges;
   renderDetails: () => ReactNode;
   t: (key: string, params?: Record<string, string | number>) => string;
 }) {
@@ -107,6 +110,7 @@ export function ProcessDetailsGroup({ messageCount, requestCount = 0, toolCallCo
       usage, missing: missingUsage, models, hasRequests: requestCount > 0,
       outputRows: [...sizeParts, ...otherParts],
       inputRows: [...toolParts, failureText && <span style={{ color: TRANSCRIPT_NOTICE_WARNING_COLOR }}>{failureText}</span>, cacheMissText].filter(Boolean),
+      rails: { from: edges.from, to: edges.to, arrow: edges.arrow },
     };
     body = (
       <div className="transcript-process transcript-flow-fold-group" data-transcript-fold={collapsed ? "collapsed" : "expanded"} data-fold-moving={bracketsMoving ? "" : undefined}>
@@ -118,9 +122,9 @@ export function ProcessDetailsGroup({ messageCount, requestCount = 0, toolCallCo
                 <TokenFlowFold {...foldProps} measure bodyRef={summaryRef} />
               </div>
             )}
-            <TokenFlowHandoff kind="process" label={summaryLabel} time={null}>{iconToggle}</TokenFlowHandoff>
+            <TokenFlowHandoff kind="process" label={summaryLabel} time={null} rails={{ from: edges.from, to: edges.openTo }} arrow={edges.openArrow}>{iconToggle}</TokenFlowHandoff>
             {details}
-            <TokenFlowHandoff kind="process-end" label={summaryLabel} time={null}>{iconToggle}</TokenFlowHandoff>
+            <TokenFlowHandoff kind="process-end" label={summaryLabel} time={null} rails={{ from: edges.closeFrom, to: edges.to }} arrow={edges.arrow}>{iconToggle}</TokenFlowHandoff>
           </>
         ) : <TokenFlowFold {...foldProps} bottomToggle={iconToggle}>{iconToggle}</TokenFlowFold>}
       </div>

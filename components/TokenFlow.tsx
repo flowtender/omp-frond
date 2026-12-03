@@ -1,8 +1,10 @@
 /** A React component that renders a token-usage flow diagram, showing input, output, and cache token counts around a model icon, with optional live animation and collapsible fold support. */
 
 import { useState, type ReactNode, type Ref } from "react";
+import { useFlowWidth } from "@/hooks/useFlowWidth";
 import { useI18n } from "@/hooks/useI18n";
 import { useCombineTokenInput } from "@/hooks/useTokenDisplay";
+import { foldWires, handoffWire, modelWire, processWire, RAIL_SHARE, TOOLS_BAND, USER_BAND, type Rail } from "@/lib/flow-wires";
 import type { AgentUsage } from "@/lib/types";
 import { createPlayedKeys } from "@/lib/played-keys";
 import { ProviderIcon, modelIconProviders } from "./ProviderIcon";
@@ -11,9 +13,18 @@ import { SparkOutline } from "./SparkOutline";
 import { WireDraw } from "./WireDraw";
 import { WireSpark } from "./WireSpark";
 
+/** A wire's SVG: its paths are drawn at the transcript's width and the row's designed height, which the row stretches to fill. */
+function WireSvg({ width, height, className = "token-flow-wire", children }: { width: number; height: number; className?: string; children: ReactNode }) {
+  return (
+    <svg className={className} aria-hidden="true" width="100%" height="100%" viewBox={width > 0 ? `0 0 ${width} ${height}` : undefined} preserveAspectRatio="none">
+      {children}
+    </svg>
+  );
+}
+
 type TokenTotals = Pick<AgentUsage, "input" | "output" | "cacheRead" | "cacheWrite">;
 
-export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, tokensPerSecond, time, live }: {
+export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, tokensPerSecond, time, live, arrow = false }: {
   usage?: AgentUsage;
   provider: string;
   model: string;
@@ -22,19 +33,24 @@ export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, 
   tokensPerSecond?: number | null;
   time?: string | null;
   live?: "waiting" | "output";
+  /** The wire ends in an arrow into the card that follows. */
+  arrow?: boolean;
 }) {
   const { t, locale } = useI18n();
   const [inputDrawn, setInputDrawn] = useState(false);
   const [outputDrawn, setOutputDrawn] = useState(false);
+  const width = useFlowWidth();
+  const wire = modelWire(width, arrow);
+  const drawn = width > 0;
   return (
-    <div className="token-flow" data-token-flow="" data-transcript-port="model" data-flow-live={live}
+    <div className="token-flow" data-token-flow="" data-flow-live={live}
       data-flow-input-drawn={live && inputDrawn ? "" : undefined} data-flow-output-drawn={live === "output" && outputDrawn ? "" : undefined}
       role="group" aria-label={`${t("settings.tokenDisplay")}: ${modelName}`}>
-      <svg className="token-flow-wire" aria-hidden="true" width="100%" height="100%">
-        <path data-flow-rail="input" pathLength="100" onAnimationEnd={live ? () => setInputDrawn(true) : undefined} />
-        <path data-flow-rail="output" pathLength="100" onAnimationEnd={live === "output" ? () => setOutputDrawn(true) : undefined} />
-        <path data-flow-arrow="" />
-      </svg>
+      <WireSvg width={width} height={wire.height}>
+        <path d={drawn ? wire.input : undefined} data-flow-rail="input" pathLength="100" onAnimationEnd={live ? () => setInputDrawn(true) : undefined} />
+        <path d={drawn ? wire.output : undefined} data-flow-rail="output" pathLength="100" onAnimationEnd={live === "output" ? () => setOutputDrawn(true) : undefined} />
+        <path d={drawn ? wire.arrow : undefined} data-flow-arrow="" />
+      </WireSvg>
       {live && !inputDrawn && <WireDraw rail="input" />}
       {live === "output" && inputDrawn && <WireDraw rail="output" />}
       {live === "waiting" && inputDrawn && <WireSpark rail="input" />}
@@ -53,7 +69,7 @@ export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, 
  * Input and cache writes sit above the icon, output below it, and cache reads to its right.
  * The toggle (children) sits on the wire entering the bracket.
  */
-export function TokenFlowFold({ usage, missing, models, hasRequests, outputRows, inputRows, children, bottomToggle, measure, bodyRef }: {
+export function TokenFlowFold({ usage, missing, models, hasRequests, outputRows, inputRows, children, bottomToggle, measure, bodyRef, rails }: {
   usage?: TokenTotals;
   missing: boolean;
   models: { provider: string; model: string }[];
@@ -65,14 +81,19 @@ export function TokenFlowFold({ usage, missing, models, hasRequests, outputRows,
   bottomToggle?: ReactNode;
   measure?: boolean;
   bodyRef?: Ref<HTMLDivElement>;
+  /** The rail the wire arrives on, the rail it leaves on, and whether it ends in an arrow. */
+  rails: { from: Rail; to: Rail; arrow: boolean };
 }) {
   const { t, locale } = useI18n();
+  const width = useFlowWidth();
+  const wire = foldWires(width, rails.from, rails.to, rails.arrow);
   // A fold spanning several models has no single icon to show.
   const icons = new Set(models.map(({ provider, model }) => modelIconProviders(provider, model).at(-1)));
   const statRows = (rows: ReactNode[]) => rows.map((row, index) => <span key={index} className="token-flow-fold-stat">{row}</span>);
   return (
-    <div className="token-flow token-flow-fold" data-transcript-port={measure ? undefined : "fold"} role="group" aria-label={t("chat.processDetails")}>
-      {!measure && <svg className="token-flow-wire" aria-hidden="true" width="100%" height="100%"><path /></svg>}
+    <div className="token-flow token-flow-fold" role="group" aria-label={t("chat.processDetails")}>
+      {!measure && <WireSvg width={width} height={wire.height} className="token-flow-wire token-flow-wire-top"><path d={width > 0 ? wire.top : undefined} /></WireSvg>}
+      {!measure && <WireSvg width={width} height={wire.height} className="token-flow-wire token-flow-wire-bottom"><path d={width > 0 ? wire.bottom : undefined} /></WireSvg>}
       {!measure && <div className="token-flow-fold-toggle-slot">{children}</div>}
       <div ref={bodyRef} className="token-flow-fold-body">
         <div className="token-flow-fold-side token-flow-fold-output">{statRows(outputRows)}</div>
@@ -95,11 +116,15 @@ export function TokenFlowFold({ usage, missing, models, hasRequests, outputRows,
 const drawnHandoffs = createPlayedKeys(512);
 
 /** `drawIn` keys a handoff that arrived live: its wire draws in once the live model row's own wires are drawn. */
-export function TokenFlowHandoff({ kind, label, time, drawIn, children }: {
+export function TokenFlowHandoff({ kind, label, time, drawIn, arrow = true, rails, children }: {
   kind: "tools" | "user" | "compaction" | "process" | "process-end";
   label: string;
   time: string | null;
   drawIn?: string;
+  /** The wire ends in an arrow into the card that follows. */
+  arrow?: boolean;
+  /** The open-fold rows take their rails from the elements around them: the rail the wire arrives on and the one it leaves on. */
+  rails?: { from: Rail; to: Rail };
   children?: ReactNode;
 }) {
   const [drawing, setDrawing] = useState(() => drawIn !== undefined && !drawnHandoffs.has(drawIn));
@@ -107,10 +132,16 @@ export function TokenFlowHandoff({ kind, label, time, drawIn, children }: {
     setDrawing(false);
     if (drawIn !== undefined) drawnHandoffs.add(drawIn);
   };
+  const width = useFlowWidth();
+  const wire = rails
+    ? processWire(width, rails.from, rails.to, arrow)
+    : handoffWire(width, kind === "tools" ? TOOLS_BAND : USER_BAND, arrow);
+  // The open-fold toggle sits on the wire where it arrives, whichever rail that is.
+  const toggleX = rails ? { "--token-flow-process-x": `${RAIL_SHARE[rails.from] * 100}%` } as React.CSSProperties : undefined;
   return (
-    <div className="token-flow token-flow-handoff" data-token-handoff={kind} data-transcript-port={kind === "process" || kind === "process-end" ? kind : "handoff"}
+    <div className="token-flow token-flow-handoff" data-token-handoff={kind} style={toggleX}
       data-flow-draw={drawing ? "" : undefined} role="group" aria-label={label}>
-      <svg className="token-flow-wire" aria-hidden="true" width="100%" height="100%"><path data-flow-rail="handoff" onAnimationEnd={drawing ? finishDrawing : undefined} /></svg>
+      <WireSvg width={width} height={wire.height}><path d={width > 0 ? wire.path : undefined} data-flow-rail="handoff" onAnimationEnd={drawing ? finishDrawing : undefined} /></WireSvg>
       {drawing && <WireDraw rail="handoff" />}
       <div className="token-flow-handoff-icons">{children ?? (
         <span className="token-flow-handoff-icon" title={label} aria-hidden="true">
@@ -123,6 +154,16 @@ export function TokenFlowHandoff({ kind, label, time, drawIn, children }: {
       )}</div>
       <FlowTime time={time} />
     </div>
+  );
+}
+
+/** The user handoff's wire carried on through the spacer at the end of the transcript, down to the composer; it fills the spacer whatever its height. */
+export function ComposerWire() {
+  return (
+    <svg className="token-flow-wire" aria-hidden="true" width="100%" height="100%">
+      <line x1="75%" y1="0" x2="75%" y2="100%" />
+      <svg x="75%" y="100%" overflow="visible"><path d="M-3.5 -4 L0 0 l3.5 -4" /></svg>
+    </svg>
   );
 }
 

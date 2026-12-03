@@ -290,6 +290,7 @@ test("collapsed details move cache reads to the right and can combine input and 
     const renderGroup = (tokenDisplay) => render(createElement(ProcessDetailsGroup, {
       messageCount: 1, requestCount: 2, toolCallCount: 0, failureCount: 0,
       tokenDisplay, usage: { input: 374, output: 120, cacheRead: 16, cacheWrite: 52 }, missingUsage: true,
+      edges: { from: "left", to: "left", arrow: true, openTo: "right", openArrow: false, closeFrom: "right" },
       t: (key) => key, renderDetails: () => null,
     }));
     for (const mode of ["flow", "text"]) {
@@ -376,12 +377,12 @@ test("fold totals count every hidden request once, separate from visible request
   assert.match(folded, /New input: 90/);
   for (const label of ["New input: 36", "Output: 27", "Cache Read: 18", "Cache Write: 9"]) assert.ok(folded.includes(label), label);
   assert.match(folded, /some requests did not report token usage/);
-  assert.match(folded, /data-transcript-port="fold"/);
+  assert.match(folded, /token-flow-fold-body/);
   assert.match(folded, /token-flow-fold-toggle-slot-bottom[^>]*><button[^>]*aria-expanded="false"/);
   assert.doesNotMatch(folded, /New input: 12|New input: 24|hidden reasoning/);
   const expanded = renderTranscript(messages, { tokenDisplay: "flow", processPreference: "expanded" });
   assert.doesNotMatch(expanded, /New input: 36/);
-  assert.doesNotMatch(expanded, /data-transcript-port="fold"/);
+  assert.doesNotMatch(expanded, /token-flow-fold-body/);
   assert.match(expanded, /New input: 12.*New input: Not reported.*New input: 24/s);
   assert.doesNotMatch(renderTranscript(messages, { tokenDisplay: "off" }), /New input:|transcript-fold-totals/);
 });

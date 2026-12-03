@@ -4,8 +4,10 @@ import { Fragment, useEffect, useSyncExternalStore, type ReactNode, type Ref } f
 import { useI18n } from "@/hooks/useI18n";
 import { useStickyPrompt } from "@/hooks/useStickyPrompt";
 import { useCombineTokenInput, type TokenDisplayMode } from "@/hooks/useTokenDisplay";
+import { WireIncomingContext } from "@/hooks/useWireIncoming";
 import { getVisibleRenderWindow } from "@/lib/chat-lazy-load";
 import type { buildChatTranscript, ChatTranscriptItem } from "@/lib/chat-transcript";
+import { flowEdges } from "@/lib/flow-rails";
 import { isMessageGroupAnchor } from "@/lib/message-display";
 import { toolCallFailureCount } from "@/lib/tool-call-expansion";
 import { summarizeCacheMisses, visibleTranscriptNotices, type TranscriptNoticeVisibility } from "@/lib/transcript-notices";
@@ -76,6 +78,7 @@ export function ChatTranscript({
   const combineInput = useCombineTokenInput();
   const snapshotLines = useSnapshotLinesProvider(messages, streamingIndex ?? messages.length);
   const { rows, results, lastUserIndex: lastUserIdx, foldedRequests } = transcript;
+  const edges = flowEdges(rows, messages, streamingIndex);
   // Row heights are stored per expansion state, so a change of any card's or preference's state re-reads them.
   const expansionVersion = useRowExpansionVersion();
 
@@ -111,11 +114,11 @@ export function ChatTranscript({
       if (!showTokenFlow) return tokenDisplay === "text" && foldedRequests.has(idx) && msg.usage
         ? <div key={key} className="transcript-message text-xs text-text-dim">{formatUsage(msg.usage, true, true, combineInput)}</div>
         : null;
-      return <ModelTokenFlow key={key} message={msg} modelNames={modelNames} streaming={idx === streamingIndex} />;
+      return <ModelTokenFlow key={key} message={msg} modelNames={modelNames} streaming={idx === streamingIndex} arrow={edges.arrow.get(item)} />;
     }
     if (item.kind === "user-handoff" && msg.role === "assistant") {
       if (!showTokenFlow || ((sessionBusy || isStreaming) && idx === messages.length - 1)) return null;
-      return <TokenFlowHandoff key={key} kind="user" label={t("session.user")} time={handoffTimeOf(msg)} />;
+      return <TokenFlowHandoff key={key} kind="user" label={t("session.user")} time={handoffTimeOf(msg)} arrow={edges.arrow.get(item)} />;
     }
     if (item.kind === "result" && msg.role === "toolResult") {
       // A result whose call is loaded is drawn as that call's card, so the card keeps one place and one React instance from call to finish.
@@ -163,13 +166,15 @@ export function ChatTranscript({
       <div key={key} data-entry-id={entryIds[idx]}
         data-transcript-port={port}
         data-chat-scroll-anchor={entryIds[idx] && (isMessageGroupAnchor(msg) || part?.kind === "chat") ? "" : undefined}>
-        {canReveal ? (
-          <TranscriptGrowth arrival={arriving} flightFrom={arriving ? asyncResultSourceIds(msg) : undefined} entranceKey={`${sessionId}:${key}`}
-            data-chat-arrival={arriving ? part?.kind === "status" ? "attention" : item.kind : undefined}>
-            {view}
-            {noticeLines}
-          </TranscriptGrowth>
-        ) : <>{view}{noticeLines}</>}
+        <WireIncomingContext value={edges.incoming.has(item)}>
+          {canReveal ? (
+            <TranscriptGrowth arrival={arriving} flightFrom={arriving ? asyncResultSourceIds(msg) : undefined} entranceKey={`${sessionId}:${key}`}
+              data-chat-arrival={arriving ? part?.kind === "status" ? "attention" : item.kind : undefined}>
+              {view}
+              {noticeLines}
+            </TranscriptGrowth>
+          ) : <>{view}{noticeLines}</>}
+        </WireIncomingContext>
       </div>
     );
   };
@@ -270,7 +275,7 @@ export function ChatTranscript({
           failureCount={failureCount} compaction={compaction} status={status} tokenDisplay={tokenDisplay} usage={row.usage} missingUsage={row.missingUsage} models={models}
           durationMs={anchor !== undefined && finished && before ? getTurnDurationMs(messages, anchor, before.index + 1) : undefined}
           cacheMisses={noticeVisibility.cache_miss ? summarizeCacheMisses(noticed) : undefined}
-          defaultExpanded={!before} reveal={reveal} renderDetails={() => row.items.map((item) => renderItem(item))} t={t} />;
+          defaultExpanded={!before} reveal={reveal} edges={edges.folds.get(row)!} renderDetails={() => row.items.map((item) => renderItem(item))} t={t} />;
       },
     });
   }

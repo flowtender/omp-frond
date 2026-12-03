@@ -13,7 +13,7 @@ export type WirePiece = {
   end: number;
 };
 
-/** Rails use only absolute M, L, H and V, relative l and q (see `drawRow`); anything else makes the rail undrawable. */
+/** Rails use only absolute M, L, H and V, relative l and q (see `lib/flow-wires.ts`); anything else makes the rail undrawable. */
 export function wireDrawPieces(d: string): WirePiece[] | undefined {
   const tokens = d.match(/[A-Za-z]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi);
   if (!tokens) return undefined;

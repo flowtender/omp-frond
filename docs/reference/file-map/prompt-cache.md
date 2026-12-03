@@ -20,6 +20,7 @@ No reference doc names these files, but most of the files they import or that im
 
 ```
 app/api/workers/[id]/restart/route.ts  POST Restarts a launcher-managed worker by ID, first refusing with a 409 when it has running sessions or a warm prompt cache unless forced.
+components/CacheGlyph.tsx              Database drum used for prompt-cache status and token counts.
 components/ModelRolesConfig.tsx        Settings › Model roles: current roles + presets list (draft, Apply; Activate per row).
 hooks/createLocalSettingsStore.ts      Shared localStorage store behind those per-browser settings.
 hooks/useModelPresets.ts               A React hook that loads the model presets for a chat and activates one into its project, reporting the result through a notice callback.

@@ -6,6 +6,7 @@ Files that the reference doc [settings-panels.md](../settings-panels.md) names. 
 components/SettingsUi.tsx          A set of React components that build the shell, sidebar, detail pane, and scope controls for a settings dialog or embedded configuration panel.
 components/settings-ui-helpers.ts  Filters the rows a group switch would change and builds the reload key for project trust state.
 lib/display-path.ts                Display-only path shortening for the settings panels.
+lib/flow-rails.ts                  Derives the rail each token-flow wire row leaves and arrives on from the order of the transcript's rows. (also: transcript)
 lib/font-preferences.ts            Stores and sanitizes UI and monospace font family and weight preferences, converting them into safe CSS font-family values for the app's styles.
 lib/plugin-package-settings.ts     Reads and normalizes the configured plugin package list from user and project settings files, supporting omp-frond's pi-compatible storage.
 lib/python-formatter.ts            Formats Python source by piping it through an installed ruff or black formatter, caching which formatters are available.

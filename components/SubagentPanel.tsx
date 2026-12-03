@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AgentMessage, BackgroundJob, SubagentSnapshot, ToolResultMessage } from "@/lib/types";
 import { useI18n } from "@/hooks/useI18n";
 import { useTokenDisplay } from "@/hooks/useTokenDisplay";
-import { useTokenFlowConnections } from "@/hooks/useTokenFlowConnections";
+import { FlowWidthContext, useObservedFlowWidth } from "@/hooks/useFlowWidth";
 import { normalizeToolCalls } from "@/lib/normalize";
 import { sendAgentCommand, type RuntimeSessionBinding } from "@/lib/agent-client";
 import { dockSourceProps } from "@/lib/dock-flight";
@@ -131,7 +131,7 @@ function SubagentDetail({
   const transcriptRef = useRef<HTMLDivElement>(null);
   const tokenDisplay = useTokenDisplay();
   const { scope: expansionScope } = useSubagentExpansion();
-  useTokenFlowConnections(tokenDisplay === "flow", transcriptRef);
+  const flowWidth = useObservedFlowWidth(transcriptRef, tokenDisplay === "flow");
   const followTailRef = useRef(true);
 
   useEffect(() => {
@@ -251,6 +251,7 @@ function SubagentDetail({
         }}
         style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "10px 12px 16px" }}
       >
+        <FlowWidthContext value={flowWidth}>
         {entries.length > 0 ? (
           <ExpansionScopeProvider value={expansionScope}>
             {entries.map((entry, index) => (
@@ -279,6 +280,7 @@ function SubagentDetail({
             {t("subagents.transcriptUnavailable")}
           </div>
         )}
+        </FlowWidthContext>
       </div>
       <SubagentExpansionToggles />
     </div>

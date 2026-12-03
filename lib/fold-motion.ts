@@ -1,8 +1,5 @@
 /** Computes the tilt of a transcript fold's content and the shifts of the rows below it. A fold opens by tilting its content about its top edge, without perspective; tilt and shifts are transforms, so they animate off the main thread. */
 
-/** Dispatched by a fold that opens, just before its motion starts, so the wires are drawn for the final layout. */
-export const FOLD_LAYOUT_EVENT = "transcript-fold-layout";
-
 /** Keyframes sampled along a sweep; the shift is not linear in time, so it is drawn as a polyline. */
 export const FOLD_SAMPLES = 12;
 

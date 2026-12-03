@@ -17,7 +17,7 @@ type TranscriptItem =
   | { kind: "result"; index: number; call?: { index: number; blockIndex: number } };
 
 type TokenTotals = Pick<AgentUsage, "input" | "output" | "cacheRead" | "cacheWrite">;
-type TranscriptRow = TranscriptItem | {
+export type TranscriptRow = TranscriptItem | {
   kind: "fold";
   items: TranscriptItem[];
   after?: TranscriptItem;

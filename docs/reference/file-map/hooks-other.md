@@ -20,5 +20,7 @@ hooks/useScrollDebug.ts            Logs scroll faults to the console, with the c
 hooks/useScrollbarVisibility.ts    React hook that shows a scrollable element's scrollbar on hover or scroll and hides it after a short delay.
 hooks/useShowCostWithUsage.ts      A React hook and persisted setter that let users keep cash cost visible alongside subscription usage.
 hooks/useSidebarMotion.ts          Provides the timed phase state and the derived fold and archive-view visibility rules for the sidebar's files-section and archive-view animations.
+hooks/useSnapshotLines.ts          Provides the transcript's file-line lookup to tool cards, so a streaming edit can show the lines it replaces.
 hooks/useToolDisplayPreference.ts  React hook and setter that persist per-tool display toggles to localStorage and sync them across components and tabs.
+hooks/useWireIncoming.ts           Marks the transcript item the live request's wire runs into, so its card blooms in time with the wire's spark.
 ```
