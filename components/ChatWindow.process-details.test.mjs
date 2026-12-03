@@ -28,12 +28,13 @@ function withTranscriptDom(run, { processPreference = "automatic", onlyPinnedRow
   const IntersectionObserver = intersectionObserver ?? (onlyPinnedRows ? class {
     observe() {}
     unobserve() {}
+    disconnect() {}
   } : undefined);
   const ResizeObserver = class {
     observe() {}
     disconnect() {}
   };
-  const globals = { window, document, navigator: window.navigator, Element: window.Element, Event: window.Event, IntersectionObserver, ResizeObserver, IS_REACT_ACT_ENVIRONMENT: true };
+  const globals = { window, document, navigator: window.navigator, Element: window.Element, Event: window.Event, getComputedStyle: window.getComputedStyle.bind(window), IntersectionObserver, ResizeObserver, IS_REACT_ACT_ENVIRONMENT: true };
   const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
   for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const host = document.createElement("div");

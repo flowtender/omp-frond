@@ -8,7 +8,7 @@ export function useStuckRow(rowRef: RefObject<HTMLElement | null>, enabled: bool
     const row = rowRef.current;
     const marker = row?.previousElementSibling;
     const root = row?.closest("[data-chat-transcript-scroll]");
-    if (!enabled || !row || !marker || !root) {
+    if (!enabled || !row || !marker || !root || typeof IntersectionObserver === "undefined") {
       setStuck(false);
       return;
     }

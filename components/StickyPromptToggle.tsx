@@ -1,4 +1,4 @@
-/** Renders the button on a floating prompt that pushes it to the side, and the pull-tab that brings it back. The stylesheet shows it in the mobile layout only. */
+/** Renders the button on a floating prompt that pushes it to the side, and the pull-tab that brings it back. */
 
 import { useI18n } from "@/hooks/useI18n";
 import { setStickyPromptCollapsed } from "@/hooks/useStickyPrompt";

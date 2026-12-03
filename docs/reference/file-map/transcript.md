@@ -21,7 +21,7 @@ components/useTranscriptFold.ts         Animates the collapse and expand of tran
 hooks/useChatAnimations.ts              Stores the chat animation toggle, duration and card glow style in localStorage; its hooks return the effective animation length, zero when motion is off or reduced.
 hooks/useFindHighlights.ts              Marks the conversation find's hits in the mounted transcript: a tint and rule on each hit block, and highlights on the matched text.
 hooks/useSettling.ts                    Lets a card tell its transcript row that its height is still changing (a fetch, a diagram render) and when it has stopped, through bubbling DOM events.
-hooks/useStickyPrompt.ts                React hooks and persisted setters for floating the latest prompt at the top of the transcript, and for pushing a floating prompt aside on mobile.
+hooks/useStickyPrompt.ts                React hooks and persisted setters for floating the latest prompt at the top of the transcript, and for pushing a floating prompt aside.
 hooks/useStreamingSelector.ts           Provides React hooks that subscribe components to slices of the streaming chat store and pace the reveal of streamed reply text.
 hooks/useStreamingStats.ts              Estimates a streaming reply's token count from its blocks and smooths its tokens-per-second rate while it streams.
 hooks/useStuckRow.ts                    Reports whether a sticky transcript row is floating at the top of the scroller, by watching the empty marker ChatTranscript places at the row's place in the flow.
