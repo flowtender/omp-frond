@@ -2,7 +2,7 @@
 
 import { useCallback, useContext, useLayoutEffect, useRef, useState } from "react";
 import { ChatAnimationsContext } from "@/hooks/useChatAnimations";
-import { FOLD_LAYOUT_EVENT, FOLD_SAMPLES, foldFollowers, foldOpenShareAt, foldShifts, foldTiltAt, type FoldSweep } from "@/lib/fold-motion";
+import { FOLD_SAMPLES, foldFollowers, foldOpenShareAt, foldShifts, foldTiltAt, type FoldSweep } from "@/lib/fold-motion";
 
 /** Space between the toggle and the open details in text mode; it collapses away with the fold. */
 export const FOLD_DETAILS_MARGIN = 8;
@@ -111,9 +111,6 @@ export function useTranscriptFold(collapsed: boolean, instant: boolean, flow: bo
       };
     }
 
-    // An opening fold has its wires drawn for the final layout now, while nothing is tilted or shifted yet. A closing
-    // fold keeps the wires it has: they stay joined because the rows they join move together.
-    if (!collapsed) details.dispatchEvent(new Event(FOLD_LAYOUT_EVENT, { bubbles: true }));
     // The layout already holds the final state. The content tilts about its top edge and the rows below
     // slide from where the old layout had them; none of that touches layout, so it stays off the main thread.
     details.style.height = collapsed ? `${closedHeight}px` : "";

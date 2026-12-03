@@ -12,3 +12,4 @@
 - [0010 — edit prompt files by choosing the file](0010-edit-prompt-files-by-choosing-the-file.md)
 - [0011 — outline prompt templates as blocks](0011-outline-prompt-templates-as-blocks.md)
 - [0012 — pin model roles to the chat at start](0012-pin-model-roles-to-the-chat-at-start.md)
+- [0013 — draw token-flow wires without measuring](0013-draw-token-flow-wires-without-measuring.md)

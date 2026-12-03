@@ -891,7 +891,10 @@ pre, code {
 
 .transcript-message { margin-bottom: 16px; }
 .transcript-process { margin-bottom: 14px; }
+.transcript-flow-layout { --flow-gap: 16px; }
 .transcript-flow-layout .transcript-message { margin-bottom: 8px; }
+/* A message with cards or wires touches its neighbours' wires, which cross the gap. */
+.transcript-flow-layout .transcript-message:has([data-transcript-port], .token-flow) { margin-bottom: 0; }
 .transcript-flow-layout .transcript-process { margin-bottom: 0; }
 .transcript-reply-footer { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 /* In the token-flow layout the footer floats under its card, so it adds no length between the wires. */
@@ -902,7 +905,13 @@ pre, code {
   margin-top: 2px;
   z-index: 1;
 }
-.transcript-flow-layout .chat-reply-card { margin-bottom: calc(var(--reply-footer-height, 0px) + 2px); }
+.transcript-flow-layout .chat-reply-card:not(:last-child) { margin-bottom: calc(var(--reply-footer-height, 0px) + 2px); }
+/* The prompt's action row floats under its bubble as well, so the wire to the model starts at the bubble's own edge. */
+.transcript-flow-layout .transcript-message:has(> .transcript-user-footer) { position: relative; }
+.transcript-flow-layout .transcript-user-footer { position: absolute; top: 100%; right: 0; }
+/* A message-level footer, under the last card of a message with no reply text, floats the same way. */
+.transcript-flow-layout .transcript-message:has(> .transcript-reply-footer) { position: relative; }
+.transcript-flow-layout .transcript-message > .transcript-reply-footer { position: absolute; top: 100%; left: 0; right: 0; margin-top: 2px; z-index: 1; }
 .chat-reply-card {
   border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
   border-radius: 7px;
@@ -1038,8 +1047,8 @@ html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark
   position: relative;
   display: grid;
   grid-template-columns: 25% minmax(0, 1fr) var(--token-flow-model-column) minmax(0, 1fr) 25%;
-  height: 56px;
-  margin-block: 8px;
+  height: calc(56px + 2 * var(--flow-gap));
+  padding-block: var(--flow-gap);
   color: var(--text-muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -1057,6 +1066,9 @@ html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark
 }
 
 .token-flow > .token-flow-wire { overflow: visible; }
+.token-flow-wire :is(path, line) { vector-effect: non-scaling-stroke; }
+/* The end of the transcript carries the user handoff's wire on to the composer, through whatever space the spacer fills. */
+.transcript-composer-wire { position: relative; min-height: var(--flow-gap); }
 
 .token-flow-counts {
   position: relative;
@@ -1106,7 +1118,7 @@ html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark
   /* Halfway between the model icon and the center of the left-hand counts. */
   left: calc(43.75% - var(--token-flow-model-column) / 8);
   top: 50%;
-  transform: translate(-50%, calc(-50% + var(--token-flow-offset, 0px)));
+  transform: translate(-50%, -50%);
   border: 1px solid var(--token-flow-line);
   border-radius: 5px;
   padding: 1px 4px;
@@ -1128,20 +1140,13 @@ html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark
 
 .token-flow-handoff {
   height: auto;
-  min-height: 56px;
-  padding-block: 9px;
+  min-height: calc(56px + 2 * var(--flow-gap));
 }
 
-/* Tool handoffs are quick: keep their wires close together. */
+/* Tool handoffs are quick: their icons are one short row. */
 .token-flow-handoff:is([data-token-handoff="tools"], [data-token-handoff="process"], [data-token-handoff="process-end"]) {
-  min-height: 34px;
-  padding-block: 3px;
-  margin-block: 2px;
+  min-height: calc(34px + 2 * var(--flow-gap));
 }
-
-/* A running call's cards share the handoff's box; once finished, each result row sits one message margin below it.
-   The same margin above the cards keeps the wire from the tool icons the same length in both states. */
-.transcript-flow-layout .token-flow-tool-cards { margin-top: 8px; }
 
 /* The open-fold toggle sits on the incoming wire, on whichever rail that is. */
 .token-flow-handoff:is([data-token-handoff="process"], [data-token-handoff="process-end"]) .token-flow-handoff-icons {
@@ -1194,8 +1199,13 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
 .token-flow-fold {
   display: block;
   height: auto;
-  padding-block: 0;
 }
+
+/* The wire above and below the bracket is a fixed piece: the toggle slot and the gap beside it. */
+.token-flow-wire-top,
+.token-flow-wire-bottom { height: calc(34px + var(--flow-gap)); }
+.token-flow-wire-top { inset: 0 0 auto; }
+.token-flow-wire-bottom { inset: auto 0 0; }
 
 .token-flow-fold-body {
   position: relative;
@@ -1227,11 +1237,10 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
 .token-flow-fold-body::after,
 .transcript-fold-bracket-end { bottom: 0; border-top: 0; border-radius: 0 0 7px 7px; }
 
-.transcript-flow-fold-group { position: relative; padding-block: 24px; }
-.transcript-flow-fold-group > .token-flow-handoff[data-token-handoff^="process"] { margin-block: 0; }
+.transcript-flow-fold-group { position: relative; }
 .transcript-fold-measure {
   position: absolute;
-  inset: 58px 0 auto;
+  inset: calc(34px + var(--flow-gap)) 0 auto;
   visibility: hidden;
   pointer-events: none;
 }
@@ -1239,8 +1248,8 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
   --token-flow-line: color-mix(in srgb, var(--accent) 58%, var(--text-muted));
   display: none;
   position: absolute;
-  top: 58px;
-  bottom: 58px;
+  top: calc(34px + var(--flow-gap));
+  bottom: calc(34px + var(--flow-gap));
   left: 50%;
   translate: -50% 0;
   pointer-events: none;
@@ -1322,11 +1331,6 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
 }
 
 .token-flow > :is(.token-flow-counts, .token-flow-model) { grid-row: 1; }
-
-/* Center the diagram in the clear span between its boxes, not between their metadata rows. */
-.token-flow > :is(.token-flow-counts, .token-flow-model, .token-flow-time) {
-  transform: translateY(var(--token-flow-offset, 0px));
-}
 
 /* Live actions use the existing rails and borders; the transcript text never moves independently. */
 
@@ -1412,10 +1416,10 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
     animation: chat-wire-arrow 0s var(--chat-animation-duration) both;
   }
   /* A tool handoff that arrives live draws its wire in after the model row's own wires are drawn; until then its wire and icons wait. */
-  :where([data-chat-animations]) [data-flow-draw]:not([data-flow-held]) [data-flow-rail="handoff"][d] {
+  :where([data-chat-animations]) .transcript-flow-layout:not(:has([data-flow-live]:not([data-flow-output-drawn]))) [data-flow-draw] [data-flow-rail="handoff"][d] {
     animation: chat-wire-draw var(--chat-animation-duration) linear both;
   }
-  :where([data-chat-animations]) [data-flow-draw][data-flow-held] :is([data-flow-rail="handoff"], .token-flow-handoff-icons) {
+  :where([data-chat-animations]) .transcript-flow-layout:has([data-flow-live]:not([data-flow-output-drawn])) [data-flow-draw] :is([data-flow-rail="handoff"], .token-flow-handoff-icons) {
     visibility: hidden;
   }
 

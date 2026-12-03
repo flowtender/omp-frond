@@ -13,6 +13,7 @@ import { asBracketedPaste, toTerminalKeyData } from "@/lib/terminal-input";
 import { displayOptionsFor, type DisplayOptions } from "@/lib/message-display";
 import type { TranscriptNoticeVisibility } from "@/lib/transcript-notices";
 import { buildChatTranscript } from "@/lib/chat-transcript";
+import { endsAtComposer } from "@/lib/flow-rails";
 import { FIND_QUERY_MAX_LENGTH, compileFindQuery, type FindHit } from "@/lib/transcript-find";
 import { useTranscriptFind } from "@/hooks/useTranscriptFind";
 import { useFindHighlights } from "@/hooks/useFindHighlights";
@@ -23,6 +24,7 @@ import { buildQuotedSelection } from "@/lib/quoted-selection";
 import { dropMentionText, splitDroppedItems, uploadFiles, type DroppedItem } from "@/lib/file-upload-client";
 import { MessageView } from "./MessageView";
 import { StreamingTranscript } from "./StreamingTranscript";
+import { ComposerWire } from "./TokenFlow";
 import { MarkdownBody } from "./MarkdownBody";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import { ExtensionStatusBar } from "./ExtensionStatusBar";
@@ -44,7 +46,7 @@ import { ChatAnimationsContext, useEffectiveChatAnimationDuration } from "@/hook
 import { useProviderUsage } from "@/hooks/useProviderUsage";
 import { useShowCostWithUsage } from "@/hooks/useShowCostWithUsage";
 import { useTokenDisplay } from "@/hooks/useTokenDisplay";
-import { useTokenFlowConnections } from "@/hooks/useTokenFlowConnections";
+import { FlowWidthContext, useObservedFlowWidth } from "@/hooks/useFlowWidth";
 import type { ProviderUsageSummary } from "@/lib/provider-usage-types";
 import { selectHasStreamingContent, selectIsStreaming, useStreamingSelector } from "@/hooks/useStreamingSelector";
 import { useDragDrop } from "@/hooks/useDragDrop";
@@ -550,7 +552,6 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   // finished turn regrouped into more rows), and must get an observer then.
   const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null);
   const messageContentRef = useRef<HTMLDivElement | null>(null);
-  const composerWireRef = useRef<SVGSVGElement | null>(null);
   const prevScrollDistanceRef = useRef<number | null>(null);
   const prevVisibleCountRef = useRef<number | null>(null);
   const loadingOlderRef = useRef(false);
@@ -993,7 +994,9 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   const waitingForModel = showTokenFlow && agentRunning && agentPhase?.kind === "waiting_model"
     && !isCompacting && !retryInfo && !extensionDialog;
   const phaseText = phaseStatus({ agentRunning, hasStreamingContent, agentPhase, isCompacting }, t);
-  useTokenFlowConnections(showTokenFlow, messageContentRef, composerWireRef);
+  const flowWidth = useObservedFlowWidth(messageContentRef, showTokenFlow);
+  // A finished conversation ends in the user handoff, and its wire runs on to the composer through the spacer after the transcript.
+  const composerWire = showTokenFlow && endsAtComposer(transcript.rows) && !(sessionBusy || isStreaming);
   useScrollbarVisibility(scrollContainerRef, Boolean(session?.id) || !isEmptyNew);
   const messageCwd = session?.cwd ?? newSessionCwd ?? undefined;
   const promptAnchorSpacerRef = useRef<HTMLDivElement | null>(null);
@@ -1273,6 +1276,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
         >
           <div style={{ minWidth: 0, padding: `0 ${CHAT_COLUMN_PADDING}px` }}>
             <div ref={messageContentRef} data-transcript-content="" className={showTokenFlow ? "transcript-flow-layout" : undefined} onPointerUp={captureQuotedSelection} style={{ width: "100%", minWidth: 0, maxWidth: "var(--chat-content-max-width, 820px)", margin: "0 auto" }}>
+            <FlowWidthContext value={flowWidth}>
             <StreamingTranscript
               store={streamingStore} onCommit={updatePromptAnchor} displayOptions={displayOptions}
               autoFollowPaused={autoFollowPaused}
@@ -1317,7 +1321,10 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
               />
             )}
 
-            <div ref={promptAnchorSpacerRef} aria-hidden="true" />
+            <div ref={promptAnchorSpacerRef} aria-hidden="true" className={composerWire ? "transcript-composer-wire" : undefined}>
+              {composerWire && <ComposerWire />}
+            </div>
+            </FlowWidthContext>
             </div>
           </div>
         </div>
@@ -1477,7 +1484,6 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
           commandsDisabled={sessionBusy}
         />
       </div>
-      {showTokenFlow && <svg ref={composerWireRef} className="token-flow-wire z-[1]" width="100%" height="100%" aria-hidden="true"><path /></svg>}
       {isEmptyNew && <div className="min-h-0 flex-1" />}
     </div>
     </ChatAnimationsContext>

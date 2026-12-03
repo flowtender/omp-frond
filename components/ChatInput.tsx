@@ -2394,7 +2394,6 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
             );
           })()}
           <div
-            data-token-flow-composer={!compact ? "" : undefined}
             style={{
               minWidth: 0,
               display: "flex",

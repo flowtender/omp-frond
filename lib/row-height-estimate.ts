@@ -6,6 +6,7 @@
  */
 
 import type { ChatTranscriptItem } from "./chat-transcript";
+import { FLOW_GAP, FOLD_SLOT, MODEL_BAND, TOOLS_BAND, rowHeight } from "./flow-wires";
 import {
   REPLY_COPY_BUTTON_HEIGHT, REPLY_IMAGE_MAX_HEIGHT, SHELL_COMMAND_FONT_SIZE, SHELL_COMMAND_LINE_HEIGHT, THINKING_FONT_SIZE, THINKING_LINE_HEIGHT,
   THINKING_PADDING_Y, TOOL_HEADER_FONT_SIZE, TOOL_HEADER_PADDING_Y, USER_BUBBLE_LINE_HEIGHT, USER_BUBBLE_MAX_HEIGHT,
@@ -63,14 +64,13 @@ export type MeasureText = (text: string) => number;
 /** The `flex flex-col gap-2` around an assistant message's blocks. */
 const BLOCK_GAP = 8;
 const PARAGRAPH_GAP = 8;
-/** `.transcript-message` margin-bottom; the token-flow layout (`.transcript-flow-layout`) shrinks it to 8px. */
+/** `.transcript-message` margin-bottom; the token-flow layout (`.transcript-flow-layout`) drops it, because the wire rows carry the space between cards. */
 const MESSAGE_GAP = 16;
-const MESSAGE_GAP_FLOW = 8;
+const MESSAGE_GAP_FLOW = 0;
 /** Model name above a reply outside token flow: an 11px line (about 1.2 times its size) and 4px margin. */
 const MODEL_LABEL_HEIGHT = 17;
-/** `.transcript-reply-footer` margin-top 4px above the copy button; in token flow the footer floats and the card's margin-bottom takes its height plus 2px. */
+/** `.transcript-reply-footer` margin-top 4px above the copy button; in token flow the footer floats under its card and takes no height. */
 const REPLY_FOOTER_HEIGHT = 4 + REPLY_COPY_BUTTON_HEIGHT;
-const REPLY_FOOTER_HEIGHT_FLOW = REPLY_COPY_BUTTON_HEIGHT + 2;
 /** A `line-height: normal` line is about 1.25 times its font size. */
 const NORMAL_LINE_HEIGHT = 1.25;
 /** Collapsed `ToolCard`: 1px borders around its header button's padding and one line of text. */
@@ -82,19 +82,16 @@ const SHELL_CHROME = BORDER + 11 + 9;
 const OPEN_OUTPUT_LINE_HEIGHT = Math.round(12 * 1.55);
 const OPEN_OUTPUT_CHROME = 36;
 const OPEN_OUTPUT_MAX_HEIGHT = 420;
-/** `.token-flow`: 56px tall with 8px margins above and below; the user handoff row is at least as tall. */
-const TOKEN_FLOW_ROW_HEIGHT = 72;
-/** `.token-flow-handoff` for tools: 28px icons in a 34px row with 2px margins. The icons wrap inside the middle half of the column. */
+/** `.token-flow`: a 56px band with the wire gap above and below; the user handoff row is as tall. */
+const TOKEN_FLOW_ROW_HEIGHT = rowHeight(MODEL_BAND);
+/** `.token-flow-handoff` for tools: 28px icons in a 34px band. The icons wrap inside the middle half of the column. */
 const HANDOFF_ICON = 28;
 const HANDOFF_ICON_GAP = 4;
-const HANDOFF_MIN_HEIGHT = 34;
-const HANDOFF_MARGIN = 4;
-const HANDOFF_PADDING = 6;
 const HANDOFF_ICONS_WIDTH_RATIO = 0.5;
-/** `.transcript-fold-toggle` min-height 24px, then `.transcript-process` margin-bottom 14px; a collapsed flow fold is its bracket's 18px padding plus about three 14px stat rows. */
+/** `.transcript-fold-toggle` min-height 24px, then `.transcript-process` margin-bottom 14px; a collapsed flow fold is its two wire gaps and toggle slots around a bracket of 18px padding and about three 14px stat rows. */
 const FOLD_HEIGHT = 24;
 const FOLD_SPACER = 14;
-const FLOW_FOLD_HEIGHT = 78;
+const FLOW_FOLD_HEIGHT = 2 * FLOW_GAP + 2 * FOLD_SLOT + 78;
 const REPLY_IMAGE_HEIGHT = REPLY_IMAGE_MAX_HEIGHT + REPLY_BOX.chrome;
 /** Tool result images: `max-h-80`. */
 const RESULT_IMAGE_HEIGHT = 320;
@@ -141,8 +138,8 @@ function codeHeight(text: string, { lineHeight, chrome, maxHeight }: { lineHeigh
 function iconsHeight(count: number, width: number) {
   const perRow = Math.max(1, Math.floor((width * HANDOFF_ICONS_WIDTH_RATIO + HANDOFF_ICON_GAP) / (HANDOFF_ICON + HANDOFF_ICON_GAP)));
   const rows = Math.ceil(count / perRow);
-  const icons = rows * HANDOFF_ICON + (rows - 1) * HANDOFF_ICON_GAP + HANDOFF_PADDING;
-  return Math.max(HANDOFF_MIN_HEIGHT, icons) + HANDOFF_MARGIN;
+  const icons = rows * HANDOFF_ICON + (rows - 1) * HANDOFF_ICON_GAP;
+  return rowHeight(Math.max(TOOLS_BAND, icons));
 }
 
 export function estimateRowHeight(blocks: readonly EstimateBlock[], metrics: EstimateMetrics, measure: MeasureText) {
@@ -204,7 +201,7 @@ export function estimateItemBlocks(message: AgentMessage, item: ChatTranscriptIt
     const footerAt = content.findLastIndex((block) => block.type === "text" && block.text.trim() !== "");
     content.forEach((block, index) => {
       if (block.type === "text" && block.text) {
-        blocks.push({ kind: "prose", text: block.text, footer: index === footerAt ? (tokenFlow ? REPLY_FOOTER_HEIGHT_FLOW : REPLY_FOOTER_HEIGHT) : undefined });
+        blocks.push({ kind: "prose", text: block.text, footer: index === footerAt && !tokenFlow ? REPLY_FOOTER_HEIGHT : undefined });
       } else if (block.type === "thinking") blocks.push({ kind: "thinking" });
       else if (block.type === "image") blocks.push({ kind: "fixed", height: REPLY_IMAGE_HEIGHT });
       else if (block.type === "toolCall") {

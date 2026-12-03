@@ -2,11 +2,12 @@
 
 import { useContext, useLayoutEffect, useRef, useState, type AnimationEvent } from "react";
 import { ChatAnimationsContext } from "@/hooks/useChatAnimations";
+import { WireIncomingContext } from "@/hooks/useWireIncoming";
 import { followClock } from "@/lib/animation-clock";
-import { portRails } from "@/hooks/useTokenFlowConnections";
+import { RAIL_SHARE, type Rail } from "@/lib/flow-wires";
 import { WIRE_SPARK_ARRIVAL, WIRE_SPARK_EVENT } from "@/lib/wire-spark";
 
-const BLOOM_PORT = { user: "input", tool: "input", reply: "output", thought: "output" } as const;
+const BLOOM_RAIL: Record<"user" | "tool" | "reply" | "thought", Rail> = { user: "right", tool: "right", reply: "left", thought: "left" };
 /** The pulse takes the first 1.05 of each 2-duration spark period, the same pulse the stylesheet plays once. */
 const PULSE_FRAMES: Keyframe[] = [
   { opacity: 0.85, transform: "translate(-50%, -50%) scale(.15)", easing: "ease-out" },
@@ -41,11 +42,12 @@ function followWireSpark(layout: Element, pulse: Element, duration: number) {
 }
 
 export function CardBloom({ kind, repeat }: {
-  kind: keyof typeof BLOOM_PORT;
+  kind: keyof typeof BLOOM_RAIL;
   /** The bloom keeps pulsing instead of playing once. */
   repeat?: boolean;
 }) {
   const duration = useContext(ChatAnimationsContext);
+  const incoming = useContext(WireIncomingContext);
   const ref = useRef<HTMLDivElement>(null);
   // Keep the current pulse visible while the wrapper fades out.
   const [looping, setLooping] = useState(Boolean(repeat));
@@ -63,7 +65,7 @@ export function CardBloom({ kind, repeat }: {
     const bloom = ref.current;
     const card = bloom?.parentElement;
     if (!bloom || !card) return;
-    const rail = portRails[BLOOM_PORT[kind]].entry;
+    const rail = RAIL_SHARE[BLOOM_RAIL[kind]];
     const port = card.closest<HTMLElement>("[data-transcript-port]");
     const place = () => {
       const portBox = port?.getBoundingClientRect();
@@ -82,28 +84,11 @@ export function CardBloom({ kind, repeat }: {
   useLayoutEffect(() => {
     const bloom = ref.current;
     const pulse = bloom?.firstElementChild;
-    const port = bloom?.parentElement?.closest<HTMLElement>("[data-transcript-port]");
-    const layout = port?.closest(".transcript-flow-layout");
-    if (!bloom || !pulse || !port || !layout || !duration) return;
-    let stopFollowing: (() => void) | undefined;
-    const follow = () => {
-      if (port.hasAttribute("data-flow-incoming")) {
-        if (stopFollowing) return;
-        bloom.dataset.bloomSynced = "";
-        stopFollowing = followWireSpark(layout, pulse, duration);
-      } else {
-        stopFollowing?.();
-        stopFollowing = undefined;
-      }
-    };
-    follow();
-    const observer = new MutationObserver(follow);
-    observer.observe(port, { attributes: true, attributeFilter: ["data-flow-incoming"] });
-    return () => {
-      observer.disconnect();
-      stopFollowing?.();
-    };
-  }, [duration, ended]);
+    const layout = bloom?.closest(".transcript-flow-layout");
+    if (!bloom || !pulse || !layout || !duration || !incoming) return;
+    bloom.dataset.bloomSynced = "";
+    return followWireSpark(layout, pulse, duration);
+  }, [duration, ended, incoming]);
   if (ended) return null;
   return (
     <div ref={ref} className="chat-card-bloom" data-bloom-repeat={looping || undefined} data-bloom-ending={ending || undefined} onAnimationEnd={finishBloom} aria-hidden="true">

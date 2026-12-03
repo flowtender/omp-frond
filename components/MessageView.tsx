@@ -598,7 +598,7 @@ function UserMessageView({ message, live, cwd, onOpenFile, entryId, onFork, fork
 
       {/* Bottom row: action buttons + timestamp */}
       {(time || canFork || canEdit || true) && (
-        <div style={{
+        <div className="transcript-user-footer" style={{
           display: "flex", alignItems: "center", justifyContent: "flex-end",
           gap: 6, marginTop: 3,
         }}>
@@ -849,7 +849,7 @@ function AssistantMessageView({
   const flow = showFlow ? (
     <TokenFlow usage={isStreaming ? undefined : message.usage} provider={message.provider} model={message.model} modelName={modelName}
       estimatedOutput={isStreaming && estimatedTokens > 0 ? Math.round(estimatedTokens) : undefined} tokensPerSecond={isStreaming ? tps : undefined}
-      time={time} />
+      time={time} arrow={blocks.length > 0 && blocks[0].type !== "toolCall"} />
   ) : null;
   const isCallPart = transcriptPart?.kind === "call";
   const orderedItems = orderToolRuns(blockItems, isToolCallEntry, (item) => toolFinishedAt(toolResults?.get(item.block.toolCallId)));
