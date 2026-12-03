@@ -40,6 +40,10 @@ export interface ThinkingContent {
   thinking: string;
   /** Historical content is a short preview; full reasoning is loaded on demand. */
   deferred?: boolean;
+  /** A provider-written summary of the model's reasoning, not the reasoning itself. */
+  summary?: boolean;
+  /** The provider withheld the reasoning text. */
+  redacted?: boolean;
 }
 
 export interface ToolCallContent {
@@ -64,6 +68,8 @@ export interface AgentUsage {
   output: number;
   cacheRead: number;
   cacheWrite: number;
+  /** Tokens the provider reported spending on reasoning, when it reports them. */
+  reasoningTokens?: number;
   cost: {
     input: number;
     output: number;
