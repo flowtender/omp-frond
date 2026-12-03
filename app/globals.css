@@ -1415,11 +1415,11 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
   :where([data-chat-animations]) [data-flow-live="output"][data-flow-input-drawn] [data-flow-arrow][d] {
     animation: chat-wire-arrow 0s var(--chat-animation-duration) both;
   }
-  /* A tool handoff that arrives live draws its wire in after the model row's own wires are drawn; until then its wire and icons wait. */
-  :where([data-chat-animations]) .transcript-flow-layout:not(:has([data-flow-live]:not([data-flow-output-drawn]))) [data-flow-draw] [data-flow-rail="handoff"][d] {
+  /* A tool handoff that arrives live draws its wire in once the wires of the request it follows are drawn; until then its wire waits. */
+  :where([data-chat-animations]) [data-flow-draw=""] [data-flow-rail="handoff"][d] {
     animation: chat-wire-draw var(--chat-animation-duration) linear both;
   }
-  :where([data-chat-animations]) .transcript-flow-layout:has([data-flow-live]:not([data-flow-output-drawn])) [data-flow-draw] :is([data-flow-rail="handoff"], .token-flow-handoff-icons) {
+  :where([data-chat-animations]) [data-flow-draw="waiting"] [data-flow-rail="handoff"] {
     visibility: hidden;
   }
 

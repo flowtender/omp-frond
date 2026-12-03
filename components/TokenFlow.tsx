@@ -1,11 +1,12 @@
 /** A React component that renders a token-usage flow diagram, showing input, output, and cache token counts around a model icon, with optional live animation and collapsible fold support. */
 
-import { useState, type ReactNode, type Ref } from "react";
+import { useLayoutEffect, useState, useSyncExternalStore, type ReactNode, type Ref } from "react";
 import { useFlowWidth } from "@/hooks/useFlowWidth";
 import { useI18n } from "@/hooks/useI18n";
 import { useCombineTokenInput } from "@/hooks/useTokenDisplay";
 import { foldWires, handoffWire, modelWire, processWire, RAIL_SHARE, TOOLS_BAND, USER_BAND, type Rail } from "@/lib/flow-wires";
 import type { AgentUsage } from "@/lib/types";
+import { isRequestDrawing, markRequestDrawing, subscribeRequestDrawing } from "@/lib/live-request-wires";
 import { createPlayedKeys } from "@/lib/played-keys";
 import { ProviderIcon, modelIconProviders } from "./ProviderIcon";
 import { CacheGlyph } from "./CacheGlyph";
@@ -24,7 +25,7 @@ function WireSvg({ width, height, className = "token-flow-wire", children }: { w
 
 type TokenTotals = Pick<AgentUsage, "input" | "output" | "cacheRead" | "cacheWrite">;
 
-export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, tokensPerSecond, time, live, arrow = false }: {
+export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, tokensPerSecond, time, live, arrow = false, request }: {
   usage?: AgentUsage;
   provider: string;
   model: string;
@@ -35,12 +36,16 @@ export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, 
   live?: "waiting" | "output";
   /** The wire ends in an arrow into the card that follows. */
   arrow?: boolean;
+  /** Identifies the request while it draws, so the tool handoff after it can wait for its wires. */
+  request?: number;
 }) {
   const { t, locale } = useI18n();
   const [inputDrawn, setInputDrawn] = useState(false);
   const [outputDrawn, setOutputDrawn] = useState(false);
   const width = useFlowWidth();
   const wire = modelWire(width, arrow);
+  const drawingWires = Boolean(live) && !outputDrawn;
+  useLayoutEffect(() => (request !== undefined && drawingWires ? markRequestDrawing(request) : undefined), [request, drawingWires]);
   const drawn = width > 0;
   return (
     <div className="token-flow" data-token-flow="" data-flow-live={live}
@@ -115,12 +120,13 @@ export function TokenFlowFold({ usage, missing, models, hasRequests, outputRows,
 /** Tool handoffs that have drawn their wire in, so a row that remounts while its calls run does not draw it again. */
 const drawnHandoffs = createPlayedKeys(512);
 
-/** `drawIn` keys a handoff that arrived live: its wire draws in once the live model row's own wires are drawn. */
-export function TokenFlowHandoff({ kind, label, time, drawIn, arrow = true, rails, children }: {
+/** `drawIn` keys a handoff that arrived live: its wire draws in once the wires of the request it follows (`afterRequest`) are drawn. */
+export function TokenFlowHandoff({ kind, label, time, drawIn, afterRequest, arrow = true, rails, children }: {
   kind: "tools" | "user" | "compaction" | "process" | "process-end";
   label: string;
   time: string | null;
   drawIn?: string;
+  afterRequest?: number;
   /** The wire ends in an arrow into the card that follows. */
   arrow?: boolean;
   /** The open-fold rows take their rails from the elements around them: the rail the wire arrives on and the one it leaves on. */
@@ -132,6 +138,7 @@ export function TokenFlowHandoff({ kind, label, time, drawIn, arrow = true, rail
     setDrawing(false);
     if (drawIn !== undefined) drawnHandoffs.add(drawIn);
   };
+  const waiting = useSyncExternalStore(subscribeRequestDrawing, () => isRequestDrawing(afterRequest), () => false);
   const width = useFlowWidth();
   const wire = rails
     ? processWire(width, rails.from, rails.to, arrow)
@@ -140,7 +147,7 @@ export function TokenFlowHandoff({ kind, label, time, drawIn, arrow = true, rail
   const toggleX = rails ? { "--token-flow-process-x": `${RAIL_SHARE[rails.from] * 100}%` } as React.CSSProperties : undefined;
   return (
     <div className="token-flow token-flow-handoff" data-token-handoff={kind} style={toggleX}
-      data-flow-draw={drawing ? "" : undefined} role="group" aria-label={label}>
+      data-flow-draw={drawing ? waiting ? "waiting" : "" : undefined} role="group" aria-label={label}>
       <WireSvg width={width} height={wire.height}><path d={width > 0 ? wire.path : undefined} data-flow-rail="handoff" onAnimationEnd={drawing ? finishDrawing : undefined} /></WireSvg>
       {drawing && <WireDraw rail="handoff" />}
       <div className="token-flow-handoff-icons">{children ?? (
