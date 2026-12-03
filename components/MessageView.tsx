@@ -1770,9 +1770,7 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
           {labelBadge}
           <span title={target} style={{
             color: "var(--text-dim)", fontFamily: "var(--font-mono)", fontSize: 11, flex: 1, minWidth: 0,
-            ...(target?.includes("\n") || targetTail?.length
-              ? { whiteSpace: "pre-wrap", overflowWrap: "anywhere" }
-              : { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }),
+            whiteSpace: "pre-wrap", overflowWrap: "anywhere",
           }}>
             {targetLanguage && target ? <ToolSyntax text={target} language={targetLanguage} inline /> : target}
             {targetTail?.map((line) => <span key={line} style={{ display: "block", paddingLeft: "2ch" }}>{line}</span>)}
