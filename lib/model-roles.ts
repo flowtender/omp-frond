@@ -18,6 +18,7 @@ import type { Api, Model } from "@oh-my-pi/pi-ai";
 import type { ModelRoleAssignment, ModelRoleFallback, ModelRoleModelRef, ModelRoleScope } from "./api-types";
 import { resolveVisibleModels } from "./model-scope";
 import { getSetting } from "./omp-settings";
+import { orderByList } from "./ordered-list";
 
 export type { ModelRoleAssignment, ModelRoleModelRef, ModelRoleScope };
 
@@ -102,9 +103,10 @@ function describeUnsetRole(role: string, settings: Settings, availableModels: Mo
 }
 
 /**
- * Every role omp knows about, with its configured selector, what that selector
- * (or, when unset, omp's fallback) resolves to against the currently available
- * models, and the facts omp's own Models hub shows beside a role.
+ * Every role omp knows about, in cycle order (`cycleOrder`) with the roles
+ * outside the cycle after them, with its configured selector, what that
+ * selector (or, when unset, omp's fallback) resolves to against the currently
+ * available models, and the facts omp's own Models hub shows beside a role.
  */
 export function listModelRoles(
   settings: Settings,
@@ -114,7 +116,7 @@ export function listModelRoles(
   const cycleOrder = getSetting<string[]>(settings, "cycleOrder") ?? [];
   const retryChains = getSetting<Record<string, string[]>>(settings, "retry.fallbackChains") ?? {};
   const modelPerf = settings.getStorage()?.getModelPerf();
-  return getKnownRoleIds(settings).map((role) => {
+  return orderByList(getKnownRoleIds(settings), cycleOrder).map((role) => {
     const info = getRoleInfo(role, settings);
     const selector = settings.getModelRole(role);
     const resolution = selector

@@ -2,7 +2,7 @@
 
 /** Modal for providers/auth (opened from sidebar bottom). */
 
-import { useState, useEffect, useCallback, useId, useRef } from "react";
+import { Fragment, useState, useEffect, useCallback, useId, useRef } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { SearchableSelect } from "./SearchableSelect";
 import type { ModelCatalogPreset, ModelCatalogRecommendation } from "@/lib/model-catalog";
@@ -70,6 +70,9 @@ import {
 } from "./SettingsUi";
 import { ProviderLoginStatus, useProviderLogin } from "./ProviderLogin";
 import { ProviderIcon } from "./ProviderIcon";
+import { MoveButtons, useMovableRows } from "./MoveButtons";
+import { ProviderSwitchBar, useProviderPreferences } from "./ProviderPreferences";
+import { moveInOrder, orderByList } from "@/lib/ordered-list";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -118,6 +121,11 @@ interface ProviderEntry {
   models?: ModelEntry[];
   modelOverrides?: Record<string, unknown>;
 }
+
+type SidebarEntry =
+  | { kind: "oauth"; id: string; name: string }
+  | { kind: "apikey"; id: string; name: string }
+  | { kind: "custom"; id: string; name: string; data: ProviderEntry };
 
 interface ModelsJson {
   providers?: Record<string, ProviderEntry>;
@@ -1741,6 +1749,11 @@ export function ModelsConfig({ onClose, embedded = false, onModelsChanged, enabl
     refreshAuthProviders();
     refreshEnabledModels();
   }, [refreshAuthProviders, refreshEnabledModels]);
+  // A switched provider changes which models omp lists, so the model lists re-read.
+  const providerPrefs = useProviderPreferences(useCallback(() => {
+    refreshEnabledModels();
+    onModelsChanged?.();
+  }, [refreshEnabledModels, onModelsChanged]));
 
   useEffect(() => {
     fetch("/api/models-config")
@@ -1964,6 +1977,47 @@ export function ModelsConfig({ onClose, embedded = false, onModelsChanged, enabl
     const label = providerBadgeLabel(enabledModels.view, providerId);
     return label ? <span className="models-sidebar-badge">{label}</span> : null;
   };
+  // The list follows `modelProviderOrder`; providers it does not name keep the managed-then-custom order.
+  const entries: SidebarEntry[] = [
+    ...activeOAuth.map((provider): SidebarEntry => ({ kind: "oauth", id: provider.id, name: provider.name })),
+    ...activeApiKey.map((provider): SidebarEntry => ({ kind: "apikey", id: provider.id, name: provider.displayName })),
+    ...(loading ? [] : providers.map(([id, data]): SidebarEntry => ({ kind: "custom", id, name: id, data }))),
+  ];
+  const shownIds = orderByList([...new Set(entries.map((entry) => entry.id))], providerPrefs.order);
+  const rank = new Map(shownIds.map((id, index) => [id, index]));
+  entries.sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+  const { containerRef, moveRow, onRowKeyDown } = useMovableRows(shownIds.join(), (id, delta) => {
+    const next = moveInOrder(shownIds, id, delta);
+    if (next) void providerPrefs.setOrder(next);
+  });
+  const providerBadges = (providerId: string) => (
+    <>
+      {providerPrefs.disabled.includes(providerId) && <span className="models-sidebar-badge">{t("models.providerOff")}</span>}
+      {scopeBadge(providerId)}
+    </>
+  );
+  // Move buttons sit beside the selected row; a button cannot nest in the row's own button.
+  const providerRow = (key: string, id: string, name: string, active: boolean, item: React.ReactNode) => (
+    <div key={key} className="models-sidebar-row" data-move-row={id} onKeyDown={(event) => onRowKeyDown(event, id)}>
+      {item}
+      {active && (
+        <MoveButtons
+          upLabel={t("models.providerMoveUp", { name })}
+          downLabel={t("models.providerMoveDown", { name })}
+          canMoveUp={shownIds.indexOf(id) > 0}
+          canMoveDown={shownIds.indexOf(id) < shownIds.length - 1}
+          disabled={providerPrefs.busy}
+          onMove={(delta) => moveRow(id, delta)}
+        />
+      )}
+    </div>
+  );
+  const withSwitch = (id: string, name: string, detail: React.ReactNode) => (
+    <>
+      <ProviderSwitchBar id={id} name={name} preferences={providerPrefs} />
+      {detail}
+    </>
+  );
 
   // Resolve current detail
   const detailContent = (() => {
@@ -1971,18 +2025,20 @@ export function ModelsConfig({ onClose, embedded = false, onModelsChanged, enabl
     if (selection.type === "oauth") {
       const p = oauthProviders.find((p) => p.id === selection.providerId);
       if (!p) return null;
-      return <OAuthDetail key={p.id} provider={p} onRefresh={refreshProviderAccess} enabledModels={enabledModels} contextSettings={contextSettings(p.id)} />;
+      return withSwitch(p.id, p.name, <OAuthDetail key={p.id} provider={p} onRefresh={refreshProviderAccess} enabledModels={enabledModels} contextSettings={contextSettings(p.id)} />);
     }
     if (selection.type === "apikey") {
       const p = apiKeyProviders.find((p) => p.id === selection.providerId);
       if (!p) return null;
-      return <ApiKeyDetail key={p.id} provider={p} onRefresh={refreshProviderAccess} enabledModels={enabledModels} contextSettings={contextSettings(p.id)} />;
+      return withSwitch(p.id, p.displayName, <ApiKeyDetail key={p.id} provider={p} onRefresh={refreshProviderAccess} enabledModels={enabledModels} contextSettings={contextSettings(p.id)} />);
     }
     if (selection.type === "provider") {
       const provider = config.providers?.[selection.name];
       // Only an entry the list shows as custom: an overrides-only one waits for the provider lists.
       if (!provider || !providers.some(([id]) => id === selection.name)) return null;
-      return (
+      return withSwitch(
+        selection.name,
+        selection.name,
         <ProviderDetail
           key={selection.name}
           name={selection.name}
@@ -1994,7 +2050,7 @@ export function ModelsConfig({ onClose, embedded = false, onModelsChanged, enabl
           onDelete={() => deleteProvider(selection.name)}
           onAddModels={(models) => addDiscoveredModels(selection.name, models)}
           enabledModels={enabledModels}
-        />
+        />,
       );
     }
     const provider = config.providers?.[selection.providerName];
@@ -2025,98 +2081,81 @@ export function ModelsConfig({ onClose, embedded = false, onModelsChanged, enabl
           <ConfigSidebar>
             <ConfigSidebarList>
               {/* Active OAuth subscriptions */}
-              {activeOAuth.map((p) => {
-                const isSelected = selection?.type === "oauth" && selection.providerId === p.id;
-                return (
-                  <ConfigSidebarItem
-                    key={p.id}
-                    active={isSelected}
-                    onClick={() => setSelection({ type: "oauth", providerId: p.id })}
-                  >
-                    <ProviderIcon id={p.id} size={16} />
-                    <ConfigSidebarText className="is-grow">{p.name}</ConfigSidebarText>
-                    {scopeBadge(p.id)}
-                  </ConfigSidebarItem>
-                );
-              })}
+              <div ref={containerRef} style={{ display: "contents" }}>
+                {entries.map((entry, index) => {
+                  if (entry.kind === "oauth" || entry.kind === "apikey") {
+                    const active = selection?.type === entry.kind && selection.providerId === entry.id;
+                    return providerRow(`${entry.kind}:${entry.id}`, entry.id, entry.name, active, (
+                      <ConfigSidebarItem active={active} onClick={() => setSelection({ type: entry.kind, providerId: entry.id })}>
+                        <ProviderIcon id={entry.id} size={16} />
+                        <ConfigSidebarText className="is-grow">{entry.name}</ConfigSidebarText>
+                        {providerBadges(entry.id)}
+                      </ConfigSidebarItem>
+                    ));
+                  }
+                  const pName = entry.id;
+                  const isProviderSelected = selection?.type === "provider" && selection.name === pName;
+                  const models = entry.data.models ?? [];
+                  return (
+                    <Fragment key={`custom:${pName}`}>
+                      {/* Divider before custom providers that follow managed ones */}
+                      {index > 0 && entries[index - 1].kind !== "custom" && (
+                        <div style={{ margin: "4px 8px", borderTop: "1px solid var(--border)" }} />
+                      )}
+                      <div style={{ marginBottom: 2 }}>
+                        {/* Provider row */}
+                        {providerRow(pName, pName, pName, isProviderSelected, (
+                          <ConfigSidebarItem
+                            onClick={() => setSelection({ type: "provider", name: pName })}
+                            active={isProviderSelected}
+                          >
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: "var(--text-dim)", flexShrink: 0 }}>
+                              <rect x="4" y="4" width="16" height="16" rx="2" /><rect x="9" y="9" width="6" height="6" />
+                              <line x1="9" y1="1" x2="9" y2="4" /><line x1="15" y1="1" x2="15" y2="4" />
+                              <line x1="9" y1="20" x2="9" y2="23" /><line x1="15" y1="20" x2="15" y2="23" />
+                              <line x1="20" y1="9" x2="23" y2="9" /><line x1="20" y1="14" x2="23" y2="14" />
+                              <line x1="1" y1="9" x2="4" y2="9" /><line x1="1" y1="14" x2="4" y2="14" />
+                            </svg>
+                            <ConfigSidebarText className="is-grow">
+                              {pName}
+                            </ConfigSidebarText>
+                            {providerBadges(pName)}
+                          </ConfigSidebarItem>
+                        ))}
 
-              {/* Active API key providers */}
-              {activeApiKey.map((p) => {
-                const isSelected = selection?.type === "apikey" && selection.providerId === p.id;
-                return (
-                  <ConfigSidebarItem
-                    key={p.id}
-                    active={isSelected}
-                    onClick={() => setSelection({ type: "apikey", providerId: p.id })}
-                  >
-                    <ProviderIcon id={p.id} size={16} />
-                    <ConfigSidebarText className="is-grow">{p.displayName}</ConfigSidebarText>
-                    {scopeBadge(p.id)}
-                  </ConfigSidebarItem>
-                );
-              })}
+                        {/* Model rows */}
+                        {models.map((m, i) => {
+                          const isModelSelected = selection?.type === "model" && selection.providerName === pName && selection.index === i;
+                          return (
+                            <ConfigSidebarItem
+                              key={i}
+                              active={isModelSelected}
+                              className="models-sidebar-indented-item"
+                              onClick={() => setSelection({ type: "model", providerName: pName, index: i })}
+                            >
+                              <ConfigSidebarText className="is-grow" style={{ color: m.id ? "var(--text-muted)" : "var(--text-dim)" }}>
+                                {m.id || t("i18n.newModel")}
+                              </ConfigSidebarText>
+                              {m.reasoning && (
+                                <span style={{ fontSize: 9, padding: "1px 4px", background: "rgba(99,102,241,0.12)", color: "rgba(99,102,241,0.8)", borderRadius: 3, flexShrink: 0 }}>T</span>
+                              )}
+                            </ConfigSidebarItem>
+                          );
+                        })}
 
-              {/* Divider before custom providers, only when there are active managed providers */}
-              {(activeOAuth.length > 0 || activeApiKey.length > 0) && providers.length > 0 && (
-                <div style={{ margin: "4px 8px", borderTop: "1px solid var(--border)" }} />
-              )}
-
-              {/* Custom providers */}
-              {loading ? (
-                 <div style={{ padding: "10px 8px", fontSize: 12, color: "var(--text-muted)" }}>{t("i18n.loading")}</div>
-              ) : providers.map(([pName, pData]) => {
-                const isProviderSelected = selection?.type === "provider" && selection.name === pName;
-                const models = pData.models ?? [];
-                return (
-                  <div key={pName} style={{ marginBottom: 2 }}>
-                    {/* Provider row */}
-                    <ConfigSidebarItem
-                      onClick={() => setSelection({ type: "provider", name: pName })}
-                      active={isProviderSelected}
-                    >
-                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: "var(--text-dim)", flexShrink: 0 }}>
-                        <rect x="4" y="4" width="16" height="16" rx="2" /><rect x="9" y="9" width="6" height="6" />
-                        <line x1="9" y1="1" x2="9" y2="4" /><line x1="15" y1="1" x2="15" y2="4" />
-                        <line x1="9" y1="20" x2="9" y2="23" /><line x1="15" y1="20" x2="15" y2="23" />
-                        <line x1="20" y1="9" x2="23" y2="9" /><line x1="20" y1="14" x2="23" y2="14" />
-                        <line x1="1" y1="9" x2="4" y2="9" /><line x1="1" y1="14" x2="4" y2="14" />
-                      </svg>
-                      <ConfigSidebarText className="is-grow">
-                        {pName}
-                      </ConfigSidebarText>
-                      {scopeBadge(pName)}
-                    </ConfigSidebarItem>
-
-                    {/* Model rows */}
-                    {models.map((m, i) => {
-                      const isModelSelected = selection?.type === "model" && selection.providerName === pName && selection.index === i;
-                      return (
+                        {/* Add model button */}
                         <ConfigSidebarItem
-                          key={i}
-                          active={isModelSelected}
-                          className="models-sidebar-indented-item"
-                          onClick={() => setSelection({ type: "model", providerName: pName, index: i })}
+                          className="models-sidebar-indented-item models-sidebar-add-item"
+                          onClick={(e) => { e.stopPropagation(); addModel(pName); }}
                         >
-                          <ConfigSidebarText className="is-grow" style={{ color: m.id ? "var(--text-muted)" : "var(--text-dim)" }}>
-                             {m.id || t("i18n.newModel")}
-                          </ConfigSidebarText>
-                          {m.reasoning && (
-                            <span style={{ fontSize: 9, padding: "1px 4px", background: "rgba(99,102,241,0.12)", color: "rgba(99,102,241,0.8)", borderRadius: 3, flexShrink: 0 }}>T</span>
-                          )}
+                          <ConfigSidebarText>+ {t("i18n.model")}</ConfigSidebarText>
                         </ConfigSidebarItem>
-                      );
-                    })}
-
-                    {/* Add model button */}
-                    <ConfigSidebarItem
-                      className="models-sidebar-indented-item models-sidebar-add-item"
-                      onClick={(e) => { e.stopPropagation(); addModel(pName); }}
-                    >
-                       <ConfigSidebarText>+ {t("i18n.model")}</ConfigSidebarText>
-                    </ConfigSidebarItem>
-                  </div>
-                );
-              })}
+                      </div>
+                    </Fragment>
+                  );
+                })}
+                {loading && <div style={{ padding: "10px 8px", fontSize: 12, color: "var(--text-muted)" }}>{t("i18n.loading")}</div>}
+              </div>
             </ConfigSidebarList>
 
             {/* Add provider */}
@@ -2134,9 +2173,9 @@ export function ModelsConfig({ onClose, embedded = false, onModelsChanged, enabl
         </ConfigSplitView>
 
         {/* Footer */}
-        <ConfigFooter status={(loadError || saveError) ? (
+        <ConfigFooter status={(loadError || saveError || providerPrefs.error) ? (
           <span style={{ color: "#f87171" }}>
-            {loadError ? t("models.configUnreadable", { error: loadError }) : saveError}
+            {loadError ? t("models.configUnreadable", { error: loadError }) : saveError ?? t("models.providerPrefsError", { error: providerPrefs.error ?? "" })}
           </span>
         ) : t("models.applyHelp")}>
           {!embedded && <ConfigButton onClick={onClose}>{t("i18n.cancel")}</ConfigButton>}

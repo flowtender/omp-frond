@@ -161,6 +161,24 @@ function CurrentRolesPane({ cwd, scope, roles, candidates, onRolesSaved }: {
     }
   };
 
+  const move = async (role: string, delta: -1 | 1) => {
+    setPendingRole(role);
+    setError(null);
+    try {
+      const data = await readJson<{ roles: ModelRoleAssignment[] }>(
+        await fetch("/api/model-roles/order", jsonRequest("PUT", { cwd: cwd ?? undefined, role, delta, scope })),
+      );
+      onRolesSaved(data.roles);
+    } catch (caught) {
+      setError(errorText(caught));
+    } finally {
+      setPendingRole(null);
+    }
+  };
+
+  // `roles` arrive in cycle order, so the roles with a cycle position are the cycle's visible entries.
+  const cycled = roles.filter((role) => !role.hidden && role.cycleIndex !== undefined).map((role) => role.role);
+
   const rows = roles.filter((role) => !role.hidden).map((role): ModelRoleRow => {
     const { unsetLabel, details } = describeRoleStatus(role, candidates[role.role]?.length ?? 0, t);
     return {
@@ -175,6 +193,9 @@ function CurrentRolesPane({ cwd, scope, roles, candidates, onRolesSaved }: {
       model: role.resolved ? `${role.resolved.provider}/${role.resolved.modelId}` : "",
       note: t(`roles.source.${role.source}`),
       warning: role.warning,
+      ...(cycled.includes(role.role)
+        ? { move: { up: role.role !== cycled[0], down: role.role !== cycled[cycled.length - 1] } }
+        : {}),
     };
   });
 
@@ -187,7 +208,7 @@ function CurrentRolesPane({ cwd, scope, roles, candidates, onRolesSaved }: {
         </div>
       </div>
       {error && <div role="alert" style={{ fontSize: 12, color: "var(--danger)" }}>{error}</div>}
-      <ModelRoleRows rows={rows} candidates={candidates} pendingRole={pendingRole} onAssign={(role, selector) => void assign(role, selector)} />
+      <ModelRoleRows rows={rows} candidates={candidates} pendingRole={pendingRole} onAssign={(role, selector) => void assign(role, selector)} onMove={(role, delta) => void move(role, delta)} />
     </ConfigDetailStack>
   );
 }

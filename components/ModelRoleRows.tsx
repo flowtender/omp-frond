@@ -11,6 +11,7 @@ import {
   getModelRoleThinkingOptions,
 } from "@/lib/model-role-selection";
 import { useI18n } from "@/hooks/useI18n";
+import { MoveButtons, useMovableRows } from "./MoveButtons";
 import { SearchableSelect } from "./SearchableSelect";
 
 export interface ModelRoleRow {
@@ -32,6 +33,8 @@ export interface ModelRoleRow {
   /** Replaces "— not set —" in the picker, e.g. to name the fallback an unset role runs. */
   unsetLabel?: string;
   warning?: string;
+  /** Where the row may move in omp's cycle order; absent for a role outside the cycle. */
+  move?: { up: boolean; down: boolean };
   /** Other values of this role to read against the picker, e.g. a preset's saved model and the live one. */
   references?: readonly ModelRoleReference[];
 }
@@ -52,19 +55,25 @@ interface Props {
   pendingRole?: string | null;
   /** `selector: null` unsets the role. */
   onAssign: (role: string, selector: string | null) => void;
+  /** Moves a role one place in the cycle order; without it no row shows move buttons. */
+  onMove?: (role: string, delta: -1 | 1) => void;
 }
 
 /**
  * One model picker and thinking strip per role. Used for the live role setup
  * and for a preset's draft alike, so both read the same.
  */
-export function ModelRoleRows({ rows, candidates, disabled = false, pendingRole = null, onAssign }: Props) {
+export function ModelRoleRows({ rows, candidates, disabled = false, pendingRole = null, onAssign, onMove }: Props) {
   const { t } = useI18n();
   const sectionOf = (row: ModelRoleRow | undefined) => row?.section ?? "chat";
   const ordered = [...rows.filter((row) => sectionOf(row) === "chat"), ...rows.filter((row) => sectionOf(row) === "kind")];
   const hasKindRows = ordered.some((row) => sectionOf(row) === "kind");
+  const { containerRef, moveRow, onRowKeyDown } = useMovableRows(
+    ordered.map((row) => row.role).join(),
+    (role, delta) => onMove?.(role, delta),
+  );
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+    <div ref={containerRef} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       {ordered.map((row, index) => {
         const heading = hasKindRows && (index === 0 || sectionOf(ordered[index - 1]) !== sectionOf(row))
           ? t(sectionOf(row) === "kind" ? "roles.section.kind" : "roles.section.chat")
@@ -82,6 +91,8 @@ export function ModelRoleRows({ rows, candidates, disabled = false, pendingRole 
             </div>
           )}
           <div
+            data-move-row={onMove && row.move ? row.role : undefined}
+            onKeyDown={onMove && row.move ? (event) => onRowKeyDown(event, row.role) : undefined}
             style={{
               display: "flex",
               flexDirection: "column",
@@ -172,6 +183,18 @@ export function ModelRoleRows({ rows, candidates, disabled = false, pendingRole 
 
               {row.warning && (
                 <span title={row.warning} style={{ color: "var(--warning, #ffb347)", fontSize: 12 }}>!</span>
+              )}
+              {onMove && row.move && (
+                <span style={{ display: "inline-flex", flexShrink: 0 }}>
+                  <MoveButtons
+                    upLabel={t("roles.moveUp", { name: row.name })}
+                    downLabel={t("roles.moveDown", { name: row.name })}
+                    canMoveUp={row.move.up}
+                    canMoveDown={row.move.down}
+                    disabled={locked}
+                    onMove={(delta) => moveRow(row.role, delta)}
+                  />
+                </span>
               )}
             </div>
 

@@ -2736,3 +2736,37 @@
   width: 100%;
   min-height: 0;
 }
+
+.models-sidebar-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.models-sidebar-row > .config-sidebar-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.models-provider-switch {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.models-provider-switch-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.models-provider-switch-help {
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
+}
