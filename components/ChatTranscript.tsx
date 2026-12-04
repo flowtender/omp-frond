@@ -8,7 +8,7 @@ import { WireIncomingContext } from "@/hooks/useWireIncoming";
 import { getVisibleRenderWindow } from "@/lib/chat-lazy-load";
 import type { buildChatTranscript, ChatTranscriptItem } from "@/lib/chat-transcript";
 import { flowEdges } from "@/lib/flow-rails";
-import { isMessageGroupAnchor } from "@/lib/message-display";
+import { isMessageGroupAnchor, replyReacts } from "@/lib/message-display";
 import { toolCallFailureCount } from "@/lib/tool-call-expansion";
 import { summarizeCacheMisses, visibleTranscriptNotices, type TranscriptNoticeVisibility } from "@/lib/transcript-notices";
 import { asyncResultSourceIds } from "@/lib/task-tool-display";
@@ -163,6 +163,7 @@ export function ChatTranscript({
         tokenDisplay={tokenDisplay}
         transcriptPart={part}
         hideTokenCounts={foldedRequests.has(idx)}
+        replyReacts={msg.role === "assistant" && replyReacts(messages, idx)}
       />
     );
     const noticeLines = notices.length > 0 ? <TranscriptNoticeLines notices={notices} /> : null;

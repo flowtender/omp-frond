@@ -42,7 +42,7 @@ import {
   THINKING_PADDING_X, THINKING_PADDING_Y, TOOL_HEADER_FONT_SIZE, TOOL_HEADER_PADDING_X, TOOL_HEADER_PADDING_Y, USER_BUBBLE_LINE_HEIGHT,
   USER_BUBBLE_MAX_HEIGHT, USER_BUBBLE_PADDING_X, USER_BUBBLE_PADDING_Y, USER_BUBBLE_WIDTH_RATIO, USER_IMAGE_MAX_SIZE,
 } from "@/lib/transcript-metrics";
-import { displayOptionsFor, getAssistantErrorMessage, getThinkingPreview, hasAssistantAnswer, isAssistantTruncated, isHiddenAssistantBlock, splitThinkingPieces } from "@/lib/message-display";
+import { displayOptionsFor, getAssistantErrorMessage, getThinkingPreview, hasAssistantAnswer, isAssistantTruncated, isHiddenAssistantBlock, splitReactionEmoji, splitThinkingPieces, THINKING_PIECE_CHARS } from "@/lib/message-display";
 import { useDisplaySettings } from "@/hooks/useDisplaySettings";
 import { formatTurnDuration } from "@/lib/turn-duration";
 import { diffGapLabel, parseUnifiedPatch, type SplitDiffCell, type SplitDiffFile, type SplitDiffGap } from "@/lib/patch";
@@ -281,6 +281,8 @@ interface Props {
   hideCost?: boolean;
   transcriptPart?: AssistantTranscriptPart;
   hideTokenCounts?: boolean;
+  /** Whether omp lifts this reply's opening emoji into a reaction: only the first assistant message after a prompt (`replyReacts` in message-display.ts). */
+  replyReacts?: boolean;
   tokenDisplay?: TokenDisplayMode;
 }
 
@@ -361,12 +363,12 @@ function sameTranscriptPart(a: AssistantTranscriptPart | undefined, b: Assistant
     && a.kind === b.kind && a.start === b.start && a.end === b.end && a.metadata === b.metadata);
 }
 
-export const MessageView = memo(function MessageView({ message, isStreaming, arrivalSpark, toolArrival, toolResults, modelNames, cwd, onOpenFile, entryId, searchBlock, onFork, forking, onEditContent, onCancelEdit, isEditing, showTimestamp, prevTimestamp, sessionId, writtenFiles, turnDurationMs, onCompact, isCompacting, compactError, hideCost, tokenDisplay = "text", transcriptPart, hideTokenCounts }: Props) {
+export const MessageView = memo(function MessageView({ message, isStreaming, arrivalSpark, toolArrival, toolResults, modelNames, cwd, onOpenFile, entryId, searchBlock, onFork, forking, onEditContent, onCancelEdit, isEditing, showTimestamp, prevTimestamp, sessionId, writtenFiles, turnDurationMs, onCompact, isCompacting, compactError, hideCost, tokenDisplay = "text", transcriptPart, hideTokenCounts, replyReacts }: Props) {
   if (message.role === "user") {
     return <UserMessageView message={message as UserMessage} live={arrivalSpark} cwd={cwd} onOpenFile={onOpenFile} entryId={entryId} onFork={onFork} forking={forking} onEditContent={onEditContent} onCancelEdit={onCancelEdit} isEditing={isEditing} />;
   }
   if (message.role === "assistant") {
-    return <AssistantMessageView message={message as AssistantMessage} isStreaming={isStreaming} arrivalSpark={arrivalSpark} toolArrival={toolArrival} toolResults={toolResults} modelNames={modelNames} cwd={cwd} onOpenFile={onOpenFile} showTimestamp={showTimestamp} prevTimestamp={prevTimestamp} sessionId={sessionId} entryId={entryId} searchBlock={searchBlock} writtenFiles={writtenFiles} turnDurationMs={turnDurationMs} onCompact={onCompact} isCompacting={isCompacting} compactError={compactError} hideCost={hideCost} tokenDisplay={tokenDisplay} transcriptPart={transcriptPart} hideTokenCounts={hideTokenCounts} />;
+    return <AssistantMessageView message={message as AssistantMessage} isStreaming={isStreaming} arrivalSpark={arrivalSpark} toolArrival={toolArrival} toolResults={toolResults} modelNames={modelNames} cwd={cwd} onOpenFile={onOpenFile} showTimestamp={showTimestamp} prevTimestamp={prevTimestamp} sessionId={sessionId} entryId={entryId} searchBlock={searchBlock} writtenFiles={writtenFiles} turnDurationMs={turnDurationMs} onCompact={onCompact} isCompacting={isCompacting} compactError={compactError} hideCost={hideCost} tokenDisplay={tokenDisplay} transcriptPart={transcriptPart} hideTokenCounts={hideTokenCounts} replyReacts={replyReacts} />;
   }
   if (message.role === "toolResult") {
     // Rendered inline under its toolCall — skip standalone rendering if paired
@@ -409,7 +411,8 @@ export const MessageView = memo(function MessageView({ message, isStreaming, arr
     && prev.hideCost === next.hideCost
     && prev.tokenDisplay === next.tokenDisplay
     && sameTranscriptPart(prev.transcriptPart, next.transcriptPart)
-    && prev.hideTokenCounts === next.hideTokenCounts;
+    && prev.hideTokenCounts === next.hideTokenCounts
+    && prev.replyReacts === next.replyReacts;
 });
 
 function UserMessageView({ message, live, cwd, onOpenFile, entryId, onFork, forking, onEditContent, onCancelEdit, isEditing }: {
@@ -755,6 +758,7 @@ function AssistantMessageView({
   tokenDisplay,
   transcriptPart,
   hideTokenCounts,
+  replyReacts,
 }: {
   message: AssistantMessage;
   isStreaming?: boolean;
@@ -778,6 +782,7 @@ function AssistantMessageView({
   tokenDisplay: TokenDisplayMode;
   transcriptPart?: AssistantTranscriptPart;
   hideTokenCounts?: boolean;
+  replyReacts?: boolean;
 }) {
   const { t } = useI18n();
   const combineInput = useCombineTokenInput();
@@ -912,6 +917,7 @@ function AssistantMessageView({
       </ReplyFooter>
   );
   const footerBlockIndex = blockItems.findLast(({ block }) => block.type === "text" && block.text.trim())?.originalIndex;
+  const reactionBlockIndex = replyReacts ? message.content.findIndex((block) => block.type === "text" && block.text.trim()) : -1;
   const footerHasContent = !isStreaming && Boolean(usageText || turnDurationMs !== undefined || time && showTimestamp && !hasToolHandoff && tokenDisplay !== "flow") || Boolean(writtenFiles?.length);
   const renderBlock = ({ block, originalIndex }: typeof blockItems[number]) => {
     if (block.type !== "toolCall") return <BlockView key={originalIndex} block={block} searchTarget={block === searchBlock} isStreaming={isStreaming}
@@ -919,6 +925,7 @@ function AssistantMessageView({
       thinkingSpark={isStreaming && originalIndex === message.content.length - 1}
       streamingDuration={streamedBlockSeconds(message.timestamp, originalIndex) ?? (block.type === "thinking" ? thinkingDurationFromFile : undefined)}
       footer={originalIndex === footerBlockIndex && !isStreaming ? replyFooter : undefined}
+      reactionTarget={originalIndex === reactionBlockIndex}
       cwd={cwd} onOpenFile={onOpenFile} sessionId={sessionId} entryId={entryId} blockIndex={originalIndex} />;
     return <TranscriptBlock key={originalIndex} data-slide-id={block.toolCallId} data-search-target={block === searchBlock || undefined} data-block-index={originalIndex} data-transcript-port={isCallPart || !transcriptPart ? "input" : undefined}><BlockView block={block} toolResults={toolResults} toolArrival={toolArrival} toolCallDurations={toolCallDurations} cwd={cwd} blockIndex={originalIndex} /></TranscriptBlock>;
   };
@@ -1100,6 +1107,8 @@ interface BlockViewProps {
   searchTarget?: boolean;
   /** The reply's copy, files and time row, rendered at the foot of the card. */
   footer?: ReactNode;
+  /** The message's first reply text, whose opening emoji may be a reaction. */
+  reactionTarget?: boolean;
   onOpenFile?: (filePath: string, page?: number) => void;
   // thinking
   thinkingSpark?: boolean;
@@ -1146,9 +1155,12 @@ function ReplyCard({ outputSpark, searchTarget, blockIndex, messageText, childre
   </TranscriptBlock>;
 }
 
-function TextReply({ block, isStreaming, outputSpark, searchTarget, blockIndex, footer, cwd, onOpenFile }: BlockViewProps & { block: TextContent }) {
+function TextReply({ block, isStreaming, outputSpark, searchTarget, blockIndex, footer, cwd, onOpenFile, reactionTarget }: BlockViewProps & { block: TextContent }) {
+  const { reactions } = useDisplaySettings();
+  const reaction = reactionTarget && reactions ? splitReactionEmoji(block.text, isStreaming) : undefined;
   return <ReplyCard outputSpark={outputSpark} searchTarget={searchTarget} blockIndex={blockIndex} messageText>
-    <TextBlock block={block} isStreaming={isStreaming} cwd={cwd} onOpenFile={onOpenFile} />
+    {reaction?.emoji && <span className="chat-reply-reaction">{reaction.emoji}</span>}
+    <SafeMarkdownBody isStreaming={isStreaming} cwd={cwd} onOpenFile={onOpenFile}>{reaction ? reaction.body : block.text}</SafeMarkdownBody>
     {footer}
   </ReplyCard>;
 }
@@ -1180,10 +1192,6 @@ function ToolCallItem({ block, toolResults, toolCallDurations, toolArrival, cwd 
     ? undefined : snapshot;
   return hidden ? null : <ToolCallBlock block={block} result={result} duration={toolCallDurations?.get(block.toolCallId)} liveTiming={liveTiming}
     pendingShellToolName={snapshot?.pendingShellToolName} toolArrival={toolArrival} cwd={cwd} />;
-}
-
-function TextBlock({ block, isStreaming, cwd, onOpenFile }: { block: TextContent; isStreaming?: boolean; cwd?: string; onOpenFile?: (filePath: string, page?: number) => void }) {
-  return <SafeMarkdownBody isStreaming={isStreaming} cwd={cwd} onOpenFile={onOpenFile}>{block.text}</SafeMarkdownBody>;
 }
 
 // A model looping in its thinking can write megabytes. As one text node, every

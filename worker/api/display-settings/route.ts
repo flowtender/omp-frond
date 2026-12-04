@@ -28,6 +28,7 @@ export async function GET(req: Request) {
     const payload: DisplaySettings = {
       hideThinkingBlock: getSetting(settings, "hideThinkingBlock") === true,
       cacheMissMarker: getSetting(settings, "display.cacheMissMarker") === true,
+      reactions: getSetting(settings, "tui.reactions") === true,
     };
     return Response.json(payload);
   } catch (error) {

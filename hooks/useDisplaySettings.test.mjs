@@ -204,4 +204,5 @@ test("only the settings the transcript renders are applied without a reload", ()
   assert.equal(isDisplaySettingPath("theme.dark"), false);
   assert.equal(isDisplaySettingPath("defaultThinkingLevel"), false);
   assert.equal(isDisplaySettingPath("toString"), false);
+  assert.equal(isDisplaySettingPath("tui.reactions"), true);
 });

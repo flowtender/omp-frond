@@ -62,6 +62,8 @@ export interface DisplaySettings {
   hideThinkingBlock: boolean;
   /** omp's `display.cacheMissMarker`: a line under each assistant turn that lost a warm prompt cache. */
   cacheMissMarker: boolean;
+  /** omp's `tui.reactions`: the agent opens some replies with an emoji reacting to the prompt, which the transcript pins to the reply's border. */
+  reactions: boolean;
 }
 
 export interface SettingsResponse {

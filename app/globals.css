@@ -934,6 +934,19 @@ pre, code {
 .chat-reply-card, .chat-thinking-card, .transcript-user-bubble, .chat-tool-card {
   position: relative;
 }
+/* The agent's reaction emoji sits on the reply card's top border like a badge. */
+.chat-reply-reaction {
+  position: absolute;
+  top: -12px;
+  right: 12px;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  border-radius: 999px;
+  background: var(--bg);
+  font-size: 14px;
+  line-height: 22px;
+  z-index: 1;
+}
 /* Split diffs need twice the chat column: grow to double, centred on it, never past the transcript scroller. */
 [data-chat-transcript-scroll] { container-type: inline-size; }
 .chat-tool-card-wide {

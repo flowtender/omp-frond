@@ -5,7 +5,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { DisplaySettings } from "@/lib/settings-api";
 
-const DEFAULTS: DisplaySettings = { hideThinkingBlock: false, cacheMissMarker: false };
+const DEFAULTS: DisplaySettings = { hideThinkingBlock: false, cacheMissMarker: false, reactions: true };
 
 const listeners = new Set<() => void>();
 let state: DisplaySettings = DEFAULTS;
@@ -31,7 +31,7 @@ function getServerSnapshot(): DisplaySettings {
 }
 
 /** Settings the web client applies to the open transcript itself; keep in step with the fields `/api/display-settings` reads. */
-const DISPLAY_SETTING_PATHS: Record<string, true> = { hideThinkingBlock: true, "display.cacheMissMarker": true };
+const DISPLAY_SETTING_PATHS: Record<string, true> = { hideThinkingBlock: true, "display.cacheMissMarker": true, "tui.reactions": true };
 
 /** Whether writing the omp setting at `path` changes what `useDisplaySettings` returns once refreshed. */
 export function isDisplaySettingPath(path: string): boolean {
@@ -54,8 +54,9 @@ export async function refreshDisplaySettings(cwd?: string | null): Promise<void>
   const next: DisplaySettings = {
     hideThinkingBlock: answer.hideThinkingBlock === true,
     cacheMissMarker: answer.cacheMissMarker === true,
+    reactions: answer.reactions === true,
   };
-  if (next.hideThinkingBlock === state.hideThinkingBlock && next.cacheMissMarker === state.cacheMissMarker) return;
+  if (next.hideThinkingBlock === state.hideThinkingBlock && next.cacheMissMarker === state.cacheMissMarker && next.reactions === state.reactions) return;
   state = next;
   emit();
 }

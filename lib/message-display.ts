@@ -166,3 +166,41 @@ export function collapsesProcessDetails(answer: AssistantMessage | null): boolea
     block.type === "image" || (block.type === "text" && block.text.trim().length > 0)
   ));
 }
+
+const REACTION_GRAPHEME = /^(?:[#*0-9]\uFE0F?\u20E3|[\p{Extended_Pictographic}\p{Regional_Indicator}][\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u{E0020}-\u{E007F}\uFE0F\u200D\u20E3]*)$/u;
+const graphemes = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+
+/**
+ * Splits the reaction emoji off the front of a reply, as omp's `tui.reactions`
+ * setting invites the agent to open with one. The emoji must be one whole grapheme
+ * (ZWJ sequence, skin tone, flag and keycap included) followed by whitespace, which is
+ * dropped with it. While streaming, an emoji with nothing after it yet counts too, so it
+ * does not show in the prose for one chunk before moving. Without a reaction `body` is `text`.
+ */
+export function splitReactionEmoji(text: string, isStreaming = false): { emoji?: string; body: string } {
+  const start = text.length - text.trimStart().length;
+  const first = graphemes?.segment(text.slice(start))[Symbol.iterator]().next().value?.segment;
+  if (!first || !REACTION_GRAPHEME.test(first)) return { body: text };
+  const rest = text.slice(start + first.length);
+  if (rest === "") return isStreaming ? { emoji: first, body: "" } : { body: text };
+  const space = rest.match(/^[ \t]*\r?\n|^[ \t]+/);
+  return space ? { emoji: first, body: rest.slice(space[0].length) } : { body: text };
+}
+
+/**
+ * Whether the assistant message at `index` is the reply omp's reaction lands on: the first
+ * assistant message after a user prompt with text. A later message of the same turn (after
+ * tool calls) keeps its opening emoji in the prose, as in omp.
+ */
+export function replyReacts(messages: readonly AgentMessage[], index: number): boolean {
+  for (let i = index - 1; i >= 0; i--) {
+    const message = messages[i];
+    if (message.role === "assistant") return false;
+    if (message.role === "user") {
+      return typeof message.content === "string"
+        ? message.content.trim() !== ""
+        : message.content.some((block) => block.type === "text" && block.text.trim() !== "");
+    }
+  }
+  return false;
+}
