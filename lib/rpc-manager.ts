@@ -357,11 +357,9 @@ const BROWSER_NATIVE_DESCRIPTIONS: Partial<Record<(typeof BROWSER_NATIVE_SLASH_C
 
 /**
  * Commands omp's registry does not have that the browser handles itself
- * (hooks/useAgentSession handleBuiltinSlashCommand). `/models` opens model
- * settings and sits beside omp's `/model`.
+ * (hooks/useAgentSession handleBuiltinSlashCommand).
  */
 export const FROND_ONLY_SLASH_COMMANDS: SlashCommandInfo[] = [
-  { name: "models", description: "Open model settings", source: "builtin", allowArgs: false },
   { name: "reload", description: "Reload extensions, skills, prompts, and tools", source: "builtin", allowArgs: false },
   { name: "name", description: "Set the session display name", source: "builtin", input: { hint: "<name>" }, allowArgs: true },
 ];

@@ -138,6 +138,7 @@ export interface ChatInputHandle {
   rekeyDraft: (previousKey: string, nextKey: string) => void;
   restoreSubmission: (text: string, images?: ChatDraftImage[], targetDraftKey?: string) => void;
   focus: () => void;
+  openModelWidget: () => boolean;
 }
 
 const COMPOSITION_END_ENTER_GRACE_MS = 100;
@@ -281,8 +282,8 @@ function subscribeUpwardMenuMaxHeight(
 type SlashCommandSource = SlashCommandInfo["source"];
 
 export function canRunBuiltinSlashCommandWhileStreaming(message: string): boolean {
-  const name = message.trim().match(/^\/([^\s]+)(?:\s|$)/)?.[1];
-  return name !== undefined && isStreamingBuiltinSlashCommand(name);
+  const match = message.trim().match(/^\/([^\s]+)(?:(\s)|$)/);
+  return match !== null && isStreamingBuiltinSlashCommand(match[1], match[2] !== undefined);
 }
 
 /**
@@ -710,6 +711,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
   const [historyMenuOpen, setHistoryMenuOpen] = useState(false);
   const [historyActiveIndex, setHistoryActiveIndex] = useState(0);
   const [builtinCommandPending, setBuiltinCommandPending] = useState(false);
+  const [modelWidgetOpenRequest, setModelWidgetOpenRequest] = useState(0);
   const builtinCommandPendingRef = useRef(false);
   const [fileIndex, setFileIndex] = useState<{ cwd: string; entries: FileIndexEntry[]; truncated: boolean } | null>(null);
   const [fileIndexLoading, setFileIndexLoading] = useState(false);
@@ -897,6 +899,12 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
       if (!ta) return;
       ta.focus();
       ta.setSelectionRange(ta.value.length, ta.value.length);
+    },
+    /** Opens the model widget's popup; false when the widget is absent or locked. */
+    openModelWidget() {
+      if (compact || !onApplyModelRoles || isStreaming || modelSwitching) return false;
+      setModelWidgetOpenRequest((count) => count + 1);
+      return true;
     },
     insertText(text: string) {
       const ta = textareaRef.current;
@@ -2587,6 +2595,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                 disabled={isStreaming}
                 busy={modelSwitching === true}
                 onApply={onApplyModelRoles}
+                openRequest={modelWidgetOpenRequest}
               />
             )}
           </div>

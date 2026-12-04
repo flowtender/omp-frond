@@ -34,7 +34,7 @@ const PHONE_EDGE_PX = 8;
  */
 export function ModelPresetSwitcher({
   presets, views, snapshot, activeRole, model, thinkingLevel, effectiveThinkingLevel, modelOptions, modelThinkingLevels,
-  defaultModel, onSetDefaultModel, disabled, busy, onApply,
+  defaultModel, onSetDefaultModel, disabled, busy, onApply, openRequest,
 }: {
   presets: ModelPresetView[];
   /** The roles the chat runs on, resolved. */
@@ -56,6 +56,8 @@ export function ModelPresetSwitcher({
   busy: boolean;
   /** Applies the pending changes; false when nothing was applied and they should stay. */
   onApply: (application: RoleApplication) => Promise<boolean>;
+  /** Opens the popup each time it grows, as the `/model` command asks. */
+  openRequest: number;
 }) {
   const { t } = useI18n();
   const isMobile = useIsMobile();
@@ -63,6 +65,8 @@ export function ModelPresetSwitcher({
   const [applying, setApplying] = useState(false);
   const [shift, setShift] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const seenOpenRequest = useRef(openRequest);
   const placement = usePopupPlacement(ref, open, { viewportFraction: 0.7, cap: 520 });
   const inactive = disabled || busy;
 
@@ -88,6 +92,13 @@ export function ModelPresetSwitcher({
   useEffect(() => {
     if (inactive) setOpen(false);
   }, [inactive]);
+
+  useEffect(() => {
+    if (openRequest === seenOpenRequest.current) return;
+    seenOpenRequest.current = openRequest;
+    setOpen(true);
+    buttonRef.current?.focus();
+  }, [openRequest]);
 
   // A phone's popup spans the screen, whichever way the button sits in the row.
   useLayoutEffect(() => {
@@ -126,6 +137,7 @@ export function ModelPresetSwitcher({
       }}
     >
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => setOpen((value) => !value)}
         disabled={inactive}

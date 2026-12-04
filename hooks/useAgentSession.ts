@@ -185,7 +185,7 @@ export interface CompactResultInfo {
 
 export type BuiltinSlashCommandResult =
   | { handled: false }
-  | { handled: true; message?: string; error?: string; prompt?: string; action?: "openSessionStats" | "openSettings" };
+  | { handled: true; message?: string; error?: string; prompt?: string; action?: "openSessionStats" | "openSettings" | "openModelWidget" };
 
 /** A run ended; `aborted` when it was stopped rather than finished. */
 export interface AgentEndInfo {
@@ -397,6 +397,7 @@ export interface ChatInputHandle {
   restoreSubmission: (text: string, images?: Array<{ data: string; mimeType: string }>, targetDraftKey?: string) => void;
   replaceMessage: (message: UserMessage) => void;
   rekeyDraft?: (previousKey: string, nextKey: string) => void;
+  openModelWidget: () => boolean;
 }
 
 export interface AttachedImage {
@@ -2863,10 +2864,15 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
 
     const [, commandName, rawArgs = ""] = match;
     const args = rawArgs.trim();
-    if (commandName === "models") {
-      if (args || !onOpenSettings) return { handled: false };
-      onOpenSettings("models");
-      return { handled: true, action: "openSettings" };
+    // omp's bare /model opens its model hub, where roles are assigned; the composer's preset widget is the equivalent here.
+    // With arguments omp's text handler runs below, as for any other built-in.
+    if ((commandName === "model" || commandName === "models") && !args) {
+      if (!opts.chatInputRef?.current?.openModelWidget()) {
+        const message = translate("slash.modelWidgetLocked");
+        addNotice({ type: "error", message });
+        return { handled: true, error: message };
+      }
+      return { handled: true, action: "openModelWidget" };
     }
     if (commandName === "tools") {
       if (args || !onToolsReport) return { handled: false };
@@ -3045,7 +3051,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     } catch (e) {
       return complete({ handled: true, error: e instanceof Error ? e.message : String(e) });
     }
-  }, [addNotice, appendCommandOutput, ensureNewSession, handleFork, isCompacting, loadModels, loadSession, loadSlashCommands, loadTools, onOpenSettings, onSessionStatsPanelOpen, onToolsReport, promoteNewSession, refuseNotImplementedSlashCommand, resolveCommandSession, runHandoff, sendAskingCacheLoss, slashCommandsForMcp]);
+  }, [addNotice, appendCommandOutput, ensureNewSession, handleFork, isCompacting, loadModels, loadSession, loadSlashCommands, loadTools, onOpenSettings, onSessionStatsPanelOpen, onToolsReport, opts.chatInputRef, promoteNewSession, refuseNotImplementedSlashCommand, resolveCommandSession, runHandoff, sendAskingCacheLoss, slashCommandsForMcp, translate]);
 
   // Queued (undelivered) messages live in the queue panel only; the chat gets
   // the real user message when pi delivers it (user message_end event). An
@@ -3060,6 +3066,13 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     const sid = sessionIdRef.current;
     const draftKey = composerDraftKey ?? sid ?? undefined;
     if (refuseNotImplementedSlashCommand(message)) {
+      restoreSubmission(message, images, draftKey);
+      return;
+    }
+    const compact = parseCompactSlashCommand(message);
+    if (compact) {
+      const name = "mode" in compact && compact.mode === "handoff" ? "handoff" : "compact";
+      addNotice({ type: "error", message: translate("slash.notWhileStreaming", { name }) });
       restoreSubmission(message, images, draftKey);
       return;
     }
@@ -3121,7 +3134,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           : { type: "warning", message: "Delivery could not be confirmed. The message was returned to your draft; check the conversation before sending again." });
       }
     }
-  }, [addNotice, composerDraftKey, queuedMessages, refuseNotImplementedSlashCommand, restoreSubmission]);
+  }, [addNotice, composerDraftKey, queuedMessages, refuseNotImplementedSlashCommand, restoreSubmission, translate]);
 
   const handleSteer = useCallback((message: string, images?: AttachedImage[]) =>
     sendStreamingPrompt(message, "steer", images), [sendStreamingPrompt]);

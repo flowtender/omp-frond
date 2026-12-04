@@ -1090,6 +1090,8 @@ export const enLocale: LocalePlugin = {
     "slash.hint.collab": "Open this chat on another device instead.",
     "slash.hint.join": "Run `omp join <link>` in a terminal instead.",
     "slash.hint.leave": "Leave from the omp terminal that joined the session.",
+    "slash.notWhileStreaming": "/{name} cannot run while a reply streams. Wait for the reply or stop it, then send it again.",
+    "slash.modelWidgetLocked": "The model picker is locked while a reply streams or a switch is applying.",
     "chat.commandTabToComplete": "Tab to complete",
     "chat.goalLabel": "Goal",
     "chat.goalPaused": "paused",

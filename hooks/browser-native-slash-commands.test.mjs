@@ -59,12 +59,13 @@ const goalStatus = (overrides = {}) => ({
   ...overrides,
 });
 
-function hook({ sessionId = "session-1", reply = async () => ({}), slashCommands = [] } = {}) {
-  const calls = { commands: [], notices: [], output: [], goal: [], forks: 0, restored: [] };
+function hook({ sessionId = "session-1", reply = async () => ({}), slashCommands = [], widgetOpens = true } = {}) {
+  const calls = { commands: [], notices: [], output: [], goal: [], forks: 0, restored: [], widgetOpened: 0 };
   const scope = {
     sessionIdRef: { current: sessionId },
     runtimeIdRef: { current: null },
     slashCommandsRef: { current: slashCommands },
+    opts: { chatInputRef: { current: { openModelWidget: () => { calls.widgetOpened += 1; return widgetOpens; } } } },
     composerDraftKey: "draft-1",
     findRefusedSlashCommand,
     parseCompactSlashCommand,
@@ -147,6 +148,52 @@ test("a refused command sent with an image or queued during a run is restored to
   assert.deepEqual(h.calls.restored.map((entry) => entry.text), ["/exit", "/loop 3 go", "/q"]);
   assert.deepEqual(h.calls.commands, []);
   assert.equal(h.calls.notices.length, 3);
+});
+
+test("bare /model and /models open the composer's model widget instead of a settings page or the session", async () => {
+  const h = hook();
+  assert.deepEqual(await h.run("/model"), { handled: true, action: "openModelWidget" });
+  assert.deepEqual(await h.run("/models"), { handled: true, action: "openModelWidget" });
+
+  assert.equal(h.calls.widgetOpened, 2);
+  assert.deepEqual(h.calls.commands, []);
+  assert.deepEqual(h.calls.notices, []);
+});
+
+test("/model with the widget locked says so, and sends nothing", async () => {
+  const h = hook({ widgetOpens: false });
+  const result = await h.run("/models");
+
+  assert.deepEqual(result, { handled: true, error: "slash.modelWidgetLocked" });
+  assert.deepEqual(h.calls.notices, [{ type: "error", message: "slash.modelWidgetLocked" }]);
+  assert.deepEqual(h.calls.commands, []);
+});
+
+test("/model and /models with a selector go to omp's text handler like any built-in", async () => {
+  const h = hook({ reply: async () => ({ handled: true, output: ["Model set to anthropic/claude-sonnet-4-5."] }) });
+  await h.run("/model sonnet");
+  await h.run("/models sonnet");
+
+  assert.equal(h.calls.widgetOpened, 0);
+  assert.deepEqual(h.calls.commands.map((command) => [command.type, command.message]), [
+    ["execute_slash_command", "/model sonnet"],
+    ["execute_slash_command", "/models sonnet"],
+  ]);
+});
+
+test("/compact and /handoff typed while a reply streams are refused with a notice and kept in the composer, never queued", async () => {
+  const h = hook();
+  await h.sendStreaming("/compact soft tighten it", "steer");
+  await h.sendStreaming("/handoff auth refactor", "followUp", undefined, true);
+  await h.sendStreaming("/compact snapcompact focus", "steer");
+
+  assert.deepEqual(h.calls.restored.map((entry) => entry.text), ["/compact soft tighten it", "/handoff auth refactor", "/compact snapcompact focus"]);
+  assert.deepEqual(h.calls.commands, []);
+  assert.deepEqual(h.calls.notices.map((notice) => [notice.type, notice.message]), [
+    ["error", 'slash.notWhileStreaming{"name":"compact"}'],
+    ["error", 'slash.notWhileStreaming{"name":"handoff"}'],
+    ["error", 'slash.notWhileStreaming{"name":"compact"}'],
+  ]);
 });
 
 test("/goal sends its arguments to the session and shows the status it answers with", async () => {

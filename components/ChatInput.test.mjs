@@ -639,6 +639,11 @@ test("keeps only read-only built-ins available while a run is active", () => {
   assert.equal(canRunBuiltinSlashCommandWhileStreaming("/copy"), true);
   assert.equal(canRunBuiltinSlashCommandWhileStreaming("/session"), true);
   assert.equal(canRunBuiltinSlashCommandWhileStreaming("/models"), true);
+  assert.equal(canRunBuiltinSlashCommandWhileStreaming("/model"), true);
+  // With a selector the command would switch models under a running reply.
+  assert.equal(canRunBuiltinSlashCommandWhileStreaming("/model opus"), false);
+  assert.equal(canRunBuiltinSlashCommandWhileStreaming("/models opus"), false);
+  assert.equal(canRunBuiltinSlashCommandWhileStreaming("/session info"), true);
   assert.equal(canRunBuiltinSlashCommandWhileStreaming("/compact"), false);
   assert.equal(canRunBuiltinSlashCommandWhileStreaming("/auto-compact"), false);
   assert.equal(canRunBuiltinSlashCommandWhileStreaming("/reload"), false);

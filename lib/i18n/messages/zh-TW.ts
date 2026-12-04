@@ -880,6 +880,8 @@ export const zhTWLocale: LocalePlugin = {
     "slash.hint.collab": "請改為在另一台裝置上開啟此聊天。",
     "slash.hint.join": "請改為在終端機中執行 `omp join <link>`。",
     "slash.hint.leave": "請在加入該工作階段的 omp 終端機中退出。",
+    "slash.notWhileStreaming": "回覆串流期間無法執行 /{name}。請等回覆結束或先停止，再重新送出。",
+    "slash.modelWidgetLocked": "回覆串流或模型切換進行期間，模型選擇器已鎖定。",
     "chat.commandTabToComplete": "按 Tab 補全",
     "chat.commandClone": "將目前分支複製為獨立新工作階段",
     "chat.compacted": "已壓縮",

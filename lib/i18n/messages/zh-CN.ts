@@ -1090,6 +1090,8 @@ export const zhCNLocale: LocalePlugin = {
     "slash.hint.collab": "请改为在另一台设备上打开此聊天。",
     "slash.hint.join": "请改为在终端中运行 `omp join <link>`。",
     "slash.hint.leave": "请在加入该会话的 omp 终端中退出。",
+    "slash.notWhileStreaming": "回复流式输出期间无法运行 /{name}。请等回复结束或先停止，再重新发送。",
+    "slash.modelWidgetLocked": "回复流式输出或模型切换进行期间，模型选择器已锁定。",
     "chat.commandTabToComplete": "按 Tab 补全",
     "chat.goalLabel": "目标",
     "chat.goalPaused": "已暂停",
