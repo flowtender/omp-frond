@@ -3256,7 +3256,8 @@ function describeToolInput(tool: string, args: Record<string, unknown>, t: (key:
     const line = file && typeof args.line === "number" ? args.line : undefined;
     if (line !== undefined) displayed.add("line");
     const location = line === undefined ? file : `${file}:${line}`;
-    view.target = [action, program, location, headerText("symbol"), headerText("function"), headerText("query"), headerText("expression")].filter(Boolean).join(" · ");
+    const renameFields = args.action === "rename" && toolNameIs(tool, "lsp") ? [headerText("new_name"), typeof args.timeout === "number" ? (displayed.add("timeout"), `${args.timeout}s`) : undefined] : [];
+    view.target = [action, program, location, headerText("symbol"), headerText("function"), headerText("query"), headerText("expression"), ...renameFields].filter(Boolean).join(" · ");
   }
   if (displayed.size > 0) view.args = Object.fromEntries(Object.entries(args).filter(([key]) => !displayed.has(key)));
   return view;
