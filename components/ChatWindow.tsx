@@ -1281,13 +1281,15 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
               earlierSentinelRef={setSentinel}
             />
 
-            {/* Always at least one line tall, so the cards above do not move when a status appears or clears. */}
-            <div className="py-2 text-[13px] text-text-muted">
-              {phaseText === null && !(bashRunning && !pendingBash) ? "\u00a0" : <>
-                {phaseText !== null && <div className="break-words">{phaseText}</div>}
-                {bashRunning && !pendingBash && <div>{t("chat.runningCommand")}</div>}
-              </>}
-            </div>
+            {/* At least one line tall, so the cards above do not move when a status appears or clears; the composer wire takes its place while idle. */}
+            {(phaseText !== null || (bashRunning && !pendingBash) || !composerWire) && (
+              <div className="py-2 text-[13px] text-text-muted">
+                {phaseText === null && !(bashRunning && !pendingBash) ? "\u00a0" : <>
+                  {phaseText !== null && <div className="break-words">{phaseText}</div>}
+                  {bashRunning && !pendingBash && <div>{t("chat.runningCommand")}</div>}
+                </>}
+              </div>
+            )}
 
             {pendingBash && (
               <MessageView
