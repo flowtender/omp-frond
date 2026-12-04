@@ -8,7 +8,7 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 
 ## Areas with a reference doc
 
-- [Browser client](file-map/client.md), 23 files named, 14 by imports: Mobile keyboard, audio, composer run states, the file tree, source view, uploads, the sidebar breakpoint, old-Safari compatibility and theming.
+- [Browser client](file-map/client.md), 24 files named, 14 by imports: Mobile keyboard, audio, composer run states, the file tree, source view, uploads, the sidebar breakpoint, old-Safari compatibility and theming.
 - [Composer draft sync](file-map/composer-draft-sync.md), 7 files named, 3 by imports
 - [Tools, project trust, plugins, skills and the ask form](file-map/extensions-and-tools.md), 27 files named, 11 by imports: How omp-frond exposes omp's tool settings and extension surfaces to the browser.
 - [MCP settings and session connections](file-map/mcp.md), 16 files named, 2 by imports: Settings edits configuration files and signs servers in and out.
@@ -36,7 +36,7 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [lib: file-*](file-map/lib-file.md), 3 files
 - [lib: model-*](file-map/lib-model.md), 5 files
 - [lib: omp-*](file-map/lib-omp.md), 3 files
-- [lib: other](file-map/lib-other.md), 51 files
+- [lib: other](file-map/lib-other.md), 52 files
 - [lib: project-*](file-map/lib-project.md), 3 files
 - [lib: session-*](file-map/lib-session.md), 7 files
 - [lib: terminal-*](file-map/lib-terminal.md), 3 files

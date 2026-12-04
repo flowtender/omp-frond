@@ -52,3 +52,17 @@ test("does not claim a command takes no arguments when it does not say", () => {
   const html = render({ command: { name: "review", source: "prompt" }, typed: "x", candidates: [] });
   assert.doesNotMatch(html, /Takes no arguments/);
 });
+
+test("says a command is not implemented in frond, with the hint for a command that has one", () => {
+  const exit = render({ command: { name: "exit", aliases: [], description: "Exit the application", source: "builtin", notImplemented: true }, typed: "now", candidates: [] });
+  assert.match(exit, /Not implemented in frond/);
+  assert.match(exit, /Close this browser tab instead/);
+  assert.match(exit, /Exit the application/);
+
+  const restart = render({ command: { name: "restart", source: "builtin", notImplemented: true }, typed: "", candidates: [] });
+  assert.match(restart, /Use the &quot;Restart worker&quot; button in the new-session bar instead/);
+
+  const debug = render({ command: { name: "debug", source: "builtin", notImplemented: true }, typed: "", candidates: [] });
+  assert.match(debug, /Not implemented in frond/);
+  assert.doesNotMatch(debug, /instead|Leave from/);
+});

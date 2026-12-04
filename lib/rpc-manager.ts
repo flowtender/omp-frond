@@ -53,6 +53,7 @@ import { appendChatModelRoles, applyChatModelRoles, chatLocalSettings, overlayCh
 import { getOmpRuntime, getSettingsForCwd } from "./omp-runtime";
 import { isMcpReconnectCommand } from "./mcp-command";
 import { isStreamingBuiltinSlashCommand } from "./slash-command-streaming";
+import { SLASH_DISPOSITIONS, findRefusedSlashCommand } from "./slash-dispositions";
 import { readMcpStatus, restartMcpServer } from "./mcp-status";
 import { previewSessionOf, renderPromptPreview } from "./prompt-preview";
 import { PromptBaseTracker, readPromptProvenance } from "./prompt-provenance";
@@ -415,6 +416,20 @@ export async function getAvailableSlashCommands(session: AgentSessionLike): Prom
       description: template.description,
       source: "prompt",
       ...(template.source ? { path: template.source } : {}),
+    });
+  }
+
+  // omp implements these in its TUI only, so frond refuses them (lib/slash-dispositions.ts).
+  // An extension, custom, file, skill or prompt command of the same name keeps the name.
+  for (const def of BUILTIN_SLASH_COMMAND_DEFS) {
+    if (SLASH_DISPOSITIONS[def.name]?.kind !== "unsupported" || seenNames.has(def.name)) continue;
+    const aliases = def.aliases?.filter((alias) => !seenNames.has(alias));
+    appendSlashCommand(commands, seenNames, {
+      name: def.name,
+      ...(aliases?.length ? { aliases } : {}),
+      description: def.description,
+      source: "builtin",
+      notImplemented: true,
     });
   }
 
@@ -1469,6 +1484,9 @@ export class AgentSessionWrapper {
       const imageError = validateAgentImages(command.images);
       if (imageError) throw new Error(imageError);
     }
+    if (type === "prompt" || type === "steer" || type === "follow_up" || type === "execute_slash_command") {
+      await this.refuseNotImplementedSlashCommand(command.message);
+    }
 
     // A session whose folder was deleted outside omp-frond stays readable, but a
     // run there would reach the model only for its tools to fail (and `write`
@@ -2295,6 +2313,17 @@ export class AgentSessionWrapper {
     }
     const errors = await this.reconnectMcpServers();
     return errors.length > 0 ? ["MCP servers reconnected with errors:", ...errors] : ["MCP servers reconnected."];
+  }
+
+  /**
+   * Throws for text that invokes a builtin only omp's TUI implements. omp's
+   * text mode skips those, so the text would otherwise reach the model as a
+   * prompt. A discovered command of the same name is not refused.
+   */
+  private async refuseNotImplementedSlashCommand(message: unknown): Promise<void> {
+    if (typeof message !== "string" || !findRefusedSlashCommand(message, [])) return;
+    const refused = findRefusedSlashCommand(message, await getAvailableSlashCommands(this.inner));
+    if (refused) throw new Error(`/${refused.name} is not implemented in frond`);
   }
 
   private isSessionRunningForReplacement(): boolean {

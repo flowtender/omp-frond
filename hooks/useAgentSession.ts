@@ -57,6 +57,7 @@ import { useChatScrollMode } from "@/hooks/useChatScrollMode";
 import type { SessionComposerSnapshot } from "@/lib/session-composer";
 import type { WebSessionAccent } from "@/lib/omp-theme";
 import type { PromptCacheLossWarning, PromptCacheReport } from "@/lib/prompt-cache-shared";
+import { findRefusedSlashCommand, slashRefusalMessage } from "@/lib/slash-dispositions";
 
 export interface SessionData {
   runtimeId?: string;
@@ -235,6 +236,8 @@ export interface UseAgentSessionOptions {
    * back because it would discard the chat's warm prompt cache; true goes ahead.
    */
   confirmPromptCacheLoss?: (warning: PromptCacheLossWarning) => Promise<boolean>;
+  /** Translates UI strings; the hook words its slash-command refusals with it. */
+  translate: (key: string, params?: Record<string, string | number>) => string;
 }
 
 export type ThinkingLevelOption = "auto" | "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
@@ -425,7 +428,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const {
     session, newSessionCwd, newSessionDraftKey, onAgentEnd, onToolEnd, onAttentionNeeded, onSessionCreated, onSessionForked,
     modelsRefreshKey, onBranchDataChange, onSystemPromptChange, onSystemToolsChange, onSystemInfoLoaderChange,
-    onSessionStatsPanelOpen, onOpenSettings, onToolsReport,
+    onSessionStatsPanelOpen, onOpenSettings, onToolsReport, translate,
   } = opts;
   const deferInitialScroll = opts.deferInitialScroll ?? false;
   const sessionRunning = opts.sessionRunning === true;
@@ -1377,6 +1380,15 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       },
     });
   }, []);
+  // A slash command only omp's TUI implements is refused here: omp's text mode skips it,
+  // so sending it would put the text in front of the model. Returns the notice shown, or null.
+  const refuseNotImplementedSlashCommand = useCallback((text: string): string | null => {
+    const refused = findRefusedSlashCommand(text, slashCommandsRef.current);
+    if (!refused) return null;
+    const message = slashRefusalMessage(refused, translate);
+    addNotice({ type: "error", message });
+    return message;
+  }, [addNotice, translate]);
   const appendCommandOutput = useCallback((text: string) => {
     const content = stripAnsi(text).trim();
     const message: CustomMessage = {
@@ -2269,6 +2281,10 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const handleSend = useCallback(async (message: string, images?: AttachedImage[]) => {
     const trimmedMessage = message.trim();
     if (!trimmedMessage && !images?.length) return;
+    if (refuseNotImplementedSlashCommand(trimmedMessage)) {
+      restoreSubmission(message, images, composerDraftKey);
+      return;
+    }
     if (agentRunningRef.current || bashRunningRef.current) {
       restoreSubmission(message, images, composerDraftKey);
       return;
@@ -2454,7 +2470,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       setAgentPhase(null);
       dispatch({ type: "end" });
     }
-  }, [isNew, newSessionCwd, newSessionModel, session, ensureNewSession, ensureEventsConnected, promoteNewSession, loadSettledPrompt, waitForPromptSettlement, addNotice, cancelEventStreamGrace, closeEvents, composerDraftKey, reconcileAgentState, dispatch, restoreSubmission, settleUiStage, editEntryId, setEdit, chatScrollMode]);
+  }, [isNew, newSessionCwd, newSessionModel, session, ensureNewSession, ensureEventsConnected, promoteNewSession, loadSettledPrompt, waitForPromptSettlement, addNotice, cancelEventStreamGrace, closeEvents, composerDraftKey, reconcileAgentState, dispatch, refuseNotImplementedSlashCommand, restoreSubmission, settleUiStage, editEntryId, setEdit, chatScrollMode]);
 
   const executeBash = useCallback(async (command: string, excludeFromContext: boolean) => {
     if (agentRunningRef.current || bashRunningRef.current) return;
@@ -2825,6 +2841,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     if (!text.startsWith("/")) return { handled: false };
     const match = text.match(/^\/([^\s]+)(?:\s+([\s\S]*))?$/);
     if (!match) return { handled: false };
+    const refusal = refuseNotImplementedSlashCommand(text);
+    if (refusal) return { handled: true, error: refusal };
 
     const [, commandName, rawArgs = ""] = match;
     const args = rawArgs.trim();
@@ -2999,7 +3017,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     } finally {
       if (commandName === "compact") setIsCompacting(false);
     }
-  }, [addNotice, appendCommandOutput, ensureNewSession, handleFork, isCompacting, loadModels, loadSession, loadSlashCommands, loadTools, onOpenSettings, onSessionStatsPanelOpen, onToolsReport, promoteNewSession, resolveCommandSession, runHandoff, sendAskingCacheLoss, slashCommandsForMcp]);
+  }, [addNotice, appendCommandOutput, ensureNewSession, handleFork, isCompacting, loadModels, loadSession, loadSlashCommands, loadTools, onOpenSettings, onSessionStatsPanelOpen, onToolsReport, promoteNewSession, refuseNotImplementedSlashCommand, resolveCommandSession, runHandoff, sendAskingCacheLoss, slashCommandsForMcp]);
 
   // Queued (undelivered) messages live in the queue panel only; the chat gets
   // the real user message when pi delivers it (user message_end event). An
@@ -3013,6 +3031,10 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   ) => {
     const sid = sessionIdRef.current;
     const draftKey = composerDraftKey ?? sid ?? undefined;
+    if (refuseNotImplementedSlashCommand(message)) {
+      restoreSubmission(message, images, draftKey);
+      return;
+    }
     if (!sid) {
       restoreSubmission(message, images, draftKey);
       return;
@@ -3071,7 +3093,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           : { type: "warning", message: "Delivery could not be confirmed. The message was returned to your draft; check the conversation before sending again." });
       }
     }
-  }, [addNotice, composerDraftKey, queuedMessages, restoreSubmission]);
+  }, [addNotice, composerDraftKey, queuedMessages, refuseNotImplementedSlashCommand, restoreSubmission]);
 
   const handleSteer = useCallback((message: string, images?: AttachedImage[]) =>
     sendStreamingPrompt(message, "steer", images), [sendStreamingPrompt]);

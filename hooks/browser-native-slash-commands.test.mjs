@@ -8,7 +8,9 @@ import { createJiti } from "jiti";
 // hook's own handleBuiltinSlashCommand and agent-event callbacks, taken from its
 // source and run against stubbed state.
 
-const { BROWSER_NATIVE_SLASH_COMMANDS } = await createJiti(import.meta.url).import("../lib/rpc-manager.ts");
+const jiti = createJiti(import.meta.url);
+const { BROWSER_NATIVE_SLASH_COMMANDS } = await jiti.import("../lib/rpc-manager.ts");
+const { SLASH_DISPOSITIONS, findRefusedSlashCommand, slashRefusalMessage } = await jiti.import("../lib/slash-dispositions.ts");
 
 const hookSource = (await readFile(new URL("./useAgentSession.ts", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 const hookFile = ts.createSourceFile("useAgentSession.ts", hookSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
@@ -39,7 +41,13 @@ function callbackSource(name) {
 
 // The callbacks read hook state as free variables; `with` resolves them from the scope.
 const compile = (name) => new Function("scope", `with (scope) { return ${callbackSource(name)}; }`);
-const compiled = { handleBuiltinSlashCommand: compile("handleBuiltinSlashCommand"), handleAgentEvent: compile("handleAgentEvent") };
+const compiled = {
+  handleBuiltinSlashCommand: compile("handleBuiltinSlashCommand"),
+  handleAgentEvent: compile("handleAgentEvent"),
+  refuseNotImplementedSlashCommand: compile("refuseNotImplementedSlashCommand"),
+  handleSend: compile("handleSend"),
+  sendStreamingPrompt: compile("sendStreamingPrompt"),
+};
 
 const goalStatus = (overrides = {}) => ({
   objective: "ship the release",
@@ -50,25 +58,34 @@ const goalStatus = (overrides = {}) => ({
   ...overrides,
 });
 
-function hook({ sessionId = "session-1", reply = async () => ({}) } = {}) {
-  const calls = { commands: [], notices: [], output: [], goal: [], forks: 0 };
+function hook({ sessionId = "session-1", reply = async () => ({}), slashCommands = [] } = {}) {
+  const calls = { commands: [], notices: [], output: [], goal: [], forks: 0, restored: [] };
   const scope = {
     sessionIdRef: { current: sessionId },
     runtimeIdRef: { current: null },
+    slashCommandsRef: { current: slashCommands },
+    composerDraftKey: "draft-1",
+    findRefusedSlashCommand,
+    slashRefusalMessage,
+    translate: (key, params = {}) => `${key}${Object.keys(params).length ? JSON.stringify(params) : ""}`,
     ensureNewSession: async () => null,
     addNotice: (notice) => calls.notices.push(notice),
     appendCommandOutput: (text) => calls.output.push(text),
     setGoalStatus: (status) => calls.goal.push(status),
     setIsCompacting: () => {},
     handleFork: async () => { calls.forks += 1; return { forked: true }; },
+    restoreSubmission: (text, images, draftKey) => calls.restored.push({ text, draftKey }),
     sendAgentCommand: async (sid, command) => {
       calls.commands.push({ sid, ...command });
       return reply(command);
     },
   };
+  scope.refuseNotImplementedSlashCommand = compiled.refuseNotImplementedSlashCommand(scope);
   return {
     calls,
     run: compiled.handleBuiltinSlashCommand(scope),
+    send: compiled.handleSend(scope),
+    sendStreaming: compiled.sendStreamingPrompt(scope),
     onEvent: compiled.handleAgentEvent(scope),
   };
 }
@@ -85,6 +102,49 @@ test("every command the palette marks browser-native is run by the composer, nev
       `/${name} is advertised as browser-native but falls through to the generic command path`,
     );
   }
+});
+
+const unsupportedCommands = Object.entries(SLASH_DISPOSITIONS)
+  .flatMap(([name, entry]) => (entry.kind === "unsupported" ? [name, ...(entry.aliases ?? [])] : []));
+
+test("a command only omp's TUI implements is refused with a notice and never reaches the session or the model", async () => {
+  assert.ok(unsupportedCommands.length > 30);
+  for (const name of unsupportedCommands) {
+    const h = hook();
+    const result = await h.run(`/${name} some arguments`);
+    assert.equal(result.handled, true, `/${name} must be handled, or the composer sends it to the model as a prompt`);
+    assert.equal(result.error, h.calls.notices[0].message, `/${name}`);
+    assert.equal(result.prompt, undefined, name);
+    assert.deepEqual(h.calls.notices.map((notice) => notice.type), ["error"], name);
+    assert.match(h.calls.notices[0].message, new RegExp(`^slash\\.notImplemented(WithHint)?\\{"name":"${name}"`), name);
+    assert.deepEqual(h.calls.commands, [], `/${name} must not round-trip to the session`);
+  }
+});
+
+test("a refused command needs no session, so a new chat's first message does not create one", async () => {
+  const h = hook({ sessionId: null });
+  assert.equal((await h.run("/exit")).handled, true);
+  assert.deepEqual(h.calls.commands, []);
+});
+
+test("an extension command that shares a TUI-only builtin's name is not refused", async () => {
+  const h = hook({ slashCommands: [{ name: "plan", source: "extension" }], reply: async () => ({ handled: false }) });
+  const result = await h.run("/plan");
+
+  assert.deepEqual(result, { handled: false });
+  assert.deepEqual(h.calls.notices, []);
+  assert.equal(h.calls.commands.length, 1);
+});
+
+test("a refused command sent with an image or queued during a run is restored to the composer instead of sent", async () => {
+  const h = hook();
+  await h.send("/exit", [{ data: "x", mimeType: "image/png" }]);
+  await h.sendStreaming("/loop 3 go", "steer");
+  await h.sendStreaming("/q", "followUp", undefined, true);
+
+  assert.deepEqual(h.calls.restored.map((entry) => entry.text), ["/exit", "/loop 3 go", "/q"]);
+  assert.deepEqual(h.calls.commands, []);
+  assert.equal(h.calls.notices.length, 3);
 });
 
 test("/goal sends its arguments to the session and shows the status it answers with", async () => {

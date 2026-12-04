@@ -43,6 +43,11 @@ export interface SlashCommandInfo {
    * second Enter mid-stream.
    */
   availableWhileStreaming?: boolean;
+  /**
+   * Builtin palette entries only: omp implements the command in its TUI alone,
+   * so typing it is refused (lib/slash-dispositions.ts).
+   */
+  notImplemented?: true;
 }
 
 export interface ModelLike {

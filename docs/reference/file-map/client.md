@@ -25,6 +25,7 @@ lib/session-notifications.ts    Decides whether a finished run or a blocking ext
 lib/sidebar-prefs.ts            Per-browser sidebar preferences: the active tab (sessions or files), the user's explicit project group expand/collapse choices, the archive view's folded projects, whether the pinned section is collapsed, whether the fi… (also: sidebar)
 lib/slash-arguments.ts          Reads the slash command typed in the composer and says what its arguments look like: the hint, subcommands still possible, and the subcommand already chosen.
 lib/slash-command-streaming.ts  Names of the built-in slash commands the composer runs at once while a response streams.
+lib/slash-dispositions.ts       Classifies every omp builtin slash command as run by omp, replaced by a frond UI, or refused as not implemented.
 lib/stacked-dialog.ts           Escape and focus for dialogs that can open above another one, such as the trust dialog opened from Settings › MCP.
 ```
 

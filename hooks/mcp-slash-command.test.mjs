@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 import { bareMcpOpensSettings, isMcpReconnectCommand, isMcpSettingsCommand } from "../lib/mcp-command.ts";
+import { findRefusedSlashCommand, slashRefusalMessage } from "../lib/slash-dispositions.ts";
 
 // A bare /mcp opens Settings › MCP when pi's built-in MCP extension owns it, or
 // when the session has no /mcp at all (lib/mcp-command.ts). These tests
@@ -36,7 +37,7 @@ function callbackSource(name) {
   }).outputText.trim().replace(/;$/, "");
 }
 
-const CALLBACKS = ["replaceSlashCommands", "requestSlashCommands", "slashCommandsForMcp", "handleBuiltinSlashCommand"];
+const CALLBACKS = ["replaceSlashCommands", "requestSlashCommands", "slashCommandsForMcp", "refuseNotImplementedSlashCommand", "handleBuiltinSlashCommand"];
 const compiled = Object.fromEntries(CALLBACKS.map((name) => [
   name,
   // The callbacks read hook state as free variables; `with` resolves them from the scope.
@@ -68,6 +69,9 @@ function hook({
     bareMcpOpensSettings,
     isMcpReconnectCommand,
     isMcpSettingsCommand,
+    findRefusedSlashCommand,
+    slashRefusalMessage,
+    translate: (key) => key,
     appendCommandOutput: (text) => calls.output.push(text),
     // The cache-loss question is answered by the user: `keepCache` is the answer "no".
     sendAskingCacheLoss: async (sid, command, onResult) => {

@@ -284,7 +284,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     openingId,
     session, sessionRunning, newSessionCwd, newSessionDraftKey, initialNewSessionChoices, onNewSessionChoicesChange, onAgentEnd: wrappedOnAgentEnd, onToolEnd, onAttentionNeeded, onSessionCreated, onSessionForked,
     modelsRefreshKey, chatInputRef, onBranchDataChange, onSystemPromptChange, onSystemToolsChange, onSystemInfoLoaderChange, onSessionStatsPanelOpen,
-    onOpenSettings, onToolsReport: setToolsReport,
+    onOpenSettings, onToolsReport: setToolsReport, translate: t,
     deferInitialScroll: Boolean(pendingScrollRestore),
     confirmPromptCacheLoss: cacheLoss.confirm,
     modelPresets,

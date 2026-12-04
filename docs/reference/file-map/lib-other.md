@@ -15,6 +15,7 @@ lib/clipboard.ts                   Copies a string to the system clipboard, fall
 lib/compaction-summary.ts          Parses a compaction summary into its body text and lists of read and modified file paths.
 lib/custom-ui-terminal.ts          Builds the headless ExtensionUiHost that gives extension widgets and custom views a fixed-size, non-suspending render surface for browser output.
 lib/debug-noop.ts                  Replaces the debug package in browser bundles with a no-op so micromark's dev build skips its per-token logging.
+lib/debug-request-log.ts           TEMPORARY: writes each Anthropic request body to the directory in OMP_FROND_REQUEST_LOG, so cache prefixes can be diffed across a preset switch.
 lib/default-cwd.ts                 Builds the daily scratch folder path, ~/omp-cwd-<YYYYMMDD>, that the "Use default directory" option opens.
 lib/format-tokens.ts               Compact token count for status chips: 1234 → "1k", 2_500_000 → "2.5M".
 lib/frontmatter.ts                 Parses YAML frontmatter from Markdown documents and formats its values and titles for display.

@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { type PopupSide, popupOffset } from "@/lib/popup-placement";
 import type { SlashArgumentHelp, SlashSubcommand } from "@/lib/slash-arguments";
+import { slashRefusalHintMessage, unsupportedSlashHint } from "@/lib/slash-dispositions";
 
 interface SlashArgumentPanelProps {
   help: SlashArgumentHelp;
@@ -23,6 +24,9 @@ export function SlashArgumentPanel({ help, activeIndex, side, maxHeight, onPick,
   const hint = subcommand ? subcommand.usage : command.input?.hint;
   const description = subcommand?.description ?? command.description;
   const takesNoArguments = command.allowArgs === false;
+  const refusalHint = command.notImplemented
+    ? slashRefusalHintMessage(unsupportedSlashHint(command.name), t)
+    : null;
 
   useEffect(() => {
     rowRefs.current[activeIndex]?.scrollIntoView({ block: "nearest" });
@@ -62,6 +66,14 @@ export function SlashArgumentPanel({ help, activeIndex, side, maxHeight, onPick,
           <span style={{ fontSize: 11, color: "var(--text-dim)", fontStyle: "italic" }}>
             {t("chat.commandNoArguments")}
           </span>
+        )}
+        {command.notImplemented && (
+          <span style={{ fontSize: 11, color: "var(--text-dim)", fontStyle: "italic" }}>
+            {t("chat.commandNotImplemented")}
+          </span>
+        )}
+        {refusalHint && (
+          <span style={{ fontSize: 11, color: "var(--text-dim)" }}>{refusalHint}</span>
         )}
       </div>
       {candidates.length > 0 && (

@@ -2241,7 +2241,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                                 fontFamily: "var(--font-mono)",
                                 overflowWrap: "anywhere",
                                 wordBreak: "break-word",
-                                color: dormant ? "var(--text-dim)" : undefined,
+                                color: dormant || command.notImplemented ? "var(--text-dim)" : undefined,
                               }}>
                                 /{command.name}
                                 {dormant && (
@@ -2255,6 +2255,19 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                                     whiteSpace: "nowrap",
                                   }}>
                                     {t("chat.dormant")}
+                                  </span>
+                                )}
+                                {command.notImplemented && (
+                                  <span style={{
+                                    marginLeft: 6,
+                                    padding: "0 4px",
+                                    border: "1px solid var(--border)",
+                                    borderRadius: 3,
+                                    fontSize: 9,
+                                    color: "var(--text-dim)",
+                                    whiteSpace: "nowrap",
+                                  }}>
+                                    {t("chat.slashNotImplemented")}
                                   </span>
                                 )}
                               </span>
