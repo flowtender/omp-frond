@@ -87,13 +87,13 @@ test("the brand's text sits in the chevron column and is never cut at the sideba
   const [paddingLeft] = brand.match(/padding: \d+px (\d+)px;/).slice(1).map(Number);
   assert.equal(marginLeft + paddingLeft, 6 + 5);
 
-  // At the sidebar's minimum (its line off), beside New's + and the search
-  // (36px cells each), "omp" fits in its 15px code type (0.6em a
-  // character), and the versions in the 11px of data-fit 2.
+  // At the sidebar minimum the toolbar can show all four Sessions actions
+  // as compact icons, leaving room for the brand or its version text.
   assert.match(brand, /(?:^|\s)font-family: var\(--font-mono\);/);
   assert.match(brand, /(?:^|\s)font-size: 15px;/);
-  assert.match(css, /\.sidebar-header\[data-fit="2"\] \.sidebar-brand \{\s*font-size: 11px;\s*\}/);
-  const room = SIDEBAR_MIN_WIDTH - 1 - 36 - 36;
+  assert.match(css, /\.sidebar-header\[data-fit="3"\] \.sidebar-brand \{\s*font-size: 11px;\s*\}/);
+  const [, compactWidth] = rule('.sidebar-header[data-fit="3"] :is(.sidebar-new-button, .sidebar-open-project-button, .sidebar-active-button, .sidebar-search-toggle)').match(/min-width: (\d+)px;/);
+  const room = SIDEBAR_MIN_WIDTH - 4 * Number(compactWidth);
   const box = (text, fontSize) => marginLeft + 2 * paddingLeft + text.length * 0.6 * fontSize;
   assert.ok(box(BRAND_TEXT, 15) <= room, "the brand at 15px");
   const ompPackage = JSON.parse(await readFile(new URL("../node_modules/@oh-my-pi/pi-coding-agent/package.json", import.meta.url), "utf8"));

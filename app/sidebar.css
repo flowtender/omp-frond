@@ -840,8 +840,7 @@ a.session-tree-main {
   color: var(--text);
 }
 
-/* Footer links: open another project, the archive. Their 12px icons in the
-   chevron column, their labels in the text column. */
+/* Archive link: the icon in the chevron column, the label in the text column. */
 .session-tree-footer {
   right: var(--session-tree-inset-right);
   left: var(--session-tree-inset-left);
@@ -1014,6 +1013,8 @@ a.session-tree-main {
    cell is the one chosen (a tab, the open search). */
 .sidebar-tab,
 .sidebar-new-button,
+.sidebar-open-project-button,
+.sidebar-active-button,
 .sidebar-search-toggle {
   display: flex;
   flex: none;
@@ -1033,16 +1034,14 @@ a.session-tree-main {
 }
 
 .sidebar-tab,
-.sidebar-new-button {
+.sidebar-new-button,
+.sidebar-open-project-button,
+.sidebar-active-button {
   border-right: 1px solid var(--border);
 }
 
-/* New closes its own left side in both layouts, so New and the search read
-   as two cells, as the chat bar's right-end cell does: the brand before it
-   is no cell, and in the tabs layout the spacer leaves a gap after the last
-   tab at most widths. Its -1px margin lays that line over the last tab's
-   right one where the spacer has collapsed, and keeps New's footprint (and
-   so the fit levels) what it was without the line. */
+/* New starts the action cells in both layouts. Its left border lies over
+   the last tab's right one when the spacer collapses. */
 .sidebar-new-button {
   margin-left: -1px;
   border-left: 1px solid var(--border);
@@ -1055,6 +1054,8 @@ a.session-tree-main {
 
 .sidebar-tab:hover,
 .sidebar-new-button:not(:disabled):hover,
+.sidebar-open-project-button:hover,
+.sidebar-active-button:hover,
 .sidebar-search-toggle:hover {
   background: var(--bg-hover);
   color: var(--text);
@@ -1075,22 +1076,25 @@ a.session-tree-main {
   color: var(--accent);
 }
 
-.sidebar-tab-count {
+.sidebar-tab-count,
+.sidebar-active-count {
   color: var(--text-dim);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
   font-weight: 400;
 }
 
+.sidebar-active-count {
+  display: none;
+}
+
 /* With the files below the sessions there is no tab to choose: the brand
    stands where the tabs were (PiWebTitle), the panel's typographic anchor,
    as on the old sidebar. Not a cell: no box, no line on its right; its text
    in the chevron column (6px in plus a header toggle's 5px). A click shows
-   the versions in the accent for a few seconds. Never cut: New's label
-   gives way first, and on a row too narrow for the versions they take the
-   sidebar's meta size (data-fit 2, which only they reach: the brand fits
-   beside the two cells at the sidebar's 190px minimum, and at 11px so do
-   the versions with a digit to spare). */
+   the versions in the accent for a few seconds. New's label
+   gives way first, then narrow layouts use smaller version text and compact
+   the controls to keep them alongside the brand. */
 .sidebar-brand {
   flex: none;
   align-self: center;
@@ -1133,6 +1137,7 @@ a.session-tree-main {
   font-weight: 500;
 }
 
+.sidebar-open-project-button,
 .sidebar-search-toggle {
   width: 36px;
   padding: 0;
@@ -1143,27 +1148,51 @@ a.session-tree-main {
   cursor: not-allowed;
 }
 
-/* Where the labels do not fit (useHeaderFit measures them: their widths
-   change with the language): New keeps its + (data-fit 1), then the tabs
-   their icons, or the brand's versions take a smaller type (2). A hidden
-   label is still each one's name. */
+/* Hide labels in stages as the measured toolbar width runs out. The compact
+   Active label keeps just the count; its name and full count stay accessible
+   even when the narrowest layout has room only for the icon. */
 .sidebar-header[data-fit="1"] .sidebar-new-button,
-.sidebar-header[data-fit="2"] .sidebar-new-button {
+.sidebar-header[data-fit="2"] .sidebar-new-button,
+.sidebar-header[data-fit="3"] .sidebar-new-button {
   width: 36px;
   padding: 0;
 }
 
-.sidebar-header[data-fit="2"] .sidebar-tab {
-  padding: 0 11px;
+.sidebar-header[data-fit="2"] .sidebar-tab,
+.sidebar-header[data-fit="3"] .sidebar-tab {
+  padding: 0 6px;
 }
 
-.sidebar-header[data-fit="2"] .sidebar-brand {
+.sidebar-header[data-fit="2"] .sidebar-brand,
+.sidebar-header[data-fit="3"] .sidebar-brand {
   font-size: 11px;
+}
+
+.sidebar-header[data-fit="2"] .sidebar-active-count {
+  display: inline;
+}
+
+.sidebar-header[data-fit="2"] .sidebar-active-label,
+.sidebar-header[data-fit="3"] .sidebar-active-label {
+  display: none;
+}
+
+.sidebar-header[data-fit="2"] .sidebar-active-button {
+  padding: 0 6px;
+}
+
+.sidebar-header[data-fit="2"] :is(.sidebar-new-button, .sidebar-open-project-button, .sidebar-search-toggle),
+.sidebar-header[data-fit="3"] :is(.sidebar-new-button, .sidebar-open-project-button, .sidebar-active-button, .sidebar-search-toggle) {
+  flex: 0 1 36px;
+  min-width: 22px;
+  padding: 0;
 }
 
 .sidebar-header[data-fit="1"] .sidebar-new-label,
 .sidebar-header[data-fit="2"] .sidebar-new-label,
-.sidebar-header[data-fit="2"] .sidebar-tab-label {
+.sidebar-header[data-fit="3"] .sidebar-new-label,
+.sidebar-header[data-fit="2"] .sidebar-tab-label,
+.sidebar-header[data-fit="3"] .sidebar-tab-label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1173,6 +1202,8 @@ a.session-tree-main {
 }
 
 .sidebar-new-button:focus-visible,
+.sidebar-open-project-button:focus-visible,
+.sidebar-active-button:focus-visible,
 .sidebar-search-toggle:focus-visible,
 .sidebar-tab:focus-visible,
 .sidebar-archive-back:focus-visible,

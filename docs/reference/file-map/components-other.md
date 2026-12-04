@@ -21,7 +21,7 @@ components/PromptCacheLossDialog.tsx   Asks before a model/thinking/reload chang
 components/PromptEditorDialog.tsx      Asks the Prompts editor's two questions, force-saving over a changed file and saving a blank base prompt, as a dialog above Settings.
 components/RoleTag.tsx                 Renders a model role's tag in the colour omp's theme gives the role.
 components/SelectorRow.tsx             A menu row component that selects on click and shows a default-marker star or a hover-revealed save-as-default button in its right gutter.
-components/SessionTree.tsx             A virtualized sidebar tree component that renders session families grouped by project, pinned sessions, and footer links, keeping only scroll position, viewport size, focus, and drag state locally while all other state …
+components/SessionTree.tsx             Virtualizes the sidebar's project groups, pinned sessions, archive link, and rows of the archive and active views.
 components/SettingsIcons.tsx           Renders the stroke icons that mark rows in Settings: collapsing braces and the compaction recycle arrows.
 components/SidebarToast.tsx            A React component rendering the session sidebar's auto-dismissing one-line toast with optional Undo and View actions, pausing its countdown on hover or focus.
 components/TerminalExtraKeys.tsx       Renders a touch-friendly toolbar of terminal extra keys with sticky CTRL and ALT modifiers and auto-repeating arrow and page keys.

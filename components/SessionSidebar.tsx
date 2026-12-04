@@ -88,6 +88,7 @@ import { useSessionUiState } from "@/hooks/useSessionUiState";
 import { usePromptCacheIndicatorSettings } from "@/hooks/usePromptCacheIndicator";
 import { keepSamePromptCacheReports, type PromptCacheReports } from "@/lib/prompt-cache-shared";
 import { archiveViewState, filesFoldState, useFilesFoldSlide, useSidebarMotion } from "@/hooks/useSidebarMotion";
+import { CacheGlyph } from "./CacheGlyph";
 import { DirectoryPicker } from "./DirectoryPicker";
 import { DismissButton } from "./DismissButton";
 import { FileExplorer, type FileExplorerHandle } from "./FileExplorer";
@@ -106,6 +107,7 @@ import {
   DotOutlineIcon,
   EyeIcon,
   FolderIcon,
+  FolderPlusIcon,
   GenerateTitleIcon,
   MessageIcon,
   MoreIcon,
@@ -492,9 +494,9 @@ export function handOffDisabledKeyFocus(doc: FocusDocument, key: Element, fallba
 
 /**
  * How much of the toolbar row's labels fit (`data-fit`, app/sidebar.css):
- * all (0), New's + alone (1), then the tabs' icons alone, or below the
- * sessions the brand's versions in a smaller type (2): the brand itself is
- * never cut. Measured, not a fixed width, since the labels' widths change
+ * all (0), New's + alone (1), then the tabs' icons or smaller version text
+ * and Active's count without its label (2), then compact icon-only actions
+ * (3). Measured, not a fixed width, since labels' widths change
  * with the language; on the row itself, before paint, again whenever it
  * resizes or `labels` change. The returned fit is for what the row's size
  * does not show: the brand's text changing its width.
@@ -503,7 +505,7 @@ function useHeaderFit(ref: RefObject<HTMLElement | null>, labels: string): () =>
   const fit = useCallback(() => {
     const header = ref.current;
     if (!header) return;
-    for (const level of ["0", "1", "2"]) {
+    for (const level of ["0", "1", "2", "3"]) {
       header.dataset.fit = level;
       if (header.scrollWidth <= header.clientWidth) return;
     }
@@ -1548,8 +1550,7 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
     groupExpansion: shownGroupExpansion,
     moreShown,
     pinnedCollapsed,
-    activeCount: activeModel.rows.length,
-  }), [allSessions, uiState, runningSessionIds, awaitingInputSessionIds, erroredSessionIds, unreadSessionIds, selectedSessionId, currentProject, shownGroupExpansion, moreShown, pinnedCollapsed, activeModel.rows.length]);
+  }), [allSessions, uiState, runningSessionIds, awaitingInputSessionIds, erroredSessionIds, unreadSessionIds, selectedSessionId, currentProject, shownGroupExpansion, moreShown, pinnedCollapsed]);
   // Built while the archive view is rendered, its way out included: it
   // leaves as it was, not empty.
   const archiveMounted = archiveMotion.archiveMounted;
@@ -1803,24 +1804,26 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
       focusIfHidden(archiveBackRef.current);
       return;
     }
+    if (activeView) return;
     const footer = sessionsPanelRef.current?.querySelector<HTMLElement>('[data-row-key="footer-archived"] button');
     const target = footer && footer.getClientRects().length > 0 ? footer : selectedTabButton();
     focusIfHidden(target);
     if (target && document.activeElement === target) archiveCloseFocusRef.current = target;
-  }, [archiveView, selectedTabButton]);
+  }, [archiveView, activeView, selectedTabButton]);
 
-  // The same focus handover for the active view: Back, then the footer link.
+  // Active's header button stays visible as the view opens. Explicitly
+  // hand focus to Back, then restore it to that button if the count is still positive.
+  const activeButtonRef = useRef<HTMLButtonElement>(null);
   const activeBackRef = useRef<HTMLButtonElement>(null);
   const previousActiveViewRef = useRef(activeView);
   useEffect(() => {
     if (previousActiveViewRef.current === activeView) return;
     previousActiveViewRef.current = activeView;
     if (activeView) {
-      focusIfHidden(activeBackRef.current);
+      activeBackRef.current?.focus({ preventScroll: true });
       return;
     }
-    const footer = sessionsPanelRef.current?.querySelector<HTMLElement>('[data-row-key="footer-active"] button');
-    focusIfHidden(footer && footer.getClientRects().length > 0 ? footer : selectedTabButton());
+    focusIfHidden(activeButtonRef.current ?? selectedTabButton());
   }, [activeView, selectedTabButton]);
 
   // A layout switch (the setting from another window, the phone breakpoint)
@@ -2473,9 +2476,6 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
     window.open(newSessionDeepLink(cwd), "_blank", "noopener,noreferrer");
   };
 
-  const handleOpenOtherProject = () => {
-    revealFiles("project-list");
-  };
   // Once the files show, the project button takes the focus, or its menu
   // opens below it (the menu takes the focus: its filter or first project),
   // or the file search field does. Below the sessions they may show already:
@@ -2876,8 +2876,6 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
     onGroupMenu: handleGroupMenu,
     onToggleArchiveGroup: handleToggleArchiveGroup,
     onArchiveGroupMenu: handleArchiveGroupMenu,
-    onOpenOtherProject: handleOpenOtherProject,
-    onOpenActive: openActiveView,
     onOpenArchive: () => openArchiveView(),
     // The archive view has no group rows: only the main tree's can be dragged.
     onMoveGroup: moveProject,
@@ -2904,12 +2902,14 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
   // sessions' search alone; the files section's header has the files'.
   const sessionsShown = stacked || sidebarTab === "sessions";
   const searchesFiles = !stacked && sidebarTab === "files" && explorerCwd !== null;
-  // What the toolbar row's widths depend on: New's label, and the tabs (the
-  // chosen tab's label is bolder, the files tab carries the count). The
-  // brand's text reports its own changes (fitHeader).
+  const activeCount = activeModel.rows.length;
+  const activeLabel = sessionsShown && activeCount > 0 ? t("sidebar.activeCount", { count: activeCount }) : null;
+  const openOtherProjectLabel = t("sidebar.openOtherProject");
+  // Remeasure when labels, the selected tab, or the number of actions change.
+  // The brand's text reports its own changes (fitHeader).
   const fitHeader = useHeaderFit(headerRef, (stacked
-    ? ["below", t("sidebar.new")]
-    : ["tabs", t("sidebar.tabSessions"), t("sidebar.tabFiles"), t("sidebar.new"), explorerCwd && changesCount > 0 ? changesCount : "", sidebarTab]
+    ? ["below", t("sidebar.new"), activeLabel]
+    : [sidebarTab, t("sidebar.tabSessions"), t("sidebar.tabFiles"), t("sidebar.new"), changedFilesTitle, activeLabel]
   ).join("\n"));
   const archivedCount = model.archivedCount;
 
@@ -3040,11 +3040,9 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
         />
       )}
       {/* One toolbar row, in the cells of the chat's top bar beside it (its
-          line continues that bar's): Sessions | Files, then New and the
-          search of the tab in view. Only the two tabs are the tablist. With
-          the files below the sessions there is nothing to choose: the brand
-          stands there (the panel's anchor, the versions on a click), and
-          the search is the sessions'. */}
+          line continues that bar's): Sessions | Files, then the actions and
+          search of the tab in view. Only the two tabs are in the tablist.
+          When Files sits below Sessions, the brand takes the tabs' place. */}
       <div ref={headerRef} className="sidebar-header">
         {stacked && <PiWebTitle onWidthChange={fitHeader} />}
         {!stacked && (
@@ -3094,6 +3092,32 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
           <PlusIcon size={12} />
           <span className="sidebar-new-label">{t("sidebar.new")}</span>
         </button>
+        {sessionsShown && (
+          <button
+            type="button"
+            className="sidebar-open-project-button"
+            title={openOtherProjectLabel}
+            aria-label={openOtherProjectLabel}
+            aria-haspopup="menu"
+            onClick={() => revealFiles("project-list")}
+          >
+            <FolderPlusIcon size={14} />
+          </button>
+        )}
+        {activeLabel && (
+          <button
+            ref={activeButtonRef}
+            type="button"
+            className="sidebar-active-button"
+            title={activeLabel}
+            aria-label={activeLabel}
+            onClick={openActiveView}
+          >
+            <CacheGlyph size={13} />
+            <span className="sidebar-active-label">{activeLabel}</span>
+            <span className="sidebar-active-count" aria-hidden="true">{activeCount}</span>
+          </button>
+        )}
         <button
           ref={searchButtonRef}
           type="button"

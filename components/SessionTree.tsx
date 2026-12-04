@@ -1,6 +1,6 @@
 "use client";
 
-/** A virtualized sidebar tree component that renders session families grouped by project, pinned sessions, and footer links, keeping only scroll position, viewport size, focus, and drag state locally while all other state comes in through props. */
+/** Virtualizes the sidebar's project groups, pinned sessions, archive link, and rows of the archive and active views. */
 
 import {
   memo,
@@ -44,7 +44,6 @@ import {
   ArchiveIcon,
   BranchIcon,
   ChevronIcon,
-  FolderPlusIcon,
   ForkIcon,
   MoreIcon,
   PinIcon,
@@ -54,11 +53,10 @@ import {
   TrashIcon,
 } from "./SidebarIcons";
 import { PromptCacheIndicator } from "./PromptCacheIndicator";
-import { CacheGlyph } from "./CacheGlyph";
 
 /**
  * The sessions tab's tree: the pinned section, every project as a group of
- * session families, and the footer links, or the archive view's rows. It
+ * session families, and the archive link, or the archive or active view's rows. It
  * renders the flat rows of lib/session-tree.ts in one virtualized scroll and
  * owns nothing but scroll position, viewport size, which row has focus and a
  * group being dragged (hooks/useGroupDrag.ts); every decision (what is shown,
@@ -109,7 +107,7 @@ export interface SessionTreeProps {
   layout: SidebarLayout;
   /** Prompt-cache status per session id; the row shows its root's. */
   promptCaches?: PromptCacheReports;
-  /** Shown above the footer rows when there are no session/group rows; null = none. */
+  /** Shown when there are no session or group rows; null = none. */
   emptyLabel: string | null;
   /** Shows t("sidebar.loading") instead of rows. */
   loading: boolean;
@@ -154,8 +152,6 @@ export interface SessionTreeProps {
   onToggleArchiveGroup?(projectKey: string, all: boolean): void;
   /** An archive header's ⋯: Restore all, Delete…. */
   onArchiveGroupMenu?(project: SidebarProject, opener: HTMLElement): void;
-  onOpenOtherProject(opener: HTMLElement): void;
-  onOpenActive(): void;
   onOpenArchive(): void;
   /** Scroll a row into view (and maybe focus it); see SessionTreeReveal. */
   reveal?: SessionTreeReveal | null;
@@ -1070,7 +1066,7 @@ const GroupRowView = memo(function GroupRowView({
   );
 });
 
-/** The rows with at most one control: section headers, "show more", footer links. */
+/** Section headers, "show more", empty groups, and the archive link. */
 const PlainRowView = memo(function PlainRowView({
   row,
   top,
@@ -1151,29 +1147,6 @@ const PlainRowView = memo(function PlainRowView({
       return (
         <div className="session-tree-row session-tree-group-empty" style={style} data-row-key={row.key}>
           {t("sidebar.noLiveSessions")}
-        </div>
-      );
-    case "footer-open":
-      return (
-        <div className="session-tree-row session-tree-footer" style={style} data-row-key={row.key}>
-          <button
-            type="button"
-            className="session-tree-footer-button"
-            onClick={(event) => handlers.current.onOpenOtherProject(event.currentTarget)}
-          >
-            <FolderPlusIcon size={12} />
-            <span className="session-tree-footer-label">{t("sidebar.openOtherProject")}</span>
-          </button>
-        </div>
-      );
-    case "footer-active":
-      return (
-        <div className="session-tree-row session-tree-footer" style={style} data-row-key={row.key}>
-          <button type="button" className="session-tree-footer-button" onClick={() => handlers.current.onOpenActive()}>
-            <CacheGlyph size={12} />
-            <span className="session-tree-footer-label">{t("sidebar.activeCount", { count: row.count })}</span>
-            <ChevronIcon size={10} className="session-tree-footer-chevron" />
-          </button>
         </div>
       );
     case "footer-archived":

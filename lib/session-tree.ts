@@ -26,7 +26,7 @@ import { workspaceKeyOf } from "./workspace-memory";
 export type SidebarLayout = "desktop" | "mobile";
 export type SidebarRowKind =
   | "pinned-header" | "session" | "pinned-more" | "group" | "group-more" | "group-empty"
-  | "spacer" | "footer-open" | "footer-active" | "footer-archived" | "archive-group" | "branch";
+  | "spacer" | "footer-archived" | "archive-group" | "branch";
 
 /**
  * Per-kind row heights: one rhythm. Session rows, the section headers (a
@@ -37,8 +37,8 @@ export type SidebarRowKind =
  * footer; groups themselves sit right on each other, with none between them.
  */
 export const SIDEBAR_ROW_HEIGHTS: Record<SidebarLayout, Record<SidebarRowKind, number>> = {
-  desktop: { "pinned-header": 28, session: 28, branch: 28, "pinned-more": 26, group: 28, "group-more": 26, "group-empty": 28, spacer: 8, "footer-open": 28, "footer-active": 28, "footer-archived": 28, "archive-group": 28 },
-  mobile: { "pinned-header": 44, session: 44, branch: 44, "pinned-more": 36, group: 44, "group-more": 36, "group-empty": 44, spacer: 8, "footer-open": 44, "footer-active": 44, "footer-archived": 44, "archive-group": 44 },
+  desktop: { "pinned-header": 28, session: 28, branch: 28, "pinned-more": 26, group: 28, "group-more": 26, "group-empty": 28, spacer: 8, "footer-archived": 28, "archive-group": 28 },
+  mobile: { "pinned-header": 44, session: 44, branch: 44, "pinned-more": 36, group: 44, "group-more": 36, "group-empty": 44, spacer: 8, "footer-archived": 44, "archive-group": 44 },
 };
 export const GROUP_VISIBLE_LIMIT = 6;
 export const PINNED_VISIBLE_LIMIT = 8;
@@ -66,8 +66,6 @@ export type SidebarRow =
   | { kind: "group-more"; key: string; projectKey: string; hidden: number; canShowLess: boolean; nextShown: number }
   | { kind: "group-empty"; key: string; project: SidebarProject }
   | { kind: "spacer"; key: "pinned-spacer" | "footer-spacer" }
-  | { kind: "footer-open"; key: "footer-open" }
-  | { kind: "footer-active"; key: "footer-active"; count: number }
   | { kind: "footer-archived"; key: "footer-archived"; count: number }
   | { kind: "archive-group"; key: string; project: SidebarProject; count: number; expanded: boolean };
 
@@ -92,8 +90,6 @@ export interface SessionTreeInput {
   /** Families revealed beyond the base limit by "show more", per projectKey or PINNED_MORE_KEY. */
   moreShown: Readonly<Record<string, number>>;
   pinnedCollapsed: boolean;
-  /** Chats the active view lists (`buildActiveRows`); the footer row shows it, and is absent at zero. */
-  activeCount?: number;
 }
 
 export interface SessionTreeModel {
@@ -541,12 +537,9 @@ export function buildSessionTree(input: SessionTreeInput): SessionTreeModel {
     }
   }
 
-  // Groups sit right on each other, open or folded: a gap between two of
-  // them would only push the next header away. One spacer parts them from
-  // the footer, as one parts the pinned section from them.
+  // The last group's spacer makes room for the drop line below it, and
+  // separates the archive link when there is one.
   if (orderedProjects.length > 0) rows.push({ kind: "spacer", key: "footer-spacer" });
-  rows.push({ kind: "footer-open", key: "footer-open" });
-  if (input.activeCount) rows.push({ kind: "footer-active", key: "footer-active", count: input.activeCount });
   if (archivedCount > 0) rows.push({ kind: "footer-archived", key: "footer-archived", count: archivedCount });
 
   return { rows, projects: orderedProjects, archivedCount, unorderedKeysByBand, projectKeysToRecord };
