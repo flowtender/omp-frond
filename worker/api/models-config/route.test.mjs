@@ -172,3 +172,27 @@ test("model-level endpoints round-trip through Save, override only that model, a
   assert.equal(reset.find("relay", "one").baseUrl, "https://synthetic.invalid");
   assert.equal(reset.find("relay", "one").api, "openai-responses");
 });
+
+test("a model's thinking block and the legacy thinking fields survive Save, and omp reads only the thinking block", async () => {
+  const [{ discoverAuthStorage }, { ModelRegistry }] = await Promise.all([
+    import("@oh-my-pi/pi-coding-agent/session/auth-broker-config"),
+    import("@oh-my-pi/pi-coding-agent/config/model-registry"),
+  ]);
+  const config = { providers: { relay: {
+    baseUrl: "https://synthetic.invalid", api: "anthropic-messages", apiKey: "synthetic-not-a-key",
+    compat: { forceAdaptiveThinking: true },
+    models: [
+      { id: "legacy", reasoning: true, thinkingLevelMap: { low: null }, compat: { forceAdaptiveThinking: true } },
+      { id: "native", reasoning: true, thinking: { mode: "anthropic-adaptive", efforts: ["low", "high"] } },
+    ],
+  } } };
+  assert.equal((await PUT(put(config))).status, 200);
+  assert.deepEqual(await (await GET(get())).json(), config);
+  const registry = new ModelRegistry(await discoverAuthStorage(testAgentDir), modelsWritePath, { cacheDbPath: modelsStorePath });
+  await registry.refresh("offline", { refreshCommandCredentials: true });
+  assert.equal(registry.getError(), undefined);
+  assert.equal(registry.find("relay", "legacy").thinking.mode, "budget");
+  assert.ok(registry.find("relay", "legacy").thinking.efforts.includes("low"));
+  assert.equal(registry.find("relay", "native").thinking.mode, "anthropic-adaptive");
+  assert.deepEqual(registry.find("relay", "native").thinking.efforts, ["low", "high"]);
+});
