@@ -10,13 +10,13 @@ export const SUBAGENT_EXPANSION_KINDS: readonly SubagentExpansionKind[] = ["thin
 const eventName = "frond-subagent-expansion-changed";
 const storageKey = (kind: SubagentExpansionKind) => `frond-subagent-expansion-${kind}`;
 
-/** Subagent transcripts open everything unless the user closed that kind. */
+/** Subagent transcripts open only the kinds the user explicitly expanded. */
 export function isSubagentExpanded(kind: SubagentExpansionKind): boolean {
-  if (typeof window === "undefined") return true;
+  if (typeof window === "undefined") return false;
   try {
-    return window.localStorage.getItem(storageKey(kind)) !== "collapsed";
+    return window.localStorage.getItem(storageKey(kind)) === "expanded";
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -44,7 +44,7 @@ export function useSubagentExpansion(): { scope: ExpansionScope; expanded: Recor
   const state = useSyncExternalStore(
     subscribe,
     () => SUBAGENT_EXPANSION_KINDS.map((kind) => (isSubagentExpanded(kind) ? "1" : "0")).join(""),
-    () => "111",
+    () => "000",
   );
   return useMemo(() => {
     const expanded = Object.fromEntries(SUBAGENT_EXPANSION_KINDS.map((kind, index) => [kind, state[index] === "1"])) as Record<SubagentExpansionKind, boolean>;
