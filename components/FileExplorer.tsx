@@ -807,6 +807,9 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
     if (node.isDir && onOpenProject) {
       items.push({ type: "item", id: "open-project", label: t("files.openAsProject"), icon: <FolderPlusIcon size={13} />, onSelect: () => onOpenProject(node.fullPath) });
     }
+    if (onAtMention) {
+      items.push({ type: "item", id: "add-to-composer", label: t("files.addToComposer"), onSelect: () => onAtMention(getRelativeFilePath(node.fullPath, cwd), node.isDir) });
+    }
     items.push(
       { type: "item", id: "copy-path", label: t("files.copyPath"), title: node.fullPath, onSelect: () => { void copyText(node.fullPath).catch(() => {}); } },
       { type: "item", id: "copy-relative-path", label: t("files.copyRelativePath"), onSelect: () => { void copyText(getRelativeFilePath(node.fullPath, cwd)).catch(() => {}); } },
@@ -815,7 +818,7 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
       items.push({ type: "item", id: "open-in-file-manager", label: t("sidebar.openInFileManager"), icon: <FolderIcon size={13} />, onSelect: () => onOpenInFileManager(node.fullPath) });
     }
     return items;
-  }, [menu, cwd, onOpenProject, onOpenInFileManager, t]);
+  }, [menu, cwd, onOpenProject, onAtMention, onOpenInFileManager, t]);
 
   // Reuse the cached, bounded file index used by @ mentions.
   useEffect(() => {

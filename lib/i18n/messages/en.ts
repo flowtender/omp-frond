@@ -643,6 +643,7 @@ export const enLocale: LocalePlugin = {
     "files.hiddenIgnored": "Ignored by Git",
     "files.hiddenExcluded": "Hidden by default (generated or dependency folder)",
     "files.insertPath": "Insert path into chat",
+    "files.addToComposer": "Add to composer",
     "files.mention": "mention",
     "files.menuLabel": "File actions",
     "files.openAsProject": "Open as project",

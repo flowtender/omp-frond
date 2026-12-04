@@ -582,6 +582,7 @@ export const zhTWLocale: LocalePlugin = {
     "files.hiddenIgnored": "已被 Git 忽略",
     "files.hiddenExcluded": "預設隱藏（產生或相依目錄）",
     "files.insertPath": "將路徑插入聊天",
+    "files.addToComposer": "加入輸入框",
     "files.mention": "提及",
     "files.menuLabel": "檔案操作",
     "files.openAsProject": "作為專案開啟",

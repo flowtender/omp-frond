@@ -641,6 +641,7 @@ export const zhCNLocale: LocalePlugin = {
     "files.hiddenIgnored": "已被 Git 忽略",
     "files.hiddenExcluded": "默认隐藏（生成或依赖目录）",
     "files.insertPath": "将路径插入聊天",
+    "files.addToComposer": "添加到输入框",
     "files.mention": "提及",
     "files.menuLabel": "文件操作",
     "files.openAsProject": "作为项目打开",
