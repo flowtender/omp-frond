@@ -109,19 +109,30 @@ export function pulseBlock(block: HTMLElement) {
   animation.addEventListener("finish", done);
 }
 
-/** What a find jump scrolls to: `element`, or the first match when it lies deep inside a long block, with the offset to hold it at. */
-export function jumpAnchor(scroller: HTMLElement, element: HTMLElement, matcher: RegExp | null, offset: number): { anchor: ScrollAnchor; offset: number } {
+/**
+ * What a find jump scrolls to, with the offset to hold it at. A block's first occurrence shows the block, or the match when
+ * it lies deep inside a long block; a later occurrence stays put while it is in view below `offset`, else moves a third down.
+ * The rendered text can hold fewer matches than the source, so `occurrence` is clamped to the last one.
+ */
+export function jumpAnchor(scroller: HTMLElement, element: HTMLElement, matcher: RegExp | null, offset: number, occurrence = 0): { anchor: ScrollAnchor; offset: number } {
   const block = blockOf(element);
-  const match = matcher && block ? blockRanges(block, matcher)[0] : undefined;
+  const ranges = matcher && block ? blockRanges(block, matcher) : [];
+  const match = ranges[Math.min(occurrence, ranges.length - 1)];
   const rect = match?.getBoundingClientRect();
   if (!match || !rect || rect.height === 0) return { anchor: element, offset };
-  const depth = rect.top - element.getBoundingClientRect().top;
-  if (depth < scroller.clientHeight * DEEP_MATCH_SHARE) return { anchor: element, offset };
   const anchor: ScrollAnchor = {
     get isConnected() { return match.startContainer.isConnected; },
     getBoundingClientRect: () => match.getBoundingClientRect(),
   };
-  return { anchor, offset: Math.round(scroller.clientHeight * DEEP_MATCH_OFFSET_SHARE) };
+  const box = scroller.getBoundingClientRect();
+  const third = Math.max(offset, Math.round(scroller.clientHeight * DEEP_MATCH_OFFSET_SHARE));
+  if (occurrence > 0) {
+    const inView = rect.top >= box.top + offset && rect.bottom <= box.bottom - REVEAL_MARGIN;
+    return { anchor, offset: inView ? Math.round(rect.top - box.top) : third };
+  }
+  const depth = rect.top - element.getBoundingClientRect().top;
+  if (depth < scroller.clientHeight * DEEP_MATCH_SHARE) return { anchor: element, offset };
+  return { anchor, offset: third };
 }
 
 /** Scrolls `scroller` to put `range` a third of the way down it, unless the match is already in view. */

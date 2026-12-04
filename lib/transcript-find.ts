@@ -4,10 +4,18 @@ import type { AgentMessage, ToolCallContent } from "./types";
 
 export const FIND_QUERY_MAX_LENGTH = 200;
 
-/** One matching block, addressed the way a search jump addresses it. */
+/** One matching block, addressed the way a search jump addresses it, with how often the query occurs in it. */
 export interface FindHit {
   entryId: string;
   blockIndex: number;
+  /** Occurrences in the block's source text; a tool call's include its result's. */
+  count: number;
+}
+
+/** A single occurrence: the `occurrence`-th match (0-based) inside `hits[index]`. */
+export interface FindPosition {
+  index: number;
+  occurrence: number;
 }
 
 export interface FindOptions {
@@ -23,7 +31,7 @@ export interface FindResult {
   missingThinking: boolean;
 }
 
-export function findHitKey(hit: FindHit): string {
+export function findHitKey(hit: Pick<FindHit, "entryId" | "blockIndex">): string {
   return `${hit.entryId}:${hit.blockIndex}`;
 }
 
@@ -32,6 +40,13 @@ export function compileFindQuery(query: string): RegExp | null {
   const needle = query.trim();
   if (!needle || needle.length > FIND_QUERY_MAX_LENGTH) return null;
   return new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+}
+
+function countMatches(text: string, matcher: RegExp): number {
+  matcher.lastIndex = 0;
+  let count = 0;
+  while (matcher.exec(text)) count++;
+  return count;
 }
 
 const callInputText = new WeakMap<ToolCallContent, string>();
@@ -58,14 +73,18 @@ export function findInMessages(
   query: string,
   { deep, hideThinking = false }: FindOptions,
 ): FindResult {
-  const matcher = compileFindQuery(query);
+  const compiled = compileFindQuery(query);
   const result: FindResult = { hits: [], missingThinking: false };
-  if (!matcher) return result;
+  if (!compiled) return result;
+  const matcher = new RegExp(compiled.source, "gi");
 
   // A result is found at the call that made it, where its card is.
-  const calls = new Map<string, { at: number; hit: FindHit }>();
-  const found: { at: number; blockIndex: number; hit: FindHit }[] = [];
-  const add = (at: number, hit: FindHit) => found.push({ at, blockIndex: hit.blockIndex, hit });
+  const calls = new Map<string, { at: number; entryId: string; blockIndex: number }>();
+  const found: { at: number; entryId: string; blockIndex: number; count: number }[] = [];
+  const add = (at: number, entryId: string, blockIndex: number, text: string) => {
+    const count = countMatches(text, matcher);
+    if (count > 0) found.push({ at, entryId, blockIndex, count });
+  };
 
   messages.forEach((message, at) => {
     const entryId = entryIds[at];
@@ -73,42 +92,56 @@ export function findInMessages(
     if (message.role === "user") {
       const blocks = typeof message.content === "string" ? [{ type: "text", text: message.content }] : message.content;
       blocks.forEach((block, blockIndex) => {
-        if (block.type === "text" && matcher.test(block.text)) add(at, { entryId, blockIndex });
+        if (block.type === "text") add(at, entryId, blockIndex, block.text);
       });
     } else if (message.role === "assistant") {
       message.content.forEach((block, blockIndex) => {
-        const hit = { entryId, blockIndex };
         if (block.type === "toolCall") {
-          calls.set(block.toolCallId, { at, hit });
-          if (deep && matcher.test(toolCallText(block))) add(at, hit);
+          calls.set(block.toolCallId, { at, entryId, blockIndex });
+          if (deep) add(at, entryId, blockIndex, toolCallText(block));
         } else if (block.type === "text") {
-          if (matcher.test(block.text)) add(at, hit);
+          add(at, entryId, blockIndex, block.text);
         } else if (block.type === "thinking" && deep && !hideThinking) {
           if (block.deferred) result.missingThinking = true;
-          else if (matcher.test(block.thinking)) add(at, hit);
+          else add(at, entryId, blockIndex, block.thinking);
         }
       });
     } else if (deep && message.role === "toolResult") {
       const details = message.details as { diff?: unknown } | undefined;
       const text = `${contentText(message.content)}\n${typeof details?.diff === "string" ? details.diff : ""}`;
-      if (!matcher.test(text)) return;
       const call = calls.get(message.toolCallId);
-      if (call) add(call.at, call.hit);
-      else add(at, { entryId, blockIndex: 0 });
-    } else if (deep && message.role === "bashExecution" && matcher.test(`${message.command}\n${message.output}`)) {
-      add(at, { entryId, blockIndex: 0 });
+      if (call) add(call.at, call.entryId, call.blockIndex, text);
+      else add(at, entryId, 0, text);
+    } else if (deep && message.role === "bashExecution") {
+      add(at, entryId, 0, `${message.command}\n${message.output}`);
     }
   });
 
   found.sort((a, b) => a.at - b.at || a.blockIndex - b.blockIndex);
-  const seen = new Set<string>();
-  for (const { hit } of found) {
-    const key = findHitKey(hit);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    result.hits.push(hit);
+  const byKey = new Map<string, FindHit>();
+  for (const { entryId, blockIndex, count } of found) {
+    const key = findHitKey({ entryId, blockIndex });
+    const hit = byKey.get(key);
+    if (hit) {
+      hit.count += count;
+      continue;
+    }
+    const created = { entryId, blockIndex, count };
+    byKey.set(key, created);
+    result.hits.push(created);
   }
   return result;
+}
+
+/** The occurrence `delta` steps from `from`, wrapping around; with nothing selected, the first (forward) or the last (back). */
+export function stepFindPosition(hits: readonly FindHit[], from: FindPosition | null, delta: 1 | -1): FindPosition | null {
+  if (hits.length === 0) return null;
+  const last = (index: number) => ({ index, occurrence: hits[index].count - 1 });
+  if (!from) return delta > 0 ? { index: 0, occurrence: 0 } : last(hits.length - 1);
+  const occurrence = from.occurrence + delta;
+  if (occurrence >= 0 && occurrence < hits[from.index].count) return { index: from.index, occurrence };
+  const index = (from.index + delta + hits.length) % hits.length;
+  return delta > 0 ? { index, occurrence: 0 } : last(index);
 }
 
 /**

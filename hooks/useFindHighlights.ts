@@ -12,12 +12,14 @@ const HIT_ATTRIBUTES = ["data-find-hit", "data-find-current"];
  * Marks rows imperatively, not through props, so typing re-renders no row. A MutationObserver marks rows as they
  * mount and again when their content changes. Blocks are found from the hit list, so a collapsed block is marked
  * though its text is not in the DOM; only open blocks get text highlights. When the query changes and the current
- * hit stays, no jump follows, so the new first match in that block is scrolled into view here.
+ * hit stays, no jump follows, so the current match is scrolled into view here.
  */
-export function useFindHighlights({ containerRef, hits, current, query }: {
+export function useFindHighlights({ containerRef, hits, current, occurrence, query }: {
   containerRef: RefObject<HTMLElement | null>;
   hits: readonly FindHit[];
   current: FindHit | null;
+  /** The current occurrence inside `current`; the rendered text can hold fewer matches than the source, so it is clamped. */
+  occurrence: number;
   query: string;
 }) {
   const currentKey = current ? findHitKey(current) : null;
@@ -48,27 +50,28 @@ export function useFindHighlights({ containerRef, hits, current, query }: {
         blocks.set(block, { ranges: textHighlights ? blockRanges(block, matcher) : [], current: isCurrent });
       }
     };
-    /** Paints every block's matches and returns the current block's first. */
+    /** Paints every block's matches and returns the current match. */
     const paint = () => {
       const others: Range[] = [];
-      const active: Range[] = [];
+      let active: Range | undefined;
       for (const [block, { ranges, current: isCurrent }] of blocks) {
         if (!block.isConnected) {
           blocks.delete(block);
           continue;
         }
         if (isCurrent && ranges.length > 0) {
-          active.push(ranges[0]);
-          others.push(...ranges.slice(1));
+          const at = Math.min(occurrence, ranges.length - 1);
+          active = ranges[at];
+          others.push(...ranges.slice(0, at), ...ranges.slice(at + 1));
         } else others.push(...ranges);
       }
-      paintFindHighlights(others, active);
-      return active[0];
+      paintFindHighlights(others, active ? [active] : []);
+      return active;
     };
 
     container.querySelectorAll("[data-entry-id]").forEach(markRow);
-    const first = paint();
-    if (first && before.currentKey === currentKey && before.query !== query) revealRange(container, first);
+    const activeRange = paint();
+    if (activeRange && before.currentKey === currentKey && before.query !== query) revealRange(container, activeRange);
 
     const dirty = new Set<Element>();
     let frame = 0;
@@ -99,5 +102,5 @@ export function useFindHighlights({ containerRef, hits, current, query }: {
       for (const block of blocks.keys()) for (const attribute of HIT_ATTRIBUTES) block.removeAttribute(attribute);
       paintFindHighlights([], []);
     };
-  }, [containerRef, hits, currentKey, query]);
+  }, [containerRef, hits, currentKey, occurrence, query]);
 }

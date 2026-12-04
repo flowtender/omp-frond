@@ -18,6 +18,8 @@ const ROW_OVERSCAN_PX = 700;
 const ROW_KEEP_PX = 2000;
 const rowMargin = (px: number) => `${px}px 0px`;
 const ESTIMATED_ROW_HEIGHT = 96;
+/** Read by `.chat-find-dock` in globals.css. */
+const STUCK_PROMPT_BOTTOM = "--transcript-stuck-prompt-bottom";
 
 type RowObserver = { enter: () => void; leave: () => void };
 const viewports = new WeakMap<Element, { rows: WeakMap<Element, RowObserver>; observers: IntersectionObserver[] }>();
@@ -134,6 +136,25 @@ export function TranscriptViewportRow({ pinned, sticky, cacheKey, absorbedKeys, 
     if (inView) setNear(true);
     return observeRow(root, row, { enter: () => setNear(true), leave: () => setNear(false) });
   }, [keepMounted]);
+
+  // The find bar docks below a floating prompt, or below its toggle once the prompt is pushed aside.
+  useLayoutEffect(() => {
+    const row = ref.current;
+    const scroller = row?.closest<HTMLElement>("[data-chat-transcript-scroll]");
+    if (!sticky || !stuck || !row || !scroller || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const covering = row.querySelector(collapsed ? ".transcript-sticky-toggle" : ".transcript-user-bubble") ?? row;
+      const bottom = covering.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top;
+      scroller.style.setProperty(STUCK_PROMPT_BOTTOM, `${Math.ceil(bottom)}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    return () => {
+      observer.disconnect();
+      scroller.style.removeProperty(STUCK_PROMPT_BOTTOM);
+    };
+  }, [sticky, stuck, collapsed]);
 
   // Only mounted content can hold selected text.
   useEffect(() => {

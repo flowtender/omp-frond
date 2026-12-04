@@ -2804,7 +2804,24 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
   }
 }
 
-/* The conversation find bar and its phone magnifier (TranscriptFind), stacked above the scroll-to-latest button. */
+/* The conversation find bar and its phone magnifier (TranscriptFind), docked at the top right of the transcript column. The dock sticks to the scroller's top and takes no height; its child sits below a floating prompt, whose bottom TranscriptViewportRow writes to --transcript-stuck-prompt-bottom. */
+.chat-find-dock {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  height: 0;
+  margin: 0 auto;
+  pointer-events: none;
+}
+
+.chat-find-dock > * {
+  flex-shrink: 0;
+  margin-top: calc(var(--transcript-stuck-prompt-bottom, 0px) + 8px);
+}
+
 .chat-find {
   pointer-events: auto;
   box-sizing: border-box;

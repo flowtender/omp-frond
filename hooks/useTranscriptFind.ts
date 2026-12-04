@@ -1,9 +1,9 @@
 "use client";
 
-/** Holds the conversation find bar's state: instant hits in the loaded messages, the server's hits for the rest of the branch, and the hit the reader is on. */
+/** Holds the conversation find bar's state: instant hits in the loaded messages, the server's hits for the rest of the branch, and the occurrence the reader is on. */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { findHitKey, findInMessages, mergeFindHits, type FindHit } from "@/lib/transcript-find";
+import { findHitKey, findInMessages, mergeFindHits, stepFindPosition, type FindHit, type FindPosition } from "@/lib/transcript-find";
 import type { AgentMessage } from "@/lib/types";
 
 /** How long typing pauses before the server is asked; the loaded messages answer on every keystroke. */
@@ -24,12 +24,15 @@ export interface TranscriptFindState {
   /** Whether tool calls and results (diffs included), shell output and thinking are searched too. */
   deep: boolean;
   setDeep: (deep: boolean) => void;
+  /** Occurrences across all hits; the bar steps through each one. */
   total: number;
-  /** The hits the bar counts, in order; empty while the bar is closed or the query is blank. */
+  /** The blocks holding hits, in order; empty while the bar is closed or the query is blank. */
   hits: readonly FindHit[];
-  /** The hit the reader is on, if any. */
+  /** The block holding the occurrence the reader is on, if any. */
   activeHit: FindHit | null;
-  /** 1-based; 0 while no hit is selected. */
+  /** 0-based occurrence inside `activeHit`. */
+  activeOccurrence: number;
+  /** 1-based over all occurrences; 0 while none is selected. */
   position: number;
   /** The server is still reading history the browser does not hold. */
   searchingFarther: boolean;
@@ -48,12 +51,12 @@ export function useTranscriptFind({ sessionId, leafId, messages, entryIds, hasEa
   entryIds: readonly (string | undefined)[];
   hasEarlierMessages: boolean;
   hideThinking: boolean;
-  onJump: (hit: FindHit) => void;
+  onJump: (hit: FindHit, occurrence: number) => void;
 }): TranscriptFindState {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [deep, setDeep] = useState(false);
-  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [active, setActive] = useState<{ key: string; occurrence: number } | null>(null);
   const [remote, setRemote] = useState<RemoteFind | null>(null);
 
   const needle = query.trim();
@@ -96,36 +99,48 @@ export function useTranscriptFind({ sessionId, leafId, messages, entryIds, hasEa
   const failed = needsRemote && current?.failed === true;
   const searchingFarther = needsRemote && !current;
 
-  const activeIndex = activeKey === null ? -1 : hits.findIndex((hit) => findHitKey(hit) === activeKey);
+  const activeIndex = active === null ? -1 : hits.findIndex((hit) => findHitKey(hit) === active.key);
+  const activeHit = activeIndex < 0 ? null : hits[activeIndex];
+  // The block's count can shrink as the server's reading replaces the local one.
+  const activeOccurrence = activeHit ? Math.min(active!.occurrence, activeHit.count - 1) : 0;
+  const { starts, total } = useMemo(() => {
+    const starts: number[] = [];
+    let total = 0;
+    for (const hit of hits) {
+      starts.push(total);
+      total += hit.count;
+    }
+    return { starts, total };
+  }, [hits]);
 
-  const select = useCallback((hit: FindHit) => {
-    setActiveKey(findHitKey(hit));
-    onJump(hit);
-  }, [onJump]);
+  const select = useCallback((position: FindPosition | null) => {
+    if (!position) return;
+    const hit = hits[position.index];
+    setActive({ key: findHitKey(hit), occurrence: position.occurrence });
+    onJump(hit, position.occurrence);
+  }, [hits, onJump]);
 
-  // The newest hit is where the reader starts; it is picked again when the one they were on stops matching.
+  // The newest occurrence is where the reader starts; it is picked again when the block they were on stops matching.
   useEffect(() => {
-    if (searching && hits.length > 0 && activeIndex < 0) select(hits[hits.length - 1]);
+    if (searching && activeIndex < 0) select(stepFindPosition(hits, null, -1));
   }, [searching, hits, activeIndex, select]);
 
   useEffect(() => {
-    setActiveKey(null);
+    setActive(null);
     setRemote(null);
   }, [sessionId, leafId]);
 
   const step = useCallback((delta: 1 | -1) => {
-    if (hits.length === 0) return;
-    const from = activeIndex < 0 ? (delta > 0 ? -1 : hits.length) : activeIndex;
-    select(hits[(from + delta + hits.length) % hits.length]);
-  }, [hits, activeIndex, select]);
+    select(stepFindPosition(hits, activeIndex < 0 ? null : { index: activeIndex, occurrence: activeOccurrence }, delta));
+  }, [hits, activeIndex, activeOccurrence, select]);
 
   return {
     open, setOpen, query, setQuery, deep, setDeep,
-    total: hits.length,
+    total,
     hits: searching ? hits : NO_HITS,
-    activeHit: searching && activeIndex >= 0 ? hits[activeIndex] : null,
-    /** 1-based; 0 while no hit is selected. */
-    position: activeIndex + 1,
+    activeHit: searching ? activeHit : null,
+    activeOccurrence,
+    position: activeIndex < 0 ? 0 : starts[activeIndex] + activeOccurrence + 1,
     searchingFarther, failed,
     next: useCallback(() => step(1), [step]),
     previous: useCallback(() => step(-1), [step]),

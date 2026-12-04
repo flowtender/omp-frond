@@ -305,7 +305,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   );
   const displayOptions = useMemo<DisplayOptions>(() => displayOptionsFor(hideThinkingBlock), [hideThinkingBlock]);
   // Find in conversation: a hit jumps the way a sidebar search hit does, through `activeSearchTarget`.
-  const [findTarget, setFindTarget] = useState<Props["searchTarget"]>(null);
+  const [findTarget, setFindTarget] = useState<(NonNullable<Props["searchTarget"]> & { occurrence: number }) | null>(null);
   const findTargetRef = useRef(findTarget);
   findTargetRef.current = findTarget;
   const activeSearchTarget = findTarget ?? searchTarget;
@@ -313,8 +313,8 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     if (target === findTargetRef.current) setFindTarget(null);
     else onSearchTargetHandled?.(target);
   }, [onSearchTargetHandled]);
-  const jumpToFindHit = useCallback((hit: FindHit) => {
-    if (session?.id) setFindTarget({ sessionId: session.id, entryId: hit.entryId, blockIndex: hit.blockIndex });
+  const jumpToFindHit = useCallback((hit: FindHit, occurrence: number) => {
+    if (session?.id) setFindTarget({ sessionId: session.id, entryId: hit.entryId, blockIndex: hit.blockIndex, occurrence });
   }, [session?.id]);
   const find = useTranscriptFind({
     sessionId: session?.runtimeId ?? session?.id,
@@ -731,7 +731,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     };
   }, [activeSearchTarget, loading, sessionBusy, loadOlderPage, handleSearchTargetHandled, scrollContainerRef]);
 
-  useFindHighlights({ containerRef: scrollContainerRef, hits: find.hits, current: find.activeHit, query: find.query });
+  useFindHighlights({ containerRef: scrollContainerRef, hits: find.hits, current: find.activeHit, occurrence: find.activeOccurrence, query: find.query });
 
   useLayoutEffect(() => {
     if (!pendingSearchScroll || pendingSearchScroll !== activeSearchTarget) return;
@@ -743,9 +743,11 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     searchHoldRef.current?.();
     const scroller = scrollContainerRef.current;
     if (element && scroller) {
-      // A find hit in a long block scrolls to its first match; a sidebar hit has no match to show.
-      const matcher = pendingSearchScroll === findTargetRef.current ? compileFindQuery(findRef.current.query) : null;
-      const { anchor, offset } = jumpAnchor(scroller, element, matcher, 16);
+      // A find hit scrolls to its occurrence's match and clear of the find bar; a sidebar hit has no match to show.
+      const findJump = pendingSearchScroll === findTargetRef.current ? findTargetRef.current : null;
+      const findBar = findJump && scroller.querySelector(".chat-find");
+      const clearOffset = findBar ? Math.max(16, Math.round(findBar.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top) + 8) : 16;
+      const { anchor, offset } = jumpAnchor(scroller, element, findJump && compileFindQuery(findRef.current.query), clearOffset, findJump?.occurrence);
       scrollToMessage(anchor, offset);
       // Rows above the target mount and settle after the jump; keep the target at its offset until they have.
       searchHoldRef.current = holdScrollTarget(scroller, anchor, offset);
@@ -1252,6 +1254,11 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
           style={{ visibility: pendingScrollRestore ? "hidden" : undefined }}
         >
           <div style={{ minWidth: 0, padding: `0 ${CHAT_COLUMN_PADDING}px` }}>
+            {session?.id && (
+              <div className="chat-find-dock" style={{ maxWidth: "var(--chat-content-max-width, 820px)" }}>
+                <TranscriptFind find={find} isMobile={isMobile} inputRef={findInputRef} onClose={() => chatInputRef?.current?.focus()} />
+              </div>
+            )}
             <div ref={messageContentRef} data-transcript-content="" className={showTokenFlow ? "transcript-flow-layout" : undefined} onPointerUp={captureQuotedSelection} style={{ width: "100%", minWidth: 0, maxWidth: "var(--chat-content-max-width, 820px)", margin: "0 auto" }}>
             <FlowWidthContext value={flowWidth}>
             <StreamingTranscript
@@ -1274,17 +1281,13 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
               earlierSentinelRef={setSentinel}
             />
 
-            {phaseText !== null && (
-              <div className="break-words py-2 text-[13px] text-text-muted">
-                {phaseText}
-              </div>
-            )}
-
-            {bashRunning && !pendingBash && (
-              <div className="py-2 text-[13px] text-text-muted">
-                {t("chat.runningCommand")}
-              </div>
-            )}
+            {/* Always at least one line tall, so the cards above do not move when a status appears or clears. */}
+            <div className="py-2 text-[13px] text-text-muted">
+              {phaseText === null && !(bashRunning && !pendingBash) ? "\u00a0" : <>
+                {phaseText !== null && <div className="break-words">{phaseText}</div>}
+                {bashRunning && !pendingBash && <div>{t("chat.runningCommand")}</div>}
+              </>}
+            </div>
 
             {pendingBash && (
               <MessageView
@@ -1403,7 +1406,6 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
               gap: 8,
             }}
           >
-            {session?.id && <TranscriptFind find={find} isMobile={isMobile} inputRef={findInputRef} onClose={() => chatInputRef?.current?.focus()} />}
             <button
               type="button"
               className={`chat-scroll-to-bottom${showScrollToBottom && !pendingScrollRestore && (autoFollowPaused || promptAnchorActive) ? " is-visible" : ""}`}

@@ -1,6 +1,6 @@
 "use client";
 
-/** Renders the conversation find bar above the composer: query field, hit count, previous and next, a thinking-and-tools toggle, and a magnifier that opens it on phones. */
+/** Renders the conversation find bar at the top of the transcript column: query field, occurrence count, previous and next, a thinking-and-tools toggle, and a magnifier that opens it on phones. */
 
 import type { KeyboardEvent, Ref } from "react";
 import { useI18n } from "@/hooks/useI18n";
@@ -45,7 +45,7 @@ export function TranscriptFind({ find, isMobile, inputRef, onClose }: {
   const count = query.trim() === "" ? "" : total === 0 ? (searchingFarther ? "" : t("chat.findNone")) : t("chat.findCount", { current: position, total });
 
   return (
-    <div className="chat-find" role="search" style={{ width: isMobile ? "calc(100vw - 32px)" : 380, maxWidth: "calc(100vw - 32px)" }}>
+    <div className="chat-find" role="search" style={{ width: isMobile ? "100%" : 380, maxWidth: "100%" }}>
       <div className="chat-find-row">
         <input
           ref={inputRef}
