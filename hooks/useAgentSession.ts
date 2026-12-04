@@ -21,7 +21,6 @@ import type {
 import { isBlockingExtensionUiRequest } from "@/lib/browser-notifications";
 import { closeCustomView, hiddenCustomViewCount, pushCustomView, retainCustomViews, topCustomView } from "@/lib/custom-view-stack";
 import { mergeSubagentSnapshots } from "@/lib/subagent-snapshots";
-import { compactCommand, splitCompactArgs, type CompactRequest } from "@/lib/compact-modes";
 import { compactCommand, parseCompactSlashCommand, type CompactRequest } from "@/lib/compact-modes";
 import { normalizeToolCalls } from "@/lib/normalize";
 import { TRANSCRIPT_NOTICES_KEY, withTranscriptNotices, type TranscriptNotice } from "@/lib/transcript-notices";
