@@ -524,6 +524,42 @@ export interface PluginsBulkResponse extends PluginsResponse {
   results: PluginToggleResult[];
 }
 
+/** An npm, git or linked plugin from omp's plugin manager; each layer of its enablement is a separate field. */
+export interface InstalledNpmPluginInfo {
+  kind: "npm";
+  name: string;
+  version: string;
+  path: string;
+  /** The runtime lock's (`omp-plugins.lock.json`) enable. */
+  globalEnabled: boolean;
+  /** The project lists the plugin in `.omp/plugin-overrides.json` `disabled`; always false for an untrusted project. */
+  projectDisabled: boolean;
+  /** The plugin is among those `getEnabledPlugins` returns for this project's sessions. */
+  effective: boolean;
+}
+
+/** A marketplace plugin as one registry scope lists it. */
+export interface InstalledMarketplacePluginInfo {
+  kind: "marketplace";
+  /** `name@marketplace`. */
+  id: string;
+  scope: "user" | "project";
+  version?: string;
+  installPath?: string;
+  /** The registry entry's `enabled`, true when unset. */
+  entryEnabled: boolean;
+  /** Set on a user entry that an enabled project entry of the same id overrides. */
+  shadowedBy?: "project";
+  /** The entry is enabled and not shadowed. */
+  effective: boolean;
+}
+
+export type InstalledPluginInfo = InstalledNpmPluginInfo | InstalledMarketplacePluginInfo;
+
+export interface InstalledPluginsResponse {
+  plugins: InstalledPluginInfo[];
+}
+
 // --- omp-frond fork additions (not part of pi upstream) -----------------------
 
 /** A discovery complaint surfaced next to the resources it affected. */
