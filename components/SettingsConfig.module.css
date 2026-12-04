@@ -224,6 +224,10 @@
 .settingRow[data-focused="true"] { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 .settingLabel { margin-bottom: 4px; font-size: 13px; font-weight: 650; }
 .settingDescription { color: var(--text-dim); font-size: 11px; line-height: 1.45; }
+.groupDescription { margin: -2px 0 10px; color: var(--text-dim); font-size: 11px; line-height: 1.45; }
+.settingNote, .settingWarning { margin-top: 5px; font-size: 11px; line-height: 1.45; }
+.settingNote { color: var(--text-muted); }
+.settingWarning { color: var(--warning); }
 .settingControl { min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 
 .select, .textInput, .jsonEditor, .numberInput {

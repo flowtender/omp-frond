@@ -36,12 +36,29 @@ export interface SettingsField {
   options?: SettingsOption[];
   ordered?: boolean;
   condition?: string;
+  /** i18n keys for a field frond describes itself (settings without SDK UI metadata); `label`, `description` and `group` carry the English text. */
+  labelKey?: string;
+  descriptionKey?: string;
+  groupKey?: string;
+  groupDescriptionKey?: string;
+  /** Written at global scope only; `warningKey` is the one-line caution shown at the field. */
+  globalOnly?: boolean;
+  warningKey?: string;
+  /** An environment variable supplies the effective value; `readOnly` when it outranks the config files. */
+  envSource?: string;
+  readOnly?: boolean;
+  /** Protocol hosts (RPC, ACP) use the default until a config file sets the value. */
+  hostDefault?: boolean;
+  /** The global value can be removed so the default applies again. */
+  clearable?: boolean;
 }
 
 export interface SettingsTab {
   id: string;
   label: string;
   groups: string[];
+  /** i18n key for `label` on a page frond adds. */
+  labelKey?: string;
 }
 
 export interface WebThemePalette {

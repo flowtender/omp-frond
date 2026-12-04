@@ -49,6 +49,18 @@ export function isSettingConfigured(settings: Settings, path: SettingPath): bool
   return lookup(path)?.isConfigured(settings) ?? false;
 }
 
+/** The environment variable whose value is in effect for `path` in `settings`, and whether it outranks configured layers. */
+export function getEnvOverride(settings: Settings, path: SettingPath): { name: string; outranksConfig: boolean } | undefined {
+  const setting = requireSetting(path);
+  if (!setting.envName || setting.provenance(settings) !== "env") return undefined;
+  return { name: setting.envName, outranksConfig: !setting.envFallback };
+}
+
+/** Whether protocol hosts (RPC, ACP) start `path` from its default unless a config layer sets it. */
+export function hasHostDefault(path: SettingPath): boolean {
+  return (lookup(path)?.definition.protocolDefault?.length ?? 0) > 0;
+}
+
 /**
  * `value` as omp stores it: normalized by the setting's definition, then checked by its
  * `assertWritable`, the same steps `Setting.set` takes. Throws when the setting rejects it.

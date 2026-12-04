@@ -1,12 +1,15 @@
-/** Omp settings (?project=) | DELETE a project's own values. */
+/** Omp settings (?project=), including settings frond places itself | DELETE a project's own values, or clear global ones. */
 
+import type { Settings } from "@oh-my-pi/pi-coding-agent";
 import {
   getDefault,
   getEnumValues,
   getPathsForTab,
   getSegments,
+  getEnvOverride,
   getType,
   getUi,
+  hasHostDefault,
   hasUi,
   isCredential,
   isSetInProjectLayer,
@@ -19,12 +22,15 @@ import {
   isSettingConfigured,
   normalizeWritableValue,
   setSetting,
+  unsetSetting,
   type SettingPath,
 } from "@/lib/omp-settings";
 import { getOmpRuntime, getSettingsForCwd, reloadProjectSettings } from "@/lib/omp-runtime";
 import { requireAllowedCwd } from "@/lib/file-access";
 import { getAvailableWebThemes, getWebThemeConfig } from "@/lib/omp-theme";
 import { removeProjectSettings, writeProjectSetting } from "@/lib/project-settings-file";
+import { enLocale } from "@/lib/i18n/messages/en";
+import { CATALOGUE_GROUPS, catalogueEntry, catalogueIds, catalogueKeys, type CatalogueEntry } from "@/lib/settings-catalogue";
 import type {
   SettingsField,
   SettingsFieldType,
@@ -49,13 +55,12 @@ function errorResponse(error: unknown, status = 400) {
 
 function optionsFor(path: SettingPath, runtimeThemes: string[]): SettingsOption[] | undefined {
   const ui = getUi(path);
-  if (!ui) return undefined;
-  if (ui.options === "runtime") {
+  if (ui?.options === "runtime") {
     return path === "theme.dark" || path === "theme.light"
       ? runtimeThemes.map((value) => ({ value, label: value }))
       : [];
   }
-  if (Array.isArray(ui.options)) return ui.options.map((option) => ({ ...option }));
+  if (Array.isArray(ui?.options)) return ui.options.map((option) => ({ ...option }));
   const values = getEnumValues(path);
   return values?.map((value) => ({ value, label: value }));
 }
@@ -63,13 +68,13 @@ function optionsFor(path: SettingPath, runtimeThemes: string[]): SettingsOption[
 function fieldTypeFor(path: SettingPath): SettingsFieldType | null {
   const schemaType = getType(path);
   const ui = getUi(path);
-  if (!ui) return null;
+  if (!ui && !catalogueEntry(path)) return null;
   if (schemaType === "boolean") return "boolean";
   if (schemaType === "enum") return "select";
-  if (schemaType === "string") return isCredential(path) ? "secret" : ui.options ? "select" : "text";
-  if (schemaType === "number") return ui.options ? "select" : "number";
+  if (schemaType === "string") return isCredential(path) ? "secret" : ui?.options ? "select" : "text";
+  if (schemaType === "number") return ui?.options ? "select" : "number";
   // Rule-object lists (bash.patterns) have no structured editor; a string-list editor would replace the rules with strings.
-  if (schemaType === "array") return findSetting(path)?.definition.pathScoped?.itemType === "object" ? null : ui.options ? "multiselect" : "list";
+  if (schemaType === "array") return findSetting(path)?.definition.pathScoped?.itemType === "object" ? null : ui?.options ? "multiselect" : "list";
   if (schemaType === "record") return path === "providers.maxInFlightRequests" ? "providerLimits" : "text";
   return null;
 }
@@ -89,7 +94,6 @@ function serializableValue(value: unknown): SettingsValue {
 function validateSettingValue(path: SettingPath, value: unknown): SettingsValue {
   const schemaType = getType(path);
   const ui = getUi(path);
-  if (!ui) throw new Error("Setting is not exposed by /settings");
   if (!fieldTypeFor(path)) throw new Error("Setting has no editor in /settings");
 
   if (schemaType === "boolean") {
@@ -99,7 +103,7 @@ function validateSettingValue(path: SettingPath, value: unknown): SettingsValue 
   if (schemaType === "string") {
     if (typeof value !== "string") throw new Error("Expected text");
     const allowed = optionsFor(path, []);
-    if (ui.options !== "runtime" && allowed?.length && !allowed.some((option) => option.value === value)) {
+    if (ui && ui.options !== "runtime" && allowed?.length && !allowed.some((option) => option.value === value)) {
       throw new Error("Invalid option");
     }
     return value;
@@ -110,14 +114,14 @@ function validateSettingValue(path: SettingPath, value: unknown): SettingsValue 
   }
   if (schemaType === "number") {
     if (typeof value !== "number" || !Number.isFinite(value)) throw new Error("Expected a finite number");
-    const allowed = Array.isArray(ui.options) ? ui.options.map((option) => Number(option.value)) : [];
+    const allowed = Array.isArray(ui?.options) ? ui.options.map((option) => Number(option.value)) : [];
     if (allowed.length && !allowed.includes(value)) throw new Error("Invalid option");
     return value;
   }
   if (schemaType === "array") {
     if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) throw new Error("Expected a string list");
-    const allowed = Array.isArray(ui.options) ? new Set(ui.options.map((option) => option.value)) : null;
-    if (ui.options && (!allowed || value.some((item) => !allowed.has(item)))) throw new Error("Invalid list option");
+    const allowed = Array.isArray(ui?.options) ? new Set(ui.options.map((option) => option.value)) : null;
+    if (ui?.options && (!allowed || value.some((item) => !allowed.has(item)))) throw new Error("Invalid list option");
     return [...new Set(value)] as string[];
   }
   if (schemaType === "record" && path === "providers.maxInFlightRequests") {
@@ -139,6 +143,60 @@ function globalValue(globalLayer: Record<string, unknown>, path: SettingPath): S
   return serializableValue(getLayerValue(globalLayer, path) ?? getDefault(path));
 }
 
+function refuseEnvOverride(settings: Settings, path: SettingPath): void {
+  const env = getEnvOverride(settings, path);
+  if (env?.outranksConfig) throw new Error(`The ${env.name} environment variable sets this value; unset it to change it here`);
+}
+
+type FieldState = Pick<SettingsField, "value" | "defaultValue" | "configured" | "projectOverride" | "envSource" | "readOnly">;
+
+/** The value and state `path` shows on a page; an environment variable in effect replaces the stored value. */
+function fieldState(path: SettingPath, settings: Settings, globalLayer: Record<string, unknown> | null, projectLayer: Record<string, unknown> | null): FieldState {
+  const secret = isCredential(path);
+  const env = getEnvOverride(settings, path);
+  return {
+    value: secret ? null : globalLayer && !env ? globalValue(globalLayer, path) : serializableValue(getSetting(settings, path)),
+    defaultValue: secret ? null : serializableValue(getDefault(path)),
+    configured: env?.outranksConfig ? true : globalLayer && !secret ? getLayerValue(globalLayer, path) !== undefined : isSettingConfigured(settings, path),
+    ...(projectLayer ? { projectOverride: isSetInProjectLayer(projectLayer, path) } : {}),
+    ...(env ? { envSource: env.name, readOnly: env.outranksConfig } : {}),
+  };
+}
+
+const ADVANCED_GROUPS = Object.entries(CATALOGUE_GROUPS)
+  .filter(([, group]) => group.page === "advanced")
+  .map(([id]) => enLocale.messages[`settingsHidden.group.${id}`]);
+
+/** A field for a setting frond places itself; its English text comes from the English locale and clients translate by key. */
+function catalogueField(path: SettingPath, entry: CatalogueEntry, state: FieldState): SettingsField {
+  const keys = catalogueKeys(path);
+  const groupKey = `settingsHidden.group.${entry.group}`;
+  const groupDescriptionKey = `settingsHidden.groupDescription.${entry.group}`;
+  const messages = enLocale.messages;
+  return {
+    path,
+    tab: entry.page,
+    group: messages[groupKey],
+    label: messages[keys.label],
+    description: messages[keys.description],
+    type: fieldTypeFor(path)!,
+    ...state,
+    options: optionsFor(path, []),
+    condition: entry.condition,
+    labelKey: keys.label,
+    descriptionKey: keys.description,
+    groupKey,
+    groupDescriptionKey,
+    ...(entry.globalOnly ? { globalOnly: true, warningKey: `settingsHidden.warning.${entry.globalOnly}` } : {}),
+    ...(hasHostDefault(path) ? { hostDefault: true } : {}),
+    clearable: true,
+  };
+}
+
+function isExposed(path: string): boolean {
+  return findSetting(path) !== undefined && (hasUi(path) || catalogueEntry(path) !== undefined);
+}
+
 export async function GET(req: Request) {
   try {
     const params = new URL(req.url).searchParams;
@@ -158,7 +216,6 @@ export async function GET(req: Request) {
         const fieldType = fieldTypeFor(path);
         const ui = getUi(path);
         if (!fieldType || !ui) continue;
-        const secret = isCredential(path);
         fields.push({
           path,
           tab,
@@ -166,19 +223,22 @@ export async function GET(req: Request) {
           label: ui.label,
           description: ui.description,
           type: fieldType,
-          value: secret ? null : globalLayer ? globalValue(globalLayer, path) : serializableValue(getSetting(settings, path)),
-          defaultValue: secret ? null : serializableValue(getDefault(path)),
-          configured: globalLayer && !secret ? getLayerValue(globalLayer, path) !== undefined : isSettingConfigured(settings, path),
-          ...(projectLayer ? { projectOverride: isSetInProjectLayer(projectLayer, path) } : {}),
+          ...fieldState(path, settings, globalLayer, projectLayer),
           options: optionsFor(path, themeNames),
           ordered: ui.ordered === true,
           condition: ui.condition,
         });
       }
     }
+    for (const path of catalogueIds()) {
+      fields.push(catalogueField(path, catalogueEntry(path)!, fieldState(path, settings, globalLayer, projectLayer)));
+    }
 
     const response: SettingsResponse = {
-      tabs: SETTING_TABS.map((id) => ({ id, label: SETTINGS_PAGES[id].label, groups: [...TAB_GROUPS[id]] })),
+      tabs: [
+        ...SETTING_TABS.map((id) => ({ id, label: SETTINGS_PAGES[id].label, groups: [...TAB_GROUPS[id]] })),
+        { id: "advanced", label: enLocale.messages["settingsHidden.page.advanced"], labelKey: "settingsHidden.page.advanced", groups: ADVANCED_GROUPS },
+      ],
       fields,
       availableThemes,
       theme,
@@ -192,7 +252,7 @@ export async function GET(req: Request) {
 export async function PATCH(req: Request) {
   try {
     const body = await req.json() as { path?: string; value?: unknown; project?: string };
-    if (!body.path || !findSetting(body.path) || !hasUi(body.path as SettingPath)) {
+    if (!body.path || !isExposed(body.path)) {
       return Response.json({ error: "Unknown setting" }, { status: 400 });
     }
     const path = body.path as SettingPath;
@@ -205,35 +265,43 @@ export async function PATCH(req: Request) {
     }
     const project = await validateCwd(body.project);
     if (project) {
-      // A project's config is a file in the repository: no credential goes there.
+      // A project's config is a file in the repository: no credential, path or endpoint goes there.
       if (isCredential(path)) throw new Error("Credentials can only be saved globally");
+      if (catalogueEntry(path)?.globalOnly) throw new Error("This setting can only be saved globally");
+      refuseEnvOverride(await getSettingsForCwd(project), path);
       await writeProjectSetting(project, getSegments(path), normalizeWritableValue(path, value));
       await reloadProjectSettings(project);
       return Response.json({ success: true, value: serializableValue(getSetting(await getSettingsForCwd(project), path)) });
     }
     const { settings } = await getOmpRuntime();
+    refuseEnvOverride(settings, path);
     setSetting(settings, path, value);
     await settings.flush();
-    return Response.json({ success: true, value: globalValue(settings.getGlobalSettings(), path) });
+    return Response.json({ success: true, value: isCredential(path) ? null : globalValue(settings.getGlobalSettings(), path) });
   } catch (error) {
     return errorResponse(error);
   }
 }
 
 /**
- * `?project=<root>&path=<setting>` (repeatable): removes those settings from the
- * project's own config, so the global value applies there again.
+ * `?path=<setting>` (repeatable): clears the global value, so the default applies again.
+ * With `?project=<root>`: removes those settings from the project's own config, so the global value applies there again.
  */
 export async function DELETE(req: Request) {
   try {
     const params = new URL(req.url).searchParams;
     const project = await validateCwd(params.get("project"));
-    if (!project) return Response.json({ error: "project is required" }, { status: 400 });
     const paths = params.getAll("path");
     if (paths.length === 0) return Response.json({ error: "path is required" }, { status: 400 });
-    if (paths.some((path) => !findSetting(path) || !hasUi(path))) return Response.json({ error: "Unknown setting" }, { status: 400 });
-    await removeProjectSettings(project, paths.map(getSegments));
-    await reloadProjectSettings(project);
+    if (!paths.every(isExposed)) return Response.json({ error: "Unknown setting" }, { status: 400 });
+    if (project) {
+      await removeProjectSettings(project, paths.map(getSegments));
+      await reloadProjectSettings(project);
+    } else {
+      const { settings } = await getOmpRuntime();
+      for (const path of paths) unsetSetting(settings, path);
+      await settings.flush();
+    }
     return Response.json({ success: true });
   } catch (error) {
     return errorResponse(error);
