@@ -5,15 +5,17 @@ Files that the reference doc [models-and-auth.md](../models-and-auth.md) names. 
 ```
 components/ModelsConfig.tsx             Modal for providers/auth (opened from sidebar bottom).
 components/ProviderLogin.tsx            Runs a provider's browser login over `/api/auth/login/[provider]` and renders the step it is waiting on.
-hooks/useNextChatPreset.ts              A shared store, kept in localStorage, for the model preset the next new chat starts with.
+hooks/useNextChatRoles.ts               A shared store, kept in localStorage, for the roles and active role the next new chat starts with.
 lib/enabled-models-presentation.ts      Orders each provider's enabled-model switch rows like the omp model browser and tags recent models and role assignments.
 lib/enabled-models-runtime.ts           Omp SDK adapter for it: per-pattern resolution, config.yml read/write.
 lib/enabled-models.ts                   Editing of the `enabledModels` setting for the Models panel.
 lib/model-context.ts                    Client/server helpers for the model directory's context-window overrides.
 lib/model-discovery.ts                  Parses model-list responses from OpenAI-compatible, Anthropic, and Google gateways into deduplicated, sorted model records with capability metadata.
+lib/model-role-edits.ts                 Pure logic of the composer's preset widget: the role table's cells, the pending edits over them, and the command that applies them.
 lib/model-roles.ts                      Omp's model roles, read/written for the browser; the role candidate pool.
 lib/model-scope.ts                      EnabledModels resolution shared by UI and startup.
 lib/omp-runtime.ts                      Shared Settings + AuthStorage + ModelRegistry.
+lib/omp-theme.ts                        Builds the web UI's theme palettes by mapping resolved terminal theme colors to CSS variables, with contrast-adjusted text and session accents. (also: sidebar)
 lib/provider-listing-runtime.ts         Builds the provider listing inputs by merging model catalog, OAuth logins, and stored credentials into one flat list.
 lib/provider-listing.ts                 Provider listing for the Models panel.
 lib/provider-login-sessions.ts          Tracks in-flight provider logins so a disconnect can cancel them and run only after they settle.
@@ -31,9 +33,12 @@ No reference doc names these files, but most of the files they import or that im
 ```
 components/EnabledModelsSection.tsx          Per-model enabledModels switches + controller hook + new-model badge.
 components/ModelContextWindow.tsx            A numeric text input for overriding a model's context window in the Models panel draft, showing the currently resolved window as its placeholder.
+components/ModelRoleEditor.tsx               The preset widget's popup body: each role's current and pending model and reasoning level, the presets that fill them, and Reset and Apply.
 components/SearchableSelect.tsx              React dropdown component that filters a list of options by search text, supports keyboard navigation, and places its popup above or below the trigger.
+components/ThinkingGlyph.tsx                 Draws a thinking level as a progressively filled circle in omp's colour for that level.
 components/enabled-models-helpers.ts         Pure helper functions that filter enabled-model rows and derive bulk and per-provider toggle state for the models settings UI.
 components/models-config-helpers.ts          Form-state helpers for the models config panel: model cost draft parsing, compat flag updates, header row serialization, and tracking of provider and model renames so enabled-model references can follow them on save.
+hooks/useChatRoleViews.ts                    Loads the models a pinned role snapshot resolves to, so the composer shows the roles a chat runs on rather than the global ones.
 lib/model-catalog.ts                         Derives model metadata and price recommendations for catalog lookups by matching provider, base URL, and consensus across catalog entries.
 lib/models-cache.ts                          Caches per-working-directory model listings, including thinking levels and role assignments, with a 60-second expiry and in-flight load deduplication.
 lib/open-external.ts                         In a Tauri desktop webview, window.open(url, "_blank") opens a new webview window instead of a system browser tab, which would silently break OAuth login.
@@ -49,4 +54,5 @@ worker/api/models-config/route.ts            GET/PUT — read/write ~/.omp/agent
 worker/api/models/enabled/route.ts           GET/PUT EnabledModels switches (minimal pattern edits) + new-model tags.
 worker/api/models/route.ts                   GET { models, modelList, defaultModel, roles }.
 worker/api/provider-usage/route.ts           GET Serves subscription quota usage for a provider's account, guarded by request security and never cached by clients.
+worker/api/theme/route.ts                    GET Serves the web theme configuration as JSON for a requested working directory, after verifying the request and that the directory lies within allowed file roots.
 ```

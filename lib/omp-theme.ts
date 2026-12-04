@@ -121,6 +121,12 @@ export async function getWebThemePalette(name: string): Promise<WebThemePalette>
       "--syntax-type": firstColor(colors.syntaxType, text),
       "--syntax-operator": firstColor(colors.syntaxOperator, text),
       "--syntax-punctuation": firstColor(colors.syntaxPunctuation, muted),
+      "--thinking-off": firstColor(colors.thinkingOff, dim),
+      "--thinking-minimal": firstColor(colors.thinkingMinimal, muted),
+      "--thinking-low": firstColor(colors.thinkingLow, muted),
+      "--thinking-medium": firstColor(colors.thinkingMedium, muted),
+      "--thinking-high": firstColor(colors.thinkingHigh, accent),
+      "--thinking-xhigh": firstColor(colors.thinkingXhigh, accent),
     },
   };
 }

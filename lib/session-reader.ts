@@ -615,8 +615,8 @@ type SessionModelSettings = Pick<SessionContext, "model" | "modelRole">;
 function getSessionSettings(
   entries: SessionEntry[],
   leafId?: string | null,
-): Pick<SessionContext, "thinkingLevel" | "configuredThinkingLevel" | "presetName"> & SessionModelSettings {
-  if (leafId === null) return { thinkingLevel: null, configuredThinkingLevel: null, model: null, modelRole: null, presetName: null };
+): Pick<SessionContext, "thinkingLevel" | "configuredThinkingLevel" | "chatModelRoles"> & SessionModelSettings {
+  if (leafId === null) return { thinkingLevel: null, configuredThinkingLevel: null, model: null, modelRole: null, chatModelRoles: null };
   const branch = sliceActiveBranch(entries, leafId ?? null, entries.length);
   let thinkingLevel: string | undefined;
   let configuredThinkingLevel: string | undefined;
@@ -653,7 +653,7 @@ function getSessionSettings(
   return {
     thinkingLevel: thinkingLevel ?? null,
     configuredThinkingLevel: configuredThinkingLevel ?? thinkingLevel ?? null,
-    presetName: readChatModelRoles(branch)?.presetName ?? null,
+    chatModelRoles: readChatModelRoles(branch) ?? null,
     ...(selected ?? { model: responseModel ?? null, modelRole: null }),
   };
 }

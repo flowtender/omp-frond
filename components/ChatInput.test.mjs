@@ -13,7 +13,6 @@ const React = await jiti.import("react");
 const { renderToStaticMarkup } = await jiti.import("react-dom/server");
 const { ChatInput, ModelErrorBanner, ModelScopeWarningBanner, RUN_END_CLICK_GUARD_MS, canClearBuiltinCommandInput, canRestoreUserMessage, canRunBuiltinSlashCommandWhileStreaming, compressImageFile, cycleListIndex, filterModelOptions, getUpwardMenuMaxHeight, getUserMessageText, getUserMessageDraftImages, isExactSlashCommand, isRunEndStrayClick, modelSupportsImageInput, offersBuiltinSlashCommandWhileStreaming, replaceLinksWithMarkdown, replaceTextareaRange, shouldCompressImageFile, stacksComposerLayout, submitsSlashCommandOnEnter } = await jiti.import("./ChatInput.tsx");
 const { isBareMcpCommand } = await jiti.import("@/lib/mcp-command");
-const { ModelSelector } = await jiti.import("./ModelSelector.tsx");
 // As ChatInput.tsx imports it: on Windows jiti loads "@/lib/draft-store.ts"
 // as a second copy, and ChatInput would never see the drafts set here.
 const { clearDraft, getDraft, mergeRestoredSubmissionDraft, mergeRestoredSubmissionText, rekeyDraft, setDraft } = await jiti.import("@/lib/draft-store");
@@ -402,7 +401,7 @@ test("renders enabledModels scope warnings", () => {
   );
 });
 
-test("keeps the model selector visible when a model error leaves no options", () => {
+test("keeps the model widget visible when a model error leaves no options", () => {
   const html = renderToStaticMarkup(
     React.createElement(
       I18nProvider,
@@ -410,7 +409,7 @@ test("keeps the model selector visible when a model error leaves no options", ()
       React.createElement(ChatInput, {
         onSend() {},
         onAbort() {},
-        onModelChange() {},
+        onApplyModelRoles: async () => true,
         isStreaming: false,
         modelError: "Invalid models.json schema",
         modelList: [],
@@ -420,7 +419,7 @@ test("keeps the model selector visible when a model error leaves no options", ()
   );
 
   assert.match(html, />No models</);
-  assert.match(html, /title="No available models"/);
+  assert.match(html, /aria-haspopup="dialog"/);
 });
 
 test("renders the compact composer with the standard Send button and no session controls", () => {
@@ -479,6 +478,7 @@ test("picked files go to the chat's attach handler, or attach as images without 
   );
   assert.deepEqual(pick(() => ({ onAttachFiles: undefined })), { attached: [], images: [[photo, report]], value: "" });
 });
+
 test("shows and locks the optimistic model while a switch is pending", () => {
   const html = renderToStaticMarkup(
     React.createElement(
@@ -487,7 +487,7 @@ test("shows and locks the optimistic model while a switch is pending", () => {
       React.createElement(ChatInput, {
         onSend() {},
         onAbort() {},
-        onModelChange() {},
+        onApplyModelRoles: async () => true,
         isStreaming: false,
         model: { provider: "deepseek", modelId: "deepseek-v4-flash" },
         modelList: [{ provider: "deepseek", id: "deepseek-v4-flash", name: "DeepSeek V4 Flash" }],
@@ -496,41 +496,10 @@ test("shows and locks the optimistic model while a switch is pending", () => {
     ),
   );
 
-  assert.match(html, /title="Switching model"/);
   assert.match(html, /aria-busy="true"/);
   assert.match(html, /disabled=""/);
   assert.match(html, />DeepSeek V4 Flash</);
   assert.match(html, /animation:spin 0\.8s linear infinite/);
-});
-
-test("the live model selector can reapply its current model without changing draft-field selection behavior", () => {
-  const source = ts.createSourceFile("ModelSelector.tsx", readFileSync(new URL("./ModelSelector.tsx", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  function findChoose(node) {
-    if (ts.isVariableDeclaration(node) && node.name.getText(source) === "choose") return node.initializer;
-    return ts.forEachChild(node, findChoose);
-  }
-  const script = new Script(ts.transpileModule(findChoose(source).getText(source), {
-    compilerOptions: { target: ts.ScriptTarget.ES2020 },
-  }).outputText);
-  const option = { provider: "fixture", modelId: "same-id", name: "Fixture" };
-  for (const [active, automatic, live, expected] of [
-    [true, false, true, "reselect"],
-    [true, false, false, null],
-    [true, true, true, "change"],
-    [false, false, true, "change"],
-  ]) {
-    const calls = [];
-    const choose = script.runInNewContext({
-      value: active ? option : null, isAutoSelection: automatic,
-      setOpen: (value) => calls.push(["open", value]),
-      setFilter: (value) => calls.push(["filter", value]),
-      onChange: (provider, id) => calls.push(["change", provider, id]),
-      onReselect: live ? (provider, id) => calls.push(["reselect", provider, id]) : undefined,
-    });
-    choose(option);
-    assert.deepEqual(calls, [["open", false], ["filter", ""], ...(expected ? [[expected, option.provider, option.modelId]] : [])]);
-  }
-  assert.match(readFileSync(new URL("./ChatInput.tsx", import.meta.url), "utf8"), /onReselect=\{onModelChange\}/);
 });
 
 test("filters model options by name, id, provider and provider/id", () => {
@@ -549,30 +518,6 @@ test("filters model options by name, id, provider and provider/id", () => {
   assert.deepEqual(filterModelOptions(options, "gpt-5.4"), [options[2], options[3]]);
   assert.equal(filterModelOptions(options, "missing").length, 0);
   assert.equal(filterModelOptions(options, "  "), options);
-});
-
-test("renders the shared field model selector as a disabled gray control", () => {
-  const html = renderToStaticMarkup(
-    React.createElement(
-      I18nProvider,
-      null,
-      React.createElement(ModelSelector, {
-        options: [{ provider: "openai", modelId: "gpt-5.6-sol", name: "GPT-5.6 Sol" }],
-        value: null,
-        onChange() {},
-        onClear() {},
-        emptyLabel: "Parent default",
-        ariaLabel: "Model override",
-        disabled: true,
-        variant: "field",
-      }),
-    ),
-  );
-
-  assert.match(html, /aria-label="Model override"/);
-  assert.match(html, /disabled=""/);
-  assert.match(html, /background:var\(--bg-panel\)/);
-  assert.match(html, />Parent default</);
 });
 
 test("caps an upward menu to the visible space above its anchor", () => {

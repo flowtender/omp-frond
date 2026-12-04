@@ -5,7 +5,7 @@ import { cfgModelRoles, type ModelPreset } from "@oh-my-pi/pi-coding-agent/confi
 import type { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
 import { cfgDefaultThinkingLevel } from "@oh-my-pi/pi-coding-agent/session/settings";
 import { isRecord } from "@oh-my-pi/pi-utils";
-import { ModelPresetError, parseModelPresetInput } from "./model-presets";
+import { ModelPresetError, PRESET_THINKING_LEVELS, parseModelPresetInput } from "./model-presets";
 
 /** The `customType` of the session entry that holds a chat's roles; the latest entry on the branch wins. */
 export const CHAT_MODEL_ROLES_ENTRY = "model-roles";
@@ -37,6 +37,18 @@ export function readChatModelRoles(branch: readonly { type: string; customType?:
     }
   }
   return undefined;
+}
+
+/** The role a `set_chat_model_roles` command lands the chat on, and the level to run it at (absent: the roles' own rules decide). */
+export function parseActiveRoleInput(command: { activeRole?: unknown; activeThinkingLevel?: unknown }): { role: string; thinkingLevel?: string } {
+  const { activeRole, activeThinkingLevel } = command;
+  if (activeRole !== undefined && (typeof activeRole !== "string" || activeRole.trim() === "")) {
+    throw new ModelPresetError("activeRole must be a role id", 400);
+  }
+  if (activeThinkingLevel !== undefined && (typeof activeThinkingLevel !== "string" || !PRESET_THINKING_LEVELS.has(activeThinkingLevel))) {
+    throw new ModelPresetError("activeThinkingLevel is not a thinking level", 400);
+  }
+  return { role: activeRole ?? "default", ...(activeThinkingLevel ? { thinkingLevel: activeThinkingLevel } : {}) };
 }
 
 export function appendChatModelRoles(sessionManager: Pick<SessionManager, "appendCustomEntry">, roles: ChatModelRoles): void {

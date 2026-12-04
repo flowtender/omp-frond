@@ -85,7 +85,7 @@ function requireGlobalPreset(scoped: Settings, name: string): void {
   }
 }
 
-const PRESET_THINKING_LEVELS = new Set<string>([AUTO_THINKING, ...THINKING_EFFORTS]);
+export const PRESET_THINKING_LEVELS = new Set<string>([AUTO_THINKING, ...THINKING_EFFORTS]);
 
 /** A preset as the browser sends it; anything omp would refuse to read back is rejected. */
 export function parseModelPresetInput(modelRoles: unknown, defaultThinkingLevel: unknown): ModelPreset {

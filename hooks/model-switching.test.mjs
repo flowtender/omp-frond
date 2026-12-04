@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { createJiti } from "jiti";
 import ts from "typescript";
+
+const { roleApplicationCommand } = await createJiti(import.meta.url).import("../lib/model-role-edits.ts");
 
 // Runs the hook's own model-switch and composer callbacks, removing only the
 // TypeScript syntax, against recorded React state.
@@ -52,7 +55,7 @@ function harness({ override = null } = {}) {
     reloads.push(sid);
     applyComposer(snapshot(saved));
   };
-  const handleModelChange = callback("handleModelChange", {
+  const handleApplyModelRoles = callback("handleApplyModelRoles", {
     isNew: false,
     sessionIdRef: { current: "s" },
     modelSwitchPendingRef,
@@ -64,32 +67,38 @@ function harness({ override = null } = {}) {
       commands.push({ sid, command, ...reply });
       return reply.promise;
     },
+    roleApplicationCommand,
     loadSession,
     addNotice: (notice) => state.notices.push(notice),
-    console: { error() {} },
   });
-  return { state, commands, reloads, applyComposer, handleModelChange };
+  return { state, commands, reloads, applyComposer, handleApplyModelRoles };
 }
 
-test("a picked model shows at once, and a second pick waits for the first switch", async () => {
-  const { state, commands, reloads, handleModelChange } = harness();
-  const first = handleModelChange("acme", "fast");
+const apply = (modelId) => ({
+  source: null,
+  activeRole: "default",
+  activeCell: { provider: "acme", modelId, level: "high" },
+});
+
+test("a picked model shows at once, and a second apply waits for the first switch", async () => {
+  const { state, commands, reloads, handleApplyModelRoles } = harness();
+  const first = handleApplyModelRoles(apply("fast"));
   assert.deepEqual(state.override, { provider: "acme", modelId: "fast" });
   assert.equal(state.switching, true);
 
-  await handleModelChange("acme", "slow");
-  assert.equal(commands.length, 1, "the second pick sends nothing while the first is in flight");
-  assert.deepEqual(commands[0].command, { type: "set_model", provider: "acme", modelId: "fast" });
+  assert.equal(await handleApplyModelRoles(apply("slow")), false);
+  assert.equal(commands.length, 1, "the second apply sends nothing while the first is in flight");
+  assert.deepEqual(commands[0].command, { type: "set_chat_model_roles", activeRole: "default", activeThinkingLevel: "high" });
 
   commands[0].resolve(true);
-  await first;
+  assert.equal(await first, true);
   assert.equal(state.switching, false);
   assert.deepEqual(reloads, ["s"], "the session reloads its canonical state once the switch lands");
 });
 
 test("a session reload cannot clear the model of an in-flight switch", async () => {
-  const { state, commands, applyComposer, handleModelChange } = harness();
-  const switching = handleModelChange("acme", "fast");
+  const { state, commands, applyComposer, handleApplyModelRoles } = harness();
+  const switching = handleApplyModelRoles(apply("fast"));
   applyComposer(snapshot(saved), true);
   applyComposer(snapshot(saved));
   assert.deepEqual(state.override, { provider: "acme", modelId: "fast" });
@@ -102,12 +111,12 @@ test("a session reload cannot clear the model of an in-flight switch", async () 
   assert.deepEqual(state.override, saved);
 });
 
-test("keeping the warm cache leaves the previous model in place", async () => {
+test("keeping the warm cache leaves the previous model in place and reports nothing applied", async () => {
   const previous = { provider: "acme", modelId: "before" };
-  const { state, commands, reloads, handleModelChange } = harness({ override: previous });
-  const switching = handleModelChange("acme", "fast");
+  const { state, commands, reloads, handleApplyModelRoles } = harness({ override: previous });
+  const switching = handleApplyModelRoles(apply("fast"));
   commands[0].resolve(false);
-  await switching;
+  assert.equal(await switching, false);
   assert.deepEqual(state.override, previous);
   assert.equal(state.switching, false);
   assert.deepEqual(reloads, []);
@@ -115,11 +124,11 @@ test("keeping the warm cache leaves the previous model in place", async () => {
 
 test("a failed switch restores the previous model, reports it and rereads the session", async () => {
   const previous = { provider: "acme", modelId: "before" };
-  const { state, commands, reloads, handleModelChange } = harness({ override: previous });
-  const switching = handleModelChange("acme", "fast");
+  const { state, commands, reloads, handleApplyModelRoles } = harness({ override: previous });
+  const switching = handleApplyModelRoles(apply("fast"));
   commands[0].reject(new Error("HTTP 500"));
-  await switching;
-  assert.deepEqual(state.notices, [{ type: "error", message: "Failed to switch model: HTTP 500" }]);
+  assert.equal(await switching, false);
+  assert.deepEqual(state.notices, [{ type: "error", message: "Failed to switch model roles: HTTP 500" }]);
   assert.deepEqual(reloads, ["s"]);
   assert.equal(state.switching, false);
   // The reread settled the composer on what the session file says.

@@ -10,7 +10,6 @@ lib/activity-client.ts                 Shares one /api/events stream per tab amo
 lib/activity-frames.ts                 Reads the current frame of each activity topic from the module that owns its state.
 lib/highlight-queue.ts                 Prism tokenizes a code fence in the render that shows it: about 5-10 ms per 1,000 characters of TypeScript on a desktop (a 32 KB file takes 180 ms).
 lib/new-session-context.ts             Where a new session starts, and what the bar above a fresh composer offers to change it: the project and, at the top of a git checkout, its worktrees.
-lib/omp-theme.ts                       Builds the web UI's theme palettes by mapping resolved terminal theme colors to CSS variables, with contrast-adjusted text and session accents.
 lib/prism-languages.ts                 react-syntax-highlighter's `Prism` build imports refractor/all, which registers every Prism language (about 300) when its module is evaluated: ~650 ms of the first render at 4x CPU throttling on every page load, code on…
 lib/session-links.ts                   Links that open a session or a fresh composer of this Frond, and the click rule that keeps an ordinary session-link click inside the page.
 lib/session-row-context-menu.ts        Defines the window event name and payload type for session row context menus, and dispatches that event so a listener can claim the menu.
@@ -38,5 +37,4 @@ lib/file-viewer-state.ts              Defines the viewer state shape and display
 lib/key-serializer.ts                 One promise chain per key, kept on globalThis under `storeKey`: route handlers are bundled separately and hot reload re-evaluates modules, so a module-level map would give each copy its own chain.
 lib/workspace-memory.ts               Stores and restores each workspace's last-open session in browser storage, plus a per-tab session continuation.
 worker/api/agent/running/route.ts     GET Currently-running session ids + live prompt-cache statuses.
-worker/api/theme/route.ts             GET Serves the web theme configuration as JSON for a requested working directory, after verifying the request and that the directory lies within allowed file roots.
 ```

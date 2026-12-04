@@ -10,6 +10,7 @@ import type { ModelPresetView, ModelRoleAssignment, SkillsResponse } from "@/lib
 import type { ContextUsage, SlashCommandInfo } from "@/lib/omp-types";
 import type { TextContent, UserMessage } from "@/lib/types";
 import type { SessionComposerSnapshot } from "@/lib/session-composer";
+import type { ChatRolesSnapshot, RoleApplication } from "@/lib/model-role-edits";
 import type { WebSessionAccent } from "@/lib/omp-theme";
 import {
   clearDraft,
@@ -52,13 +53,12 @@ import { popupOffset } from "@/lib/popup-placement";
 import { SlashArgumentPanel } from "./SlashArgumentPanel";
 import { completeSlashSubcommand, isSubcommandSpelledOut, resolveSlashArgumentHelp, type SlashSubcommand } from "@/lib/slash-arguments";
 import { isStreamingBuiltinSlashCommand } from "@/lib/slash-command-streaming";
-import { SelectorRow } from "./SelectorRow";
-import { ModelSelector, type ModelSelectorOption } from "./ModelSelector";
+import { type ModelOption } from "./ModelOptionList";
 import { ModelPresetSwitcher } from "./ModelPresetSwitcher";
 import { PromptCacheIndicator } from "./PromptCacheIndicator";
 import type { PromptCacheReport } from "@/lib/prompt-cache-shared";
 
-export { filterModelOptions } from "./ModelSelector";
+export { filterModelOptions } from "./ModelOptionList";
 
 export interface AttachedImage {
   data: string;   // base64, no prefix
@@ -76,28 +76,27 @@ interface Props {
   /** Text-only composer without the session controls or outer spacing. */
   compact?: boolean;
   model?: { provider: string; modelId: string } | null;
-  isAutoModelSelection?: boolean;
   modelNames?: Record<string, string>;
   modelList?: { id: string; name: string; provider: string; input?: string[] }[];
   modelError?: string | null;
   /** Diagnostics from resolving `enabledModels`, e.g. a pattern that matched nothing. */
   modelScopeWarnings?: string[];
-  onModelChange?: (provider: string, modelId: string) => void;
-  /** omp's model roles (default/smol/slow/plan/commit/…) with their assignments. */
+  /** omp's model roles (default/smol/slow/plan/commit/…) as the chat runs them, each resolved to a model. */
   modelRoles?: ModelRoleAssignment[];
+  /** The roles pinned to the chat, or null while it follows the global roles. */
+  pinnedModelRoles?: ChatRolesSnapshot | null;
+  /** The role the chat runs on. */
+  activeModelRole?: string;
   composerStatus?: Pick<SessionComposerSnapshot, "source" | "shimmer" | "modelRole">;
   sessionAccent?: WebSessionAccent;
-  onRoleModelChange?: (role: string) => void;
-  /** omp's model presets; the composer lists them beside the role picker. */
+  /** omp's model presets; the widget lists them beside the roles. */
   modelPresets?: ModelPresetView[];
-  /** The preset the open chat was pinned to, or the one the next new chat will use. */
-  activeModelPresetName?: string | null;
-  onActivateModelPreset?: (name: string) => void;
-  modelPresetBusy?: boolean;
+  /** Applies the widget's pending role changes. Resolves false when nothing was applied. */
+  onApplyModelRoles?: (application: RoleApplication) => Promise<boolean>;
   modelSwitching?: boolean;
-  /** The model new sessions start with, starred in the model selector. */
+  /** The model new sessions start with, starred in the model list. */
   defaultModel?: { provider: string; modelId: string } | null;
-  /** Saves a model as the default for new sessions and selects it here. */
+  /** Saves a model as the default for new sessions. */
   onSetDefaultModel?: (provider: string, modelId: string) => void;
   onCompact?: (request: CompactRequest) => void;
   onAbortCompaction?: () => void;
@@ -107,15 +106,8 @@ interface Props {
   compactResult?: CompactResultInfo | null;
   thinkingLevel?: "auto" | "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
   effectiveThinkingLevel?: string;
-  /** New session has not committed a thinking level; the button still shows the resolved default. */
-  isAutoThinkingSelection?: boolean;
-  onThinkingLevelChange?: (level: "auto" | "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") => void;
-  availableThinkingLevels?: string[] | null;
-  thinkingLevelMap?: Record<string, string | null> | null;
-  /** `defaultThinkingLevel` saved in settings, starred in the reasoning menu. */
-  savedDefaultThinkingLevel?: string | null;
-  /** Saves a reasoning level as the default for new sessions and selects it here. */
-  onSetDefaultThinkingLevel?: (level: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") => void;
+  /** Reasoning levels each model offers, keyed `provider:modelId`. */
+  modelThinkingLevels?: Record<string, string[]>;
   retryInfo?: { attempt: number; maxAttempts: number; errorMessage?: string } | null;
   queuedMessages?: QueuedMessages | null;
   inputHistory?: string[];
@@ -286,12 +278,6 @@ function subscribeUpwardMenuMaxHeight(
   };
 }
 
-const THINKING_LEVELS = ["auto", "off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
-const THINKING_LEVEL_DESC_KEYS: Record<typeof THINKING_LEVELS[number], string> = {
-  auto: "chat.thinkingAuto", off: "chat.thinkingOff", minimal: "chat.thinkingMinimal", low: "chat.thinkingLow",
-  medium: "chat.thinkingMedium", high: "chat.thinkingHigh", xhigh: "chat.thinkingXhigh", max: "chat.thinkingMax",
-};
-
 type SlashCommandSource = SlashCommandInfo["source"];
 
 export function canRunBuiltinSlashCommandWhileStreaming(message: string): boolean {
@@ -356,7 +342,7 @@ export function stacksComposerLayout(compact: boolean, isMobile: boolean, isStre
 }
 
 /** Labels in the controls row that cut themselves short with an ellipsis. */
-const TRUNCATING_CONTROL_LABELS = ".chat-composer-value, .model-selector.is-toolbar > button > span";
+const TRUNCATING_CONTROL_LABELS = ".chat-composer-value";
 
 /**
  * Width a controls group takes with none of its labels cut short: from its
@@ -678,13 +664,12 @@ export function ModelScopeWarningBanner({ warnings }: { warnings?: string[] }) {
 // Memoized: its props hold still while a reply streams or a tool runs, and the
 // chat around it re-renders through both.
 export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatInput({
-  onSend, onAbort, onSteer, onFollowUp, isStreaming, model, isAutoModelSelection, modelNames, modelList, modelError, modelScopeWarnings, onModelChange,
-  modelRoles, composerStatus, sessionAccent, onRoleModelChange, modelSwitching,
-  modelPresets, activeModelPresetName, onActivateModelPreset, modelPresetBusy,
+  onSend, onAbort, onSteer, onFollowUp, isStreaming, model, modelNames, modelList, modelError, modelScopeWarnings,
+  modelRoles, pinnedModelRoles, activeModelRole, composerStatus, sessionAccent, modelSwitching,
+  modelPresets, onApplyModelRoles,
   defaultModel, onSetDefaultModel,
   onCompact, onAbortCompaction, isCompacting, compactError, onDismissCompactError, compactResult,
-  thinkingLevel, effectiveThinkingLevel, isAutoThinkingSelection = false, onThinkingLevelChange, availableThinkingLevels, thinkingLevelMap,
-  savedDefaultThinkingLevel, onSetDefaultThinkingLevel,
+  thinkingLevel, effectiveThinkingLevel, modelThinkingLevels,
   retryInfo, queuedMessages, inputHistory = [], onRecallQueue,
   slashCommands, slashCommandsLoading, onLoadSlashCommands,
   onBuiltinCommand,
@@ -702,10 +687,9 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
   const enterSendMode = useEnterSendMode();
   const [value, setValue] = useState(() => (draftKey ? getDraft(draftKey)?.value ?? "" : ""));
 
-  const [thinkingDropdownOpen, setThinkingDropdownOpen] = useState(false);
   const [controlsMenuOpen, setControlsMenuOpen] = useState(false);
-  // Mobile only: whether thinking, compact and sound fit beside the model
-  // chips without cutting them short; otherwise they wait behind "More".
+  // Mobile only: whether compact and sound fit beside the model widget
+  // without cutting it short; otherwise they wait behind "More".
   const [controlsFitInline, setControlsFitInline] = useState(true);
   const [attachedImages, setAttachedImages] = useState<AttachedImage[]>(() => (
     draftKey ? draftImagesToAttachedImages(getDraft(draftKey)?.images) : []
@@ -739,7 +723,6 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
     : {};
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const thinkingDropdownRef = useRef<HTMLDivElement>(null);
   const controlsMenuRef = useRef<HTMLDivElement>(null);
   const controlsRowRef = useRef<HTMLDivElement>(null);
   const controlsLeftRef = useRef<HTMLDivElement>(null);
@@ -1749,7 +1732,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
   }, [atMenuOpen, atQuery]);
 
   // Build model options: prefer modelList (has provider info), fallback to modelNames
-  const modelOptions: ModelSelectorOption[] = (() => {
+  const modelOptions: ModelOption[] = (() => {
     if (modelList && modelList.length > 0) {
       return modelList.map((m) => ({ provider: m.provider, modelId: m.id, name: m.name }));
     }
@@ -1759,19 +1742,8 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
       name,
     }));
   })();
-  // omp's roles, in omp's own order, minus the ones it hides from its selector
-  // and the ones with nothing configured to switch to.
-  const roleRows = (modelRoles ?? []).filter((role) => !role.hidden && role.resolved);
-  const modelRole = composerStatus
-    ? composerStatus.modelRole
-    : model && roleRows.find((role) => role.resolved?.provider === model.provider && role.resolved?.modelId === model.modelId)?.role;
-  const activeRole = modelRoles?.find((role) => role.role === modelRole);
-  const roleLabel = activeRole?.tag ?? modelRole?.toUpperCase() ?? t("chat.modelRoles");
   const composerSource = composerStatus?.source;
   const busyShimmer = isStreaming || modelSwitching ? composerStatus?.shimmer : undefined;
-  const [rolesDropdownOpen, setRolesDropdownOpen] = useState(false);
-  const rolesDropdownRef = useRef<HTMLDivElement>(null);
-  const rolesPlacement = usePopupPlacement(rolesDropdownRef, rolesDropdownOpen, { viewportFraction: 0.5, cap: 420 });
 
   const compactSavedTokens = compactResult
     ? Math.max(0, compactResult.tokensBefore - compactResult.estimatedTokensAfter)
@@ -1779,31 +1751,15 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
   const compactResultText = compactResult
     ? `${compactResult.reason && compactResult.reason !== "manual" ? `${compactResult.reason[0].toUpperCase()}${compactResult.reason.slice(1)} ` : t("chat.compacted")} ${formatTokenCount(compactResult.tokensBefore)} -> ${formatTokenCount(compactResult.estimatedTokensAfter)} tokens (${t("chat.tokensSaved", { saved: formatTokenCount(compactSavedTokens) })})`
     : null;
-  const resolvedThinkingLevel = thinkingLevel && thinkingLevel !== "auto" ? thinkingLevel : null;
-  const thinkingDisplayLabel = (() => {
-    const lvl = resolvedThinkingLevel ?? "auto";
-    if (lvl === "auto") {
-      const effective = effectiveThinkingLevel && (thinkingLevelMap?.[effectiveThinkingLevel] ?? effectiveThinkingLevel);
-      return effective ? `auto (${effective})` : "auto";
-    }
-    if (!thinkingLevelMap) return lvl;
-    return thinkingLevelMap[lvl] ?? lvl;
-  })();
 
   // Close dropdowns on outside click
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (thinkingDropdownRef.current && !thinkingDropdownRef.current.contains(e.target as Node)) {
-        setThinkingDropdownOpen(false);
-      }
       if (controlsMenuRef.current && !controlsMenuRef.current.contains(e.target as Node)) {
         setControlsMenuOpen(false);
       }
       if (historyMenuRef.current && !historyMenuRef.current.contains(e.target as Node) && !textareaRef.current?.contains(e.target as Node)) {
         setHistoryMenuOpen(false);
-      }
-      if (rolesDropdownRef.current && !rolesDropdownRef.current.contains(e.target as Node)) {
-        setRolesDropdownOpen(false);
       }
     };
     document.addEventListener("mousedown", handler);
@@ -2614,141 +2570,24 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
 
           {/* LEFT: model selector (idle) or steer/followup toggle (streaming) */}
           <div ref={controlsLeftRef} style={{ flex: isMobile ? "1 1 auto" : "0 0 auto", minWidth: 0, display: "flex", alignItems: "center", gap: 2 }}>
-            {/* Model selector - visible always, disabled while the session or switch is busy */}
-            {(modelOptions.length > 0 || model || modelError || roleRows.length > 0) && (onModelChange || onRoleModelChange) && (
-              <>
-              {onModelChange && (
-                <ModelSelector
-                  options={modelOptions}
-                  value={model}
-                  onChange={onModelChange}
-                  onReselect={onModelChange}
-                  disabled={isStreaming}
-                  busy={modelSwitching}
-                  isAutoSelection={isAutoModelSelection}
-                  defaultValue={defaultModel}
-                  onSetDefault={onSetDefaultModel}
-                />
-              )}
-              {/* omp assigns a model per scope of work; offer those roles as a
-                  separate chip so picking "Fast" or "Architect" applies that
-                  role's model in one click. */}
-              {roleRows.length > 0 && onRoleModelChange && (
-                <div ref={rolesDropdownRef} style={{ position: "relative", minWidth: 0, flexShrink: 0 }}>
-                  <button
-                    onClick={() => setRolesDropdownOpen((v) => !v)}
-                    disabled={isStreaming}
-                    title={t("chat.modelRoles")}
-                    aria-label={t("chat.modelRoles")}
-                    aria-expanded={rolesDropdownOpen}
-                    style={{
-                      display: "flex", alignItems: "center", gap: 6,
-                      justifyContent: isMobile ? "flex-start" : undefined,
-                      padding: isMobile ? "8px 10px" : "8px 12px",
-                      height: 32,
-                      maxWidth: isMobile ? "100%" : 200,
-                      overflow: "hidden",
-                      background: rolesDropdownOpen ? "var(--bg-hover)" : "none",
-                      border: "none",
-                      borderRadius: 9,
-                      color: "var(--text-muted)",
-                      cursor: isStreaming ? "not-allowed" : "pointer",
-                      fontSize: 12,
-                      transition: "background 0.12s, color 0.12s",
-                    }}
-                    onMouseEnter={(e) => {
-                      if (isStreaming) return;
-                      e.currentTarget.style.background = "var(--bg-hover)";
-                      e.currentTarget.style.color = "var(--text)";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = rolesDropdownOpen ? "var(--bg-hover)" : "none";
-                      e.currentTarget.style.color = "var(--text-muted)";
-                    }}
-                  >
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }} aria-hidden="true">
-                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                      <circle cx="9" cy="7" r="4" />
-                      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                    </svg>
-                    <span className="chat-composer-value" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
-                      {roleLabel}
-                    </span>
-                  </button>
-                  {rolesDropdownOpen && (
-                    <div style={{
-                      position: "absolute",
-                      ...popupOffset(rolesPlacement.side),
-                      left: 0,
-                      zIndex: 100,
-                      background: "var(--bg)",
-                      border: "1px solid var(--border)",
-                      borderRadius: 8,
-                      boxShadow: "0 -4px 16px rgba(0,0,0,0.10)",
-                      overflowY: "auto",
-                      maxHeight: rolesPlacement.maxHeight,
-                      minWidth: 260,
-                      maxWidth: "min(420px, calc(100vw - 32px))",
-                      padding: "4px 0",
-                    }}>
-                      {roleRows.map((role) => {
-                        const isActive = modelRole === role.role;
-                        const resolvedName = role.resolved?.name ?? role.resolved?.modelId ?? "";
-                        return (
-                          <SelectorRow
-                            key={role.role}
-                            active={isActive}
-                            onSelect={() => {
-                              setRolesDropdownOpen(false);
-                              onRoleModelChange(role.role);
-                            }}
-                          >
-                            <span style={{
-                              flexShrink: 0,
-                              padding: "1px 6px",
-                              borderRadius: 4,
-                              border: "1px solid var(--border)",
-                              background: "var(--bg-subtle)",
-                              color: isActive ? "var(--accent)" : "var(--text-dim)",
-                              fontFamily: "var(--font-mono)",
-                              fontSize: 9.5,
-                              fontWeight: 700,
-                              letterSpacing: "0.06em",
-                            }}>
-                              {role.tag ?? role.role.toUpperCase()}
-                            </span>
-                            <span style={{ fontWeight: isActive ? 600 : 500 }}>{role.name}</span>
-                            <span style={{
-                              marginLeft: "auto",
-                              paddingLeft: 12,
-                              color: "var(--text-dim)",
-                              fontSize: 11,
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                            }}>
-                              {resolvedName}
-                              {role.resolved?.thinkingLevel ? ` · ${role.resolved.thinkingLevel}` : ""}
-                            </span>
-                          </SelectorRow>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-              {roleRows.length === 0 && modelRole && <span className="chat-composer-value">{roleLabel}</span>}
-              {onActivateModelPreset && (
-                <ModelPresetSwitcher
-                  presets={modelPresets ?? []}
-                  activeName={activeModelPresetName ?? null}
-                  disabled={isStreaming}
-                  busy={modelPresetBusy === true}
-                  onActivate={onActivateModelPreset}
-                />
-              )}
-              </>
+            {/* One widget for model, role and reasoning; disabled while the session or a switch is busy */}
+            {onApplyModelRoles && (
+              <ModelPresetSwitcher
+                presets={modelPresets ?? []}
+                views={modelRoles ?? []}
+                snapshot={pinnedModelRoles ?? null}
+                activeRole={activeModelRole ?? "default"}
+                model={model ?? null}
+                thinkingLevel={thinkingLevel}
+                effectiveThinkingLevel={effectiveThinkingLevel}
+                modelOptions={modelOptions}
+                modelThinkingLevels={modelThinkingLevels ?? {}}
+                defaultModel={defaultModel}
+                onSetDefaultModel={onSetDefaultModel}
+                disabled={isStreaming}
+                busy={modelSwitching === true}
+                onApply={onApplyModelRoles}
+              />
             )}
           </div>
 
@@ -2846,103 +2685,6 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                 visibility: controlsMenuOpen ? "visible" : "hidden",
               } : null),
             }}>
-            {onThinkingLevelChange && (
-              // On a phone the list hangs from the controls' right edge (the row's, or the
-              // "More" popover's), which keeps it on screen wherever this button sits.
-              <div ref={thinkingDropdownRef} style={{ position: isMobile ? "static" : "relative" }}>
-                <button
-                  onClick={() => setThinkingDropdownOpen((v) => !v)}
-                  title={isStreaming
-                    ? t("chat.currentReasoning", { level: thinkingDisplayLabel })
-                    : t("chat.changeReasoning", { level: thinkingDisplayLabel })}
-                  aria-label={t("chat.changeReasoningLabel")}
-                  style={{
-                    display: "flex", alignItems: "center", justifyContent: "center", gap: 5,
-                    padding: isMobile ? "0 6px" : "8px 12px",
-                    width: isMobile ? "auto" : undefined,
-                    height: 32,
-                    background: thinkingDropdownOpen ? "var(--bg-hover)" : "none",
-                    border: "none",
-                    borderRadius: 9,
-                    color: "var(--text-muted)",
-                    cursor: "pointer",
-                    fontSize: 12,
-                    transition: "background 0.12s, color 0.12s",
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = "var(--bg-hover)";
-                    e.currentTarget.style.color = "var(--text)";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = thinkingDropdownOpen ? "var(--bg-hover)" : "none";
-                    e.currentTarget.style.color = "var(--text-muted)";
-                  }}
-                >
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M9.5 2A5.5 5.5 0 0 0 4 7.5c0 1.7.78 3.21 2 4.21V14a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1v-2.29c1.22-1 2-2.51 2-4.21A5.5 5.5 0 0 0 9.5 2z" />
-                    <line x1="7" y1="18" x2="12" y2="18" />
-                    <line x1="8" y1="21" x2="11" y2="21" />
-                  </svg>
-                  <span className="chat-composer-value" style={{ whiteSpace: "nowrap" }}>{thinkingDisplayLabel}</span>
-                </button>
-                {thinkingDropdownOpen && (
-                  <div style={{
-                    position: "absolute", bottom: "calc(100% + 6px)",
-                    right: 0,
-                    maxWidth: "calc(100vw - 32px)",
-                    zIndex: 100, background: "var(--bg)", border: "1px solid var(--border)",
-                    borderRadius: 8, boxShadow: "0 -4px 16px rgba(0,0,0,0.10)",
-                    overflow: "hidden", minWidth: 180,
-                  }}>
-                    {THINKING_LEVELS.filter((lvl) => {
-                      if (!availableThinkingLevels) return true;
-                      if (lvl === "auto") return true;
-                      return availableThinkingLevels.includes(lvl);
-                    }).map((lvl) => {
-                      const isActive = lvl === "auto"
-                        ? isAutoThinkingSelection
-                        : !isAutoThinkingSelection && resolvedThinkingLevel === lvl;
-                      const desc = t(THINKING_LEVEL_DESC_KEYS[lvl]);
-                      const mappedVal = (lvl !== "auto" && thinkingLevelMap) ? thinkingLevelMap[lvl] : undefined;
-                      const displayLabel = (mappedVal != null && mappedVal !== lvl) ? mappedVal : lvl;
-                      const showOriginal = mappedVal != null && mappedVal !== lvl;
-                      return (
-                        <SelectorRow
-                          key={lvl}
-                          active={isActive}
-                          onSelect={() => {
-                            setThinkingDropdownOpen(false);
-                            if (lvl === "auto") {
-                              if (!isAutoThinkingSelection) onThinkingLevelChange("auto");
-                              return;
-                            }
-                            if (!isActive || isAutoThinkingSelection) onThinkingLevelChange(lvl);
-                          }}
-                          gutter={Boolean(onSetDefaultThinkingLevel)}
-                          star={onSetDefaultThinkingLevel && lvl !== "auto"
-                            ? {
-                                isDefault: savedDefaultThinkingLevel === lvl,
-                                saveLabel: t("chat.saveDefaultThinking"),
-                                defaultLabel: t("chat.defaultThinking"),
-                                onSave: () => {
-                                  setThinkingDropdownOpen(false);
-                                  onSetDefaultThinkingLevel(lvl);
-                                },
-                              }
-                            : undefined}
-                        >
-                          <span style={{ flex: 1 }}>
-                            {displayLabel}
-                            {showOriginal && <span style={{ fontSize: 10, color: "var(--text-dim)", fontFamily: "var(--font-mono)", marginLeft: 5 }}>({lvl})</span>}
-                          </span>
-                          <span style={{ fontSize: 11, color: "var(--text-dim)", marginLeft: 8 }}>{desc}</span>
-                        </SelectorRow>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
             {(!isStreaming || isCompacting) && onCompact && (
               <CompactControl
                 isMobile={isMobile}
@@ -3038,7 +2780,6 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                  aria-label={t("chat.collapseControls")}
                 aria-expanded={true}
                 onClick={() => {
-                  setThinkingDropdownOpen(false);
                   setControlsMenuOpen(false);
                 }}
                 style={{

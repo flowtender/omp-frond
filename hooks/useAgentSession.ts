@@ -47,8 +47,10 @@ import {
 } from "@/lib/streaming-message";
 import type { ContextUsage, GoalStatusInfo, SessionStatsInfo, SlashCommandInfo, ToolEntry } from "@/lib/omp-types";
 import type { ModelPresetView, ModelRoleAssignment } from "@/lib/api-types";
-import { chatModelRolesOf, presetDefaultModel } from "@/lib/model-preset-client";
-import { getNextChatPreset, setNextChatPreset, useNextChatPreset } from "./useNextChatPreset";
+import { chatModelRolesOf } from "@/lib/model-preset-client";
+import { nextChatChoiceOf, roleApplicationCommand, type ChatRolesSnapshot, type RoleApplication } from "@/lib/model-role-edits";
+import { useChatRoleViews } from "./useChatRoleViews";
+import { getNextChatRoles, setNextChatRoles, useNextChatRoles } from "./useNextChatRoles";
 import { bareMcpOpensSettings, isMcpReconnectCommand, isMcpSettingsCommand } from "@/lib/mcp-command";
 import type { OmpSettingsShortcut } from "@/lib/settings-navigation";
 import type { RunHint } from "@/lib/session-run-hint";
@@ -79,8 +81,8 @@ type SessionHistoryContext = {
   configuredThinkingLevel: string | null;
   model: { provider: string; modelId: string } | null;
   modelRole: string | null;
-  /** The preset the chat's latest `model-roles` entry was copied from. */
-  presetName?: string | null;
+  /** The roles the chat's latest `model-roles` entry pins. */
+  chatModelRoles?: ChatRolesSnapshot | null;
   /** Cursor for paging upward: the oldest entry currently loaded. */
   oldestEntryId?: string | null;
   /** Whether the session has entries older than the loaded window. */
@@ -662,15 +664,35 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const modelPresets = opts.modelPresets;
   const modelPresetsRef = useRef(modelPresets);
   modelPresetsRef.current = modelPresets;
-  const nextChatPresetName = useNextChatPreset();
-  // The preset a fresh composer will pin to its chat; one removed or broken since it was chosen is ignored.
-  const nextChatPreset = isNew ? modelPresets?.find((preset) => preset.name === nextChatPresetName && !preset.invalid) : undefined;
-  const activePresetName = isNew ? nextChatPreset?.name ?? null : data?.context.presetName ?? null;
-  const [presetSwitching, setPresetSwitching] = useState(false);
+  const nextChat = useNextChatRoles();
+  // The roles a fresh composer will pin to its chat: a hand-edited set, or the chosen preset (one removed or broken since it was chosen is ignored).
+  const nextChatPreset = isNew && nextChat?.presetName ? modelPresets?.find((preset) => preset.name === nextChat.presetName && !preset.invalid) : undefined;
+  const pinnedRoles: ChatRolesSnapshot | null = isNew
+    ? nextChat?.roles ?? (nextChatPreset ? chatModelRolesOf(nextChatPreset) : null)
+    : data?.context.chatModelRoles ?? null;
+  // The role table the composer shows: the chat's pinned roles resolved, else the global roles.
+  const pinnedRoleViews = useChatRoleViews(session?.cwd ?? newSessionCwd, pinnedRoles, opts.modelsRefreshKey);
+  const roleViews = pinnedRoleViews ?? modelRoles;
+  const activeModelRole = isNew ? nextChat?.activeRole ?? "default" : composerStatus?.modelRole ?? "default";
+  const nextChatModel = isNew && nextChat ? roleViews.find((view) => view.role === activeModelRole)?.resolved : undefined;
+  const nextChatModelProvider = nextChatModel?.provider;
+  const nextChatModelId = nextChatModel?.modelId;
+  const nextChatSelectedModel = useMemo(
+    () => nextChatModelProvider && nextChatModelId ? { provider: nextChatModelProvider, modelId: nextChatModelId } : null,
+    [nextChatModelProvider, nextChatModelId],
+  );
+  // A fresh composer shows the level its role pins until the user picks another. It re-runs when the
+  // level changes underneath it, because loading the models resets the level to the global default.
+  const newChatRoleLevel = isNew ? roleViews.find((view) => view.role === activeModelRole)?.resolved?.thinkingLevel : undefined;
+  useEffect(() => {
+    if (!isNew || sessionIdRef.current || thinkingLevelOverrideRef.current !== null) return;
+    const level = asConcreteThinkingLevel(newChatRoleLevel);
+    if (level && level !== thinkingLevel) setThinkingLevel(level);
+  }, [isNew, newChatRoleLevel, thinkingLevel]);
 
   const currentModel = currentModelOverride ?? data?.context.model ?? pendingModel ?? null;
   const displayModel = isNew
-    ? (newSessionModel ?? (nextChatPreset ? presetDefaultModel(nextChatPreset) : null) ?? newSessionDefaultModel)
+    ? (newSessionModel ?? nextChatSelectedModel ?? newSessionDefaultModel)
     : currentModel;
 
   const sessionStats = useMemo(() => {
@@ -1004,7 +1026,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       // enabledModels scope atomically with AgentSession construction.
       const selectedModel = newSessionModelOverrideRef.current;
       const selectedThinkingLevel = thinkingLevelOverrideRef.current;
-      const nextPreset = modelPresetsRef.current?.find((preset) => preset.name === getNextChatPreset() && !preset.invalid);
+      const choice = getNextChatRoles();
+      const nextPreset = choice?.presetName ? modelPresetsRef.current?.find((preset) => preset.name === choice.presetName && !preset.invalid) : undefined;
+      const pinnedChatRoles = choice?.roles ?? (nextPreset ? chatModelRolesOf(nextPreset) : undefined);
       if (selectedModel) setPendingModel(selectedModel);
       const res = await fetch("/api/agent/new", {
         method: "POST",
@@ -1016,7 +1040,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           ...(selectedThinkingLevel
             ? { thinkingLevel: selectedThinkingLevel }
             : {}),
-          ...(nextPreset ? { modelRoles: chatModelRolesOf(nextPreset) } : {}),
+          ...(pinnedChatRoles ? { modelRoles: pinnedChatRoles } : {}),
         }),
       });
       if (!res.ok) {
@@ -1042,7 +1066,21 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         setPendingModel(result.model);
         if (!selectedModel) setNewSessionDefaultModel(result.model);
       }
-      if (
+      // The chat starts on its default role; a choice of another role switches it now, before any prompt, so no cache is lost.
+      const chosenRole = choice?.activeRole && choice.activeRole !== "default" ? choice.activeRole : null;
+      if (chosenRole) {
+        const switched = await sendAgentCommand<{ provider: string; modelId: string }>(realId, {
+          type: "set_chat_model_roles",
+          activeRole: chosenRole,
+          ...(selectedThinkingLevel ? { activeThinkingLevel: selectedThinkingLevel } : {}),
+        }, runtimeIdRef);
+        if (switched) setPendingModel({ provider: switched.provider, modelId: switched.modelId });
+        setComposerStatus((current) => ({ source: "live", shimmer: current?.shimmer ?? "disabled", modelRole: chosenRole }));
+        if (selectedThinkingLevel && thinkingLevelOverrideRef.current === selectedThinkingLevel) {
+          setThinkingLevel(selectedThinkingLevel);
+          setEffectiveThinkingLevel(undefined);
+        }
+      } else if (
         result.thinkingLevel
         && thinkingLevelOverrideRef.current === selectedThinkingLevel
       ) {
@@ -2593,115 +2631,70 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     await loadContext(sid, leafId);
   }, [addNotice, loadContext]);
 
-  const handleModelChange = useCallback(async (provider: string, modelId: string) => {
+  /**
+   * Apply the composer widget's pending role changes: pin the chat to the new
+   * roles (when they changed) and switch it to the chosen role, in one command
+   * with at most one prompt-cache-loss question. A fresh composer only remembers
+   * the choice for the chat it is about to create (its model, role and level then
+   * start from it); once its session exists the command runs like an open chat's.
+   * Resolves false when nothing was applied: the question was declined or the
+   * switch failed, so the widget keeps its pending changes.
+   */
+  const handleApplyModelRoles = useCallback(async (application: RoleApplication): Promise<boolean> => {
     if (isNew) {
-      const selectedModel = { provider, modelId };
-      newSessionModelOverrideRef.current = selectedModel;
-      setNewSessionModel(selectedModel);
-      setPendingModel(selectedModel);
-      const sid = sessionIdRef.current ?? await ensuringNewSessionRef.current;
-      if (!sid) return;
-      try {
-        await sendAgentCommand(sid, { type: "set_model", provider, modelId }, runtimeIdRef);
-      } catch (e) {
-        console.error("Failed to set model:", e);
+      setNextChatRoles(nextChatChoiceOf(application, getNextChatRoles()));
+      // The roles decide the first model; the level the user sees in the table is explicit.
+      newSessionModelOverrideRef.current = null;
+      setNewSessionModel(null);
+      if (application.activeCell) {
+        thinkingLevelOverrideRef.current = application.activeCell.level;
+        setThinkingLevel(application.activeCell.level);
+        setEffectiveThinkingLevel(undefined);
       }
-      return;
     }
-    const sid = sessionIdRef.current;
-    if (!sid || modelSwitchPendingRef.current) return;
-    const target = { provider, modelId };
+    const sid = sessionIdRef.current ?? (isNew ? await ensuringNewSessionRef.current : null);
+    if (!sid) return true;
+    if (modelSwitchPendingRef.current) return false;
     const previousOverride = currentModelOverride;
+    const target = application.activeCell ? { provider: application.activeCell.provider, modelId: application.activeCell.modelId } : null;
     modelSwitchPendingRef.current = true;
-    setCurrentModelOverride(target);
+    if (target && !isNew) setCurrentModelOverride(target);
     setModelSwitching(true);
     try {
-      if (!await sendAskingCacheLoss(sid, { type: "set_model", provider, modelId })) {
+      const sent = await sendAskingCacheLoss(sid, roleApplicationCommand(application), (result) => {
+        const switched = result as { provider?: string; modelId?: string } | null;
+        if (isNew && switched?.provider && switched.modelId) {
+          const selected = { provider: switched.provider, modelId: switched.modelId };
+          newSessionModelOverrideRef.current = selected;
+          setNewSessionModel(selected);
+          setPendingModel(selected);
+        }
+      });
+      if (!sent) {
         setCurrentModelOverride(previousOverride);
-        return;
+        return false;
       }
       // Pi persists model_change synchronously. Reload the canonical session so
       // the model, thinking level, and active leaf all advance together.
       modelSwitchPendingRef.current = false;
-      await loadSession(sid);
+      if (!isNew) await loadSession(sessionIdRef.current ?? sid);
+      return true;
     } catch (e) {
-      console.error("Failed to set model:", e);
       modelSwitchPendingRef.current = false;
       setCurrentModelOverride(previousOverride);
       addNotice({
         type: "error",
-        message: `Failed to switch model: ${e instanceof Error ? e.message : String(e)}`,
+        message: `Failed to switch model roles: ${e instanceof Error ? e.message : String(e)}`,
       });
       // A failed response can still follow a server-side write (for example, a
       // dropped connection), so let the session file settle the displayed model.
-      await loadSession(sid);
+      if (!isNew) await loadSession(sessionIdRef.current ?? sid);
+      return false;
     } finally {
       modelSwitchPendingRef.current = false;
       setModelSwitching(false);
     }
   }, [addNotice, currentModelOverride, isNew, loadSession, sendAskingCacheLoss, setNewSessionModel]);
-
-  /**
-   * Switch the session onto the model configured for one of omp's roles.
-   *
-   * The role is sent along, not just the model, so the transcript records which
-   * role drove the change — the same thing `/model` does in the TUI, and what
-   * lets omp resolve retry fallbacks for that role later.
-   */
-  const handleRoleModelChange = useCallback(async (role: string) => {
-    const assignment = modelRoles.find((candidate) => candidate.role === role);
-    const resolved = assignment?.resolved;
-    if (!resolved) return;
-
-    if (isNew) {
-      const selectedModel = { provider: resolved.provider, modelId: resolved.modelId };
-      const selectedThinkingLevel = resolved.thinkingLevel as ThinkingLevelOption | undefined;
-      // A role selector can pin a level (`provider/model:high`). Preserve that
-      // pin for deferred creation so the initial AgentSession receives it.
-      thinkingLevelOverrideRef.current = selectedThinkingLevel ?? null;
-      setThinkingLevel(selectedThinkingLevel ?? "auto");
-      setEffectiveThinkingLevel(undefined);
-      newSessionModelOverrideRef.current = selectedModel;
-      setNewSessionModel(selectedModel);
-      setPendingModel(selectedModel);
-    }
-    const sid = sessionIdRef.current ?? (isNew ? await ensuringNewSessionRef.current : null);
-    if (!sid) return;
-    try {
-      if (!await sendAskingCacheLoss(sid, { type: "set_role_model", role })) return;
-      if (!isNew) await loadSession(sessionIdRef.current ?? sid);
-    } catch (e) {
-      console.error("Failed to set role model:", e);
-    }
-  }, [isNew, loadSession, modelRoles, sendAskingCacheLoss, setNewSessionModel]);
-
-  /**
-   * Pin the chat to a model preset's roles. A fresh composer only remembers the
-   * choice for the chat it is about to create; an open chat switches its model and
-   * roles now, which the server records as a new `model-roles` entry.
-   */
-  const handleModelPresetChange = useCallback(async (name: string) => {
-    const preset = modelPresetsRef.current?.find((candidate) => candidate.name === name && !candidate.invalid);
-    if (!preset) return;
-    if (isNew) {
-      setNextChatPreset(name);
-      // The preset decides the first model and thinking level, unless the user picks again.
-      newSessionModelOverrideRef.current = null;
-      thinkingLevelOverrideRef.current = null;
-      setNewSessionModel(null);
-    }
-    const sid = sessionIdRef.current ?? (isNew ? await ensuringNewSessionRef.current : null);
-    if (!sid) return;
-    setPresetSwitching(true);
-    try {
-      if (!await sendAskingCacheLoss(sid, { type: "set_chat_model_roles", modelRoles: chatModelRolesOf(preset) })) return;
-      if (!isNew) await loadSession(sessionIdRef.current ?? sid);
-    } catch (e) {
-      addNotice({ type: "error", message: `Failed to switch preset: ${e instanceof Error ? e.message : String(e)}` });
-    } finally {
-      setPresetSwitching(false);
-    }
-  }, [addNotice, isNew, loadSession, sendAskingCacheLoss, setNewSessionModel]);
 
   /**
    * Handoff compaction keeps the composer busy through the existing agent-running
@@ -3130,91 +3123,36 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     }
   }, [opts.chatInputRef, addNotice]);
 
-  const handleThinkingLevelChange = useCallback(async (level: ThinkingLevelOption) => {
-    setThinkingLevel(level);
-    if (isNew && !sessionIdRef.current) {
-      thinkingLevelOverrideRef.current = level;
-    }
-    setEffectiveThinkingLevel(undefined);
-    const sid = sessionIdRef.current ?? await ensuringNewSessionRef.current;
-    if (!sid) return;
-    try {
-      // A kept cache leaves the level as it was; the reload below shows it again.
-      await sendAskingCacheLoss(sid, { type: "set_thinking_level", level });
-      await loadSession(sid);
-    } catch (e) {
-      console.error("Failed to set thinking level:", e);
-      addNotice({ type: "error", message: "Failed to set thinking level" });
-      await loadSession(sid);
-    }
-  }, [isNew, loadSession, addNotice, sendAskingCacheLoss]);
-
-  // The selectors' star is the explicit Ctrl+S equivalent: it saves the global
-  // default new sessions start with and also selects it for this chat. This
-  // server stores defaults as model roles, so the star writes the `default`
-  // role selector `provider/modelId[:level]` — the `:level` suffix is exactly
-  // the starred reasoning level.
-  const saveDefaultPreferences = useCallback(async (
-    edit: { provider: string; modelId: string } | { thinkingLevel: ConcreteThinkingLevel },
-  ) => {
-    const cwd = newSessionCwd ?? session?.cwd;
-    const model = newSessionDefaultModel ?? displayModel;
-    let selector: string;
-    if ("provider" in edit) {
-      selector = `${edit.provider}/${edit.modelId}${savedDefaultThinkingLevel ? `:${savedDefaultThinkingLevel}` : ""}`;
-    } else if (model) {
-      selector = `${model.provider}/${model.modelId}:${edit.thinkingLevel}`;
-    } else {
-      throw new Error("Pick a default model before starring a reasoning level");
-    }
-    const res = await fetch("/api/model-roles", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...(cwd ? { cwd } : {}), role: "default", selector, scope: "global" }),
-    });
-    if (res.ok) return;
-    let detail = "";
-    try {
-      const body: unknown = await res.json();
-      if (body && typeof body === "object" && "error" in body && typeof body.error === "string") detail = body.error;
-    } catch {
-      // Non-JSON error responses fall back to the HTTP status.
-    }
-    throw new Error(detail || `HTTP ${res.status}`);
-  }, [displayModel, newSessionCwd, newSessionDefaultModel, savedDefaultThinkingLevel, session?.cwd]);
-
   const reloadModelsQuietly = useCallback(() => {
     // The star already updated the marker; a failed refresh keeps the old list.
     loadModels().catch(() => {});
   }, [loadModels]);
 
+  // The model list's star saves the global `default` role as `provider/modelId`,
+  // keeping the `:level` suffix the role already carries. It changes no chat:
+  // the widget selects the starred model for the role it is editing.
   const handleSetDefaultModel = useCallback(async (provider: string, modelId: string) => {
+    const cwd = newSessionCwd ?? session?.cwd;
+    const selector = `${provider}/${modelId}${savedDefaultThinkingLevel ? `:${savedDefaultThinkingLevel}` : ""}`;
     try {
-      await saveDefaultPreferences({ provider, modelId });
+      const res = await fetch("/api/model-roles", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...(cwd ? { cwd } : {}), role: "default", selector, scope: "global" }),
+      });
+      if (!res.ok) {
+        const body: unknown = await res.json().catch(() => null);
+        const detail = body && typeof body === "object" && "error" in body && typeof body.error === "string" ? body.error : "";
+        throw new Error(detail || `HTTP ${res.status}`);
+      }
     } catch (e) {
       addNotice({ type: "error", message: `Failed to save default model: ${e instanceof Error ? e.message : String(e)}` });
       return;
     }
     addNotice({ type: "success", message: `Default model: ${provider}/${modelId}` });
     setNewSessionDefaultModel({ provider, modelId });
-    if (displayModel?.provider !== provider || displayModel?.modelId !== modelId) {
-      await handleModelChange(provider, modelId);
-    }
     reloadModelsQuietly();
-  }, [addNotice, displayModel, handleModelChange, reloadModelsQuietly, saveDefaultPreferences]);
-
-  const handleSetDefaultThinkingLevel = useCallback(async (level: ConcreteThinkingLevel) => {
-    try {
-      await saveDefaultPreferences({ thinkingLevel: level });
-    } catch (e) {
-      addNotice({ type: "error", message: `Failed to save default reasoning level: ${e instanceof Error ? e.message : String(e)}` });
-      return;
-    }
-    addNotice({ type: "success", message: `Default reasoning level: ${level}` });
-    setSavedDefaultThinkingLevel(level);
-    if (thinkingLevel !== level) await handleThinkingLevelChange(level);
-    reloadModelsQuietly();
-  }, [addNotice, handleThinkingLevelChange, reloadModelsQuietly, saveDefaultPreferences, thinkingLevel]);
+  }, [addNotice, newSessionCwd, reloadModelsQuietly, savedDefaultThinkingLevel, session?.cwd]);
 
   const dismissCompactError = useCallback(() => setCompactError(null), []);
 
@@ -3614,7 +3552,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   return {
     // State
     data, loading, error, activeLeafId, messages, activeToolResults, entryIds, messageKeys, historyCursor, hasEarlierMessages, earlierTurnCount, streamingStore,
-    agentRunning, modelNames, modelList, modelError, modelScopeWarnings, modelThinkingLevels, modelThinkingLevelMaps, modelRoles, newSessionModel, thinkingLevel,
+    agentRunning, modelNames, modelList, modelError, modelScopeWarnings, modelThinkingLevels, modelThinkingLevelMaps, modelRoles: roleViews, pinnedRoles, activeModelRole, newSessionModel, thinkingLevel,
     effectiveThinkingLevel,
     retryInfo, contextUsage, promptCache, systemPrompt, forkingEntryId,
     isCompacting, compactError, compactResult, currentModel, displayModel, modelSwitching, sessionStats, autoCompactionEnabled,
@@ -3623,12 +3561,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     notices: noticeState.visible, extensionDialog, queuedExtensionDialogs, extensionCustomUi, hiddenCustomViews, extensionStatuses, extensionWidgets, respondToExtensionUi, sendExtensionCustomInput,
     addNotice,
     setNoticePaused: setPausedNoticeId,
-    isAutoModelSelection: isNew && newSessionModel === null,
-    isAutoThinkingSelection: thinkingLevel === "auto",
     composerStatus,
     sessionAccent: data?.sessionAccent,
     defaultModel: newSessionDefaultModel,
-    savedDefaultThinkingLevel,
     agentPhase,
     isNew,
     editEntryId,
@@ -3640,7 +3575,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     sessionIdRef, eventSourceRef, scrollContainerRef,
     lastUserMsgRef,
     // Actions
-    handleSend, handleAbort, handleFork, handleNavigate, handleModelChange, handleRoleModelChange, handleModelPresetChange, activePresetName, presetSwitching,
+    handleSend, handleAbort, handleFork, handleNavigate, handleApplyModelRoles,
     handleCompact, handleSteer, handleFollowUp, handlePromptWithStreamingBehavior, handleAbortCompaction,
     dismissCompactError,
     handleRecallQueue,
@@ -3648,7 +3583,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     handleEditContent,
     // Present only while a history edit is pending.
     cancelEdit: editEntryId ? cancelEdit : undefined,
-    handleThinkingLevelChange, handleSetDefaultModel, handleSetDefaultThinkingLevel, loadTools, loadSlashCommands, setActiveLeafId, setData, setMessages, loadContext,
+    handleSetDefaultModel, loadTools, loadSlashCommands, setActiveLeafId, setData, setMessages, loadContext,
     scrollToBottom, scrollUserMsgToTop, scrollToMessage,
     dispatch, setAgentRunning, setForkingEntryId,
     bashRunning, pendingBash,

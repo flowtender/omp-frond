@@ -1,6 +1,7 @@
 /** Shared TypeScript types. */
 
 import type { FormDialogForm } from "./form-dialog-types";
+import type { ChatRolesSnapshot } from "./model-role-edits";
 
 // Types mirrored from pi-mono coding-agent session-manager
 
@@ -548,6 +549,6 @@ export interface SessionContext {
   configuredThinkingLevel: string | null;
   model: { provider: string; modelId: string } | null;
   modelRole: string | null;
-  /** The preset the chat's latest `model-roles` entry was copied from; null without an entry or a preset name. */
-  presetName: string | null;
+  /** The roles the chat's latest `model-roles` entry pins; null without an entry. */
+  chatModelRoles: ChatRolesSnapshot | null;
 }

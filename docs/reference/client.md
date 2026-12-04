@@ -10,10 +10,10 @@ Mobile keyboard, audio, composer run states, the file tree, source view, uploads
 - `useViewportHeight()` sets `<html data-keyboard-open>` in the same check. Under `(max-width: 640px), (pointer: coarse) and (max-height: 500px)`, `app/globals.css` then:
   - hides `.extension-status-shelf`, `.chat-input-controls` and `.new-session-context`;
   - sets `.chat-content` bottom padding to 0 and `.chat-input-shell` bottom padding to 6 px;
-  - keeps `.chat-input-controls` while it contains an open model picker (`:not(:has(.model-selector [role="listbox"]))`, a rule of its own so a browser without `:has()` drops only that rule).
+  - keeps `.chat-input-controls` while it contains an open model list in the preset widget (`:not(:has(.role-widget [role="listbox"]))`, a rule of its own so a browser without `:has()` drops only that rule).
 - Outside that media query, `html[data-keyboard-open]` still removes the safe-area bottom padding of `.terminal-extra-keys` and `.sidebar-sheet` (`app/sidebar-menu.css`).
 - `components/MobilePwaLayout.test.mjs` asserts that each class the keyboard rules target exists on its component, and that `app/layout.tsx` sets `viewportFit: "cover"`, `interactiveWidget: "resizes-content"` and `statusBarStyle: "default"`.
-- `ModelSelector` re-measures its trigger when `<html>` changes its `style` or `data-keyboard-open` attribute, and on window and `visualViewport` `resize` and `scroll`. It places its panel with `visualViewport.offsetTop`, `height` and `width`.
+- The preset widget's popup hangs from its button with `usePopupPlacement()` and flips to the side with room. On a phone `ModelPresetSwitcher` shifts it to 8 px from the screen's left edge and sizes it to `min(440px, 100vw - 16px)`.
 - Bottom-fixed mobile UI sits inside `--app-viewport-height`, not at `bottom: 0`: `.sidebar-container` and `.right-panel-container` are pinned to the top with that height (`app/globals.css`), `AppShell` sizes its root to it, and `.sidebar-sheet-layer` (`app/sidebar-menu.css`) is a layer of that height with the sheet at its bottom.
 
 ## Screen wake lock

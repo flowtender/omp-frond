@@ -253,7 +253,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
 
   const {
     loading, error, messages, activeToolResults, entryIds, messageKeys, historyCursor, hasEarlierMessages, earlierTurnCount, streamingStore,
-    agentRunning, bashRunning, pendingBash, modelNames, modelList, modelError, modelScopeWarnings, modelThinkingLevels, modelThinkingLevelMaps, modelRoles, thinkingLevel,
+    agentRunning, bashRunning, pendingBash, modelNames, modelList, modelError, modelScopeWarnings, modelThinkingLevels, modelRoles, thinkingLevel,
     effectiveThinkingLevel,
     composerStatus,
     sessionAccent,
@@ -262,10 +262,9 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     slashCommands, slashCommandsLoading, queuedMessages, subagents,
     backgroundJobs, todoPhases,
     notices, extensionDialog, queuedExtensionDialogs, extensionCustomUi, hiddenCustomViews, extensionStatuses, extensionWidgets, respondToExtensionUi, sendExtensionCustomInput, setNoticePaused, addNotice,
-    isAutoModelSelection,
-    isAutoThinkingSelection,
     defaultModel,
-    savedDefaultThinkingLevel,
+    pinnedRoles,
+    activeModelRole,
     agentPhase,
     isNew,
     editEntryId,
@@ -273,12 +272,12 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     goalStatus,
     sessionIdRef, scrollContainerRef,
     lastUserMsgRef, promptAnchorActive,
-    handleSend, handleAbort, handleFork, handleEditContent, cancelEdit, handleModelChange, handleRoleModelChange, handleModelPresetChange, activePresetName, presetSwitching,
+    handleSend, handleAbort, handleFork, handleEditContent, cancelEdit, handleApplyModelRoles,
     handleCompact, handleSteer, handleFollowUp, handlePromptWithStreamingBehavior, handleAbortCompaction,
     dismissCompactError,
     handleRecallQueue,
     handleBuiltinSlashCommand,
-    handleThinkingLevelChange, handleSetDefaultModel, handleSetDefaultThinkingLevel, loadSlashCommands, scrollUserMsgToTop,
+    handleSetDefaultModel, loadSlashCommands, scrollUserMsgToTop,
     loadContext, activeLeafId, scrollToBottom, scrollToMessage, resumeAutoFollow, autoFollowPaused,
   } = useAgentSession({
     openingId,
@@ -1098,14 +1097,6 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     }
   }, [promptAnchorActive, autoFollowPaused, pendingScrollRestore, agentRunning, bashRunning, scrollToBottom]);
   useLayoutEffect(() => updatePromptAnchor(), [isStreaming, hasStreamingContent, updatePromptAnchor]);
-  const availableThinkingLevels = displayModelValue
-    ? (modelThinkingLevels[`${displayModelValue.provider}:${displayModelValue.modelId}`] ?? null)
-    : null;
-
-  const currentThinkingLevelMap = displayModelValue
-    ? (modelThinkingLevelMaps[`${displayModelValue.provider}:${displayModelValue.modelId}`] ?? null)
-    : null;
-
   const chatInputElement = (
     <ChatInput
       ref={chatInputRef}
@@ -1116,20 +1107,17 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
       onPromptWithStreamingBehavior={agentRunning ? handlePromptWithStreamingBehavior : undefined}
       isStreaming={sessionBusy}
       model={displayModelValue}
-      isAutoModelSelection={isAutoModelSelection}
       modelNames={modelNames}
       modelList={modelList}
       modelError={modelError}
       modelScopeWarnings={modelScopeWarnings}
-      onModelChange={handleModelChange}
       modelRoles={modelRoles}
+      pinnedModelRoles={pinnedRoles}
+      activeModelRole={activeModelRole}
       composerStatus={composerStatus}
       sessionAccent={sessionAccent}
-      onRoleModelChange={handleRoleModelChange}
       modelPresets={modelPresets}
-      activeModelPresetName={activePresetName}
-      onActivateModelPreset={handleModelPresetChange}
-      modelPresetBusy={presetSwitching}
+      onApplyModelRoles={session || isNew ? handleApplyModelRoles : undefined}
       modelSwitching={modelSwitching}
       defaultModel={defaultModel}
       onSetDefaultModel={handleSetDefaultModel}
@@ -1141,12 +1129,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
       compactResult={compactResult}
       thinkingLevel={thinkingLevel}
       effectiveThinkingLevel={effectiveThinkingLevel}
-      isAutoThinkingSelection={isAutoThinkingSelection}
-      onThinkingLevelChange={session || isNew ? handleThinkingLevelChange : undefined}
-      availableThinkingLevels={availableThinkingLevels}
-      thinkingLevelMap={currentThinkingLevelMap}
-      savedDefaultThinkingLevel={savedDefaultThinkingLevel}
-      onSetDefaultThinkingLevel={session || isNew ? handleSetDefaultThinkingLevel : undefined}
+      modelThinkingLevels={modelThinkingLevels}
       retryInfo={retryInfo}
       queuedMessages={queuedMessages}
       contextUsage={contextUsage}

@@ -49,7 +49,7 @@ import { hasActiveSessionLivenessProvider } from "./session-liveness";
 import { isNestedToolExecutionEvent } from "./tool-execution-events";
 import { resolveSessionSystemPrompts } from "./session-system-prompt";
 import { readDefaultModelRole } from "./model-roles";
-import { appendChatModelRoles, applyChatModelRoles, chatLocalSettings, overlayChatModelRoles, parseChatModelRolesInput, readChatModelRoles, resetChatModelRoles, type ChatModelRoles } from "./chat-model-roles";
+import { appendChatModelRoles, applyChatModelRoles, chatLocalSettings, overlayChatModelRoles, parseActiveRoleInput, parseChatModelRolesInput, readChatModelRoles, resetChatModelRoles, type ChatModelRoles } from "./chat-model-roles";
 import { getOmpRuntime, getSettingsForCwd } from "./omp-runtime";
 import { isMcpReconnectCommand } from "./mcp-command";
 import { isStreamingBuiltinSlashCommand } from "./slash-command-streaming";
@@ -732,16 +732,17 @@ export class AgentSessionWrapper {
     this.inner.setTitleSystemPrompt?.(titlePrompt);
   }
 
-  /** The model the `default` role resolves to now, and the thinking level a switch to it applies. */
-  private resolveDefaultRoleSwitch(presetThinkingLevel: string | undefined) {
-    const resolved = this.inner.resolveRoleModelWithThinking("default");
-    if (!resolved.model) throw new Error(`No model configured for role "default"`);
-    const thinkingLevel = defaultRoleThinkingLevel(resolved, presetThinkingLevel, getSetting<string>(this.inner.settings, "defaultThinkingLevel"));
+  /** The model `role` resolves to now, and the thinking level a switch to it applies: an explicit one, else as `defaultRoleThinkingLevel` decides. */
+  private resolveRoleSwitch(role: string, presetThinkingLevel: string | undefined, explicitThinkingLevel?: string) {
+    const resolved = this.inner.resolveRoleModelWithThinking(role);
+    if (!resolved.model) throw new Error(`No model configured for role "${role}"`);
+    const thinkingLevel = explicitThinkingLevel
+      ?? defaultRoleThinkingLevel(resolved, presetThinkingLevel, getSetting<string>(this.inner.settings, "defaultThinkingLevel"));
     return { model: resolved.model, thinkingLevel };
   }
 
-  private async switchToDefaultRole(target: { model: ModelLike; thinkingLevel: string | undefined }) {
-    await this.inner.setModel(target.model, "default");
+  private async switchToRole(target: { model: ModelLike; thinkingLevel: string | undefined }, role: string) {
+    await this.inner.setModel(target.model, role);
     if (target.thinkingLevel) this.inner.setThinkingLevel(target.thinkingLevel);
     invalidateModelsCache();
     invalidateSessionListCache();
@@ -1783,24 +1784,28 @@ export class AgentSessionWrapper {
         // switch to the default role, as omp's `/modelpreset switch` does. The route asked
         // about a warm cache before writing anything.
         await this.inner.settings.reloadFromDisk({ includeParents: true });
-        return this.switchToDefaultRole(this.resolveDefaultRoleSwitch(typeof command.thinkingLevel === "string" ? command.thinkingLevel : undefined));
+        return this.switchToRole(this.resolveRoleSwitch("default", typeof command.thinkingLevel === "string" ? command.thinkingLevel : undefined), "default");
       }
 
       case "set_chat_model_roles": {
-        // The composer's preset selector pins this chat to a new role snapshot (ADR 0012). The
-        // roles are applied before the switch is resolved and put back when it is refused.
-        const roles = parseChatModelRolesInput(command.modelRoles);
+        // The composer's preset widget pins this chat to a new role snapshot (ADR 0012) and
+        // switches it to a role. Without a snapshot only the switch happens. The roles are
+        // applied before the switch is resolved and put back when it is refused.
+        const roles = command.modelRoles === undefined ? undefined : parseChatModelRolesInput(command.modelRoles);
+        const active = parseActiveRoleInput(command);
         const previous = readChatModelRoles(this.inner.sessionManager.getBranch());
-        applyChatModelRoles(this.inner.settings, roles);
+        if (roles) applyChatModelRoles(this.inner.settings, roles);
         try {
-          const target = this.resolveDefaultRoleSwitch(roles.defaultThinkingLevel);
+          const target = this.resolveRoleSwitch(active.role, roles?.defaultThinkingLevel, active.thinkingLevel);
           this.confirmPromptCacheLoss(this.promptCacheChangeFor({ model: target.model, thinkingLevel: target.thinkingLevel }), command.confirmCacheLoss === true);
-          const switched = await this.switchToDefaultRole(target);
-          appendChatModelRoles(this.inner.sessionManager, roles);
+          const switched = await this.switchToRole(target, active.role);
+          if (roles) appendChatModelRoles(this.inner.sessionManager, roles);
           return switched;
         } catch (error) {
-          if (previous) applyChatModelRoles(this.inner.settings, previous);
-          else resetChatModelRoles(this.inner.settings);
+          if (roles) {
+            if (previous) applyChatModelRoles(this.inner.settings, previous);
+            else resetChatModelRoles(this.inner.settings);
+          }
           throw error;
         }
       }

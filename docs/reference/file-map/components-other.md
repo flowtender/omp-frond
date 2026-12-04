@@ -10,6 +10,7 @@ components/DirectoryPicker.tsx         A React modal dialog that lets users brow
 components/ExtensionSourcePane.tsx     Read-only source viewer for a standalone extension's files, with a file picker, syntax-highlight and Prettier formatting toggles.
 components/FrontmatterCard.tsx         React component that renders a markdown file's frontmatter as a card, showing title, tags, and key-value rows with links for URLs.
 components/GoalBar.tsx                 Shows the session's goal above the composer: its objective, running or paused state, and tokens left or used.
+components/ModelPresetSwitcher.tsx     Composer widget that names the model, role and reasoning level a chat runs on, and edits the chat's model roles, active role and reasoning together from one popup.
 components/ModelRoleRows.tsx           Per-role model picker + thinking strip, shared by roles and preset drafts.
 components/NewSessionContextBar.tsx    The bar in the new-session page header where a fresh composer picks its project, worktree and worker, each pick restarting the composer in that folder.
 components/OmpWordmark.tsx             A React component rendering the omp wordmark, an inline SVG pi-shaped mark with a gradient beside a bold label.
@@ -20,6 +21,7 @@ components/PromptCacheLossDialog.tsx   Asks before a model/thinking/reload chang
 components/PromptEditorDialog.tsx      Asks the Prompts editor's two questions, force-saving over a changed file and saving a blank base prompt, as a dialog above Settings.
 components/ProviderIcon.tsx            Maps model provider IDs to brand icons and renders each as an SVG, with an initials badge for unknown providers.
 components/ProviderUsageStats.tsx      Renders provider usage windows and free-reset counts as compact stats-bar readouts, tooltip lines, and popover rows.
+components/RoleTag.tsx                 Renders a model role's tag in the colour omp's theme gives the role.
 components/SelectorRow.tsx             A menu row component that selects on click and shows a default-marker star or a hover-revealed save-as-default button in its right gutter.
 components/SessionTree.tsx             A virtualized sidebar tree component that renders session families grouped by project, pinned sessions, and footer links, keeping only scroll position, viewport size, focus, and drag state locally while all other state …
 components/SettingsIcons.tsx           Renders the stroke icons that mark rows in Settings: collapsing braces and the compaction recycle arrows.
