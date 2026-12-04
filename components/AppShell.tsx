@@ -1973,22 +1973,18 @@ export function AppShell() {
         0% {
           opacity: 0;
           transform: translateY(-24px);
-          filter: blur(6px);
-          box-shadow: 0 2px 8px rgba(0,0,0,0);
+        }
+        55%, 100% {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      @keyframes session-info-tint {
+        0%, 100% {
+          opacity: 0;
         }
         55% {
           opacity: 1;
-          transform: translateY(0);
-          filter: blur(0);
-          background: color-mix(in srgb, var(--accent) 8%, var(--bg-panel));
-          box-shadow: 0 18px 44px rgba(37,99,235,0.16);
-        }
-        100% {
-          opacity: 1;
-          transform: translateY(0);
-          filter: blur(0);
-          background: var(--bg-panel);
-          box-shadow: 0 10px 28px rgba(0,0,0,0.10);
         }
       }
       @keyframes session-info-light-wash {
@@ -2009,7 +2005,16 @@ export function AppShell() {
         overflow: hidden;
         transform-origin: top right;
         animation: session-info-pop 360ms ease-out both;
-        will-change: transform, opacity, filter, background, box-shadow;
+        will-change: transform, opacity;
+      }
+      .session-info-popover::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0;
+        background: color-mix(in srgb, var(--accent) 8%, transparent);
+        animation: session-info-tint 360ms ease-out both;
       }
       .session-info-popover::after {
         content: "";
@@ -2024,6 +2029,7 @@ export function AppShell() {
       }
       @media (prefers-reduced-motion: reduce) {
         .session-info-popover,
+        .session-info-popover::before,
         .session-info-popover::after {
           animation: none;
         }

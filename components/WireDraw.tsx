@@ -1,4 +1,4 @@
-/** Draws a live token-flow rail in with compositor-only scale and opacity animations on overlay pieces, while the real rail stays hidden until the draw ends. */
+/** Draws a live token-flow rail in with compositor-only scale and opacity animations on overlay pieces, while the real rail stays hidden until the overlay's timer ends. */
 
 import { useContext, useLayoutEffect, useRef } from "react";
 import { ChatAnimationsContext } from "@/hooks/useChatAnimations";
@@ -34,8 +34,8 @@ function createPiece(piece: WirePiece): { element: Element; frames: Keyframe[] }
   return { element, frames: [{ opacity: 0 }, { opacity: 1 }] };
 }
 
-/** Mount while the rail's own `chat-wire-draw` animation runs: the pieces start on its clock and the layer empties when it ends. A rail whose animation waits for a condition is picked up when the animation starts. */
-export function WireDraw({ rail }: { rail: "input" | "output" | "handoff" }) {
+/** Mount while the layer's own `chat-wire-draw` timer runs: the pieces start on its clock, the layer empties when it ends, and `onDrawn` tells the row its rail is drawn. A layer whose timer waits for a condition is picked up when the timer starts. */
+export function WireDraw({ rail, onDrawn }: { rail: "input" | "output" | "handoff"; onDrawn?: () => void }) {
   const duration = useContext(ChatAnimationsContext);
   const layer = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
@@ -45,7 +45,7 @@ export function WireDraw({ rail }: { rail: "input" | "output" | "handoff" }) {
     let finished = false;
     let current: { animation: Animation; d: string } | undefined;
     const draw = () => {
-      const drawing = path.getAnimations().find((animation) => (animation as CSSAnimation).animationName === "chat-wire-draw");
+      const drawing = overlay.getAnimations().find((animation) => (animation as CSSAnimation).animationName === "chat-wire-draw");
       const d = path.getAttribute("d");
       const pieces = d ? wireDrawPieces(d) : undefined;
       if (finished || !drawing || !d || !pieces || (current?.animation === drawing && current.d === d)) return;
@@ -67,14 +67,14 @@ export function WireDraw({ rail }: { rail: "input" | "output" | "handoff" }) {
     draw();
     const observer = new MutationObserver(draw);
     observer.observe(path, { attributes: true, attributeFilter: ["d"] });
-    path.addEventListener("animationstart", draw);
-    path.addEventListener("animationend", finish, { once: true });
+    overlay.addEventListener("animationstart", draw);
+    overlay.addEventListener("animationend", finish, { once: true });
     return () => {
       observer.disconnect();
-      path.removeEventListener("animationstart", draw);
-      path.removeEventListener("animationend", finish);
+      overlay.removeEventListener("animationstart", draw);
+      overlay.removeEventListener("animationend", finish);
       overlay.replaceChildren();
     };
   }, [rail, duration]);
-  return <span ref={layer} className="token-flow-draw" aria-hidden="true" />;
+  return <span ref={layer} className="token-flow-draw" aria-hidden="true" onAnimationEnd={onDrawn} />;
 }

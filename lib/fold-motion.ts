@@ -1,4 +1,4 @@
-/** Computes the tilt of a transcript fold's content and the shifts of the rows below it. A fold opens by tilting its content about its top edge, without perspective; tilt and shifts are transforms, so they animate off the main thread. */
+/** Computes a transcript fold's content tilt, the shifts of the rows below it and the scroll offsets of a collapse. A fold opens by tilting its content about its top edge, without perspective; tilt and shifts are transforms, so they animate off the main thread. */
 
 /** Keyframes sampled along a sweep; the shift is not linear in time, so it is drawn as a polyline. */
 export const FOLD_SAMPLES = 12;
@@ -41,6 +41,17 @@ export function foldShifts(sweep: FoldSweep, extent: number, layoutOpen: boolean
     shifts.push(extent * (foldOpenShareAt(sweep, i / FOLD_SAMPLES) - (layoutOpen ? 1 : 0)));
   }
   return shifts;
+}
+
+/**
+ * The scroll offset the old layout would have shown at each sample of a collapse. Without `keepsAnchor` the reader keeps their
+ * offset for as long as the shrinking range `reach` allows; with it the offset follows the shift so a toggle below the fold stays where it was.
+ */
+export function foldScrollOffsets(shifts: number[], scrollTop: number, reach: number, keepsAnchor: boolean) {
+  return shifts.map((shift) => {
+    const wanted = keepsAnchor ? scrollTop - shifts[0] + shift : scrollTop;
+    return Math.min(Math.max(0, wanted), reach + Math.max(0, shift));
+  });
 }
 
 /** The elements after `anchor` in document order within `scroller`, skipping those so far below that they never reach the view. */

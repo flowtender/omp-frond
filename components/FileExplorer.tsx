@@ -1184,7 +1184,7 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
             </div>
             {uploadPhase === "uploading" && (
               <div style={{ height: 3, marginTop: 4, overflow: "hidden", borderRadius: 2, background: "var(--border)" }}>
-                <div style={{ width: `${uploadProgress}%`, height: "100%", background: "var(--text-muted)", transition: "width 120ms ease" }} />
+                <div style={{ width: "100%", height: "100%", background: "var(--text-muted)", transform: `scaleX(${uploadProgress / 100})`, transformOrigin: "left", transition: "transform 120ms ease" }} />
               </div>
             )}
           </div>

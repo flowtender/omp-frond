@@ -114,7 +114,11 @@ export function ProcessDetailsGroup({ messageCount, requestCount = 0, toolCallCo
     };
     body = (
       <div className="transcript-process transcript-flow-fold-group" data-transcript-fold={collapsed ? "collapsed" : "expanded"} data-fold-moving={bracketsMoving ? "" : undefined}>
-        <div ref={bracketRef} className="transcript-fold-brackets" aria-hidden="true"><div className="transcript-fold-bracket-end" /></div>
+        <div ref={bracketRef} className="transcript-fold-brackets" aria-hidden="true">
+          {["transcript-fold-bracket-top", "transcript-fold-bracket-end"].map((end) => (
+            <div key={end} className={end}><span className="transcript-fold-bracket-cap" /><span className="transcript-fold-bracket-line" /><span className="transcript-fold-bracket-cap" /></div>
+          ))}
+        </div>
         {showDetails ? (
           <>
             {measureBrackets && (

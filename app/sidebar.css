@@ -1199,9 +1199,8 @@ a.session-tree-main {
    both (a landscape phone, a short window) shrinks the files, never past
    their header row: the sessions' zero basis freezes them at their minimum,
    so the files take the whole shortfall and nothing runs past the root.
-   Folded, it is its header row alone (28px and its line, a height in pixels
-   so a fold can move to it), at the bottom, and the sessions take the
-   rest. */
+   Folded, it is its header row alone (28px and its line), at the bottom,
+   and the sessions take the rest. */
 .session-sidebar.is-files-below .sidebar-sessions-panel {
   flex-basis: 0;
   min-height: 120px;
@@ -1220,16 +1219,33 @@ a.session-tree-main {
 
 /* A fold or an unfold (only those: .is-files-folding is on the root while
    one runs, never for a drag, keys, a window resize or a layout switch)
-   moves the files' height between the separator's and the header row's,
-   the sessions growing or shrinking to match, and the toast above them
-   with it. The body shows from the start of an unfold and stays, inert,
-   to the end of a fold (SessionSidebar.tsx). */
-.session-sidebar.is-files-below.is-files-folding .sidebar-files-panel {
-  transition: height 180ms ease-out;
+   takes the layout it ends in at once, and the files section and the toast
+   above it slide from where the old layout had them by transform
+   (useFilesFoldSlide in hooks/useSidebarMotion.ts, which also sets
+   --sidebar-fold-shift, the distance the section moves). The body shows from
+   the start of an unfold and stays, inert, to the end of a fold
+   (SessionSidebar.tsx). The section is opaque while it slides over the
+   sessions. */
+.session-sidebar.is-files-below.is-files-folding .sidebar-files-panel,
+.session-sidebar.is-files-below.is-files-folding .sidebar-files-body {
+  background: var(--bg-panel);
 }
 
-.session-sidebar.is-files-below.is-files-folding .sidebar-toast-region {
-  transition: bottom 180ms ease-out;
+/* Folding, the section is its header row alone, and its body keeps the
+   size it had as the root's edge clips it. */
+.session-sidebar.is-files-below.is-files-collapsed.is-files-folding .sidebar-files-panel {
+  overflow: visible;
+}
+
+.session-sidebar.is-files-below.is-files-collapsed.is-files-folding .sidebar-files-body {
+  flex: none;
+  height: var(--sidebar-fold-shift);
+}
+
+/* Unfolding, the sessions keep their old size under the section until it
+   has slid up. */
+.session-sidebar.is-files-below:not(.is-files-collapsed).is-files-folding .sidebar-sessions-panel {
+  margin-bottom: calc(var(--sidebar-fold-shift) * -1);
 }
 
 /* The separator between them: a 12px hit area centred on the files
@@ -1693,13 +1709,7 @@ a.session-tree-main {
     transition: none;
   }
 
-  /* The fold and the archive view change at once (no phase starts either:
-     useSidebarMotion). */
-  .session-sidebar.is-files-below.is-files-folding .sidebar-files-panel,
-  .session-sidebar.is-files-below.is-files-folding .sidebar-toast-region {
-    transition: none;
-  }
-
+  /* The archive view changes at once (no phase starts: useSidebarMotion). */
   .sidebar-archive-view.is-entering,
   .sidebar-archive-view.is-leaving {
     animation: none;

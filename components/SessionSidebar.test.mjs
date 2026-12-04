@@ -141,18 +141,13 @@ test("on a desktop the files sit below the sessions by default, both in view", (
   assert.match(render(), /<button type="button" disabled="" title="Search files" aria-label="Search files" aria-expanded="false" aria-controls="file-search-input" class="sidebar-tool-button">/);
 });
 
-test("the fold's and the archive view's motions in the CSS last as long as the hook's phase", async () => {
+test("the archive view's motions in the CSS last as long as the hook's phase", async () => {
   const { SIDEBAR_MOTION_MS } = await jiti.import("@/hooks/useSidebarMotion.ts");
   // A phase ends on its element's own end event, else a little after
   // SIDEBAR_MOTION_MS (hooks/useSidebarMotion.ts): every motion it waits for
-  // lasts that long.
-  for (const [selector, property] of [
-    [".session-sidebar.is-files-below.is-files-folding .sidebar-files-panel", "transition"],
-    [".session-sidebar.is-files-below.is-files-folding .sidebar-toast-region", "transition"],
-    [".sidebar-archive-view.is-entering", "animation"],
-    [".sidebar-archive-view.is-leaving", "animation"],
-  ]) {
-    assert.match(sidebarRule(selector), new RegExp(`(?:^|\\s)${property}: [\\w-]+ ${SIDEBAR_MOTION_MS}ms `), selector);
+  // lasts that long. The fold's slide takes that constant itself.
+  for (const selector of [".sidebar-archive-view.is-entering", ".sidebar-archive-view.is-leaving"]) {
+    assert.match(sidebarRule(selector), new RegExp(`(?:^|\\s)animation: [\\w-]+ ${SIDEBAR_MOTION_MS}ms `), selector);
   }
 });
 

@@ -1482,11 +1482,11 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   );
 }
 
-// A one-line notice is exactly as tall as its entrance animation pins it, and
-// its line sits dead centre: the two 1px borders, a 21px line box (14px at
-// line-height 1.5) and this padding twice add up to 60px. Letting the card's
-// min-height take the leftover instead leaves the top-aligned text 4.5px above
-// the centre, since the rest of the leftover stays under it.
+// A one-line notice's line sits dead centre: the two 1px borders, a 21px line
+// box (14px at line-height 1.5) and this padding twice add up to the card's
+// min-height. Letting the card's min-height take the leftover instead leaves
+// the top-aligned text 4.5px above the centre, since the rest of the leftover
+// stays under it.
 const NOTICE_MIN_HEIGHT_PX = 60;
 const NOTICE_LINE_BOX_PX = 21;
 const NOTICE_TEXT_PADDING_Y_PX = (NOTICE_MIN_HEIGHT_PX - 2 - NOTICE_LINE_BOX_PX) / 2;
@@ -1496,9 +1496,27 @@ const NOTICE_MAX_HEIGHT_PX = 500;
 const NOTICE_TEXT_MAX_HEIGHT_PX = NOTICE_MAX_HEIGHT_PX - 2;
 
 function NoticeShelf({ notices, floating = false, onPauseChange }: { notices: NoticeItem[]; floating?: boolean; onPauseChange?: (id: string | null) => void }) {
+  const shelf = useRef<HTMLDivElement>(null);
+  const leaving = notices.filter((notice) => notice.exiting).map((notice) => notice.id).join();
+  // The notices after a leaving one take its place at once and slide there by transform, timed as its exit.
+  useLayoutEffect(() => {
+    for (const item of shelf.current?.querySelectorAll<HTMLElement>("[data-exiting]") ?? []) {
+      if (item.style.getPropertyValue("--notice-height")) continue;
+      const { height } = item.getBoundingClientRect();
+      item.style.setProperty("--notice-height", `${height}px`);
+      const effect = item.getAnimations()[0].effect!;
+      const { duration } = effect.getTiming();
+      const { easing } = (effect as KeyframeEffect).getKeyframes()[0];
+      const shift = `calc(${height}px + ${getComputedStyle(item).getPropertyValue("--notice-gap")})`;
+      for (let next = item.nextElementSibling; next; next = next.nextElementSibling) {
+        next.animate({ transform: [`translateY(${shift})`, "none"] }, { duration, easing, composite: "add" });
+      }
+    }
+  }, [leaving]);
   if (notices.length === 0) return null;
   return (
     <div
+      ref={shelf}
       style={{
         display: "flex",
         flexDirection: "column",
@@ -1507,7 +1525,7 @@ function NoticeShelf({ notices, floating = false, onPauseChange }: { notices: No
         marginBottom: floating ? 0 : 10,
       }}
     >
-      {notices.map((notice, index) => {
+      {notices.map((notice) => {
         const color = notice.type === "error"
           ? "#ef4444"
           : notice.type === "warning"
@@ -1519,6 +1537,7 @@ function NoticeShelf({ notices, floating = false, onPauseChange }: { notices: No
           <div
             key={notice.id}
             className="notice-shelf-item"
+            data-exiting={notice.exiting ? "" : undefined}
             onMouseEnter={() => onPauseChange?.(notice.id)}
             onMouseLeave={(event) => {
               if (!event.currentTarget.contains(document.activeElement)) onPauseChange?.(null);
@@ -1540,7 +1559,6 @@ function NoticeShelf({ notices, floating = false, onPauseChange }: { notices: No
               // The floating wrapper is pointerEvents:"none" (click-through by design),
               // so the toast itself must opt back into interactivity or hover events never reach it
               pointerEvents: "auto",
-              marginBottom: index === notices.length - 1 ? 0 : 6,
               overflow: "hidden",
               borderRadius: 14,
               border: "1px solid color-mix(in srgb, var(--border) 70%, transparent)",
@@ -1554,12 +1572,9 @@ function NoticeShelf({ notices, floating = false, onPauseChange }: { notices: No
               fontSize: 14,
               lineHeight: 1.5,
               transformOrigin: "top right",
-              // Use backwards fill for the entrance animation so height styles return to
-              // inline styles once it finishes; otherwise the keyframe's fixed 60px would
-              // stick around in fill mode and permanently clamp the expanded toast
               animation: notice.exiting
                 ? "notice-shelf-out 0.18s ease-in forwards"
-                : "notice-shelf-in 0.18s ease-out backwards",
+                : "notice-shelf-in 0.18s ease-out",
               padding: "0 12px",
             }}
           >
@@ -2171,7 +2186,6 @@ function ExtensionDialog({
           borderRadius: 8,
           background: "var(--bg)",
           boxShadow: "0 20px 60px rgba(0,0,0,0.28)",
-          overflow: "hidden",
         }}
       >
         <div style={{ flexShrink: 1, minHeight: 0, display: "flex", alignItems: "flex-start", gap: 8, padding: "12px 14px", borderBottom: "1px solid var(--border)", maxHeight: "50vh", overflowY: "auto" }}>
@@ -2345,7 +2359,7 @@ function ExtensionDialog({
           )}
         </div>
 
-        <div style={{ flexShrink: 0, display: "flex", justifyContent: "flex-end", gap: 8, padding: "10px 14px", borderTop: "1px solid var(--border)", background: "var(--bg-panel)" }}>
+        <div style={{ flexShrink: 0, display: "flex", justifyContent: "flex-end", gap: 8, padding: "10px 14px", borderTop: "1px solid var(--border)", background: "var(--bg-panel)", borderRadius: "0 0 7px 7px" }}>
           <ExtensionMoreHint count={moreCount} style={{ marginRight: "auto" }} />
           <button
             autoFocus={request.method === "confirm" || (request.method === "select" && request.options.length === 0)}

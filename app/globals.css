@@ -218,6 +218,7 @@ html.dark {
   inherits: false;
   initial-value: 0px;
 }
+/* Custom properties on a scroll timeline: only a mask fades content into any backdrop, and a transform or opacity overlay would need the backdrop's colour. */
 @keyframes scroll-fade-start {
   from { --scroll-fade-start: 0px; }
   to { --scroll-fade-start: var(--scroll-fade-size); }
@@ -1248,9 +1249,7 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
 }
 
 .token-flow-fold-body::before,
-.token-flow-fold-body::after,
-.transcript-fold-brackets::before,
-.transcript-fold-bracket-end {
+.token-flow-fold-body::after {
   content: "";
   position: absolute;
   left: 0;
@@ -1260,9 +1259,8 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
   pointer-events: none;
 }
 
-:is(.token-flow-fold-body, .transcript-fold-brackets)::before { top: 0; border-bottom: 0; border-radius: 7px 7px 0 0; }
-.token-flow-fold-body::after,
-.transcript-fold-bracket-end { bottom: 0; border-top: 0; border-radius: 0 0 7px 7px; }
+.token-flow-fold-body::before { top: 0; border-bottom: 0; border-radius: 7px 7px 0 0; }
+.token-flow-fold-body::after { bottom: 0; border-top: 0; border-radius: 0 0 7px 7px; }
 
 .transcript-flow-fold-group { position: relative; }
 .transcript-fold-measure {
@@ -1271,17 +1269,41 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
   visibility: hidden;
   pointer-events: none;
 }
+/* The bracket a fold sweeps open and shut: each end is two corner caps and a line between them, which useTranscriptFold moves with transform so the corners keep their shape. */
 .transcript-fold-brackets {
   --token-flow-line: color-mix(in srgb, var(--accent) 58%, var(--text-muted));
   display: none;
   position: absolute;
   top: calc(34px + var(--flow-gap));
   bottom: calc(34px + var(--flow-gap));
-  left: 50%;
-  translate: -50% 0;
+  left: 0;
+  right: 0;
   pointer-events: none;
   z-index: 2;
 }
+.transcript-fold-bracket-top,
+.transcript-fold-bracket-end { position: absolute; left: 0; right: 0; height: 8px; }
+.transcript-fold-bracket-top { top: 0; }
+.transcript-fold-bracket-end { bottom: 0; }
+.transcript-fold-bracket-cap,
+.transcript-fold-bracket-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 0 solid var(--token-flow-line);
+}
+.transcript-fold-bracket-cap { width: 7px; }
+.transcript-fold-bracket-line { left: 7px; right: 7px; }
+.transcript-fold-bracket-cap:first-child { left: 0; border-left-width: 1.25px; }
+.transcript-fold-bracket-cap:last-child { right: 0; border-right-width: 1.25px; }
+.transcript-fold-bracket-top > .transcript-fold-bracket-line { border-top-width: 1.25px; }
+.transcript-fold-bracket-top > .transcript-fold-bracket-cap { border-top-width: 1.25px; }
+.transcript-fold-bracket-top > .transcript-fold-bracket-cap:first-child { border-top-left-radius: 7px; }
+.transcript-fold-bracket-top > .transcript-fold-bracket-cap:last-child { border-top-right-radius: 7px; }
+.transcript-fold-bracket-end > .transcript-fold-bracket-line,
+.transcript-fold-bracket-end > .transcript-fold-bracket-cap { border-bottom-width: 1.25px; }
+.transcript-fold-bracket-end > .transcript-fold-bracket-cap:first-child { border-bottom-left-radius: 7px; }
+.transcript-fold-bracket-end > .transcript-fold-bracket-cap:last-child { border-bottom-right-radius: 7px; }
 [data-fold-moving] > .transcript-fold-brackets { display: block; }
 .transcript-fold-measure .token-flow-fold-body::before,
 .transcript-fold-measure .token-flow-fold-body::after,
@@ -1432,21 +1454,16 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
   :where([data-chat-animations]) [data-flow-live]:not([data-flow-input-drawn]) > .token-flow-model {
     opacity: 0;
   }
-  :where([data-chat-animations]) [data-flow-live]:not([data-flow-input-drawn]) [data-flow-rail="input"][d],
-  :where([data-chat-animations]) [data-flow-live="output"][data-flow-input-drawn] [data-flow-rail="output"][d] {
+  /* The overlay that draws a live wire runs the timer: an input or output wire from when its row needs it, a tool handoff's once it stops waiting for the request it follows. */
+  :where([data-chat-animations]) [data-flow-live]:not([data-flow-input-drawn]) > .token-flow-draw,
+  :where([data-chat-animations]) [data-flow-live="output"][data-flow-input-drawn] > .token-flow-draw,
+  :where([data-chat-animations]) [data-flow-draw=""] > .token-flow-draw {
     animation: chat-wire-draw var(--chat-animation-duration) linear both;
   }
-  :where([data-chat-animations]) [data-flow-live]:not([data-flow-live="output"][data-flow-input-drawn]) :is([data-flow-rail="output"], [data-flow-arrow]) {
-    visibility: hidden;
-  }
-  :where([data-chat-animations]) [data-flow-live="output"][data-flow-input-drawn] [data-flow-arrow][d] {
-    animation: chat-wire-arrow 0s var(--chat-animation-duration) both;
-  }
-  /* A tool handoff that arrives live draws its wire in once the wires of the request it follows are drawn; until then its wire waits. */
-  :where([data-chat-animations]) [data-flow-draw=""] [data-flow-rail="handoff"][d] {
-    animation: chat-wire-draw var(--chat-animation-duration) linear both;
-  }
-  :where([data-chat-animations]) [data-flow-draw="waiting"] [data-flow-rail="handoff"] {
+  /* A rail stays hidden until the overlay has drawn it; the arrow shows with the output rail. */
+  :where([data-chat-animations]) [data-flow-live]:not([data-flow-input-drawn]) [data-flow-rail="input"],
+  :where([data-chat-animations]) [data-flow-live]:not([data-flow-output-drawn]) :is([data-flow-rail="output"], [data-flow-arrow]),
+  :where([data-chat-animations]) [data-flow-draw] [data-flow-rail="handoff"] {
     visibility: hidden;
   }
 
@@ -1490,7 +1507,18 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
     animation: chat-recycle var(--chat-animation-duration) cubic-bezier(.2,.65,.3,1);
   }
   :where([data-chat-animations]) .chat-composer-handoff { animation: chat-edge-impact var(--chat-animation-duration) ease-out; }
-  :where([data-chat-animations]) .chat-attention { animation: chat-attention-ring var(--chat-animation-duration) ease-out; }
+  /* The ring is a pseudo-element outside the card's border, 2px clear of it like the outline it replaces. */
+  :where([data-chat-animations]) .chat-attention { position: relative; }
+  :where([data-chat-animations]) .chat-attention::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border: 2px solid var(--warning);
+    border-radius: 12px;
+    opacity: 0;
+    pointer-events: none;
+    animation: chat-attention-ring var(--chat-animation-duration) ease-out;
+  }
 }
 
 @keyframes chat-spark-orbit {
@@ -1534,15 +1562,9 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
   to { opacity: 0; transform: translateY(0); }
 }
 
-/* The rail stays hidden while the overlay draws it, then replaces the overlay. */
+/* A timer on the overlay that draws a rail: the pieces follow its clock and the rail shows when it ends. Constant opacity, so it runs on the compositor. */
 @keyframes chat-wire-draw {
-  from, 99.9% { visibility: hidden; }
-  to { visibility: visible; }
-}
-
-@keyframes chat-wire-arrow {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from, to { opacity: 1; }
 }
 
 @keyframes chat-edge-impact {
@@ -1557,8 +1579,8 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
 }
 
 @keyframes chat-attention-ring {
-  from { outline: 2px solid var(--warning); outline-offset: 2px; }
-  to { outline: 2px solid transparent; outline-offset: 7px; }
+  from { opacity: 1; }
+  to { opacity: 0; transform: scale(1.02); }
 }
 
 .markdown-body {
@@ -3757,39 +3779,13 @@ span.token.table {
 }
 
 @keyframes notice-shelf-in {
-  from {
-    opacity: 0;
-    height: 0;
-    max-height: 0;
-    min-height: 0;
-    margin-bottom: 0;
-    transform: translateY(-6px) scale(0.995);
-  }
-  to {
-    opacity: 1;
-    height: 60px;
-    max-height: 60px;
-    min-height: 60px;
-    transform: translateY(0) scale(1);
-  }
+  from { opacity: 0; transform: translateY(-6px) scale(0.995, 0.6); }
+  to { opacity: 1; transform: none; }
 }
 
 @keyframes notice-shelf-out {
-  from {
-    opacity: 1;
-    height: 60px;
-    max-height: 60px;
-    min-height: 60px;
-    transform: translateY(0) scale(1);
-  }
-  to {
-    opacity: 0;
-    height: 0;
-    max-height: 0;
-    min-height: 0;
-    margin-bottom: 0;
-    transform: translateY(-5px) scale(0.995);
-  }
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-5px) scale(0.995, 0.6); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3798,15 +3794,17 @@ span.token.table {
   }
 }
 
-@keyframes saved-pop {
-  0%   { transform: scale(1); box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.55); }
-  40%  { transform: scale(1.08); box-shadow: 0 0 0 6px rgba(74, 222, 128, 0.25); }
-  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+.notice-shelf-item {
+  --notice-gap: 6px;
 }
 
-@keyframes saved-check-draw {
-  from { stroke-dashoffset: 18; opacity: 0; }
-  to   { stroke-dashoffset: 0;  opacity: 1; }
+.notice-shelf-item:not(:last-child) {
+  margin-bottom: var(--notice-gap);
+}
+
+/* A leaving notice keeps its box and fades in place. Its margin cancels its height (--notice-height, set by NoticeShelf), so the notices after it already sit at their final places and slide there by transform. */
+.notice-shelf-item[data-exiting] {
+  margin-bottom: calc(var(--notice-height) * -1);
 }
 
 /* The todo, subagents and background tasks float in the empty margins beside the transcript (SessionDock).
@@ -4516,13 +4514,27 @@ html[data-theme="dark"] .chat-input-controls {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :where([data-chat-animations]) .chat-input-controls:is([data-shimmer="classic"], [data-shimmer="kitt"]) .chat-composer-value {
-    background: linear-gradient(90deg, var(--composer-label) 35%, var(--shimmer-highlight) 50%, var(--composer-label) 65%);
-    background-size: 250% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    animation: chat-composer-shimmer 1.8s linear infinite;
+  /* The gradient is a pseudo-element translating under the label, whose glyphs are a static mask (-webkit-mask-clip: text); a browser without it keeps the plain label. */
+  @supports (-webkit-mask-clip: text) {
+    :where([data-chat-animations]) .chat-input-controls:is([data-shimmer="classic"], [data-shimmer="kitt"]) .chat-composer-value {
+      position: relative;
+      color: transparent;
+      -webkit-mask-image: linear-gradient(#000, #000);
+      -webkit-mask-clip: text;
+    }
+
+    :where([data-chat-animations]) .chat-input-controls:is([data-shimmer="classic"], [data-shimmer="kitt"]) .chat-composer-value::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 250%;
+      background: linear-gradient(90deg, var(--composer-label) 35%, var(--shimmer-highlight) 50%, var(--composer-label) 65%);
+      animation: chat-composer-shimmer 1.8s linear infinite;
+    }
+
+    :where([data-chat-animations]) .chat-input-controls[data-shimmer="kitt"] .chat-composer-value::before {
+      animation-direction: alternate;
+    }
   }
 
   .chat-input-controls[data-shimmer="classic"] {
@@ -4532,15 +4544,11 @@ html[data-theme="dark"] .chat-input-controls {
   .chat-input-controls[data-shimmer="kitt"] {
     --shimmer-highlight: var(--danger);
   }
-
-  :where([data-chat-animations]) .chat-input-controls[data-shimmer="kitt"] .chat-composer-value {
-    animation-direction: alternate;
-  }
 }
 
 @keyframes chat-composer-shimmer {
-  from { background-position: 100% 0; }
-  to { background-position: 0% 0; }
+  from { transform: translateX(-60%); }
+  to { transform: translateX(0); }
 }
 
 @media (prefers-reduced-motion: no-preference) {

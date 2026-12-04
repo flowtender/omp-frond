@@ -365,7 +365,6 @@ export function FormDialog({
           maxWidth: "var(--chat-content-max-width, 820px)",
           margin: "0 auto",
           maxHeight: "min(60dvh, 600px)",
-          overflow: "hidden",
           border: "1px solid var(--border)",
           borderRadius: 10,
           background: "var(--bg)",

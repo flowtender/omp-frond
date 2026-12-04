@@ -86,7 +86,7 @@ import { useScrollbarVisibility } from "@/hooks/useScrollbarVisibility";
 import { useSessionUiState } from "@/hooks/useSessionUiState";
 import { usePromptCacheIndicatorSettings } from "@/hooks/usePromptCacheIndicator";
 import { keepSamePromptCacheReports, type PromptCacheReports } from "@/lib/prompt-cache-shared";
-import { archiveViewState, filesFoldState, useSidebarMotion } from "@/hooks/useSidebarMotion";
+import { archiveViewState, filesFoldState, useFilesFoldSlide, useSidebarMotion } from "@/hooks/useSidebarMotion";
 import { DirectoryPicker } from "./DirectoryPicker";
 import { DismissButton } from "./DismissButton";
 import { FileExplorer, type FileExplorerHandle } from "./FileExplorer";
@@ -722,6 +722,7 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
   // for it shows less without saving that (persistClamp: false). The hook
   // runs in both layouts; only the separator and the CSS use it.
   const sidebarRef = useRef<HTMLDivElement | null>(null);
+  const captureFilesFold = useFilesFoldSlide(sidebarRef, filesFoldPhase, endFilesFold);
   const filesHeightRef = useRef(FILES_SECTION_DEFAULT_HEIGHT);
   // What the two sections share: the sidebar under its toolbar row (the
   // window's height before it is laid out).
@@ -1673,10 +1674,13 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
   // file search, changes and upload keys, a file manager error), and moves;
   // the restore after hydration sets the state directly and does not.
   const setFilesSectionCollapsed = useCallback((collapsed: boolean) => {
-    if (collapsed !== filesCollapsedRef.current) startFilesFold(collapsed ? "out" : "in");
+    if (collapsed !== filesCollapsedRef.current) {
+      captureFilesFold();
+      startFilesFold(collapsed ? "out" : "in");
+    }
     setFilesCollapsed(collapsed);
     saveFilesCollapsed(collapsed);
-  }, [startFilesFold]);
+  }, [captureFilesFold, startFilesFold]);
 
   // A hidden panel is display: none, and browsers do not reliably keep the
   // scroll position of what it holds. Positions are noted as the user
@@ -3129,7 +3133,6 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
         hidden={!stacked && sidebarTab !== "files"}
         className="sidebar-panel sidebar-files-panel"
         onScrollCapture={rememberScroll}
-        onTransitionEnd={(event) => { if (event.target === event.currentTarget && event.propertyName === "height") endFilesFold(); }}
       >
         {/* Below the sessions, one row: the section's toggle (its label,
             then the count, give way first), then the files' keys at its

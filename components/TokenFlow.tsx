@@ -54,12 +54,12 @@ export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, 
       data-flow-input-drawn={live && inputDrawn ? "" : undefined} data-flow-output-drawn={live === "output" && outputDrawn ? "" : undefined}
       role="group" aria-label={`${t("settings.tokenDisplay")}: ${modelName}`}>
       <WireSvg width={width} height={wire.height}>
-        <path d={drawn ? wire.input : undefined} data-flow-rail="input" pathLength="100" onAnimationEnd={live ? () => setInputDrawn(true) : undefined} />
-        <path d={drawn ? wire.output : undefined} data-flow-rail="output" pathLength="100" onAnimationEnd={live === "output" ? () => setOutputDrawn(true) : undefined} />
+        <path d={drawn ? wire.input : undefined} data-flow-rail="input" pathLength="100" />
+        <path d={drawn ? wire.output : undefined} data-flow-rail="output" pathLength="100" />
         <path d={drawn ? wire.arrow : undefined} data-flow-arrow="" />
       </WireSvg>
-      {live && !inputDrawn && <WireDraw rail="input" />}
-      {live === "output" && inputDrawn && <WireDraw rail="output" />}
+      {drawn && live && !inputDrawn && <WireDraw rail="input" onDrawn={() => setInputDrawn(true)} />}
+      {drawn && live === "output" && inputDrawn && <WireDraw rail="output" onDrawn={() => setOutputDrawn(true)} />}
       {live === "waiting" && inputDrawn && <WireSpark rail="input" />}
       {live === "output" && inputDrawn && <WireSpark rail="output" delay={1} />}
       <InputCounts usage={usage} />
@@ -151,8 +151,8 @@ export function TokenFlowHandoff({ kind, label, time, drawIn, afterRequest, arro
   return (
     <div className="token-flow token-flow-handoff" data-token-handoff={kind} style={toggleX}
       data-flow-draw={drawing ? waiting ? "waiting" : "" : undefined} role="group" aria-label={label}>
-      <WireSvg width={width} height={wire.height}><path d={width > 0 ? wire.path : undefined} data-flow-rail="handoff" onAnimationEnd={drawing ? finishDrawing : undefined} /></WireSvg>
-      {drawing && <WireDraw rail="handoff" />}
+      <WireSvg width={width} height={wire.height}><path d={width > 0 ? wire.path : undefined} data-flow-rail="handoff" /></WireSvg>
+      {width > 0 && drawing && <WireDraw rail="handoff" onDrawn={finishDrawing} />}
       <div className="token-flow-handoff-icons">{children ?? (
         <span className="token-flow-handoff-icon" title={label} aria-hidden="true">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">

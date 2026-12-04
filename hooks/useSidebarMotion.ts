@@ -1,20 +1,21 @@
-/** Provides the timed phase state and the derived fold and archive-view visibility rules for the sidebar's files-section and archive-view animations. */
+/** Provides the timed phase state, the derived fold and archive-view visibility rules, and the transform slide of the files section for the sidebar's files-section and archive-view animations. */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 /**
  * The sidebar's two motions (components/SessionSidebar.tsx, app/sidebar.css):
  * the files section below the sessions folding to its header row and back,
- * and the archive view sliding in over the session tree and away again. CSS
- * runs both this long (SessionSidebar.test.mjs checks that the two agree).
+ * and the archive view sliding in over the session tree and away again. Both
+ * run this long (SessionSidebar.test.mjs checks that the archive view's CSS
+ * agrees; useFilesFoldSlide takes it as its duration).
  */
 export const SIDEBAR_MOTION_MS = 180;
 
 /**
- * A phase ends on its element's own end event (transitionend,
- * animationend), else this long after it should have: an element that never
- * moved (a sidebar not shown, a transition the browser skipped) fires none,
- * and a view left inert or mounted would wait for it forever.
+ * A phase ends on its element's own end event (animationend, or the end of
+ * the fold's slide), else this long after it should have: an element that
+ * never moved (a sidebar not shown, an animation the browser skipped) fires
+ * none, and a view left inert or mounted would wait for it forever.
  */
 export const SIDEBAR_MOTION_GRACE_MS = 120;
 
@@ -83,7 +84,7 @@ export interface FilesFoldState {
   bodyHidden: boolean;
   /** Inert while it folds away: nothing in it takes focus or a click on its way out. */
   bodyInert: boolean;
-  /** The height transition is on (`.is-files-folding`): a fold only, never a drag, keys, a resize or a layout switch. */
+  /** The slide is on (`.is-files-folding`): a fold only, never a drag, keys, a resize or a layout switch. */
   moving: boolean;
   /** Open and done unfolding: the separator shows, and focus asked for in the files goes there. */
   open: boolean;
@@ -99,6 +100,41 @@ export function filesFoldState(collapsed: boolean, phase: SidebarMotionPhase): F
     moving: folding || unfolding,
     open: !collapsed && !unfolding,
   };
+}
+
+/** The elements the files section's height places: the section, and the toast above it. */
+const FOLD_SLIDERS = ".sidebar-files-panel, .sidebar-toast-region";
+
+/**
+ * A fold or an unfold takes its final layout at once (app/sidebar.css), and
+ * the elements the section's height places slide from where the old layout
+ * had them, by transform. `capture` notes where they are, and is called in
+ * the event that asks for the change, before it renders; once that render
+ * has laid out, the slide starts with the phase and ends it. A change asked
+ * while one slides starts from where the elements are on screen. The root's
+ * `--sidebar-fold-shift` is the distance the section moves.
+ */
+export function useFilesFoldSlide(rootRef: RefObject<HTMLElement | null>, phase: SidebarMotionPhase, end: () => void): () => void {
+  const tops = useRef<Map<Element, number> | null>(null);
+  const animations = useRef<Animation[]>([]);
+  const capture = useCallback(() => {
+    tops.current = new Map(Array.from(rootRef.current?.querySelectorAll(FOLD_SLIDERS) ?? [], (element) => [element, element.getBoundingClientRect().top]));
+  }, [rootRef]);
+  useLayoutEffect(() => {
+    for (const animation of animations.current) animation.cancel();
+    animations.current = [];
+    const from = tops.current;
+    tops.current = null;
+    if (!phase || !from) return;
+    for (const [element, top] of from) {
+      const shift = top - element.getBoundingClientRect().top;
+      if (element.matches(".sidebar-files-panel")) rootRef.current?.style.setProperty("--sidebar-fold-shift", `${Math.abs(shift)}px`);
+      const animation = element.animate({ transform: [`translateY(${shift}px)`, "none"] }, { duration: SIDEBAR_MOTION_MS, easing: "ease-out" });
+      animation.onfinish = end;
+      animations.current.push(animation);
+    }
+  }, [phase, rootRef, end]);
+  return capture;
 }
 
 /** The main session tree and the archive view over it. */

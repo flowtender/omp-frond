@@ -1186,15 +1186,27 @@
 }
 
 .config-button-primary.is-success {
+  position: relative;
   border-color: #16a34a;
   background: #16a34a;
   animation: saved-pop 0.45s ease;
 }
 
+/* The ring is a static shadow on a pseudo-element that fades in and out. */
+.config-button-primary.is-success::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 6px rgba(74, 222, 128, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  animation: saved-ring 0.45s ease;
+}
+
 .config-button-success-icon {
   flex-shrink: 0;
-  stroke-dasharray: 18;
-  animation: saved-check-draw 0.35s ease forwards;
+  animation: saved-check-draw 0.35s ease;
 }
 
 .config-button.is-pushed-right {
@@ -1770,14 +1782,15 @@
 }
 
 @keyframes saved-pop {
-  0%   { transform: scale(1); box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.55); }
-  40%  { transform: scale(1.08); box-shadow: 0 0 0 6px rgba(74, 222, 128, 0.25); }
-  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+  40% { transform: scale(1.08); }
+}
+
+@keyframes saved-ring {
+  40% { opacity: 0.45; }
 }
 
 @keyframes saved-check-draw {
-  from { stroke-dashoffset: 18; opacity: 0; }
-  to   { stroke-dashoffset: 0;  opacity: 1; }
+  from { opacity: 0; transform: translate(3px, -2px) scale(0.5); }
 }
 
 /* Settings › MCP (components/McpConfig.tsx). Rows keep the shared 30px
