@@ -3492,6 +3492,8 @@ export async function startRpcSession(
         sessionManager,
         modelRegistry,
         hasUI: true,
+        // omp's TUI passes this too: without it a chat is titled only when a todo replan refreshes the title.
+        autoTitle: true,
         ...(initial.model ? { model: initial.model } : {}),
         ...(initial.thinkingLevel ? { thinkingLevel: initial.thinkingLevel } : {}),
         ...(initial.scopedModels.length > 0 ? { scopedModels: initial.scopedModels } : {}),
@@ -3504,6 +3506,8 @@ export async function startRpcSession(
       const { session: inner, eventBus, setToolUIContext, mcpManager } = await createAgentSession(sessionOptions);
       // Appended after the SDK has recorded the initial model: an earlier entry would make it treat the new chat as a restored one.
       if (!sessionFile && options.modelRoles) appendChatModelRoles(sessionManager, options.modelRoles);
+      // omp titles an unnamed chat in the background, possibly after the run's agent_end already refreshed the list.
+      inner.sessionManager.onSessionNameChanged(invalidateSessionListCache);
 
       const persistedPreferences = await persistExplicitStartupPreferences(
         runtime.settings,
