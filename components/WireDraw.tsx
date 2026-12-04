@@ -1,6 +1,6 @@
 /** Draws a live token-flow rail in with compositor-only scale and opacity animations on overlay pieces, while the real rail stays hidden until the overlay's timer ends. */
 
-import { useContext, useLayoutEffect, useRef } from "react";
+import { useContext, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { ChatAnimationsContext } from "@/hooks/useChatAnimations";
 import { followClock } from "@/lib/animation-clock";
 import { wireDrawPieces, wireDrawTime, type WirePiece } from "@/lib/wire-draw";
@@ -34,21 +34,40 @@ function createPiece(piece: WirePiece): { element: Element; frames: Keyframe[] }
   return { element, frames: [{ opacity: 0 }, { opacity: 1 }] };
 }
 
-/** Mount while the layer's own `chat-wire-draw` timer runs: the pieces start on its clock, the layer empties when it ends, and `onDrawn` tells the row its rail is drawn. A layer whose timer waits for a condition is picked up when the timer starts. */
-export function WireDraw({ rail, onDrawn }: { rail: "input" | "output" | "handoff"; onDrawn?: () => void }) {
+/** Mount while a rail draws. A guarded draw claims its start when the CSS clock starts, not when the overlay mounts. */
+export function WireDraw({ rail, onStart, onDrawn }: { rail: "input" | "output" | "handoff"; onStart?: () => boolean; onDrawn?: () => void }) {
   const duration = useContext(ChatAnimationsContext);
   const layer = useRef<HTMLSpanElement>(null);
+  const claimedClock = useRef<Animation>(null);
+  const guarded = onStart !== undefined;
+  const claimStart = useEffectEvent(() => onStart?.() ?? true);
+  const reportDrawn = useEffectEvent(() => onDrawn?.());
   useLayoutEffect(() => {
     const overlay = layer.current;
     const path = overlay?.parentElement?.querySelector<SVGPathElement>(`[data-flow-rail="${rail}"]`);
     if (!overlay || !path || !duration) return;
     let finished = false;
     let current: { animation: Animation; d: string } | undefined;
-    const draw = () => {
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      overlay.replaceChildren();
+      reportDrawn();
+    };
+    const draw = (starting = false) => {
+      if (finished) return;
       const drawing = overlay.getAnimations().find((animation) => (animation as CSSAnimation).animationName === "chat-wire-draw");
+      if (!drawing) return;
+      if (guarded && claimedClock.current !== drawing) {
+        // Moving a row in the DOM can replace its CSS animation without remounting React.
+        if (claimedClock.current) return finish();
+        if (!starting || !claimStart()) return;
+        claimedClock.current = drawing;
+      }
       const d = path.getAttribute("d");
-      const pieces = d ? wireDrawPieces(d) : undefined;
-      if (finished || !drawing || !d || !pieces || (current?.animation === drawing && current.d === d)) return;
+      if (!d || (current?.animation === drawing && current.d === d)) return;
+      const pieces = wireDrawPieces(d);
+      if (!pieces) return;
       current = { animation: drawing, d };
       overlay.replaceChildren();
       const animations = pieces.map((piece) => {
@@ -60,21 +79,24 @@ export function WireDraw({ rail, onDrawn }: { rail: "input" | "output" | "handof
       // A redrawn rail keeps the progress of the draw already under way.
       followClock(drawing, animations);
     };
-    const finish = () => {
-      finished = true;
-      overlay.replaceChildren();
+    const onClockEvent = (event: AnimationEvent) => {
+      if (event.target !== overlay || event.animationName !== "chat-wire-draw") return;
+      if (event.type === "animationstart") draw(true);
+      else if (guarded ? claimedClock.current : event.type === "animationend") finish();
     };
     draw();
-    const observer = new MutationObserver(draw);
+    const observer = new MutationObserver(() => draw());
     observer.observe(path, { attributes: true, attributeFilter: ["d"] });
-    overlay.addEventListener("animationstart", draw);
-    overlay.addEventListener("animationend", finish, { once: true });
+    overlay.addEventListener("animationstart", onClockEvent);
+    overlay.addEventListener("animationend", onClockEvent);
+    overlay.addEventListener("animationcancel", onClockEvent);
     return () => {
       observer.disconnect();
-      overlay.removeEventListener("animationstart", draw);
-      overlay.removeEventListener("animationend", finish);
+      overlay.removeEventListener("animationstart", onClockEvent);
+      overlay.removeEventListener("animationend", onClockEvent);
+      overlay.removeEventListener("animationcancel", onClockEvent);
       overlay.replaceChildren();
     };
-  }, [rail, duration]);
-  return <span ref={layer} className="token-flow-draw" aria-hidden="true" onAnimationEnd={onDrawn} />;
+  }, [rail, duration, guarded]);
+  return <span ref={layer} className="token-flow-draw" aria-hidden="true" />;
 }

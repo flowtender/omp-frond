@@ -867,6 +867,8 @@ function AssistantMessageView({
   const toolCards = toolBlocks ? orderedItems.filter(isToolCallEntry) : [];
   const hasToolHandoff = Boolean(toolBlocks?.length);
   const handoffTime = hasToolHandoff ? handoffTimeOf(message) : null;
+  const firstCall = toolBlocks?.[0];
+  const handoffKey = firstCall && `${sessionId ?? ""}:${firstCall.block.toolCallId}`;
   if (blocks.length === 0 && !isStreaming && !providerError && !truncated && !transcriptPart?.metadata) return flow ?? null;
   const usageText = !isStreaming && message.usage && (!transcriptPart || transcriptPart.metadata)
     ? formatUsage(message.usage, hideCost, tokenDisplay === "text" && !hideTokenCounts, combineInput) : "";
@@ -1073,8 +1075,8 @@ function AssistantMessageView({
       )}
       {toolBlocks && toolBlocks.length > 0 && (
         <>
-          <TokenFlowHandoff kind="tools" label={`${toolBlocks.length} ${t(toolBlocks.length === 1 ? "chat.toolCall" : "chat.toolCalls")}`} time={handoffTime}
-            drawIn={toolArrival ? toolBlocks[0].block.toolCallId : undefined} afterRequest={message.timestamp}>
+          <TokenFlowHandoff key={handoffKey} kind="tools" label={`${toolBlocks.length} ${t(toolBlocks.length === 1 ? "chat.toolCall" : "chat.toolCalls")}`} time={handoffTime}
+            drawIn={toolArrival ? handoffKey : undefined} afterRequest={message.timestamp}>
             <ToolCallIcons className="contents" items={toolBlocks} toolResults={toolResults} />
           </TokenFlowHandoff>
           <ReorderSlide className="token-flow-tool-cards flex flex-col gap-2" order={toolCards.map(({ originalIndex }) => originalIndex).join()}>{toolCards.map(renderBlock)}</ReorderSlide>

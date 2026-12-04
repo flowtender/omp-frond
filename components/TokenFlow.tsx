@@ -1,6 +1,7 @@
 /** A React component that renders a token-usage flow diagram, showing input, output, and cache token counts around a model icon, with optional live animation and collapsible fold support. */
 
-import { useLayoutEffect, useState, useSyncExternalStore, type ReactNode, type Ref } from "react";
+import { useContext, useLayoutEffect, useState, useSyncExternalStore, type ReactNode, type Ref } from "react";
+import { ChatAnimationsContext } from "@/hooks/useChatAnimations";
 import { useFlowWidth } from "@/hooks/useFlowWidth";
 import { useI18n } from "@/hooks/useI18n";
 import { useCombineTokenInput } from "@/hooks/useTokenDisplay";
@@ -42,24 +43,29 @@ export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, 
   request?: number;
 }) {
   const { t, locale } = useI18n();
+  const motion = useContext(ChatAnimationsContext) > 0;
+  const [wasLive, setWasLive] = useState(Boolean(motion && live));
+  if (motion ? live && !wasLive : wasLive) setWasLive(motion);
   const [inputDrawn, setInputDrawn] = useState(false);
   const [outputDrawn, setOutputDrawn] = useState(false);
   const width = useFlowWidth();
   const wire = modelWire(width, arrow);
-  const drawingWires = Boolean(live) && !outputDrawn;
-  useLayoutEffect(() => (request !== undefined && drawingWires ? markRequestDrawing(request) : undefined), [request, drawingWires]);
   const drawn = width > 0;
+  // Committing the reply must not cut off a draw that the following handoff is waiting for.
+  const phase = motion ? live ?? (wasLive && !outputDrawn ? "output" : undefined) : undefined;
+  const drawingWires = Boolean(phase) && !outputDrawn;
+  useLayoutEffect(() => (request !== undefined && drawingWires ? markRequestDrawing(request) : undefined), [request, drawingWires]);
   return (
-    <div className="token-flow" data-token-flow="" data-flow-live={live}
-      data-flow-input-drawn={live && inputDrawn ? "" : undefined} data-flow-output-drawn={live === "output" && outputDrawn ? "" : undefined}
+    <div className="token-flow" data-token-flow="" data-flow-live={phase}
+      data-flow-input-drawn={phase && inputDrawn ? "" : undefined} data-flow-output-drawn={phase === "output" && outputDrawn ? "" : undefined}
       role="group" aria-label={`${t("settings.tokenDisplay")}: ${modelName}`}>
       <WireSvg width={width} height={wire.height}>
         <path d={drawn ? wire.input : undefined} data-flow-rail="input" pathLength="100" />
         <path d={drawn ? wire.output : undefined} data-flow-rail="output" pathLength="100" />
         <path d={drawn ? wire.arrow : undefined} data-flow-arrow="" />
       </WireSvg>
-      {drawn && live && !inputDrawn && <WireDraw rail="input" onDrawn={() => setInputDrawn(true)} />}
-      {drawn && live === "output" && inputDrawn && <WireDraw rail="output" onDrawn={() => setOutputDrawn(true)} />}
+      {drawn && phase && !inputDrawn && <WireDraw rail="input" onDrawn={() => setInputDrawn(true)} />}
+      {drawn && phase === "output" && inputDrawn && !outputDrawn && <WireDraw rail="output" onDrawn={() => setOutputDrawn(true)} />}
       {live === "waiting" && inputDrawn && <WireSpark rail="input" />}
       {live === "output" && inputDrawn && <WireSpark rail="output" delay={1} />}
       <InputCounts usage={usage} />
@@ -120,8 +126,9 @@ export function TokenFlowFold({ usage, missing, models, hasRequests, outputRows,
   );
 }
 
-/** Tool handoffs that have drawn their wire in, so a row that remounts while its calls run does not draw it again. */
-const drawnHandoffs = createPlayedKeys(512);
+/** Remembers a handoff as soon as its wire starts, even if the row unmounts before it ends. */
+const startedHandoffs = createPlayedKeys(512);
+const subscribeNoop = () => () => {};
 
 /** `drawIn` keys a handoff that arrived live: its wire draws in once the wires of the request it follows (`afterRequest`) are drawn. */
 export function TokenFlowHandoff({ kind, label, time, drawIn, afterRequest, arrow = true, rails, children }: {
@@ -136,13 +143,32 @@ export function TokenFlowHandoff({ kind, label, time, drawIn, afterRequest, arro
   rails?: { from: Rail; to: Rail };
   children?: ReactNode;
 }) {
-  const [drawing, setDrawing] = useState(() => drawIn !== undefined && !drawnHandoffs.has(drawIn));
-  const finishDrawing = () => {
-    setDrawing(false);
-    if (drawIn !== undefined) drawnHandoffs.add(drawIn);
-  };
-  const waiting = useSyncExternalStore(subscribeRequestDrawing, () => isRequestDrawing(afterRequest), () => false);
+  const motion = useContext(ChatAnimationsContext) > 0;
+  // A mounted live row can become committed before its turn to draw. Keep its original
+  // eligibility; a row mounted from history never receives a key in the first place.
+  const [arrivalKey, setArrivalKey] = useState(motion ? drawIn : undefined);
+  if (motion && drawIn !== undefined && drawIn !== arrivalKey) setArrivalKey(drawIn);
+  const [status, setStatus] = useState<"pending" | "drawing" | "done">("pending");
   const width = useFlowWidth();
+  if ((!motion && arrivalKey !== undefined && status !== "done") || (width <= 0 && status === "drawing")) setStatus("done");
+  const pending = motion && status === "pending" && arrivalKey !== undefined && !startedHandoffs.has(arrivalKey);
+  const waiting = useSyncExternalStore(
+    pending && afterRequest !== undefined ? subscribeRequestDrawing : subscribeNoop,
+    () => pending && isRequestDrawing(afterRequest),
+    () => false,
+  );
+  const drawing = motion && (status === "drawing" || (pending && !waiting));
+  const startDrawing = () => {
+    // A predecessor can register in the same commit that mounts this overlay.
+    if (isRequestDrawing(afterRequest)) return false;
+    if (arrivalKey === undefined || startedHandoffs.has(arrivalKey)) {
+      setStatus("done");
+      return false;
+    }
+    startedHandoffs.add(arrivalKey);
+    setStatus("drawing");
+    return true;
+  };
   const wire = rails
     ? processWire(width, rails.from, rails.to, arrow)
     : handoffWire(width, kind === "tools" ? TOOLS_BAND : USER_BAND, arrow);
@@ -150,9 +176,9 @@ export function TokenFlowHandoff({ kind, label, time, drawIn, afterRequest, arro
   const toggleX = rails ? { "--token-flow-process-x": `${RAIL_SHARE[rails.from] * 100}%` } as React.CSSProperties : undefined;
   return (
     <div className="token-flow token-flow-handoff" data-token-handoff={kind} style={toggleX}
-      data-flow-draw={drawing ? waiting ? "waiting" : "" : undefined} role="group" aria-label={label}>
+      data-flow-draw={waiting ? "waiting" : drawing ? "" : undefined} role="group" aria-label={label}>
       <WireSvg width={width} height={wire.height}><path d={width > 0 ? wire.path : undefined} data-flow-rail="handoff" /></WireSvg>
-      {width > 0 && drawing && <WireDraw rail="handoff" onDrawn={finishDrawing} />}
+      {width > 0 && drawing && <WireDraw rail="handoff" onStart={startDrawing} onDrawn={() => setStatus("done")} />}
       <div className="token-flow-handoff-icons">{children ?? (
         <span className="token-flow-handoff-icon" title={label} aria-hidden="true">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">

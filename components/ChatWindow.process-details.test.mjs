@@ -8,11 +8,14 @@ const { act, createElement } = await jiti.import("react");
 const { createRoot } = await jiti.import("react-dom/client");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 const { ChatTranscript } = await jiti.import("./ChatTranscript.tsx");
+const { MessageView } = await jiti.import("./MessageView.tsx");
+const { ModelTokenFlow } = await jiti.import("./ModelTokenFlow.tsx");
 const { ProcessDetailsGroup } = await jiti.import("./ProcessDetailsGroup.tsx");
 const { StreamingTranscript } = await jiti.import("./StreamingTranscript.tsx");
 const { setCombineTokenInput } = await jiti.import("@/hooks/useTokenDisplay");
 const { setStickyPrompt } = await jiti.import("@/hooks/useStickyPrompt");
 const { ChatAnimationsContext } = await jiti.import("@/hooks/useChatAnimations");
+const { FlowWidthContext } = await jiti.import("@/hooks/useFlowWidth");
 const { buildChatTranscript } = await jiti.import("@/lib/chat-transcript");
 const { setExpansionPreference } = await jiti.import("@/lib/expansion-preference");
 const { createStreamingStore } = await jiti.import("@/lib/streaming-message");
@@ -34,7 +37,7 @@ function withTranscriptDom(run, { processPreference = "automatic", onlyPinnedRow
     observe() {}
     disconnect() {}
   };
-  const globals = { window, document, navigator: window.navigator, Element: window.Element, Event: window.Event, getComputedStyle: window.getComputedStyle.bind(window), IntersectionObserver, ResizeObserver, IS_REACT_ACT_ENVIRONMENT: true };
+  const globals = { window, document, navigator: window.navigator, Element: window.Element, Event: window.Event, MutationObserver: window.MutationObserver, getComputedStyle: window.getComputedStyle.bind(window), IntersectionObserver, ResizeObserver, IS_REACT_ACT_ENVIRONMENT: true };
   const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
   for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const host = document.createElement("div");
@@ -477,6 +480,110 @@ test("keeps the reply's DOM when the streamed message commits", () => {
     });
     assert.equal(host.querySelector(".chat-reply-card"), card);
     assert.equal(host.querySelectorAll(".chat-reply-card").length, 1);
+  });
+});
+
+function withToolWire(run) {
+  withTranscriptDom(({ host, render }) => {
+    const window = host.ownerDocument.defaultView;
+    const width = { subscribe: () => () => {}, get: () => 480 };
+    const clocks = new WeakMap();
+    // happy-dom does not run CSS animations. Supply the clock only when we deliver the browser event.
+    window.HTMLElement.prototype.getAnimations = function () {
+      return clocks.has(this) ? [clocks.get(this)] : [];
+    };
+    window.Element.prototype.animate = () => ({ cancel() {} });
+    const clockEvent = (overlay, type) => {
+      assert.ok(overlay);
+      if (type === "animationstart") clocks.set(overlay, { animationName: "chat-wire-draw", ready: Promise.resolve(), startTime: 0 });
+      act(() => overlay.dispatchEvent(new window.AnimationEvent(type, { animationName: "chat-wire-draw", bubbles: true })));
+    };
+    const renderRows = (message, { model, streaming = true, call = true, arriving = true } = {}) => render(
+      createElement(ChatAnimationsContext, { value: 800 },
+        createElement(FlowWidthContext, { value: width },
+          model && createElement(ModelTokenFlow, { message: model, modelNames: {}, streaming }),
+          call && createElement(MessageView, {
+            message, toolArrival: arriving, tokenDisplay: "flow", sessionId: "wire-test",
+            transcriptPart: { kind: "call", start: 1, end: 2 }, modelNames: {},
+          }),
+        ),
+      ),
+    );
+    run({
+      renderRows, clockEvent,
+      modelOverlay: () => host.querySelector("[data-token-flow] > .token-flow-draw"),
+      handoffOverlay: () => host.querySelector('[data-token-handoff="tools"] > .token-flow-draw'),
+      handoffRow: () => host.querySelector('[data-token-handoff="tools"]'),
+    });
+  });
+}
+
+test("a live tool wire waits for both model rails even when the reply commits between them", () => {
+  withToolWire(({ renderRows, clockEvent, modelOverlay, handoffOverlay, handoffRow }) => {
+    const timestamp = 6700;
+    const message = { ...work("ordered handoff"), timestamp };
+    const waiting = reply("", { timestamp });
+    renderRows(message, { model: waiting });
+    const input = modelOverlay();
+    clockEvent(input, "animationstart");
+    assert.equal(handoffOverlay(), null);
+    renderRows(message, { model: message, streaming: false, arriving: false });
+    assert.equal(modelOverlay(), input, "committing must not cut off the model input");
+    assert.equal(handoffOverlay(), null);
+    clockEvent(input, "animationend");
+    const output = modelOverlay();
+    assert.notEqual(output, input);
+    clockEvent(output, "animationstart");
+    assert.equal(handoffOverlay(), null);
+    clockEvent(output, "animationend");
+    const handoff = handoffOverlay();
+    clockEvent(handoff, "animationstart");
+    assert.ok(handoff.querySelector(".token-flow-draw-line"));
+    clockEvent(handoff, "animationend");
+    assert.equal(handoffOverlay(), null);
+    assert.equal(handoffRow().hasAttribute("data-flow-draw"), false);
+  });
+});
+
+test("a tool wire can start after its model unmounts and cannot replay after a mid-draw remount", () => {
+  withToolWire(({ renderRows, clockEvent, handoffOverlay, handoffRow }) => {
+    const message = { ...work("remounted handoff"), timestamp: 6800 };
+    renderRows(message, { model: message });
+    assert.equal(handoffOverlay(), null);
+    renderRows(message, { model: message, call: false });
+    renderRows(message, { model: message });
+    assert.equal(handoffOverlay(), null, "a waiting mount must not consume the draw");
+    renderRows(message);
+    assert.ok(handoffOverlay(), "unmounting the predecessor unblocks the tool wire");
+    renderRows(message, { call: false });
+    renderRows(message);
+    const handoff = handoffOverlay();
+    clockEvent(handoff, "animationstart");
+    assert.ok(handoff.querySelector(".token-flow-draw-line"), "an overlay removed before its clock starts does not consume the draw");
+    renderRows(message, { arriving: false });
+    assert.equal(handoffOverlay(), handoff, "committing the call row does not restart its draw");
+    renderRows(message, { call: false });
+    renderRows(message);
+    assert.equal(handoffOverlay(), null);
+    assert.equal(handoffRow().hasAttribute("data-flow-draw"), false);
+  });
+});
+
+test("moving a started tool wire never draws it again, and history renders it static", () => {
+  withToolWire(({ renderRows, clockEvent, handoffOverlay, handoffRow }) => {
+    const message = { ...work("moved handoff"), timestamp: 6900 };
+    renderRows(message);
+    const handoff = handoffOverlay();
+    clockEvent(handoff, "animationstart");
+    assert.ok(handoff.querySelector(".token-flow-draw-line"));
+    // Moving the same DOM node can replace its CSS clock without a React remount.
+    clockEvent(handoff, "animationstart");
+    assert.equal(handoffOverlay(), null);
+    assert.equal(handoffRow().hasAttribute("data-flow-draw"), false);
+    renderRows({ ...work("historical handoff"), timestamp: 6901 }, { arriving: false });
+    assert.ok(handoffRow().querySelector('[data-flow-rail="handoff"][d]'));
+    assert.equal(handoffOverlay(), null);
+    assert.equal(handoffRow().hasAttribute("data-flow-draw"), false);
   });
 });
 
