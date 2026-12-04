@@ -879,14 +879,14 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
   }, [selectedCwd, selectedCwdProp]);
 
   /** Resolves true when it failed: the message is then in the files' body. */
-  const openInFileManager = useCallback(async (): Promise<boolean> => {
-    const dir = selectedCwd ?? selectedCwdProp;
-    if (!dir) return false;
+  const openInFileManager = useCallback(async (target?: string): Promise<boolean> => {
+    const path = target ?? selectedCwd ?? selectedCwdProp;
+    if (!path) return false;
     try {
       const res = await fetch("/api/open-in-explorer", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cwd: dir }),
+        body: JSON.stringify({ path }),
       });
       if (res.ok) {
         setFileManagerError(null);
@@ -1220,9 +1220,9 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
   const currentWorktreePath = currentWorktree?.path ?? null;
 
   // `purpose`: who asked, the folder picker's opener by default ("Use default directory" names its own).
-  const commitCustomPath = useCallback(async (candidate?: string, { remember = true, purpose = customPathOpen } = {}) => {
+  const commitCustomPath = useCallback(async (candidate?: string, { remember = true, purpose = customPathOpen } = {}): Promise<string | null> => {
     const path = (candidate ?? customPathValue).trim();
-    if (!path || customPathValidating) return;
+    if (!path || customPathValidating) return null;
 
     setCustomPathValidating(true);
     setCustomPathError(null);
@@ -1239,8 +1239,9 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
         error?: string;
       };
       if (!res.ok || data.error || !data.cwd || !data.projectRoot || !data.projectKey) {
-        setCustomPathError(data.error ?? `HTTP ${res.status}`);
-        return;
+        const message = data.error ?? `HTTP ${res.status}`;
+        setCustomPathError(message);
+        return message;
       }
       if (remember) {
         saveLastCustomCwd(data.cwd);
@@ -1257,7 +1258,7 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
         pick?.({ cwd: data.cwd, projectKey: data.projectKey, projectRoot: data.projectRoot });
         // Not moved (the folder in use): the bar's control takes focus back.
         focusAfterCommit(() => (opener?.isConnected ? opener : null));
-        return;
+        return null;
       }
       setValidatedProject({
         cwd: data.cwd,
@@ -1265,8 +1266,11 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
         key: data.projectKey,
       });
       setSelectedCwd(data.cwd);
+      return null;
     } catch (e) {
-      setCustomPathError(e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      setCustomPathError(message);
+      return message;
     } finally {
       setCustomPathValidating(false);
     }
@@ -1276,6 +1280,13 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
     setCustomPathOpen("files");
     setCustomPathError(null);
   }, []);
+
+  // The tree's "Open as project": the folder becomes the sidebar's project like a picked custom path.
+  const openFolderAsProject = useCallback((dir: string) => {
+    void commitCustomPath(dir, { remember: false, purpose: "files" }).then((error) => {
+      if (error) showToast(error);
+    });
+  }, [commitCustomPath, showToast]);
   const handleDefaultCwd = useCallback(async (purpose: "files" | "new-session" = "files") => {
     try {
       const res = await fetch("/api/default-cwd", { method: "POST" });
@@ -3245,6 +3256,8 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
                 fileSearchOpen={fileSearchOpen}
                 onFileSearchOpenChange={setFileSearchOpen}
                 showHidden={showIgnoredFiles}
+                onOpenProject={openFolderAsProject}
+                onOpenInFileManager={fileManager?.supported ? (path) => { void openInFileManager(path); } : undefined}
               />
             )}
           </div>

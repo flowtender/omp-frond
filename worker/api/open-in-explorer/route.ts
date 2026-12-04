@@ -1,7 +1,7 @@
-/** Serves the API endpoints that report whether and open a session workspace directory in the local OS file manager. */
+/** Serves the API endpoints that report whether and open a file or directory of a session workspace in the local OS file manager. */
 
 import { stat } from "fs/promises";
-import { resolve } from "path";
+import { dirname, resolve } from "path";
 import { getAllowedFileRoots, isExistingFilePathAllowed } from "@/lib/file-access";
 import { isFileManagerSupported, isLoopbackHost, launchFileManager } from "@/lib/open-in-file-manager";
 import { workerWorkspaceRoot } from "@/lib/worker-workspace";
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   return Response.json({ supported, reason, platform: process.platform });
 }
 
-/** Opens the session workspace in the OS file manager. */
+/** Opens a directory in the OS file manager; a file opens its containing directory. */
 export async function POST(request: Request) {
   try {
     const { supported, reason } = availabilityFor(request);
@@ -29,22 +29,23 @@ export async function POST(request: Request) {
       return Response.json({ error: reason }, { status: 403 });
     }
 
-    const body = await request.json() as { cwd?: unknown };
-    if (typeof body.cwd !== "string" || !body.cwd.trim()) {
-      return Response.json({ error: "cwd-required" }, { status: 400 });
+    const body = await request.json() as { path?: unknown };
+    if (typeof body.path !== "string" || !body.path.trim()) {
+      return Response.json({ error: "path-required" }, { status: 400 });
     }
-    const target = resolve(body.cwd);
+    const target = resolve(body.path);
     // Authorize before touching the path, so a location outside the allowed
     // roots answers 403 whether or not it exists.
     const roots = await getAllowedFileRoots();
     if (!isExistingFilePathAllowed(target, roots)) {
       return Response.json({ error: "access-denied" }, { status: 403 });
     }
-    if (!(await stat(target)).isDirectory()) {
-      return Response.json({ error: "not-a-directory" }, { status: 400 });
+    const directory = (await stat(target)).isDirectory() ? target : dirname(target);
+    if (!isExistingFilePathAllowed(directory, roots)) {
+      return Response.json({ error: "access-denied" }, { status: 403 });
     }
 
-    await launchFileManager(target);
+    await launchFileManager(directory);
     return Response.json({ opened: true });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });

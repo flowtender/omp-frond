@@ -20,6 +20,10 @@ import { buildSearchTree, type SearchTreeNode } from "@/lib/search-tree";
 import type { FileTreeHiddenReason } from "@/lib/file-tree-visibility";
 import { createExpandedPathsMemory } from "@/lib/file-tree-expansion";
 import { droppedItems } from "@/hooks/useDragDrop";
+import { useIsMobile } from "@/hooks/useIsMobile";
+import { copyText } from "@/lib/clipboard";
+import { SidebarMenu, type SidebarMenuAnchor, type SidebarMenuItem } from "./SidebarMenu";
+import { FolderPlusIcon } from "./SidebarIcons";
 import { useI18n } from "@/hooks/useI18n";
 type Translate = ReturnType<typeof useI18n>["t"];
 
@@ -63,6 +67,10 @@ interface Props {
   onFileSearchOpenChange?: (open: boolean) => void;
   /** Also list what Git ignores, dimmed (the explorer bar's switch). */
   showHidden?: boolean;
+  /** Makes a folder the sidebar's project (the tree's "Open as project"). */
+  onOpenProject?: (dir: string) => void;
+  /** Present only when the server can raise a file manager for this browser. */
+  onOpenInFileManager?: (path: string) => void;
 }
 
 export interface FileExplorerHandle {
@@ -221,6 +229,7 @@ export function TreeNode({
   dropTargetPath,
   onDropFiles,
   onDropTargetChange,
+  onContextMenu,
   t,
 }: {
   node: FileNode;
@@ -240,6 +249,7 @@ export function TreeNode({
   dropTargetPath?: string | null;
   onDropFiles?: (directory: string, items: DroppedItem[]) => void;
   onDropTargetChange?: (path: string | null) => void;
+  onContextMenu?: (node: FileNode, event: React.MouseEvent) => void;
   t: Translate;
 }) {
   const open = expandedPaths.has(node.fullPath);
@@ -350,6 +360,7 @@ export function TreeNode({
     <div>
       <div
         onClick={handleClick}
+        onContextMenu={onContextMenu ? (event) => onContextMenu(node, event) : undefined}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         onDragOver={node.isDir ? (event) => {
@@ -579,6 +590,7 @@ export function TreeNode({
               cwd={cwd}
               onOpenFile={onOpenFile}
               onAtMention={onAtMention}
+              onContextMenu={onContextMenu}
               expandedPaths={expandedPaths}
               onToggleExpanded={onToggleExpanded}
               refreshToken={refreshToken}
@@ -742,6 +754,8 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
   fileSearchOpen = false,
   onFileSearchOpenChange,
   showHidden = false,
+  onOpenProject,
+  onOpenInFileManager,
 }, ref) {
   const { t } = useI18n();
   const [roots, setRoots] = useState<FileNode[]>([]);
@@ -772,6 +786,36 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
   const refreshToken = `${refreshKey ?? 0}:${treeRefreshKey}`;
   const uploadBusy = uploadPhase !== "idle";
   const hasSearchQuery = searchQuery.trim().length > 0;
+  const isMobile = useIsMobile();
+  const [menu, setMenu] = useState<{ node: FileNode; anchor: SidebarMenuAnchor; opener: HTMLElement | null } | null>(null);
+
+  // Right-click, or a touch long-press where the browser reports one as a context menu.
+  const openNodeMenu = useCallback((node: FileNode, event: React.MouseEvent) => {
+    event.preventDefault();
+    const row = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    // The keyboard's context-menu key reports no pointer position.
+    const anchor: SidebarMenuAnchor = event.clientX === 0 && event.clientY === 0 && row
+      ? { kind: "rect", rect: row.getBoundingClientRect(), align: "start" }
+      : { kind: "point", x: event.clientX, y: event.clientY };
+    setMenu({ node, anchor, opener: row });
+  }, []);
+
+  const menuItems = useMemo<SidebarMenuItem[]>(() => {
+    if (!menu) return [];
+    const { node } = menu;
+    const items: SidebarMenuItem[] = [];
+    if (node.isDir && onOpenProject) {
+      items.push({ type: "item", id: "open-project", label: t("files.openAsProject"), icon: <FolderPlusIcon size={13} />, onSelect: () => onOpenProject(node.fullPath) });
+    }
+    items.push(
+      { type: "item", id: "copy-path", label: t("files.copyPath"), title: node.fullPath, onSelect: () => { void copyText(node.fullPath).catch(() => {}); } },
+      { type: "item", id: "copy-relative-path", label: t("files.copyRelativePath"), onSelect: () => { void copyText(getRelativeFilePath(node.fullPath, cwd)).catch(() => {}); } },
+    );
+    if (onOpenInFileManager) {
+      items.push({ type: "item", id: "open-in-file-manager", label: t("sidebar.openInFileManager"), icon: <FolderIcon size={13} />, onSelect: () => onOpenInFileManager(node.fullPath) });
+    }
+    return items;
+  }, [menu, cwd, onOpenProject, onOpenInFileManager, t]);
 
   // Reuse the cached, bounded file index used by @ mentions.
   useEffect(() => {
@@ -1281,6 +1325,7 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
                     depth={0}
                     cwd={cwd}
                     onOpenFile={onOpenFile}
+                    onContextMenu={openNodeMenu}
                     onAtMention={onAtMention}
                     expandedPaths={searchExpanded}
                     onToggleExpanded={(fullPath, open) => {
@@ -1349,6 +1394,7 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
                 depth={0}
                 cwd={cwd}
                 onOpenFile={onOpenFile}
+                onContextMenu={openNodeMenu}
                 onAtMention={onAtMention}
                 expandedPaths={expandedPaths}
                 onToggleExpanded={handleToggleExpanded}
@@ -1406,6 +1452,17 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
           })}
         </div>
       )}
+      <SidebarMenu
+        open={menu !== null}
+        anchor={menu?.anchor ?? null}
+        sheet={isMobile}
+        ariaLabel={t("files.menuLabel")}
+        title={menu ? menu.node.name : undefined}
+        items={menuItems}
+        cancelLabel={t("sidebar.cancel")}
+        onClose={() => setMenu(null)}
+        returnFocusTo={menu?.opener ?? null}
+      />
     </div>
   );
 });

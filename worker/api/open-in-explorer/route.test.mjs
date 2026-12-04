@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -34,14 +34,15 @@ try {
 }
 
 const launchedTargets = () => globalThis.__ompWebFileManagerLaunches ?? [];
+const { allowFileRoot } = await jiti.import("@/lib/allowed-roots");
 
 test.after(() => rm(agentDir, { recursive: true, force: true }));
 
-function open(cwd, host = "localhost:30141") {
+function open(target, host = "localhost:30141") {
   return POST(new Request("http://localhost/api/open-in-explorer", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-omp-frond-browser-host": host },
-    body: JSON.stringify({ cwd }),
+    body: JSON.stringify({ path: target }),
   }));
 }
 
@@ -50,12 +51,26 @@ test("rejects a path outside the allowed roots before looking at it", async (t) 
   t.after(() => rm(outside, { recursive: true, force: true }));
 
   // Existing and missing paths answer the same, so the route is no existence oracle.
-  for (const cwd of [outside, path.join(outside, "missing")]) {
-    const response = await open(cwd);
+  for (const target of [outside, path.join(outside, "missing")]) {
+    const response = await open(target);
     assert.equal(response.status, 403);
     assert.deepEqual(await response.json(), { error: "access-denied" });
   }
   assert.deepEqual(launchedTargets(), []);
+});
+
+test("opens a directory itself and a file's containing directory", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-web-open-in-explorer-root-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  allowFileRoot(root);
+  await mkdir(path.join(root, "src"));
+  await writeFile(path.join(root, "src", "a.ts"), "");
+  globalThis.__ompWebFileManagerLaunches = [];
+
+  assert.equal((await open(path.join(root, "src"))).status, 200);
+  assert.equal((await open(path.join(root, "src", "a.ts"))).status, 200);
+  assert.deepEqual(launchedTargets(), [path.join(root, "src"), path.join(root, "src")]);
+  globalThis.__ompWebFileManagerLaunches = [];
 });
 
 test("refuses requests that are not addressed to this machine", async () => {
