@@ -989,7 +989,7 @@ test("a todo update card is titled by the task it changes and expands to the who
     ),
   );
 
-  assert.match(html, /done First task/);
+  assert.match(html, /✓\u00a0First task/);
   assert.match(html, /1\/2/);
   assert.match(html, /Second task/);
 });

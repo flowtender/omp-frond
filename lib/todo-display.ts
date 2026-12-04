@@ -25,6 +25,7 @@ function opTitle(call: TodoCall, t: Translate): string {
     return call.list.map((entry) => entry.phase).filter(Boolean).join(", ");
   }
   const named = strings(call.task ?? call.items);
+  if (verb === "done" && named.length > 0) return named.map((name) => `✓\u00a0${name}`).join(" · ");
   const subject = verb === "append"
     ? [call.phase, taskCount(named.length, t)].filter(Boolean).join(" · ")
     : named.length === 1 ? named[0] : named.length > 1 ? taskCount(named.length, t) : call.phase;
