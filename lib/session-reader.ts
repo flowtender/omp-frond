@@ -21,7 +21,7 @@ import { skillExpansionToCommand } from "./slash-display";
 import { projectIdentityKey } from "./project-identity";
 import { publishActivity } from "./activity-bus";
 import { checkSessionMembership, listSessionsIncremental, scanSessionFileInfo, type ScannedSessionInfo } from "./session-list-scanner";
-import { isMessageGroupAnchor } from "./message-display";
+import { getThinkingPreview, isMessageGroupAnchor } from "./message-display";
 import { blobImageUrl } from "./blob-images";
 import { withoutMessageSignatures } from "./message-signatures";
 import { readChatModelRoles } from "./chat-model-roles";
@@ -949,7 +949,7 @@ function entryToUiMessage(
         ...message,
         content: message.content.map((block) => (
           block.type === "thinking" && block.thinking.trim() !== ""
-            ? { ...block, thinking: "", deferred: true }
+            ? { ...block, thinking: getThinkingPreview(block.thinking), deferred: true }
             : block
         )),
       };

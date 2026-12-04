@@ -13,8 +13,18 @@ export function displayOptionsFor(hideThinkingBlock: boolean, isStreaming?: bool
   return isStreaming === undefined ? { hideThinking: hideThinkingBlock } : { isStreaming, hideThinking: hideThinkingBlock };
 }
 
+/** The latest paragraph of a thinking text on one line, cut at 240 characters; the collapsed block shows it. */
 export function getThinkingPreview(thinking: string): string {
-  return thinking.trimStart().match(/^[^\r\n]{0,240}/u)?.[0].trimEnd() ?? "";
+  const end = thinking.trimEnd().length;
+  let start = end;
+  // Walk back line by line to the blank line above the last paragraph, so a long text costs only that paragraph.
+  for (let at = end; at > 0;) {
+    const lineStart = thinking.lastIndexOf("\n", at - 1) + 1;
+    if (!/\S/.test(thinking.slice(lineStart, at))) break;
+    start = lineStart;
+    at = lineStart - 1;
+  }
+  return thinking.slice(start, Math.min(end, start + 2000)).replace(/\s+/g, " ").trim().match(/^.{0,240}/u)?.[0].trimEnd() ?? "";
 }
 
 export const THINKING_PIECE_CHARS = 8_000;

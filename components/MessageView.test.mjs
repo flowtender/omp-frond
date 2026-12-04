@@ -60,33 +60,45 @@ test("matches response model aliases and otherwise includes the provider", () =>
   assert.equal(getModelDisplayName("gateway", "unknown-model", names), "gateway/unknown-model");
 });
 
-test("server rendering shows the thinking preview without revealing its full content", () => {
+test("server rendering shows the latest thinking paragraph without revealing the rest", () => {
   const html = renderToStaticMarkup(React.createElement(
     I18nProvider,
     null,
     React.createElement(ThinkingBlock, {
-      block: { type: "thinking", thinking: "**Independent reasoning**\n\nDetailed second line." },
+      block: { type: "thinking", thinking: "Earlier notes.\n\n**Latest** paragraph." },
       blockIndex: 2,
       duration: 3,
     }),
   ));
   assert.match(html, /aria-expanded="false"/);
-  assert.match(html, />Independent reasoning</);
-  assert.doesNotMatch(html, /Detailed second line/);
+  assert.match(html, />Latest paragraph\.</);
+  assert.doesNotMatch(html, /Earlier notes/);
   assert.match(html, /aria-label="Thinking: /);
   assert.match(html, /3s/);
 });
 
-test("renders long expanded thinking in pieces and short thinking as one text node", () => {
-  const contentOf = (text) => renderToStaticMarkup(React.createElement(ThinkingText, { text }));
+test("renders finished thinking blocks as markdown and the streaming one as plain text", () => {
+  const render = (props) => renderToStaticMarkup(React.createElement(I18nProvider, null, React.createElement(ThinkingText, props)));
+  const thinking = "**Plan**\n\nthen *this*";
+  const finished = render({ text: thinking });
+  assert.match(finished, /<strong>Plan<\/strong>/);
+  assert.match(finished, /<em>this<\/em>/);
+  const streaming = render({ text: thinking, streaming: true });
+  assert.match(streaming, /<strong>Plan<\/strong>/);
+  assert.match(streaming, />then \*this\*</);
+  assert.doesNotMatch(streaming, /<em>/);
+});
+
+test("renders a long thinking block in plain pieces", () => {
+  const render = (text) => renderToStaticMarkup(React.createElement(ThinkingText, { text }));
   const piecesOf = (thinking) => {
-    const content = contentOf(thinking);
-    const pieces = [...content.matchAll(/<div>([^<]*)<\/div>/g)].map((match) => match[1]);
-    assert.equal(pieces.map((piece) => `<div>${piece}</div>`).join(""), content);
+    const content = render(thinking);
+    const inner = content.match(/^<div class="chat-thinking-text"><div style="[^"]*">(.*)<\/div><\/div>$/s)[1];
+    const pieces = [...inner.matchAll(/<div>([^<]*)<\/div>/g)].map((match) => match[1]);
+    assert.equal(pieces.map((piece) => `<div>${piece}</div>`).join(""), inner);
     assert.ok(pieces.length > 1);
     return pieces;
   };
-  assert.equal(contentOf("First <b>line</b>\n\nSecond line."), "First &lt;b&gt;line&lt;/b&gt;\n\nSecond line.");
 
   // The block boundary stands in for the line break at a cut; a line with
   // no break is cut with nothing left out.

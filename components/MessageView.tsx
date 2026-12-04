@@ -10,6 +10,7 @@ import compactStringify from "json-stringify-pretty-compact";
 import ReactMarkdown from "react-markdown";
 import { parseStreamingToolArgs } from "@/lib/streaming-tool-args";
 import { MarkdownBody } from "./MarkdownBody";
+import { splitMarkdownBlocks } from "@/lib/markdown-blocks";
 import { ImagePreview } from "./ImagePreview";
 import { ThinkingIcon } from "./ThinkingIcon";
 import { ToolBlockIcon } from "./ToolBlockIcon";
@@ -1178,7 +1179,7 @@ function ImageReply({ block, outputSpark, searchTarget, blockIndex }: BlockViewP
 
 function ThinkingCard({ block, outputSpark, thinkingSpark, streamingDuration, searchTarget, sessionId, entryId, blockIndex }: BlockViewProps & { block: Extract<AssistantContentBlock, { type: "thinking" }> }) {
   return <TranscriptBlock kind="response" className="chat-thinking-card" data-transcript-port="output" data-search-target={searchTarget || undefined} data-block-index={blockIndex}>
-    <ThinkingBlock block={block} duration={streamingDuration} sessionId={sessionId} entryId={entryId} blockIndex={blockIndex} />
+    <ThinkingBlock block={block} duration={streamingDuration} streaming={thinkingSpark} sessionId={sessionId} entryId={entryId} blockIndex={blockIndex} />
     <CardSpark kind="thought" active={outputSpark} repeat={thinkingSpark} />
   </TranscriptBlock>;
 }
@@ -1198,13 +1199,28 @@ function ToolCallItem({ block, toolResults, toolCallDurations, toolArrival, cwd 
 // streamed chunk laid all of it out again (the prompt anchor reads layout after
 // each commit). As pieces, only the last one changes. Thinking that fits one
 // piece stays one text node.
-export function ThinkingText({ text }: { text: string }) {
+export function ThinkingPlainText({ text }: { text: string }) {
   const pieces = useMemo(() => splitThinkingPieces(text), [text]);
-  if (pieces.length === 1) return text;
+  const style = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } as const;
+  if (pieces.length === 1) return <div style={style}>{text}</div>;
   // No memo: React already skips a div whose text is unchanged, and a memo
   // bailout keeps the old props, each a slice pinning the whole thinking of
   // its chunk (995 MB retained streaming 2M Chinese characters).
-  return pieces.map((piece, index) => <div key={index}>{piece.text}</div>);
+  return <div style={style}>{pieces.map((piece, index) => <div key={index}>{piece.text}</div>)}</div>;
+}
+
+/**
+ * Thinking as markdown, block by block: a finished block keeps its parse while
+ * the text streams. The block still streaming and any block over one piece
+ * stay plain text, so a looping model never makes a megabyte parse.
+ */
+export function ThinkingText({ text, streaming }: { text: string; streaming?: boolean }) {
+  const blocks = useMemo(() => splitMarkdownBlocks(text), [text]);
+  return <div className="chat-thinking-text">
+    {blocks.map((block, index) => streaming && index === blocks.length - 1 || block.length > THINKING_PIECE_CHARS
+      ? <ThinkingPlainText key={index} text={block} />
+      : <MarkdownBody key={index} className="chat-thinking-markdown">{block}</MarkdownBody>)}
+  </div>;
 }
 
 function useBlockExpansion(kind: "thinking" | "compaction") {
@@ -1214,9 +1230,10 @@ function useBlockExpansion(kind: "thinking" | "compaction") {
   return [expanded, () => setManual(!expanded)] as const;
 }
 
-export function ThinkingBlock({ block, duration, sessionId, entryId, blockIndex }: {
+export function ThinkingBlock({ block, duration, streaming, sessionId, entryId, blockIndex }: {
   block: ThinkingContent;
   duration?: number;
+  streaming?: boolean;
   sessionId?: string;
   entryId?: string;
   blockIndex: number;
@@ -1283,49 +1300,43 @@ export function ThinkingBlock({ block, duration, sessionId, entryId, blockIndex 
       fontSize: `calc(${THINKING_FONT_SIZE}px + var(--chat-font-size-offset, 0px))`,
       lineHeight: THINKING_LINE_HEIGHT,
     }}>
-      <button
-        type="button"
-        aria-expanded={expanded}
-        aria-label={`${t("i18n.thinking")}${preview ? `: ${preview}` : ""}`}
-        title={t("i18n.thinking")}
-        onClick={toggleExpanded}
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 6,
-          width: expanded ? 14 : "100%",
-          flexShrink: expanded ? 0 : 1,
-          minWidth: 0,
-          minHeight: "1.5em",
-          padding: 0,
-          background: "transparent",
-          border: "none",
-          color: "var(--text-muted)",
-          cursor: "pointer",
-          font: "inherit",
-          textAlign: "left",
-        }}
-      >
-        <ThinkingIcon active={expanded} />
-        {!expanded && (
-          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {preview ? <ReactMarkdown allowedElements={[]} unwrapDisallowed skipHtml>{preview}</ReactMarkdown> : "..."}
-          </span>
-        )}
-      </button>
-      {expanded && (
-        <div
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-label={`${t("i18n.thinking")}${preview ? `: ${preview}` : ""}`}
+          title={t("i18n.thinking")}
+          onClick={toggleExpanded}
           style={{
-            flex: 1,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            // The icon floats at the top left so the expanded text wraps under it, at the full width.
+            ...(expanded ? { float: "left", width: 14, marginRight: 6 } : { width: "100%" }),
             minWidth: 0,
-            color: error ? "#f87171" : "var(--text-muted)",
-            whiteSpace: "pre-wrap",
-            overflowWrap: "anywhere",
+            minHeight: "1.5em",
+            padding: 0,
+            background: "transparent",
+            border: "none",
+            color: "var(--text-muted)",
+            cursor: "pointer",
+            font: "inherit",
+            textAlign: "left",
           }}
         >
-           {loading ? t("i18n.loadingThinking") : error ?? <ThinkingText text={(block.deferred ? content : block.thinking) ?? ""} />}
-        </div>
-      )}
+          <ThinkingIcon active={expanded} />
+          {!expanded && (
+            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {preview ? <ReactMarkdown allowedElements={[]} unwrapDisallowed skipHtml>{preview}</ReactMarkdown> : "..."}
+            </span>
+          )}
+        </button>
+        {expanded && (
+          <div style={{ color: error ? "#f87171" : "var(--text-muted)" }}>
+            {loading ? t("i18n.loadingThinking") : error ?? <ThinkingText text={(block.deferred ? content : block.thinking) ?? ""} streaming={streaming} />}
+          </div>
+        )}
+      </div>
       {duration !== undefined && (
         <span style={{ flexShrink: 0, color: "var(--text-dim)", fontVariantNumeric: "tabular-nums" }}>{duration}s</span>
       )}
