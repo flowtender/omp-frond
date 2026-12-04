@@ -3196,8 +3196,11 @@ function describeToolInput(tool: string, args: Record<string, unknown>, t: (key:
       {validLimit && <ToolHeaderBadge title={t("chat.glob.limit", { count: limit })}>≤ {limit}</ToolHeaderBadge>}
     </span>;
   } else if (kind === "eval") {
-    view.target = headerText("title") ?? firstCodeLine(args.code);
+    const title = headerText("title");
+    const codeLine = title ? undefined : firstCodeLine(args.code);
+    view.target = title ?? codeLine;
     const { code, language, timeout } = args;
+    if (codeLine && (language === "js" || language === "py")) view.targetLanguage = language === "js" ? "javascript" : "python";
     if (language === "js" || language === "py") {
       displayed.add("language");
       view.labelBadge = <ToolHeaderBadge title={language === "js" ? "JavaScript" : "Python"} icon>{getFileIcon(`.${language}`, 14)}</ToolHeaderBadge>;
