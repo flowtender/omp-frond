@@ -74,8 +74,23 @@ export interface FormSection {
   blocks: FormBlock[];
 }
 
+/** One yes/no question of a `<booldeck>`: swiped right (`true`), left (`false`) or skipped (no answer). */
+export interface FormCard {
+  name: string;
+  /** What the card asks, as plain text. */
+  question: string;
+  /** Index in `blocks` of the block that carries the question, or -1 when a picture or the name stands in. */
+  title: number;
+  blocks: FormBlock[];
+  /** What swiping right and left mean. */
+  yes: string;
+  no: string;
+}
+
 export interface FormDialogForm {
   sections: FormSection[];
+  /** The cards of the form's `<booldeck>`, in order; empty without one. */
+  cards: FormCard[];
 }
 
 /** What the browser reports back: its raw control state, turned into form data server-side. */
@@ -84,6 +99,8 @@ export interface FormDialogState {
   choices: Record<string, { checked: number[]; other?: string }>;
   /** Text of every text field, by name. */
   texts: Record<string, string>;
+  /** Verdict of every answered card by name; skipped cards are absent. */
+  cards: Record<string, boolean>;
   /** The browser submitted at the user-configured ask timeout. */
   timedOut?: boolean;
 }

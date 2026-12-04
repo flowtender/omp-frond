@@ -2957,7 +2957,7 @@ export class AgentSessionWrapper {
             opts?.signal,
             {
               graceMs: FORM_TIMEOUT_GRACE_MS,
-              value: { data: formDataFromState(form, { choices: {}, texts: {} }), timedOut: true },
+              value: { data: formDataFromState(form, { choices: {}, texts: {}, cards: {} }), timedOut: true },
             },
           );
         } finally {

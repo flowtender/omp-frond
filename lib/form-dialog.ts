@@ -1,6 +1,6 @@
 /** Ask form: SDK parse -> browser shape, browser state -> form data, picture loading. */
 
-import { choiceValue, fieldQuestions, textValue, type HtmlFormData } from "@oh-my-pi/pi-coding-agent/tools/html-form/data";
+import { cardQuestion, cardTitle, choiceValue, fieldQuestions, textValue, type HtmlFormData } from "@oh-my-pi/pi-coding-agent/tools/html-form/data";
 import { loadMedia, svgMedia, type Media } from "./form-media";
 import { parseHtmlForm, type FormBlock as SdkFormBlock, type HtmlForm } from "@oh-my-pi/pi-coding-agent/tools/html-form/parse";
 import { isRecord } from "@oh-my-pi/pi-utils";
@@ -50,6 +50,14 @@ export function prepareFormDialog(html: string): PreparedFormDialog {
 
   const client: FormDialogForm = {
     sections: form.sections.map((section) => ({ title: section.title, blocks: toClientBlocks(section.blocks) })),
+    cards: form.cards.map((card) => ({
+      name: card.name,
+      question: cardQuestion(card),
+      title: cardTitle(card),
+      blocks: toClientBlocks(card.blocks),
+      yes: card.yes,
+      no: card.no,
+    })),
   };
   return { form, client, media };
 }
@@ -78,6 +86,10 @@ export function formDataFromState(form: HtmlForm, state: FormDialogState): HtmlF
     }
     if (value !== undefined) data[field.name] = value;
   }
+  for (const card of form.cards) {
+    const verdict = card.name ? own(state.cards, card.name) : undefined;
+    if (verdict !== undefined) data[card.name] = verdict;
+  }
   return data;
 }
 
@@ -91,6 +103,7 @@ export function parseFormDialogState(json: string): FormDialogState | undefined 
   }
   if (!isRecord(parsed) || !isRecord(parsed.choices) || !isRecord(parsed.texts)) return undefined;
   if (parsed.timedOut !== undefined && typeof parsed.timedOut !== "boolean") return undefined;
+  if (parsed.cards !== undefined && (!isRecord(parsed.cards) || !Object.values(parsed.cards).every((verdict) => typeof verdict === "boolean"))) return undefined;
 
   const choiceEntries: [string, { checked: number[]; other?: string }][] = [];
   for (const [name, choice] of Object.entries(parsed.choices)) {
@@ -107,6 +120,7 @@ export function parseFormDialogState(json: string): FormDialogState | undefined 
   return {
     choices: Object.fromEntries(choiceEntries),
     texts: Object.fromEntries(textEntries),
+    cards: (parsed.cards ?? {}) as Record<string, boolean>,
     ...(parsed.timedOut ? { timedOut: true } : {}),
   };
 }

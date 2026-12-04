@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { ExtensionMoreHint } from "./ExtensionMoreHint";
+import { BooldeckCards } from "./BooldeckCards";
 import { MermaidBlock } from "./MermaidBlock";
 import type { FormBlock, FormChoiceField, FormDialogForm, FormDialogState, FormField, FormSpan, FormTextField } from "@/lib/form-dialog-types";
 
@@ -84,12 +85,12 @@ function MediaImage({ src, alt }: { src: string; alt: string }) {
   return <img src={src} alt={alt} onError={() => setFailed(true)} style={{ maxWidth: "100%", maxHeight: 280, borderRadius: 6 }} />;
 }
 
-function BlockView({ block, mediaPath, renderField }: { block: FormBlock; mediaPath?: string; renderField: (field: FormField) => ReactNode }) {
+function BlockView({ block, mediaPath, renderField, large = false }: { block: FormBlock; mediaPath?: string; renderField: (field: FormField) => ReactNode; large?: boolean }) {
   switch (block.kind) {
     case "text":
       return block.heading
         ? <div style={{ fontSize: 13, fontWeight: 680, color: "var(--text)" }}><Spans spans={block.spans} /></div>
-        : <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.55, color: "var(--text)" }}><Spans spans={block.spans} /></p>;
+        : <p style={{ margin: 0, fontSize: large ? "inherit" : 12.5, lineHeight: 1.55, color: "var(--text)" }}><Spans spans={block.spans} /></p>;
     case "list": {
       const List = block.ordered ? "ol" : "ul";
       return (
@@ -140,6 +141,7 @@ export function FormDialog({
   const fields = useMemo(() => fieldsOf(request.form), [request.form]);
   const [choices, setChoices] = useState(() => initialChoices(fields));
   const [texts, setTexts] = useState(() => initialTexts(fields));
+  const [cardAnswers, setCardAnswers] = useState<Record<string, boolean>>({});
   // Like omp's TUI form: a broken answer is flagged once the user has left the field, and Submit sends it anyway.
   const [left, setLeft] = useState<ReadonlySet<string>>(() => new Set());
   const [textWarnings, setTextWarnings] = useState<Record<string, string>>({});
@@ -154,8 +156,9 @@ export function FormDialog({
       ]),
     ),
     texts,
+    cards: cardAnswers,
     ...(timedOut ? { timedOut: true } : {}),
-  }), [choices, texts]);
+  }), [choices, texts, cardAnswers]);
   // The deadline fires from a timer created once, so it reads the state through a ref.
   const stateRef = useRef(toState);
   stateRef.current = toState;
@@ -394,6 +397,19 @@ export function FormDialog({
               ))}
             </section>
           ))}
+          {request.form.cards.length > 0 && (
+            <BooldeckCards
+              cards={request.form.cards}
+              answers={cardAnswers}
+              onAnswer={(name, verdict) => setCardAnswers((current) => {
+                const next = { ...current };
+                if (verdict === undefined) delete next[name];
+                else next[name] = verdict;
+                return next;
+              })}
+              renderBlock={(block, large) => <BlockView block={block} mediaPath={request.mediaPath} renderField={renderField} large={large} />}
+            />
+          )}
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 8, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
             {(remainingSeconds !== null || moreCount > 0) && (
               <span style={{ marginRight: "auto", display: "flex", alignItems: "center", gap: 10 }}>
