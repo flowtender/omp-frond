@@ -1,6 +1,9 @@
 const CACHE_PREFIX = "omp-frond";
-const CACHE_VERSION = new URL(self.location.href).searchParams.get("v") || "dev";
-const STATIC_CACHE = `${CACHE_PREFIX}-static-${CACHE_VERSION}`;
+const WORKER_PARAMS = new URL(self.location.href).searchParams;
+// PwaRegistration registers the worker with ?dev on a dev server. A dev server
+// rebuilds its chunks on every edit, so that worker caches nothing.
+const DEV = WORKER_PARAMS.has("dev");
+const STATIC_CACHE = DEV ? null : `${CACHE_PREFIX}-static-${WORKER_PARAMS.get("v") || "dev"}`;
 const OFFLINE_URL = "/offline.html";
 const PRECACHE_URLS = [
   OFFLINE_URL,
@@ -11,19 +14,26 @@ const PRECACHE_URLS = [
 // A reachable port backed by a dead upstream accepts the connection and then
 // never answers: fetch() neither resolves nor rejects, so the navigation hangs
 // forever instead of falling back to offline.html. Bound every network wait.
+// A dev worker leaves navigations unbounded: a dev server compiles a page on
+// its first request, and the worker has no offline page to show instead.
 const NAVIGATION_TIMEOUT_MS = 8000;
 const ASSET_TIMEOUT_MS = 8000;
+// A phone reloads a tab it discarded as soon as the tab is shown again, often
+// before its network, or the VPN that resolves the server's name, is back
+// from sleep. Retry a navigation that fails before any response for this long.
+const NAVIGATION_RETRY_WINDOW_MS = 5000;
+const NAVIGATION_FIRST_RETRY_DELAY_MS = 250;
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(STATIC_CACHE)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
-      .then(() => self.skipWaiting()),
-  );
+  const precached = STATIC_CACHE
+    ? caches.open(STATIC_CACHE).then((cache) => cache.addAll(PRECACHE_URLS))
+    : Promise.resolve();
+  event.waitUntil(precached.then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
+  // A dev worker has no cache of its own, so this deletes every cache a
+  // production worker left on the origin.
   event.waitUntil(
     caches
       .keys()
@@ -54,7 +64,7 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(
-      fetchWithTimeout(request, NAVIGATION_TIMEOUT_MS).catch(async () => {
+      fetchNavigation(request).catch(async () => {
         const fallback = await caches.match(OFFLINE_URL);
         return fallback ?? Response.error();
       }),
@@ -66,7 +76,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/_next/static/") ||
     PRECACHE_URLS.includes(url.pathname);
 
-  if (isStaticAsset) {
+  if (STATIC_CACHE && isStaticAsset) {
     event.respondWith(cacheFirst(request, event));
   }
 });
@@ -150,6 +160,24 @@ async function fetchWithTimeout(request, timeoutMs) {
     return await fetch(request, { signal: controller.signal });
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/**
+ * Fetch a navigation, retrying a failure that comes before any response (such
+ * as a server name that does not resolve yet) with doubling delays until
+ * NAVIGATION_RETRY_WINDOW_MS has passed since the first attempt.
+ */
+async function fetchNavigation(request) {
+  const deadline = Date.now() + NAVIGATION_RETRY_WINDOW_MS;
+  for (let delay = NAVIGATION_FIRST_RETRY_DELAY_MS; ; delay *= 2) {
+    try {
+      return await (DEV ? fetch(request) : fetchWithTimeout(request, NAVIGATION_TIMEOUT_MS));
+    } catch (error) {
+      const wait = Math.min(delay, deadline - Date.now());
+      if (wait <= 0) throw error;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
   }
 }
 

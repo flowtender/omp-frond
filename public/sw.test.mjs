@@ -13,6 +13,12 @@ globalThis.self = {
 
 await import("./sw.js");
 
+// A second copy of the worker, registered as PwaRegistration does on a dev server.
+const devListeners = new Map();
+self.location.href = "https://pi.test/sw.js?v=test&dev=1";
+self.addEventListener = (type, listener) => devListeners.set(type, listener);
+await import("./sw.js?dev=1");
+
 function dispatchNotificationClick(data) {
   let pending;
   let closed = false;
@@ -154,12 +160,12 @@ function installOfflineStub() {
   };
 }
 
-function dispatchFetch(url, { mode = "cors", method = "GET" } = {}) {
+function dispatchFetch(url, { mode = "cors", method = "GET", worker = listeners } = {}) {
   let pending;
   const background = [];
   const request = new Request(url, { method });
   Object.defineProperty(request, "mode", { value: mode });
-  listeners.get("fetch")({
+  worker.get("fetch")({
     request,
     respondWith: (promise) => { pending = promise; },
     waitUntil: (promise) => { background.push(promise); },
@@ -234,11 +240,20 @@ function installHungNetwork() {
  */
 const flushMicrotasks = () => new Promise((resolve) => setImmediate(resolve));
 
+/** Advance the fake clock in small steps, letting the worker schedule its next timer between them. */
+async function advance(ms) {
+  for (let elapsed = 0; elapsed < ms; elapsed += 50) {
+    await flushMicrotasks();
+    mock.timers.tick(50);
+  }
+  await flushMicrotasks();
+}
+
 test("a stalled navigation falls back to offline.html", async () => {
   installOfflineStub();
   const wasAborted = installHungNetwork();
 
-  mock.timers.enable({ apis: ["setTimeout"] });
+  mock.timers.enable({ apis: ["setTimeout", "Date"] });
   try {
     const { pending } = dispatchFetch("https://pi.test/", { mode: "navigate" });
     await flushMicrotasks();
@@ -247,6 +262,49 @@ test("a stalled navigation falls back to offline.html", async () => {
 
     assert.equal(wasAborted(), true, "a hung upstream must be aborted, not awaited forever");
     assert.match(await response.text(), /Pi Web is offline/);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("a navigation that fails before any response is retried until the server answers", async () => {
+  installOfflineStub();
+  let attempts = 0;
+  globalThis.fetch = async () => {
+    attempts += 1;
+    if (attempts < 3) throw new TypeError("Failed to fetch");
+    return new Response("<!doctype html><title>Pi Web</title>", {
+      headers: { "Content-Type": "text/html" },
+    });
+  };
+
+  mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  try {
+    const { pending } = dispatchFetch("https://pi.test/", { mode: "navigate" });
+    await advance(1000);
+
+    assert.match(await (await pending).text(), /<title>Pi Web<\/title>/);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("a navigation that keeps failing falls back to offline.html once the retry window closes", async () => {
+  installOfflineStub();
+  globalThis.fetch = async () => {
+    throw new TypeError("Failed to fetch");
+  };
+
+  mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  try {
+    const { pending } = dispatchFetch("https://pi.test/", { mode: "navigate" });
+    let settled = false;
+    void pending.then(() => { settled = true; });
+
+    await advance(4900);
+    assert.equal(settled, false, "the worker must keep retrying for the whole window");
+    await advance(200);
+    assert.match(await (await pending).text(), /Pi Web is offline/);
   } finally {
     mock.timers.reset();
   }
@@ -332,6 +390,58 @@ test("a response that arrives in time is not cut off mid-stream", async () => {
 
     assert.equal(signal.aborted, false);
     assert.match(await response.text(), /<title>Pi Web<\/title>/);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("a dev worker caches nothing and deletes the caches a production worker left", async () => {
+  let opened = false;
+  const deleted = [];
+  globalThis.caches = {
+    open: async () => { opened = true; },
+    keys: async () => ["omp-frond-static-test", "omp-web-static-old", "pi-web-static-old", "unrelated"],
+    delete: async (key) => { deleted.push(key); return true; },
+  };
+  let skipped = false;
+  let claimed = false;
+  self.skipWaiting = async () => { skipped = true; };
+  self.clients = { claim: async () => { claimed = true; } };
+
+  let pending;
+  devListeners.get("install")({ waitUntil: (promise) => { pending = promise; } });
+  await pending;
+  assert.equal(opened, false, "a dev worker must not precache");
+  assert.equal(skipped, true);
+
+  devListeners.get("activate")({ waitUntil: (promise) => { pending = promise; } });
+  await pending;
+  assert.deepEqual(deleted, ["omp-frond-static-test", "omp-web-static-old", "pi-web-static-old"]);
+  assert.equal(claimed, true);
+
+  const asset = dispatchFetch("https://pi.test/_next/static/chunks/app.js", { worker: devListeners });
+  assert.equal(asset.pending, undefined, "dev chunks must come from the dev server");
+});
+
+test("a dev worker waits as long as the dev server takes to compile a page", async () => {
+  installOfflineStub();
+  let signal;
+  globalThis.fetch = (_request, init) => {
+    signal = init?.signal;
+    return new Promise(() => {});
+  };
+
+  mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  try {
+    const { pending } = dispatchFetch("https://pi.test/", { mode: "navigate", worker: devListeners });
+    let settled = false;
+    void pending.then(() => { settled = true; });
+    await flushMicrotasks();
+    mock.timers.tick(60000);
+    await flushMicrotasks();
+
+    assert.equal(settled, false);
+    assert.equal(signal, undefined, "nothing may abort the request");
   } finally {
     mock.timers.reset();
   }
