@@ -17,6 +17,7 @@
  * rest; in each band the projects without a place come first.
  */
 
+import { promptCacheViewAt, visiblePromptCacheInfo, type PromptCacheReports } from "./prompt-cache-shared";
 import { listSessionFamilies, type SessionFamily } from "./session-family";
 import { storedProjectName, type ProjectMovePosition, type SessionUiFamilyState, type SessionUiState } from "./session-ui-state-shared";
 import type { SessionInfo } from "./types";
@@ -25,7 +26,7 @@ import { workspaceKeyOf } from "./workspace-memory";
 export type SidebarLayout = "desktop" | "mobile";
 export type SidebarRowKind =
   | "pinned-header" | "session" | "pinned-more" | "group" | "group-more" | "group-empty"
-  | "spacer" | "footer-open" | "footer-archived" | "archive-group" | "branch";
+  | "spacer" | "footer-open" | "footer-active" | "footer-archived" | "archive-group" | "branch";
 
 /**
  * Per-kind row heights: one rhythm. Session rows, the section headers (a
@@ -36,8 +37,8 @@ export type SidebarRowKind =
  * footer; groups themselves sit right on each other, with none between them.
  */
 export const SIDEBAR_ROW_HEIGHTS: Record<SidebarLayout, Record<SidebarRowKind, number>> = {
-  desktop: { "pinned-header": 28, session: 28, branch: 28, "pinned-more": 26, group: 28, "group-more": 26, "group-empty": 28, spacer: 8, "footer-open": 28, "footer-archived": 28, "archive-group": 28 },
-  mobile: { "pinned-header": 44, session: 44, branch: 44, "pinned-more": 36, group: 44, "group-more": 36, "group-empty": 44, spacer: 8, "footer-open": 44, "footer-archived": 44, "archive-group": 44 },
+  desktop: { "pinned-header": 28, session: 28, branch: 28, "pinned-more": 26, group: 28, "group-more": 26, "group-empty": 28, spacer: 8, "footer-open": 28, "footer-active": 28, "footer-archived": 28, "archive-group": 28 },
+  mobile: { "pinned-header": 44, session: 44, branch: 44, "pinned-more": 36, group: 44, "group-more": 36, "group-empty": 44, spacer: 8, "footer-open": 44, "footer-active": 44, "footer-archived": 44, "archive-group": 44 },
 };
 export const GROUP_VISIBLE_LIMIT = 6;
 export const PINNED_VISIBLE_LIMIT = 8;
@@ -53,16 +54,20 @@ export const PINNED_MORE_KEY = "pinned";
 export interface SidebarProject { key: string; root: string; name: string; customName: string | null; pinned: boolean; current: boolean }
 export interface SidebarFamilyStatus { running: boolean; awaiting: boolean; errored: boolean; unread: boolean; selected: boolean; transient: boolean }
 
+/** Where a session row sits: the pinned section, a project's group, the archive view or the active view. */
+export type SessionRowContext = "pinned" | "group" | "archive" | "active";
+
 export type SidebarRow =
   | { kind: "pinned-header"; key: "pinned-header"; count: number; collapsed: boolean; running: number; unread: number }
-  | { kind: "session"; key: string; family: SessionFamily; context: "pinned" | "group" | "archive"; project: SidebarProject; status: SidebarFamilyStatus; archivedAt: number | null }
-  | { kind: "branch"; key: string; context: "pinned" | "group"; leafId: string; label: string; depth: number; active: boolean }
+  | { kind: "session"; key: string; family: SessionFamily; context: SessionRowContext; project: SidebarProject; status: SidebarFamilyStatus; archivedAt: number | null }
+  | { kind: "branch"; key: string; context: Exclude<SessionRowContext, "archive" | "active">; leafId: string; label: string; depth: number; active: boolean }
   | { kind: "pinned-more"; key: "pinned-more"; hidden: number; canShowLess: boolean; nextShown: number }
   | { kind: "group"; key: string; project: SidebarProject; expanded: boolean; running: number; unread: number }
   | { kind: "group-more"; key: string; projectKey: string; hidden: number; canShowLess: boolean; nextShown: number }
   | { kind: "group-empty"; key: string; project: SidebarProject }
   | { kind: "spacer"; key: "pinned-spacer" | "footer-spacer" }
   | { kind: "footer-open"; key: "footer-open" }
+  | { kind: "footer-active"; key: "footer-active"; count: number }
   | { kind: "footer-archived"; key: "footer-archived"; count: number }
   | { kind: "archive-group"; key: string; project: SidebarProject; count: number; expanded: boolean };
 
@@ -87,6 +92,8 @@ export interface SessionTreeInput {
   /** Families revealed beyond the base limit by "show more", per projectKey or PINNED_MORE_KEY. */
   moreShown: Readonly<Record<string, number>>;
   pinnedCollapsed: boolean;
+  /** Chats the active view lists (`buildActiveRows`); the footer row shows it, and is absent at zero. */
+  activeCount?: number;
 }
 
 export interface SessionTreeModel {
@@ -298,7 +305,7 @@ function createProjectResolver(
 
 function sessionRow(
   family: SessionFamily,
-  context: "pinned" | "group" | "archive",
+  context: SessionRowContext,
   project: SidebarProject,
   input: FamilyFlagsInput,
   archivedAt: number | null,
@@ -539,6 +546,7 @@ export function buildSessionTree(input: SessionTreeInput): SessionTreeModel {
   // the footer, as one parts the pinned section from them.
   if (orderedProjects.length > 0) rows.push({ kind: "spacer", key: "footer-spacer" });
   rows.push({ kind: "footer-open", key: "footer-open" });
+  if (input.activeCount) rows.push({ kind: "footer-active", key: "footer-active", count: input.activeCount });
   if (archivedCount > 0) rows.push({ kind: "footer-archived", key: "footer-archived", count: archivedCount });
 
   return { rows, projects: orderedProjects, archivedCount, unorderedKeysByBand, projectKeysToRecord };
@@ -604,6 +612,42 @@ export function buildArchiveRows(
     }
   }
   return rows;
+}
+
+/** The active view's rows, and when the first warm chat in them goes cold (undefined: none will). */
+export interface ActiveModel { rows: SidebarRow[]; nextExpiry: number | undefined }
+
+/**
+ * The active view: live chats of every project whose prompt cache is warm at
+ * `now`, or that are running or waiting for input; newest activity first.
+ * Warmth ignores the Cache marker's display setting but follows its lifetime
+ * rules (`inferredTimeoutMinutes`), and a report without a lifetime never
+ * expires.
+ */
+export function buildActiveRows(
+  input: Pick<SessionTreeInput, "sessions" | "uiState" | "runningIds" | "awaitingIds" | "erroredIds" | "unreadIds" | "selectedSessionId" | "currentProject">
+    & { promptCaches: PromptCacheReports; inferredTimeoutMinutes: number; now: number },
+): ActiveModel {
+  const { uiState, runningIds, now } = input;
+  const resolver = createProjectResolver(uiState, input.currentProject);
+  const settings = { source: "inferred", style: "terminal", distinguishInferred: false, inferredTimeoutMinutes: input.inferredTimeoutMinutes } as const;
+  const active: { family: SessionFamily; activity: number; index: number }[] = [];
+  let nextExpiry: number | undefined;
+
+  for (const family of listSessionFamilies(input.sessions)) {
+    if (isFamilyArchived(family, uiState, runningIds)) continue;
+    const info = visiblePromptCacheInfo(settings, input.promptCaches[family.root.id]);
+    const view = info && promptCacheViewAt(info, now);
+    const expiresAt = view?.state === "warm" ? view.expiresAt : undefined;
+    if (view?.state !== "warm" && !anyMemberIn(family, runningIds) && !(input.awaitingIds && anyMemberIn(family, input.awaitingIds))) continue;
+    if (expiresAt !== undefined && expiresAt > now) nextExpiry = Math.min(nextExpiry ?? Infinity, expiresAt);
+    resolver.noteFamily(family);
+    active.push({ family, activity: timeOf(family.latestModified), index: active.length });
+  }
+
+  active.sort((a, b) => compareDesc(a.activity, b.activity) || a.index - b.index);
+  const rows = active.map(({ family }) => sessionRow(family, "active", resolver.get(familyProjectKey(family)), input, null));
+  return { rows, nextExpiry };
 }
 
 /**

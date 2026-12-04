@@ -54,6 +54,7 @@ import {
   TrashIcon,
 } from "./SidebarIcons";
 import { PromptCacheIndicator } from "./PromptCacheIndicator";
+import { CacheGlyph } from "./CacheGlyph";
 
 /**
  * The sessions tab's tree: the pinned section, every project as a group of
@@ -154,6 +155,7 @@ export interface SessionTreeProps {
   /** An archive header's ⋯: Restore all, Delete…. */
   onArchiveGroupMenu?(project: SidebarProject, opener: HTMLElement): void;
   onOpenOtherProject(opener: HTMLElement): void;
+  onOpenActive(): void;
   onOpenArchive(): void;
   /** Scroll a row into view (and maybe focus it); see SessionTreeReveal. */
   reveal?: SessionTreeReveal | null;
@@ -212,7 +214,7 @@ export function SessionTree(props: SessionTreeProps): ReactNode {
 
   const [expandedBranchRowKey, setExpandedBranchRowKey] = useState<string | null>(null);
   const branchParent = useMemo(() => sessionBranches && sessionRows.find(
-    (row): row is SessionRow => row.kind === "session" && row.context !== "archive" &&
+    (row): row is SessionRow => row.kind === "session" && row.context !== "archive" && row.context !== "active" &&
       row.family.root.id === sessionBranches.sessionId,
   ), [sessionRows, sessionBranches]);
   const branchParentKey = branchParent?.key;
@@ -220,7 +222,7 @@ export function SessionTree(props: SessionTreeProps): ReactNode {
   const branchTree = sessionBranches?.tree;
   const activeLeafId = sessionBranches?.activeLeafId ?? null;
   const rows = useMemo(() => {
-    if (!branchesExpanded || !branchParent || branchParent.context === "archive" || !branchTree) return sessionRows;
+    if (!branchesExpanded || !branchParent || branchParent.context === "archive" || branchParent.context === "active" || !branchTree) return sessionRows;
     const context = branchParent.context;
     const children: SidebarRow[] = listBranchChoices(branchTree, activeLeafId).map((choice) => ({
       ...choice,
@@ -660,7 +662,7 @@ const SessionRowView = memo(function SessionRowView({
   const tooltip = `${title}\n${details} · ${formatRelativeTime(root.modified, locale, nowDate)}${branch ? ` · ⑂ ${branch}` : ""}`;
 
   // The right column says the one thing worth knowing: awaiting input, else
-  // running, else a run that ended on a model error and was not opened yet, else unread, else when (a pinned row names its project instead, an
+  // running, else a run that ended on a model error and was not opened yet, else unread, else when (a pinned or active row names its project instead, an
   // archived row says when it was archived). Nothing sits before the title, so it
   // gets the room.
   let meta: ReactNode;
@@ -685,7 +687,7 @@ const SessionRowView = memo(function SessionRowView({
     meta = <span className="session-tree-unread" role="img" aria-label={t("sidebar.newSessionActivity")} />;
     metaState = " is-unread";
     metaTitle = t("sidebar.newActivity");
-  } else if (context === "pinned") {
+  } else if (context === "pinned" || context === "active") {
     meta = <span className="session-tree-project">{row.project.name}</span>;
   } else if (context === "archive" && row.archivedAt !== null) {
     meta = formatShortRelativeTime(new Date(row.archivedAt), locale, nowDate);
@@ -1161,6 +1163,16 @@ const PlainRowView = memo(function PlainRowView({
           >
             <FolderPlusIcon size={12} />
             <span className="session-tree-footer-label">{t("sidebar.openOtherProject")}</span>
+          </button>
+        </div>
+      );
+    case "footer-active":
+      return (
+        <div className="session-tree-row session-tree-footer" style={style} data-row-key={row.key}>
+          <button type="button" className="session-tree-footer-button" onClick={() => handlers.current.onOpenActive()}>
+            <CacheGlyph size={12} />
+            <span className="session-tree-footer-label">{t("sidebar.activeCount", { count: row.count })}</span>
+            <ChevronIcon size={10} className="session-tree-footer-chevron" />
           </button>
         </div>
       );

@@ -14,6 +14,7 @@ import { restoreSessionContinuation, workspaceKeyOf } from "@/lib/workspace-memo
 import {
   adjacentProjectMove,
   archivedFamilyIds,
+  buildActiveRows,
   buildArchiveRows,
   buildSessionTree,
   effectiveGroupExpansion,
@@ -580,7 +581,8 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
   // Live sessions report through the prompt-cache topic; the rest are read off their transcripts.
   const [livePromptCaches, setLivePromptCaches] = useState<PromptCacheReports>({});
   const [savedPromptCaches, setSavedPromptCaches] = useState<PromptCacheReports>({});
-  const promptCacheSource = usePromptCacheIndicatorSettings().source;
+  const promptCacheSettings = usePromptCacheIndicatorSettings();
+  const promptCacheSource = promptCacheSettings.source;
   const [unreadSessionIds, setUnreadSessionIds] = useState<Set<string>>(() => loadUnreadSessionIds());
   const previousRunningSessionIdsRef = useRef<Set<string>>(new Set());
   const currentSuppressedCompletionSessionIdsRef = useRef<Set<string>>(new Set());
@@ -640,6 +642,24 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
   }, [startArchiveMotion]);
   const filesFold = filesFoldState(filesCollapsed, filesFoldPhase);
   const archiveMotion = archiveViewState(archiveView, archivePhase);
+  // The active view slides like the archive view; opening one drops the other at once.
+  const [activeView, setActiveViewState] = useState(false);
+  const { phase: activePhase, start: startActiveMotion, end: endActiveMotion } = useSidebarMotion();
+  const activeViewRef = useRef(activeView);
+  activeViewRef.current = activeView;
+  const setActiveView = useCallback((open: boolean) => {
+    if (open !== activeViewRef.current) startActiveMotion(open ? "in" : "out");
+    setActiveViewState(open);
+  }, [startActiveMotion]);
+  const dropActiveView = useCallback(() => {
+    endActiveMotion();
+    setActiveViewState(false);
+  }, [endActiveMotion]);
+  const dropArchiveView = useCallback(() => {
+    endArchiveMotion();
+    setArchiveViewState(false);
+  }, [endArchiveMotion]);
+  const activeMotion = archiveViewState(activeView, activePhase);
   // Row states that must survive virtualization live here, not in the rows.
   const [renamingRootId, setRenamingRootId] = useState<string | null>(null);
   const [renamingProjectKey, setRenamingProjectKey] = useState<string | null>(null);
@@ -996,7 +1016,8 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
 
   // Each list reload means a transcript may have changed; the server re-reads only those.
   useEffect(() => {
-    if (promptCacheSource !== "inferred" || !sessionDetailsLoaded) return;
+    // The active view judges warmth from every report, whatever the marker setting shows.
+    if ((promptCacheSource !== "inferred" && !activeView) || !sessionDetailsLoaded) return;
     const controller = new AbortController();
     fetch("/api/sessions/prompt-cache", { cache: "no-store", signal: controller.signal })
       .then((res) => res.ok ? res.json() as Promise<{ reports: PromptCacheReports }> : null)
@@ -1007,7 +1028,7 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
         // Keep the last known markers; the next list reload asks again.
       });
     return () => controller.abort();
-  }, [allSessions, promptCacheSource, sessionDetailsLoaded]);
+  }, [allSessions, promptCacheSource, activeView, sessionDetailsLoaded]);
 
   const promptCaches = useMemo(
     () => ({ ...savedPromptCaches, ...livePromptCaches }),
@@ -1482,6 +1503,36 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
     () => effectiveGroupExpansion(groupExpansion, keptOpenGroups),
     [groupExpansion, keptOpenGroups],
   );
+  // Chats that are active now. The clock advances at the first expiry among
+  // the warm ones and when the tab shows again.
+  const [activeNow, setActiveNow] = useState(() => Date.now());
+  const activeModel = useMemo(() => buildActiveRows({
+    sessions: allSessions,
+    uiState,
+    runningIds: runningSessionIds,
+    awaitingIds: awaitingInputSessionIds,
+    erroredIds: erroredSessionIds,
+    unreadIds: unreadSessionIds,
+    selectedSessionId,
+    currentProject,
+    promptCaches,
+    inferredTimeoutMinutes: promptCacheSettings.inferredTimeoutMinutes,
+    now: activeNow,
+  }), [allSessions, uiState, runningSessionIds, awaitingInputSessionIds, erroredSessionIds, unreadSessionIds, selectedSessionId, currentProject, promptCaches, promptCacheSettings.inferredTimeoutMinutes, activeNow]);
+  useEffect(() => {
+    const { nextExpiry } = activeModel;
+    if (nextExpiry === undefined) return;
+    // A timeout is a signed 32-bit number of ms, as in PromptCacheIndicator.
+    const timer = setTimeout(() => setActiveNow(Date.now()), Math.min(Math.max(nextExpiry - Date.now(), 0), 0x7fffffff));
+    return () => clearTimeout(timer);
+  }, [activeModel]);
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") setActiveNow(Date.now());
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
   const model = useMemo(() => buildSessionTree({
     sessions: allSessions,
     uiState,
@@ -1494,7 +1545,8 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
     groupExpansion: shownGroupExpansion,
     moreShown,
     pinnedCollapsed,
-  }), [allSessions, uiState, runningSessionIds, awaitingInputSessionIds, erroredSessionIds, unreadSessionIds, selectedSessionId, currentProject, shownGroupExpansion, moreShown, pinnedCollapsed]);
+    activeCount: activeModel.rows.length,
+  }), [allSessions, uiState, runningSessionIds, awaitingInputSessionIds, erroredSessionIds, unreadSessionIds, selectedSessionId, currentProject, shownGroupExpansion, moreShown, pinnedCollapsed, activeModel.rows.length]);
   // Built while the archive view is rendered, its way out included: it
   // leaves as it was, not empty.
   const archiveMounted = archiveMotion.archiveMounted;
@@ -1615,7 +1667,7 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
   // the open archive view), else the selected tab.
   const familyRowButton = useCallback((rootId: string): HTMLElement | null => {
     const panel = sessionsPanelRef.current;
-    for (const context of ["pinned", "group", "archive"]) {
+    for (const context of ["pinned", "group", "archive", "active"]) {
       const key = CSS.escape(`session:${context}:${rootId}`);
       const button = panel?.querySelector<HTMLElement>(`[data-row-key="${key}"] .session-tree-main`);
       if (button && button.getClientRects().length > 0) return button;
@@ -1699,13 +1751,14 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
         if (saved !== undefined && element.scrollTop !== saved) element.scrollTop = saved;
       }
     }
-  }, [sidebarTab, archiveView, stacked, filesCollapsed]);
+  }, [sidebarTab, archiveView, activeView, stacked, filesCollapsed]);
 
   // With `projectKey` (a group menu's "View archived") that project's header
   // goes to the top of the archive, unfolded if it was; the other projects
   // stay as they were.
   const openArchiveView = useCallback((projectKey?: string) => {
     setMenu(null);
+    dropActiveView();
     setArchiveView(true);
     // Search results would cover it.
     setSessionSearchOpen(false);
@@ -1718,7 +1771,16 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
     }
     treeRevealIdRef.current += 1;
     setArchiveReveal({ id: treeRevealIdRef.current, at: Date.now(), rowKey: `archive:${projectKey}`, block: "start" });
-  }, [archiveCollapsed, setArchiveView, switchTab]);
+  }, [archiveCollapsed, dropActiveView, setArchiveView, switchTab]);
+
+  const openActiveView = useCallback(() => {
+    setMenu(null);
+    dropArchiveView();
+    setActiveView(true);
+    // Search results would cover it.
+    setSessionSearchOpen(false);
+    switchTab("sessions");
+  }, [dropArchiveView, setActiveView, switchTab]);
 
   // Opening the archive hides the tree that held focus (the footer link, a
   // menu's opener, the toast's View) and Back removes the archive's own
@@ -1743,6 +1805,20 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
     focusIfHidden(target);
     if (target && document.activeElement === target) archiveCloseFocusRef.current = target;
   }, [archiveView, selectedTabButton]);
+
+  // The same focus handover for the active view: Back, then the footer link.
+  const activeBackRef = useRef<HTMLButtonElement>(null);
+  const previousActiveViewRef = useRef(activeView);
+  useEffect(() => {
+    if (previousActiveViewRef.current === activeView) return;
+    previousActiveViewRef.current = activeView;
+    if (activeView) {
+      focusIfHidden(activeBackRef.current);
+      return;
+    }
+    const footer = sessionsPanelRef.current?.querySelector<HTMLElement>('[data-row-key="footer-active"] button');
+    focusIfHidden(footer && footer.getClientRects().length > 0 ? footer : selectedTabButton());
+  }, [activeView, selectedTabButton]);
 
   // A layout switch (the setting from another window, the phone breakpoint)
   // removes the controls only one layout has (the tabs; the separator, the
@@ -1977,11 +2053,12 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
   // null is the toast's Open, which opens the copy as a row click does.
   const openForked = (forked: SessionInfo, fromRowKey: string | null) => {
     archiveCloseFocusRef.current = null;
-    if (archiveView) {
+    if (archiveView || activeView) {
       // The main tree's saved position would be put back over the reveal.
       const main = sessionsPanelRef.current?.querySelector(".sidebar-sessions-view .session-tree-scroll");
       if (main) panelScrollTopsRef.current.delete(main);
       setArchiveView(false);
+      setActiveView(false);
     }
     const groupKey = workspaceKeyOf(forked);
     if (Object.hasOwn(shownGroupExpansion, groupKey) && shownGroupExpansion[groupKey] === false) {
@@ -2279,7 +2356,7 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
 
   // A row whose menu is open can leave the tree (archived or deleted in
   // another window): its menu goes with it.
-  const visibleRows = archiveView ? archiveRows : model.rows;
+  const visibleRows = archiveView ? archiveRows : activeView ? activeModel.rows : model.rows;
   useEffect(() => {
     if (menu?.kind === "row" && !visibleRows.some((row) => row.key === menu.row.key)) setMenu(null);
     if (menu?.kind === "archive-group" && !visibleRows.some((row) => row.key === `archive:${menu.project.key}`)) setMenu(null);
@@ -2762,6 +2839,7 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
     onToggleArchiveGroup: handleToggleArchiveGroup,
     onArchiveGroupMenu: handleArchiveGroupMenu,
     onOpenOtherProject: handleOpenOtherProject,
+    onOpenActive: openActiveView,
     onOpenArchive: () => openArchiveView(),
     // The archive view has no group rows: only the main tree's can be dragged.
     onMoveGroup: moveProject,
@@ -3050,7 +3128,7 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
           <div className="sidebar-sessions-views">
             {/* Kept mounted under the archive view, so going back finds it as
                 it was: inert while the archive slides in, then hidden. */}
-            <div className="sidebar-sessions-view" hidden={archiveMotion.mainHidden} inert={archiveMotion.mainInert}>
+            <div className="sidebar-sessions-view" hidden={archiveMotion.mainHidden || activeMotion.mainHidden} inert={archiveMotion.mainInert || activeMotion.mainInert}>
               <SessionTree
                 {...treeProps}
                 rows={model.rows}
@@ -3100,6 +3178,34 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
                   emptyLabel={t("sidebar.noArchived")}
                   reveal={archiveReveal}
                   onRevealHandled={handleArchiveRevealHandled}
+                />
+              </div>
+            )}
+            {/* The active view takes the archive view's place, with its bar and motion. */}
+            {activeMotion.archiveMounted && (
+              <div
+                className={`sidebar-sessions-view sidebar-archive-view${activeMotion.archiveClass ? ` ${activeMotion.archiveClass}` : ""}`}
+                inert={activeMotion.archiveInert}
+                onAnimationEnd={(event) => { if (event.target === event.currentTarget) endActiveMotion(); }}
+              >
+                <div className="sidebar-archive-bar">
+                  <button
+                    ref={activeBackRef}
+                    type="button"
+                    className="sidebar-archive-back"
+                    title={t("sidebar.backToSessions")}
+                    aria-label={`${t("sidebar.backToSessions")}: ${t("sidebar.activeCount", { count: activeModel.rows.length })}`}
+                    onClick={() => setActiveView(false)}
+                  >
+                    <ChevronIcon size={13} className="sidebar-icon-back" />
+                    <span>{t("sidebar.active")}</span>
+                    <span className="sidebar-archive-count">· {activeModel.rows.length}</span>
+                  </button>
+                </div>
+                <SessionTree
+                  {...treeProps}
+                  rows={activeModel.rows}
+                  emptyLabel={t("sidebar.noActive")}
                 />
               </div>
             )}

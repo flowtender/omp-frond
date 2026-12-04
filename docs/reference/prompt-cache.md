@@ -6,6 +6,8 @@ Frond displays omp's estimate of whether the next request can reuse the provider
 
 `PromptCacheIndicator` in `components/PromptCacheIndicator.tsx` renders beside the context meter in `ChatInput`. The composer shows warm or cold status and includes the cold reason in the tooltip and accessible label. `SessionTree` passes `warmOnly`, so sidebar rows hide cold markers.
 
+The sidebar's [Active view](sidebar.md#tree-and-archive) reuses the same lifetime rules to decide which chats are warm, regardless of the marker setting.
+
 `lib/prompt-cache-shared.ts` defines `PromptCacheReport` as `{ live, info }`. `PromptCacheInfo` is omp's `PromptCacheStatus` without `cachedTokens` and `nextTokens`. `live` identifies the report's source; `info.inferred` identifies an estimate. A live session can report an inferred entry after it resumes from disk. `promptCacheViewAt()` compares `touchedAt + ttlMs` with the browser clock and marks a warm entry cold at expiry, even without a server event. A report with a refresh in flight stays warm until the worker reports the outcome.
 
 Settings › UI › Appearance exposes the following controls in `components/UiSettings.tsx`. `hooks/usePromptCacheIndicator.ts` stores them in browser `localStorage` under `omp-prompt-cache-indicator`.
