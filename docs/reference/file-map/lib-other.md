@@ -19,11 +19,10 @@ lib/debug-request-log.ts           TEMPORARY: writes each Anthropic request body
 lib/default-cwd.ts                 Builds the daily scratch folder path, ~/omp-cwd-<YYYYMMDD>, that the "Use default directory" option opens.
 lib/format-tokens.ts               Compact token count for status chips: 1234 → "1k", 2_500_000 → "2.5M".
 lib/frontmatter.ts                 Parses YAML frontmatter from Markdown documents and formats its values and titles for display.
-lib/git-types.ts                   Defines TypeScript types for git file status, repository status responses, and per-file diff results used by the code map.
 lib/goal-mode.ts                   Manages the /goal command for omp-frond, restoring goal mode state and driving continuation turns through GoalRuntime.
 lib/i18n/registry.ts               Registers the built-in English, Simplified Chinese, and Traditional Chinese locale plugins and resolves browser language preferences to a supported locale.
+lib/i18n/types.ts                  内置的可用界面语言。
 lib/initial-navigation.ts          Parses the URL's cwd, session, and sidebar parameters into an initial navigation state, and applies per-tab session memory after mount to avoid hydration mismatches.
-lib/inline-tool-display.ts         Parses shell tool-dispatch metadata and derives inline display targets and result summaries for chat tool calls, including GitNexus impact risk.
 lib/json-response.ts               Builds JSON HTTP responses for API handlers, gzip-compressing bodies of at least 1 KB when the client accepts gzip.
 lib/jsonc.ts                       JSON with comments and trailing commas, as hand-edited config files use it (pi's `models.json`, VS Code's and Zed's settings, `opencode.jsonc`, and the snippets people paste from them).
 lib/lazy.ts                        Wraps `compute` so it runs on the first call and later calls return that result.

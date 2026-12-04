@@ -40,6 +40,7 @@ components/FileIcons.tsx           File icon helpers.
 components/FileViewer.tsx          File content in a tab.
 components/ModelOptionList.tsx     A provider-grouped list of models with a filter box and a save-as-default star, for popups that pick a model.
 components/PwaRegistration.tsx     Registers the service worker, which caches assets in production builds and nothing in development.
+components/SidebarMenu.tsx         A portaled popup menu component for the session sidebar that renders as a desktop dropdown or a phone bottom sheet, with item lists, an optional filter field, and keyboard shortcuts.
 components/SlashArgumentPanel.tsx  Popup above the composer that shows the arguments of the slash command being typed: its hint, whether it takes any, and subcommands to pick.
 hooks/useDragDrop.ts               Shared drag/drop state.
 lib/chat-phase-label.ts            Produces the status line shown during an agent turn, choosing a translated label from the current phase and tool activity, with compaction taking precedence.

@@ -3,6 +3,7 @@
 Files that the reference doc [subagents.md](../subagents.md) names. Back to the [file map](../file-map.md).
 
 ```
+lib/inline-tool-display.ts          Parses shell tool-dispatch metadata and derives inline display targets and result summaries for chat tool calls, including GitNexus impact risk.
 lib/session-stats.ts                Aggregates token, cost, and message counts across every entry in a session file, including compaction and usage entries, for accurate session statistics. (also: transcript)
 lib/session-timing.ts               Estimates active session time from timestamped log entries, excluding idle gaps that end at user input.
 lib/subagent-snapshots.ts           Merges live subagent snapshots into the session's bounded history, running ones first.

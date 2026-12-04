@@ -8,7 +8,7 @@ components/ChatTranscript.tsx           Renders the chat message transcript in R
 components/CodemodeToolView.tsx         A React component that renders the list of tool calls a codemode script made, with status icons, durations, costs, and a button to reveal calls folded beyond the first 20.
 components/FindHitRail.tsx              Draws a tick in a strip beside the transcript for each conversation find hit, at the hit's place in the conversation; clicking one jumps to it.
 components/MarkdownBody.tsx             Markdown renderer.
-components/MessageView.tsx              Renders one message (user/assistant/toolCall/toolResult). (also: session-dock)
+components/MessageView.tsx              Renders one message (user/assistant/toolCall/toolResult). (also: session-dock, subagents)
 components/ProcessDetailsGroup.tsx      A collapsible React component that groups a turn's chat messages, model requests, tool calls, and token usage into one expandable transcript fold, with a flow-mode variant that draws the group along a token-flow wire.
 components/ReorderSlide.tsx             Wraps keyed children and, when `order` changes, slides each child marked `data-slide-id` from where it was drawn to its new place with a transform animation.
 components/StickyPromptToggle.tsx       Renders the button on a floating prompt that pushes it to the side, and the pull-tab that brings it back.
@@ -77,7 +77,6 @@ lib/animation-clock.ts                     Starts follower animations on a leade
 lib/diff-syntax.ts                         Tokenizes split-view diff hunks into syntax-highlighted old and new source fragments, and gates highlighting by total patch size.
 lib/file-links.ts                          Resolves local file hrefs and click events into normalized filesystem paths, keeping in-app previews for Frond's HTTP origin.
 lib/hold-scroll-target.ts                  Keeps a scrolled-to element at a fixed offset from the top of its scroller while rows above it mount and change height, until the offset stops moving or the reader scrolls.
-lib/i18n/types.ts                          内置的可用界面语言。
 lib/live-request-wires.ts                  Tracks which live model requests are still drawing their wires, so a tool handoff waits only for the request it follows.
 lib/optimization-preferences.ts            Reads and writes the browser-local switches for features that trade storage or work for speed, and notifies subscribers when one changes.
 lib/played-keys.ts                         Remembers the most recent keys of effects that play once, so a row that remounts does not play its effect again.

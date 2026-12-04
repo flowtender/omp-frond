@@ -38,6 +38,7 @@ bin/password-prompt.js                    Terminal password entry for `omp-frond
 bin/worker-supervisor.js                  Starts, restarts and stops the local SDK worker and the web server, and serves the loopback control API the web server uses.
 lib/directory-browser.ts                  Server-side helpers that let the web UI browse, normalize, resolve, and create directories on the worker's filesystem.
 lib/git-status.ts                         Parses git porcelain v1 status output into entries and classifies each file as untracked, conflicted, deleted, renamed, added, or modified.
+lib/git-types.ts                          Defines TypeScript types for git file status, repository status responses, and per-file diff results used by the code map.
 lib/npx.ts                                Npx runner used by skill install.
 lib/open-in-file-manager.ts               Spawns the platform's file manager command to open a directory, with a loopback Host-header check guarding who can trigger it.
 lib/session-file-references.ts            Checks whether a file path or bash output path is referenced in a session's stored entries, returning false on any error or invalid session.
@@ -51,7 +52,7 @@ worker/api/files/[...path]/route.ts       POST/GET File contents for viewer | PO
 worker/api/git/diff/route.ts              GET Serves git diffs for a single file to the client, after checking that both the repository directory and the file path fall within allowed roots.
 worker/api/git/status/route.ts            GET Serves git status for a validated absolute directory path, returning 403 for disallowed paths and 404 for missing directories.
 worker/api/home/route.ts                  GET User home directory.
-worker/api/open-in-explorer/route.ts      GET/POST Serves the API endpoints that report whether and open a session workspace directory in the local OS file manager.
+worker/api/open-in-explorer/route.ts      GET/POST Serves the API endpoints that report whether and open a file or directory of a session workspace in the local OS file manager.
 worker/api/sessions/[id]/export/route.ts  GET Exported HTML for a session.
 worker/api/skills/check/route.ts          POST POST endpoint that checks installed skills in a working directory for available updates, with request validation and path access control.
 worker/api/worktrees/route.ts             GET/POST/DELETE Git worktrees.

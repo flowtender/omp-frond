@@ -33,6 +33,9 @@ NODE_ENV=development PI_CODING_AGENT_DIR="$AGENT_DIR" OMP_FROND_DIST_DIR=.next-v
 - `OMP_FROND_DIST_DIR=.next-verify` keeps it off the main server's `.next/`. It is
   gitignored, and its `tsconfig.json` includes are already present, so Next does not
   rewrite that file. Use this name: another one makes Next add new includes there.
+- A shell started by a running omp-frond inherits `OMP_FROND_WORKER_ID`, `OMP_FROND_WORKER_PORT`,
+  `OMP_FROND_WORKER_TOKEN_FILE` and `OMP_FROND_LOCAL_WORKER`, and the launcher then refuses to start
+  ("An external worker requires …"). Prefix the command with `env -u` for each of them.
 - `NODE_ENV=development` is required when the shell exports `NODE_ENV=production`:
   `next dev` then fails every CSS file with "Module parse failed: Unexpected character '@'".
 - In dev, the Next "Compiling…" badge sits over the sidebar's Settings button and

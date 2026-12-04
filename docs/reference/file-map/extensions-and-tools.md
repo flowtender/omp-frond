@@ -37,15 +37,14 @@ worker/api/tool-icons/[file]/route.ts  GET Serves one stored tool icon by the SH
 No reference doc names these files, but most of the files they import or that import them are named above.
 
 ```
-components/AnsiText.tsx                      A React component that converts ANSI escape sequences into styled HTML via the ansi_up library for rendering terminal-style widget output in the browser.
-components/ExtensionMoreHint.tsx             Shows "+N more" beside an extension dialog or custom view when N others are open behind it, and nothing when none are.
-lib/ansi.ts                                  Parses ANSI escape sequences into styled text segments and normalizes terminal-rendered panel lines for React display.
-lib/form-dialog.ts                           Ask form: SDK parse -> browser shape, browser state -> form data, picture loading.
-lib/node-cli.ts                              Locates the bundled npm and npx CLI scripts so they can run directly through Node.js without a shell.
-lib/project-identity.ts                      Builds a normalized, comparison-only key for project paths, case-folded on Windows so equal projects group together.
-worker/api/ask/answers/route.ts              POST Reads an ask call's form and result details into the questions and answers the transcript card shows.
-worker/api/plugins/source/route.ts           GET Serves read-only source text for one file of a standalone plugin extension, restricted to that extension's listed files.
-worker/api/sessions/[id]/auto-name/route.ts  POST Handles the POST request that auto-generates and saves a title for a session by starting its RPC runtime, holding a project policy lease while the title is written.
-worker/api/tool-icons/route.ts               GET Lists the custom tool icons that apply to a chat's folder and live session, as URLs the browser can cache.
-worker/api/tools/route.ts                    GET Builtin and user-level custom tools, listed without a session.
+components/AnsiText.tsx             A React component that converts ANSI escape sequences into styled HTML via the ansi_up library for rendering terminal-style widget output in the browser.
+components/ExtensionMoreHint.tsx    Shows "+N more" beside an extension dialog or custom view when N others are open behind it, and nothing when none are.
+lib/ansi.ts                         Parses ANSI escape sequences into styled text segments and normalizes terminal-rendered panel lines for React display.
+lib/form-dialog.ts                  Ask form: SDK parse -> browser shape, browser state -> form data, picture loading.
+lib/node-cli.ts                     Locates the bundled npm and npx CLI scripts so they can run directly through Node.js without a shell.
+lib/project-identity.ts             Builds a normalized, comparison-only key for project paths, case-folded on Windows so equal projects group together.
+worker/api/ask/answers/route.ts     POST Reads an ask call's form and result details into the questions and answers the transcript card shows.
+worker/api/plugins/source/route.ts  GET Serves read-only source text for one file of a standalone plugin extension, restricted to that extension's listed files.
+worker/api/tool-icons/route.ts      GET Lists the custom tool icons that apply to a chat's folder and live session, as URLs the browser can cache.
+worker/api/tools/route.ts           GET Builtin and user-level custom tools, listed without a session.
 ```
