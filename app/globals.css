@@ -4317,11 +4317,18 @@ html[data-theme="dark"] .chat-input-controls {
 
 .role-widget-grid {
   display: grid;
-  grid-template-columns: auto auto 14px auto;
+  grid-template-columns: auto minmax(0, max-content) 14px minmax(0, max-content);
   justify-content: start;
   align-items: center;
-  column-gap: 10px;
+  column-gap: 6px;
   row-gap: 4px;
+}
+
+.role-widget-model {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .role-widget-heading {

@@ -7,7 +7,6 @@ import type { ModelPresetView, ModelRoleAssignment } from "@/lib/api-types";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { usePopupPlacement } from "@/hooks/usePopupPlacement";
-import { compactModelName } from "@/lib/model-display-name";
 import {
   asThinkingChoice,
   buildApplication,
@@ -169,7 +168,7 @@ export function ModelPresetSwitcher({
           <ModelIcons provider={model.provider} modelId={model.modelId} size={13} />
         ) : null}
         <span className="chat-composer-value" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
-          {model ? compactModelName(modelName) : modelName}
+          {modelName}
         </span>
         <RoleTag tag={tag} color={activeView?.color} />
         <ThinkingGlyph level={level} size={13} />

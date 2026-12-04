@@ -19,6 +19,7 @@ import {
   type ThinkingChoice,
 } from "@/lib/model-role-edits";
 import { useI18n } from "@/hooks/useI18n";
+import { compactModelName } from "@/lib/model-display-name";
 import { ModelOptionList, type ModelOption } from "./ModelOptionList";
 import { modelIconProviders, ProviderIcon } from "./ProviderIcon";
 import { roleColorVar, RoleTag } from "./RoleTag";
@@ -39,8 +40,9 @@ export function ModelIcons({ provider, modelId, size = 14 }: { provider: string;
   );
 }
 
+/** The name omp's status line shows for a model: its catalog name, compacted. */
 export function modelDisplayName(options: readonly ModelOption[], cell: Pick<RoleCell, "provider" | "modelId">): string {
-  return options.find((option) => option.provider === cell.provider && option.modelId === cell.modelId)?.name ?? cell.modelId;
+  return compactModelName(options.find((option) => option.provider === cell.provider && option.modelId === cell.modelId)?.name ?? cell.modelId);
 }
 
 interface ModelRoleEditorProps {
@@ -105,9 +107,14 @@ export function ModelRoleEditor({
     const pickLabel = t("modelWidget.pick", { role: row.name });
     const modelLabel = selection ? `${pickLabel}: ${modelDisplayName(modelOptions, selection)}` : pickLabel;
     return (
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
-        <button type="button" className="role-widget-cell" onClick={() => setChoosing(row.role)} title={modelLabel} aria-label={modelLabel} disabled={applying}>
-          {selection ? <ModelIcons provider={selection.provider} modelId={selection.modelId} /> : (
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 2, minWidth: 0 }}>
+        <button type="button" className="role-widget-cell" onClick={() => setChoosing(row.role)} title={modelLabel} aria-label={modelLabel} disabled={applying} style={{ minWidth: 0, justifyContent: "flex-start", gap: 5 }}>
+          {selection ? (
+            <>
+              <ModelIcons provider={selection.provider} modelId={selection.modelId} />
+              <span className="role-widget-model">{modelDisplayName(modelOptions, selection)}</span>
+            </>
+          ) : (
             <span style={{ color: "var(--text-dim)", width: selection === null ? undefined : 14, textAlign: "center" }}>{selection === null ? t("modelWidget.noModel") : "·"}</span>
           )}
         </button>
@@ -158,12 +165,13 @@ export function ModelRoleEditor({
                     <RoleTag tag={row.tag} color={row.color} title={row.name} />
                   </button>
                   <span
-                    style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "2px 3px" }}
+                    style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "2px 3px", minWidth: 0 }}
                     title={`${modelDisplayName(modelOptions, row.current)} · ${levelTitle(row.current.level)}`}
                     aria-label={`${row.name}: ${modelDisplayName(modelOptions, row.current)}, ${levelTitle(row.current.level)}`}
                   >
                     <ModelIcons provider={row.current.provider} modelId={row.current.modelId} />
-                    <ThinkingGlyph level={row.current.level} />
+                    <span className="role-widget-model">{modelDisplayName(modelOptions, row.current)}</span>
+                    <span style={{ display: "inline-flex", flexShrink: 0 }}><ThinkingGlyph level={row.current.level} /></span>
                   </span>
                   <span aria-hidden="true" style={{ color: "var(--text-dim)", fontSize: 12, textAlign: "center", visibility: changed ? "visible" : "hidden" }}>→</span>
                   {renderSelected(row)}
