@@ -826,12 +826,38 @@ button.extension-widget-trigger:focus-visible {
   background-color: var(--text);
 }
 
+/* Icon glyphs (Nerd Fonts' private-use code points) that omp prints and users put
+   in session titles. The browser fetches the file only when one is on screen.
+   public/fonts/symbols-nerd-font/ holds the licence; ranges follow the Nerd
+   Fonts wiki, "Glyph Sets and Code Points". The Mono face gives every glyph one
+   em of advance, which suits text; code and the terminal use the "Cell" family,
+   the same file scaled to 60% so a glyph is one cell of a 0.6em monospace font
+   wide and a terminal line keeps its grid. */
+@font-face {
+  font-family: 'Symbols Nerd Font Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/symbols-nerd-font/SymbolsNerdFontMono-Regular.woff2) format('woff2');
+  unicode-range: U+E000-F8FF, U+F0001-F1AF0;
+}
+
+@font-face {
+  font-family: 'Symbols Nerd Font Mono Cell';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 60%;
+  src: url(/fonts/symbols-nerd-font/SymbolsNerdFontMono-Regular.woff2) format('woff2');
+  unicode-range: U+E000-F8FF, U+F0001-F1AF0;
+}
+
 :root {
   /* System monospace stack. omp-frond is a local tool: it must not depend on a
      font CDN at build or at runtime, and the terminal-native faces below are
-     already what omp users read code in. CJK fallbacks stay last. */
-  --font-ui-default: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono-default: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Noto Sans Mono', 'DejaVu Sans Mono', Consolas, 'Liberation Mono', 'PingFang SC', 'Microsoft YaHei', monospace;
+     already what omp users read code in. CJK fallbacks stay last, then the icon font. */
+  --font-ui-default: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif, 'Symbols Nerd Font Mono';
+  --font-mono-default: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Noto Sans Mono', 'DejaVu Sans Mono', Consolas, 'Liberation Mono', 'PingFang SC', 'Microsoft YaHei', monospace, 'Symbols Nerd Font Mono Cell';
   --font-ui: var(--font-ui-default);
   --font-mono: var(--font-mono-default);
   --font-ui-weight: 400;

@@ -1,12 +1,13 @@
 "use client";
 
-/** React component rendering the UI and mono font family name fields, each with a weight slider and reset button, for the Fonts & layout settings section. */
+/** Renders the interface and monospace font priority lists, each with a weight slider and reset button, for the Fonts & layout settings section. */
 
 import { useI18n } from "@/hooks/useI18n";
 import { useFontPreferences } from "@/hooks/useFontPreferences";
-import { FONT_FAMILY_MAX_LENGTH, FONT_WEIGHT_DEFAULT, FONT_WEIGHT_OPTIONS } from "@/lib/font-preferences";
+import { FONT_WEIGHT_DEFAULT, FONT_WEIGHT_OPTIONS } from "@/lib/font-preferences";
 import { ConfigSlider } from "./ConfigSlider";
 import { ConfigButton } from "./SettingsUi";
+import { FontListEditor } from "./FontListEditor";
 
 const FONT_FIELDS = [
   { kind: "ui", label: "settings.uiFontFamily", placeholder: "settings.uiFontPlaceholder", reset: "settings.resetUiFont", weightLabel: "settings.uiFontWeight" },
@@ -15,14 +16,14 @@ const FONT_FIELDS = [
 
 /**
  * Rows for the Fonts & layout section, shaped like the size and width rows below:
- * label, name field, weight name (Light, Regular, …) and reset in the header line, the weight slider under it.
- * The name field is drawn in the font it names, so it doubles as the preview.
+ * label, weight name (Light, Regular, …) and reset in the header line, the font list under it, then the weight slider.
+ * Each chip is drawn in the font it names, so the list doubles as the preview.
  */
 export function FontSettings() {
   const { t } = useI18n();
   const fonts = useFontPreferences();
 
-  // One grid for both rows, so the name fields start at the same x whatever the labels' widths.
+  // One grid for both rows, so the weight names and reset buttons line up whatever the labels' widths.
   return <div className="settings-font-rows">{FONT_FIELDS.map(({ kind, label, placeholder, reset, weightLabel }) => {
     const weight = fonts[`${kind}Weight`];
     const weightIndex = FONT_WEIGHT_OPTIONS.findIndex((option) => option.value === weight);
@@ -30,20 +31,6 @@ export function FontSettings() {
       <div key={kind} className="settings-chat-option settings-chat-range-option settings-font-row">
         <div className="settings-chat-range-header settings-font-header">
           <label htmlFor={`settings-font-${kind}`}>{t(label)}</label>
-          <input
-            id={`settings-font-${kind}`}
-            className={`settings-font-input${kind === "mono" ? " is-mono" : ""}`}
-            type="text"
-            value={fonts[kind]}
-            placeholder={t(placeholder)}
-            maxLength={FONT_FAMILY_MAX_LENGTH}
-            aria-describedby="settings-typography-description"
-            autoComplete="off"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            onChange={(event) => fonts.setFontPreference(kind, event.target.value)}
-          />
           <output title={`${t(weightLabel)}: ${weight}`}>{t(FONT_WEIGHT_OPTIONS[weightIndex].label)}</output>
           <ConfigButton
             variant="ghost"
@@ -59,6 +46,13 @@ export function FontSettings() {
             </svg>
           </ConfigButton>
         </div>
+        <FontListEditor
+          kind={kind}
+          value={fonts[kind]}
+          inputId={`settings-font-${kind}`}
+          emptyText={t(placeholder)}
+          onChange={(value) => fonts.setFontPreference(kind, value)}
+        />
         <ConfigSlider
           label={t(weightLabel)}
           min={FONT_WEIGHT_OPTIONS[0].value}

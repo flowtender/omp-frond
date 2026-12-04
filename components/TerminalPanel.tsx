@@ -143,12 +143,23 @@ export function TerminalPanel({ tab, active, onRestart, onClosed, onCloseError }
     refitRef.current = fitAndResize;
     const resizeObserver = new ResizeObserver(fitAndResize);
     resizeObserver.observe(container);
+    // xterm measures a cell when the font options change; a web font that is still loading measures as its fallback, so measure again once it arrives.
+    const measureAfterFontLoad = (font: { fontFamily: string; fontWeight: number }) => {
+      document.fonts.load(`${font.fontWeight} 1em ${font.fontFamily}`).then((faces) => {
+        if (disposed || faces.length === 0) return;
+        terminal.options.fontFamily = "monospace";
+        terminal.options.fontFamily = font.fontFamily;
+        fitAndResize();
+      }, () => {});
+    };
+    measureAfterFontLoad(readTerminalFont());
     const updateFont = () => {
       if (disposed) return;
       const font = readTerminalFont();
       terminal.options.fontFamily = font.fontFamily;
       terminal.options.fontWeight = font.fontWeight;
       fitAndResize();
+      measureAfterFontLoad(font);
     };
     const unsubscribeFonts = subscribeFontPreferences(updateFont);
 

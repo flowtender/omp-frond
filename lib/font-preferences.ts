@@ -1,4 +1,4 @@
-/** Stores and sanitizes UI and monospace font family and weight preferences, converting them into safe CSS font-family values for the app's styles. */
+/** Sanitizes UI and monospace font family and weight preferences, parsing a family list into entries and into safe CSS font-family values. */
 
 export type FontKind = "ui" | "mono";
 /**
@@ -45,19 +45,60 @@ const GENERIC_FAMILIES = new Set([
   "ui-serif", "ui-sans-serif", "ui-monospace", "ui-rounded",
 ]);
 
+/** One entry of a font priority list: a family name, or a generic keyword such as `monospace`. */
+export interface FontChip {
+  name: string;
+  generic: boolean;
+}
+
+function readFontChip(part: string): FontChip | null {
+  let name = part.trim().replace(/\s+/g, " ");
+  const quoted = name.length >= 2 && (name[0] === '"' || name[0] === "'") && name.endsWith(name[0]);
+  if (quoted) name = name.slice(1, -1).trim();
+  if (!name) return null;
+  const generic = !quoted && GENERIC_FAMILIES.has(name.toLowerCase());
+  return { name: generic ? name.toLowerCase() : name, generic };
+}
+
 /**
- * A comma-separated list of font names, not arbitrary CSS. Quote each name so
- * punctuation, CSS keywords and pasted declarations can never alter styles.
- * Optional enclosing quotes are accepted; commas always separate names.
+ * A comma-separated list of font names, not arbitrary CSS. Optional enclosing
+ * quotes are accepted; commas always separate names. A quoted name is always a
+ * family, so `"monospace"` names a font called monospace.
+ */
+export function parseFontList(value: unknown): FontChip[] {
+  return readFontPreference(value).split(",").flatMap((part) => readFontChip(part) ?? []);
+}
+
+/** Typed text as one list entry: whitespace collapsed, commas dropped because they separate names. */
+export function fontChipFromText(text: string): FontChip | null {
+  return readFontChip(text.replace(/,/g, " "));
+}
+
+/** The stored form of a list. A family named like a generic keyword is quoted so it stays a family. */
+export function serializeFontList(chips: readonly FontChip[]): string {
+  return chips.map(({ name, generic }) => (!generic && GENERIC_FAMILIES.has(name.toLowerCase()) ? `"${name}"` : name)).join(", ");
+}
+
+/** The list fits the stored length limit; an addition that would overflow it is refused. */
+export function fitsFontFamilyLimit(chips: readonly FontChip[]): boolean {
+  return serializeFontList(chips).length <= FONT_FAMILY_MAX_LENGTH;
+}
+
+/** Moves the entry at `index` by `delta` places, or returns the list unchanged when that leaves it. */
+export function moveFontChip(chips: readonly FontChip[], index: number, delta: number): FontChip[] {
+  const target = index + delta;
+  if (target < 0 || target >= chips.length) return [...chips];
+  const next = [...chips];
+  [next[index], next[target]] = [next[target], next[index]];
+  return next;
+}
+
+/**
+ * Every name is quoted, so punctuation, CSS keywords and pasted declarations
+ * can never alter styles; only generic keywords stay bare.
  */
 export function fontFamilyCss(value: unknown): string {
-  return readFontPreference(value).split(",").flatMap((part) => {
-    let name = part.trim().replace(/\s+/g, " ");
-    const quoted = name.length >= 2 && (name[0] === '"' || name[0] === "'") && name.endsWith(name[0]);
-    if (quoted) name = name.slice(1, -1).trim();
-    if (!name) return [];
-    return [!quoted && GENERIC_FAMILIES.has(name.toLowerCase()) ? name.toLowerCase() : JSON.stringify(name)];
-  }).join(", ");
+  return parseFontList(value).map(({ name, generic }) => (generic ? name : JSON.stringify(name))).join(", ");
 }
 
 /** Custom names come first, but unavailable fonts retain the original fallback stack. */

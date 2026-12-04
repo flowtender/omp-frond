@@ -137,5 +137,7 @@ theme) and `light` — so the browser and the TUI read as one product.
 --font-mono
 ```
 
-`--font-mono` is a system stack on purpose: a local-first tool must not fetch a
-font from a CDN at build or at runtime.
+The default stacks (`--font-ui-default`, `--font-mono-default`) are system fonts; no request ever goes to a font CDN, at build or at run time. frond serves three fonts itself, and the browser fetches each only when text on screen uses it:
+
+- Atkinson Hyperlegible Next Variable and JetBrains Mono Variable come from `@fontsource-variable/*` (devDependencies; the build copies the `wght.css` files' woff2 into `.next/static/media`, `app/layout.tsx` imports them). They load only when a font list in Settings names them.
+- Symbols Nerd Font Mono (Nerd Fonts' icons-only face, `public/fonts/symbols-nerd-font/`, with its licence and icon-set notices) is the last family of the default stacks (the Cell family in the monospace one), so a custom list reaches it too through `fontFamilyOverride()`. Its `@font-face` in `app/globals.css` has a `unicode-range` of the private-use areas (`U+E000-F8FF`, `U+F0001-F1AF0`), so it downloads when an icon glyph is on screen. The Mono face gives every glyph one em of advance, which suits text, so the interface stack uses it as is; the monospace stack uses a second `@font-face`, `Symbols Nerd Font Mono Cell`, with the same file at `size-adjust: 60%`, so an icon is one cell of a 0.6 em monospace font wide and a terminal line keeps its grid. It is a fallback, not an entry in the font picker.
