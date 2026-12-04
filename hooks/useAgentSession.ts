@@ -2896,6 +2896,17 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       }
       return result;
     };
+    // A text command that reloads resources or reconnects servers discards a warm prompt cache, so the worker asks first.
+    const runAskingCacheLoss = async (commandSid: string): Promise<BuiltinSlashCommandResult> => {
+      let result: { handled?: boolean; output?: string[] } | undefined;
+      if (!await sendAskingCacheLoss(commandSid, { type: "execute_slash_command", message: text }, (value) => { result = value as typeof result; })) {
+        return { handled: true };
+      }
+      if (!result?.handled) return { handled: false };
+      const output = result.output?.filter((line) => line.trim()).join("\n\n") ?? "";
+      if (output) appendCommandOutput(output);
+      return output ? { handled: true } : complete({ handled: true, message: "Command completed" });
+    };
 
     try {
       if (compact) {
@@ -2968,14 +2979,12 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
             return complete({ handled: true, action: "openSettings" });
           }
           if (!sid) return complete({ handled: true, error: "No active session" });
-          let result: { handled?: boolean; output?: string[] } | undefined;
-          if (!await sendAskingCacheLoss(sid, { type: "execute_slash_command", message: text }, (value) => { result = value as typeof result; })) {
-            return { handled: true };
-          }
-          if (!result?.handled) return { handled: false };
-          const output = result.output?.filter((line) => line.trim()).join("\n\n") ?? "";
-          if (output) appendCommandOutput(output);
-          return output ? { handled: true } : complete({ handled: true, message: "Command completed" });
+          return await runAskingCacheLoss(sid);
+        }
+
+        case "reload-plugins": {
+          if (!sid) return complete({ handled: true, error: "No active session" });
+          return await runAskingCacheLoss(sid);
         }
 
         case "copy": {

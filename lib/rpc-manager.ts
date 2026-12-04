@@ -2003,8 +2003,9 @@ export class AgentSessionWrapper {
             return { handled: true, output: ["Create the worktree in frond and open it separately, or always trust this repository before moving the chat."] };
           }
         }
-        // A typed reconnecting /mcp command discards the prompt cache like /mcp reload, so it asks first.
-        if (slash?.name === "mcp" && isMcpReconnectCommand(slash.args ?? "") && !this.isSessionRunningForReplacement()) {
+        // A typed reconnecting /mcp command and /reload-plugins discard the prompt cache like /reload, so they ask first.
+        const reloadsResources = slash?.name === "reload-plugins" || (slash?.name === "mcp" && isMcpReconnectCommand(slash.args ?? ""));
+        if (reloadsResources && !this.isSessionRunningForReplacement()) {
           this.confirmPromptCacheLoss({ kind: "reload" }, command.confirmCacheLoss === true);
         }
         const chatSettingsBefore = chatLocalSettings(this.inner.settings);

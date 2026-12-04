@@ -59,7 +59,7 @@ function hook({
   commands = [], pending = null, getCommands = async () => ({ commands: [] }), openSettings = true,
   keepCache = false, reply = { handled: true, output: ["MCP servers reconnected."] },
 } = {}) {
-  const calls = { notices: [], opened: [], requests: [], lists: [], errors: [], loading: [], asked: [], output: [] };
+  const calls = { notices: [], opened: [], requests: [], lists: [], errors: [], loading: [], asked: [], output: [], loaded: [] };
   const scope = {
     sessionIdRef: { current: "session-1" },
     // The fork's sendAgentCommand carries the runtime binding alongside the session id.
@@ -75,11 +75,15 @@ function hook({
     slashRefusalMessage,
     translate: (key) => key,
     appendCommandOutput: (text) => calls.output.push(text),
+    loadSession: async () => { calls.loaded.push("session"); },
+    loadTools: async () => { calls.loaded.push("tools"); },
+    loadSlashCommands: async () => { calls.loaded.push("commands"); },
+    loadModels: async () => { calls.loaded.push("models"); },
     // The cache-loss question is answered by the user: `keepCache` is the answer "no".
     sendAskingCacheLoss: async (sid, command, onResult) => {
       calls.asked.push(command);
       if (keepCache) return false;
-      onResult(reply);
+      onResult?.(reply);
       return true;
     },
     slashCommandsRef: { current: commands },
@@ -270,4 +274,29 @@ test("keeping the warm cache runs nothing and prints nothing", async () => {
 test("a command the worker does not handle falls back to being sent", async () => {
   const { run } = hook({ commands: [builtinMcp], reply: { handled: false } });
   assert.deepEqual(await run("/mcp add docs"), { handled: false });
+});
+
+test("/reload asks about the warm cache before it reloads anything, and reloads nothing when the cache is kept", async () => {
+  const confirmed = hook();
+  assert.deepEqual(await confirmed.run("/reload"), { handled: true, message: "Reloaded session resources" });
+  assert.deepEqual(confirmed.calls.asked, [{ type: "reload" }]);
+  assert.deepEqual(confirmed.calls.loaded.sort(), ["commands", "models", "session", "tools"]);
+
+  const kept = hook({ keepCache: true });
+  assert.deepEqual(await kept.run("/reload"), { handled: true });
+  assert.equal(kept.calls.asked.length, 1);
+  assert.deepEqual(kept.calls.loaded, []);
+  assert.deepEqual(kept.calls.notices, []);
+});
+
+test("/reload-plugins runs on the worker after the cache question, and prints nothing when the cache is kept", async () => {
+  const ran = hook({ reply: { handled: true, output: ["Reloaded plugin skills and slash commands."] } });
+  assert.deepEqual(await ran.run("/reload-plugins"), { handled: true });
+  assert.deepEqual(ran.calls.asked, [{ type: "execute_slash_command", message: "/reload-plugins" }]);
+  assert.deepEqual(ran.calls.output, ["Reloaded plugin skills and slash commands."]);
+
+  const kept = hook({ keepCache: true });
+  assert.deepEqual(await kept.run("/reload-plugins"), { handled: true });
+  assert.deepEqual(kept.calls.output, []);
+  assert.deepEqual(kept.calls.notices, []);
 });
