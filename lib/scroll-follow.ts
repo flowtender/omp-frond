@@ -95,7 +95,8 @@ export function createScrollFollower({ onStop }: ScrollFollowerOptions = {}): Sc
     if (Math.abs(container.scrollTop - lastWritten) > EXTERNAL_SCROLL_TOLERANCE) {
       state = { position: container.scrollTop, velocity: 0 };
     }
-    const dt = Math.min((now - lastTime) / 1000, MAX_STEP_SECONDS);
+    // A frame timestamp can precede the clock follow() read, and a negative step would run the spring backwards.
+    const dt = Math.min(Math.max((now - lastTime) / 1000, 0), MAX_STEP_SECONDS);
     lastTime = now;
     state = stepSpring(state, target, dt);
     const settled = Math.abs(target - state.position) < SETTLE_DISTANCE && Math.abs(state.velocity) < SETTLE_SPEED;
