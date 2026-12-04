@@ -23,8 +23,8 @@ function findCompactMode(token: string): CompactMode | undefined {
   return COMPACT_MODES.find((mode) => mode === key);
 }
 
-/** Splits `/compact` arguments like omp does: a leading mode name, else everything is focus. */
-export function splitCompactArgs(args: string): CompactRequest {
+/** Splits `/compact` arguments like omp's `parseCompactArgs`: a leading mode name, else everything is focus; snapcompact with focus is an error. */
+export function parseCompactArgs(args: string): CompactRequest | { error: string } {
   const trimmed = args.trim();
   if (!trimmed) return {};
   const spaceIndex = trimmed.search(/\s/);
@@ -32,7 +32,26 @@ export function splitCompactArgs(args: string): CompactRequest {
   const mode = findCompactMode(firstToken);
   if (!mode) return { focus: trimmed };
   const focus = spaceIndex === -1 ? "" : trimmed.slice(spaceIndex + 1).trim();
+  if (focus && !compactModeTakesFocus(mode)) {
+    return { error: `/compact ${mode} does not take focus instructions (it archives history without an LLM summary).` };
+  }
   return { mode, ...(focus ? { focus } : {}) };
+}
+
+/**
+ * The compaction a typed `/compact` or `/handoff` asks for, or null for any other text.
+ * The command name ends at the first whitespace or `:` like omp's `parseSlashCommand`.
+ * `/handoff` takes its whole argument as focus, so a mode word there is focus.
+ */
+export function parseCompactSlashCommand(text: string): CompactRequest | { error: string } | null {
+  if (!text.startsWith("/")) return null;
+  const body = text.slice(1);
+  const separator = body.search(/[\s:]/);
+  const name = separator === -1 ? body : body.slice(0, separator);
+  if (name !== "compact" && name !== "handoff") return null;
+  const args = separator === -1 ? "" : body.slice(separator + 1).trim();
+  if (name === "compact") return parseCompactArgs(args);
+  return { mode: "handoff", ...(args ? { focus: args } : {}) };
 }
 
 /** The agent command that runs a compaction request. */

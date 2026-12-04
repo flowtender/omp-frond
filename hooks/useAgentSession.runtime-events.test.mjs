@@ -4,7 +4,7 @@ import test from "node:test";
 import ts from "typescript";
 import { isBlockingExtensionUiRequest } from "../lib/browser-notifications.ts";
 import { closeCustomView, pushCustomView, retainCustomViews } from "../lib/custom-view-stack.ts";
-import { compactCommand, splitCompactArgs } from "../lib/compact-modes.ts";
+import { compactCommand, parseCompactSlashCommand } from "../lib/compact-modes.ts";
 import { mergeSubagentSnapshots } from "../lib/subagent-snapshots.ts";
 import { normalizeToolCalls } from "../lib/normalize.ts";
 import { streamReducer } from "../lib/streaming-message.ts";
@@ -131,7 +131,7 @@ function harness({ sessionId = "a", runtimeId = "runtime:r1", overrides = {} } =
     normalizeQueuedMessages: (queue) => queue ?? { steering: [], followUp: [] },
     mergeSubagentSnapshots,
     compactCommand,
-    splitCompactArgs,
+    parseCompactSlashCommand,
     isCompacting: false,
     ensureNewSession: async () => null,
     promoteNewSession: () => effects.push(["promote"]),
@@ -1108,6 +1108,39 @@ test("/compact handoff keeps the composer busy while the command runs, forwards 
   assert.equal(h.state.AgentPhase, null);
   assert.equal(h.effects.some(([kind]) => kind === "promote"), true);
   assert.deepEqual(h.effects.filter(([kind]) => kind === "grace"), [["grace", "a"]]);
+});
+
+test("/handoff and /compact:handoff run the handoff controls; /handoff keeps a mode word as focus", async () => {
+  for (const [text, customInstructions] of [
+    ["/handoff", undefined],
+    ["/handoff soft keep the plan", "soft keep the plan"],
+    ["/handoff:keep the plan", "keep the plan"],
+    ["/compact:handoff keep the plan", "keep the plan"],
+  ]) {
+    const commands = [];
+    const h = harness({ overrides: { sendAgentCommand: async (_id, command) => { commands.push(command); return {}; } } });
+    await openRuntime(h);
+    const result = await h.handleBuiltinSlashCommand(text);
+    assert.deepEqual(commands, [{ type: "compact", mode: "handoff", ...(customInstructions ? { customInstructions } : {}) }], text);
+    assert.deepEqual(result, { handled: true, message: "Context handed off and compacted in place" }, text);
+  }
+});
+
+test("/compact snapcompact with focus is refused with omp's usage error before any session or command is touched", async () => {
+  const commands = [];
+  let created = 0;
+  const h = harness({ overrides: {
+    sendAgentCommand: async (_id, command) => { commands.push(command); return {}; },
+    ensureNewSession: async () => { created += 1; return "b"; },
+  } });
+  await openRuntime(h);
+  const error = "/compact snapcompact does not take focus instructions (it archives history without an LLM summary).";
+  assert.deepEqual(await h.handleBuiltinSlashCommand("/compact snapcompact only the auth work"), { handled: true, error });
+  assert.deepEqual(await h.handleBuiltinSlashCommand("/compact:snapcompact only the auth work"), { handled: true, error });
+  assert.deepEqual(commands, []);
+  assert.equal(created, 0);
+  assert.equal(h.state.IsCompacting, undefined);
+  assert.deepEqual(h.effects.filter(([kind]) => kind === "notice").map(([, notice]) => notice), [{ type: "error", message: error }, { type: "error", message: error }]);
 });
 
 test("a handoff is refused while the session is busy, and a cancelled or failed one releases the composer without reloading", async () => {

@@ -11,6 +11,7 @@ import { createJiti } from "jiti";
 const jiti = createJiti(import.meta.url);
 const { BROWSER_NATIVE_SLASH_COMMANDS } = await jiti.import("../lib/rpc-manager.ts");
 const { SLASH_DISPOSITIONS, findRefusedSlashCommand, slashRefusalMessage } = await jiti.import("../lib/slash-dispositions.ts");
+const { parseCompactSlashCommand } = await jiti.import("../lib/compact-modes.ts");
 
 const hookSource = (await readFile(new URL("./useAgentSession.ts", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 const hookFile = ts.createSourceFile("useAgentSession.ts", hookSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
@@ -66,6 +67,7 @@ function hook({ sessionId = "session-1", reply = async () => ({}), slashCommands
     slashCommandsRef: { current: slashCommands },
     composerDraftKey: "draft-1",
     findRefusedSlashCommand,
+    parseCompactSlashCommand,
     slashRefusalMessage,
     translate: (key, params = {}) => `${key}${Object.keys(params).length ? JSON.stringify(params) : ""}`,
     ensureNewSession: async () => null,

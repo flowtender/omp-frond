@@ -80,7 +80,7 @@ export const SLASH_DISPOSITIONS: Readonly<Record<string, SlashDisposition>> = Ob
   goal: { kind: "frond", note: "Driven by frond's own goal runtime, because omp implements /goal only in the TUI." },
   copy: { kind: "frond", note: "Copies the last assistant message at once; omp's TUI opens a picker for text and code blocks." },
   session: { kind: "frond", note: "Opens frond's stats panel; omp's info, delete and pin subcommands are not offered." },
-  handoff: { kind: "frond", note: "Runs as `/compact handoff` through frond's compact controls." },
+  handoff: { kind: "frond", note: "Runs as `/compact handoff` through frond's compact controls; the whole argument is the focus, as in omp." },
 
   // Implemented only in omp's TUI.
   settings: UNSUPPORTED,

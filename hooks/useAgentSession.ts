@@ -22,6 +22,7 @@ import { isBlockingExtensionUiRequest } from "@/lib/browser-notifications";
 import { closeCustomView, hiddenCustomViewCount, pushCustomView, retainCustomViews, topCustomView } from "@/lib/custom-view-stack";
 import { mergeSubagentSnapshots } from "@/lib/subagent-snapshots";
 import { compactCommand, splitCompactArgs, type CompactRequest } from "@/lib/compact-modes";
+import { compactCommand, parseCompactSlashCommand, type CompactRequest } from "@/lib/compact-modes";
 import { normalizeToolCalls } from "@/lib/normalize";
 import { TRANSCRIPT_NOTICES_KEY, withTranscriptNotices, type TranscriptNotice } from "@/lib/transcript-notices";
 import { stripAnsi } from "@/lib/ansi";
@@ -2858,6 +2859,12 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     const refusal = refuseNotImplementedSlashCommand(text);
     if (refusal) return { handled: true, error: refusal };
 
+    const compact = parseCompactSlashCommand(text);
+    if (compact && "error" in compact) {
+      addNotice({ type: "error", message: compact.error });
+      return { handled: true, error: compact.error };
+    }
+
     const [, commandName, rawArgs = ""] = match;
     const args = rawArgs.trim();
     if (commandName === "models") {
@@ -2895,20 +2902,24 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     };
 
     try {
-      switch (commandName) {
-        case "compact": {
-          const request = splitCompactArgs(args);
-          if (!sid || isCompacting) return complete({ handled: true, error: "No active session to compact" });
-          if (request.mode === "handoff") return complete({ handled: true, ...await runHandoff(sid, request.focus) });
-          setIsCompacting(true);
-          setCompactError(null);
-          setCompactResult(null);
-          const result = await sendAgentCommand<CompactCommandResult>(sid, compactCommand(request), runtimeIdRef);
+      if (compact) {
+        if (!sid) return complete({ handled: true, error: "No active session to compact" });
+        if (isCompacting) return complete({ handled: true, error: "Compaction already in progress" });
+        if (compact.mode === "handoff") return complete({ handled: true, ...await runHandoff(sid, compact.focus) });
+        setIsCompacting(true);
+        setCompactError(null);
+        setCompactResult(null);
+        try {
+          const result = await sendAgentCommand<CompactCommandResult>(sid, compactCommand(compact), runtimeIdRef);
           setCompactResult(readCompactResult(result, "manual"));
           if (await loadSession(sid, true)) promoteNewSession();
           return complete({ handled: true, message: "Compacted context" });
+        } finally {
+          setIsCompacting(false);
         }
+      }
 
+      switch (commandName) {
         case "reload": {
           if (!sid) return complete({ handled: true, error: "No active session to reload" });
           if (!await sendAskingCacheLoss(sid, { type: "reload" })) return { handled: true };
@@ -3028,8 +3039,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       }
     } catch (e) {
       return complete({ handled: true, error: e instanceof Error ? e.message : String(e) });
-    } finally {
-      if (commandName === "compact") setIsCompacting(false);
     }
   }, [addNotice, appendCommandOutput, ensureNewSession, handleFork, isCompacting, loadModels, loadSession, loadSlashCommands, loadTools, onOpenSettings, onSessionStatsPanelOpen, onToolsReport, promoteNewSession, refuseNotImplementedSlashCommand, resolveCommandSession, runHandoff, sendAskingCacheLoss, slashCommandsForMcp]);
 

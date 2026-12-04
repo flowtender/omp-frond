@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
+import { parseCompactSlashCommand } from "../lib/compact-modes.ts";
 import { bareMcpOpensSettings, isMcpReconnectCommand, isMcpSettingsCommand } from "../lib/mcp-command.ts";
 import { findRefusedSlashCommand, slashRefusalMessage } from "../lib/slash-dispositions.ts";
 
@@ -70,6 +71,7 @@ function hook({
     isMcpReconnectCommand,
     isMcpSettingsCommand,
     findRefusedSlashCommand,
+    parseCompactSlashCommand,
     slashRefusalMessage,
     translate: (key) => key,
     appendCommandOutput: (text) => calls.output.push(text),
