@@ -931,7 +931,7 @@ pre, code {
   border-radius: 7px;
   padding: 8px 10px;
 }
-.chat-reply-card, .chat-thinking-card, .transcript-user-bubble, .chat-tool-card, .shell-output-preview {
+.chat-reply-card, .chat-thinking-card, .transcript-user-bubble, .chat-tool-card {
   position: relative;
 }
 /* Split diffs need twice the chat column: grow to double, centred on it, never past the transcript scroller. */
@@ -942,8 +942,8 @@ pre, code {
   max-width: none;
   margin-left: calc((100% - var(--wide-diff-width)) / 2);
 }
-/* "No maximum height" setting: every capped scroller inside a tool card or standalone shell result grows with its content. */
-:is(.chat-tool-card, .shell-output-preview)[data-unlimited-height] :not(img, svg, svg *) { max-height: none !important; }
+/* "No maximum height" setting: every capped scroller inside a tool card grows with its content. */
+.chat-tool-card[data-unlimited-height] :not(img, svg, svg *) { max-height: none !important; }
 /* The colour live sparks and glows take: the session's accent when the session has one, else the theme accent. */
 .chat-content { --session-ink: var(--session-accent-light, var(--accent)); }
 html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark, var(--accent)); }
@@ -969,7 +969,7 @@ html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark
   background: conic-gradient(transparent 0 86%, var(--session-ink));
 }
 /* One colour per kind of card, mixed from the theme so it follows light and dark without borrowing the warning or danger meanings. */
-.chat-tool-card, .shell-output-preview { --tool-ink: color-mix(in oklch, var(--accent) 55%, var(--success)); }
+.chat-tool-card { --tool-ink: color-mix(in oklch, var(--accent) 55%, var(--success)); }
 .chat-card-bloom {
   --bloom-ink: var(--session-ink);
   display: none;
@@ -1949,50 +1949,6 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
   font-variant-numeric: tabular-nums;
 }
 
-.shell-output-preview {
-  margin: 0;
-  overflow: clip;
-  border: 1px solid color-mix(in srgb, var(--border) 78%, var(--text-muted));
-  border-radius: 6px;
-  background: var(--tool-bg);
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--border) 45%, transparent);
-}
-.shell-output-preview.is-error {
-  border-color: color-mix(in srgb, var(--danger) 52%, var(--border));
-}
-.shell-command-line {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  min-width: 0;
-  padding: 11px 13px 9px;
-  background: color-mix(in srgb, var(--tool-bg) 80%, var(--bg-panel));
-}
-.shell-command-prompt {
-  flex: 0 0 auto;
-  margin-top: 2px;
-  color: var(--text-dim);
-  font-size: 14px;
-  line-height: 1.55;
-  user-select: none;
-}
-.shell-command-line > span[style] {
-  flex: 1;
-  min-width: 0;
-}
-.shell-command-line code {
-  font-family: var(--font-mono) !important;
-}
-.shell-command-code {
-  flex: 1;
-  min-width: 0;
-  overflow: visible !important;
-}
-.shell-command-code code {
-  font-family: var(--font-mono) !important;
-}
 .shell-local-label {
   flex: 0 0 auto;
   margin-top: 2px;
@@ -2220,13 +2176,6 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
   display: inline-block;
   color: var(--accent);
   animation: pulse 1.2s infinite;
-}
-.shell-output-footer {
-  padding: 0 13px 8px;
-  color: var(--text-dim);
-  font-size: 10px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 .todo-checklist-preview {
@@ -3013,7 +2962,7 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
 /* Find results in the transcript (useFindHighlights). One hue, `--warning`; intensity says the state: a hit block has a faint tint and rule,
    the current one a full rule and ring. A closed block (thinking, tool card) shows a magnifier chip, outlined for a hit and filled for the
    current one. `data-find-pulse` gives any block the current look while `pulseBlock` animates the opacity of this layer. */
-:is(.chat-reply-card, .chat-thinking-card, .chat-tool-card, .shell-output-preview, .transcript-user-bubble):is([data-find-hit], [data-find-pulse])::before {
+:is(.chat-reply-card, .chat-thinking-card, .chat-tool-card, .transcript-user-bubble):is([data-find-hit], [data-find-pulse])::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -3022,7 +2971,7 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
   background: color-mix(in srgb, var(--warning) 7%, transparent);
   box-shadow: inset 2px 0 0 color-mix(in srgb, var(--warning) 40%, transparent);
 }
-:is(.chat-reply-card, .chat-thinking-card, .chat-tool-card, .shell-output-preview, .transcript-user-bubble):is([data-find-current], [data-find-pulse])::before {
+:is(.chat-reply-card, .chat-thinking-card, .chat-tool-card, .transcript-user-bubble):is([data-find-current], [data-find-pulse])::before {
   background: color-mix(in srgb, var(--warning) 12%, transparent);
   box-shadow:
     inset 2px 0 0 var(--warning),

@@ -418,7 +418,7 @@ Unrelated shell output
   assert.doesNotMatch(renderMessage(message, { toolResults }), /Find the parser|Parser located/);
 });
 
-test("an async notice keeps the highlighted shell command and output open beside a collapsed task", (t) => {
+test("an async notice renders each bash job as a bash card, open on its output, beside a collapsed task", (t) => {
   t.after(clearExpandedToolCalls);
   const message = {
     role: "custom", customType: "async-result", display: true, timestamp: 456,
@@ -442,11 +442,8 @@ test("an async notice keeps the highlighted shell command and output open beside
   setToolCallExpanded("async:456:result:build-job:0", true);
   const html = renderMessage(message);
   assert.match(html, /Background job results/);
-  assert.match(html, /class="shell-output-preview is-error"/);
-  const command = html.match(/class="shell-command-code"[^>]*>(.*?)<\/button>/s)?.[1];
-  assert.ok(command);
-  assert.match(textOf(command), /printf '%s\\n' "\$VALUE" && bun run compile/);
-  assert.match(html, /class="shell-output-footer">3\.6s<\/div>/);
+  assert.match(textOf(html), /bash.*printf '%s\\n' "\$VALUE"\s+&&\s+bun run compile/s);
+  assert.match(textOf(html), /Failed.*3\.6s/);
   assert.match(html, /class="shell-output-line is-error"><span>  failure: &lt;missing&gt;<\/span>/);
   assert.equal(html.match(/failure: &lt;missing&gt;/g)?.length, 1);
   assert.doesNotMatch(html, /<summary>Raw output<\/summary>/);
@@ -454,6 +451,27 @@ test("an async notice keeps the highlighted shell command and output open beside
   assert.doesNotMatch(html, /<strong>No issues<\/strong>/);
   setToolCallExpanded("async:456:result:review-job:1", true);
   assert.match(renderMessage(message), /<strong>No issues<\/strong>/);
+});
+
+test("an async bash job that runs one tool command renders as that tool's card", (t) => {
+  t.after(clearExpandedToolCalls);
+  const command = "lsp diagnostics --file components/CardBloom.tsx --timeout 20";
+  const message = {
+    role: "custom", customType: "async-result", display: true, timestamp: 321,
+    details: { jobs: [{ jobId: "bg_2", type: "bash", status: "completed", label: command, durationMs: 4200 }] },
+    content: `<system-notice>
+Background job bg_2 (${command}) has completed.
+Resume your work using the result below.
+components/CardBloom.tsx: no diagnostics
+</system-notice>`,
+  };
+  setToolCallExpanded("async:321:result:bg_2:0", true);
+  const html = renderMessage(message);
+  assert.match(textOf(html), /lsp.*diagnostics · components\/CardBloom\.tsx.*4\.2s/);
+  assert.doesNotMatch(textOf(html), /--file/);
+  assert.match(html, /no diagnostics/);
+  const piped = renderMessage({ ...message, content: message.content.replace(`(${command})`, `(${command} | tail -5)`) });
+  assert.match(textOf(piped), /bash.*\|\s*tail -5/s);
 });
 
 test("a single async job keeps its command and falls back if the report no longer matches", (t) => {
@@ -470,6 +488,7 @@ Resume your work using the result below.
   };
   const html = renderMessage(message);
   assert.match(textOf(html), /bun test \(unit\)/);
+  assert.doesNotMatch(textOf(html), /\$ bun test/);
   assert.match(html, /class="shell-output-line"><span>1 test passed<\/span>/);
   const fallback = renderMessage({ ...message, content: "Legacy result without a job heading" });
   assert.match(fallback, /Legacy result without a job heading/);

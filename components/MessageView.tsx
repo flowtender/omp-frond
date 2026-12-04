@@ -38,7 +38,7 @@ import { TranscriptGrowth } from "./TranscriptGrowth";
 import type { TranslationParams } from "@/lib/i18n/types";
 import { parseCompactionSummary } from "@/lib/compaction-summary";
 import {
-  REPLY_COPY_BUTTON_HEIGHT, REPLY_IMAGE_MAX_HEIGHT, SHELL_COMMAND_FONT_SIZE, SHELL_COMMAND_LINE_HEIGHT, THINKING_FONT_SIZE, THINKING_LINE_HEIGHT,
+  REPLY_COPY_BUTTON_HEIGHT, REPLY_IMAGE_MAX_HEIGHT, THINKING_FONT_SIZE, THINKING_LINE_HEIGHT,
   THINKING_PADDING_X, THINKING_PADDING_Y, TOOL_HEADER_FONT_SIZE, TOOL_HEADER_PADDING_X, TOOL_HEADER_PADDING_Y, USER_BUBBLE_LINE_HEIGHT,
   USER_BUBBLE_MAX_HEIGHT, USER_BUBBLE_PADDING_X, USER_BUBBLE_PADDING_Y, USER_BUBBLE_WIDTH_RATIO, USER_IMAGE_MAX_SIZE,
 } from "@/lib/transcript-metrics";
@@ -1657,10 +1657,12 @@ function JobResultCards({ callId, cards, cwd, onOpenFile }: {
     const error = card.error && card.error !== card.output ? card.error : "";
     const tool = card.tool ?? "task";
     if (tool === "bash") {
-      return <ConsoleOutputPreview key={id} callId={id} command={card.target} output={card.output}
-        pending={card.status === "pending" || card.status === "running"} isError={failed}
-        duration={card.durationMs} status={card.status === "cancelled" || card.status === "interrupted"
-          ? t(TASK_STATUS_LABELS[card.status]) : undefined} />;
+      const running = card.status === "pending" || card.status === "running";
+      return <MountedToolCards key={id} callId={id} toolName="bash" cwd={cwd}
+        dispatches={card.toolCommand ? [{ ...card.toolCommand, mode: "execute", exitCode: failed ? 1 : 0 }] : []}
+        command={card.target} output={card.output} isError={failed} pending={running} local={false}
+        hasFinalTiming={card.durationMs !== undefined} duration={card.durationMs}
+        status={card.status === "completed" ? undefined : t(TASK_STATUS_LABELS[card.status])} />;
     }
     return (
       <ToolCard key={id} callId={id} toolName={tool} label={card.label} target={card.target}
@@ -1937,60 +1939,6 @@ function TodoChecklistRow({ task }: { task: TodoPreviewTask }) {
   );
 }
 
-function ConsoleOutputPreview({
-  callId,
-  command,
-  output,
-  pending,
-  isError,
-  duration,
-  local,
-  status,
-  spark,
-  liveTiming,
-}: {
-  callId: string;
-  command: string;
-  output: string;
-  pending: boolean;
-  spark?: boolean;
-  isError: boolean;
-  duration?: number;
-  liveTiming?: ToolResultMessage["liveTiming"];
-  local?: boolean;
-  status?: string;
-}) {
-  const [expanded, setExpanded] = useToolExpanded(callId, "bash", isError);
-  const unlimitedHeight = useToolDisplayPreference("unlimitedHeight");
-
-  return (
-    <div className={`shell-output-preview${isError ? " is-error" : ""}`} data-unlimited-height={unlimitedHeight || undefined}>
-      <CardSpark kind="tool" active={spark ?? pending} repeat={pending} sparkKey={callId} />
-      <button type="button" className="shell-command-line chat-tool-header" aria-expanded={expanded}
-        onClick={() => setExpanded(!expanded)}
-        style={{ width: "100%", border: 0, background: "none", textAlign: "left", cursor: "pointer" }}>
-        <span className="shell-command-prompt" aria-hidden="true">$</span>
-        <span className="shell-command-code" style={{
-          flex: 1, minWidth: 0, color: "var(--text)", fontFamily: "var(--font-mono)",
-          fontSize: SHELL_COMMAND_FONT_SIZE, lineHeight: SHELL_COMMAND_LINE_HEIGHT, whiteSpace: "pre-wrap", overflowWrap: "anywhere",
-        }}>
-          <ToolSyntax text={command || " "} language="bash" />
-        </span>
-        {local && <span className="shell-local-label">local</span>}
-      </button>
-
-      {expanded && <ShellOutput output={output} pending={pending} isError={isError} />}
-
-      {(status || duration !== undefined || liveTiming) && (
-        <div className="shell-output-footer">
-          {status}{status && (duration !== undefined || liveTiming) ? " · " : ""}
-          {duration === undefined && liveTiming ? <LiveToolElapsed timing={liveTiming} /> : formatToolTime(duration, undefined)}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function ShellOutput({ output, pending = false, isError, showLabel = true, language }: {
   output: string;
   pending?: boolean;
@@ -2064,7 +2012,7 @@ function ToolInputPre({ isError, text, language, streaming }: { isError: boolean
   );
 }
 
-function MountedToolCards({ callId, toolName, dispatches, result, command, output, isError, pending, rawInput, local, hasFinalTiming, duration, liveTiming, cwd, spark }: {
+function MountedToolCards({ callId, toolName, dispatches, result, command, output, isError, pending, rawInput, local, hasFinalTiming, duration, liveTiming, cwd, spark, status }: {
   callId: string;
   toolName: string;
   /** Empty until the shell reports which tools it ran. */
@@ -2082,6 +2030,8 @@ function MountedToolCards({ callId, toolName, dispatches, result, command, outpu
   liveTiming?: ToolResultMessage["liveTiming"];
   cwd?: string;
   spark?: boolean;
+  /** How a background job ended, when that is not plain completion. */
+  status?: string;
 }) {
   const { t } = useI18n();
   const readPreviews = useToolDisplayPreference("readPreviews");
@@ -2104,6 +2054,7 @@ function MountedToolCards({ callId, toolName, dispatches, result, command, outpu
               targetLanguage="bash"
               badge={local && <span className="shell-local-label">local</span>}
               isError={isError}
+              facts={status}
               duration={duration}
               liveTiming={liveTiming}
             >
@@ -2135,6 +2086,7 @@ function MountedToolCards({ callId, toolName, dispatches, result, command, outpu
         const facts = [
           mode === "execute" ? inlineToolResult(tool, inner, t) : "",
           failed ? t("terminal.exitCode", { code: exitCode }) : "",
+          single ? status : "",
         ].filter(Boolean).join(" · ");
         return (
           <ToolCard

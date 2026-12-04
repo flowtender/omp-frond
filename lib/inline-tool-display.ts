@@ -31,6 +31,74 @@ export function shellToolDispatches(details: unknown): readonly ToolDispatch[] {
     : NO_DISPATCHES;
 }
 
+export interface ShellToolCommand {
+  tool: string;
+  args: Record<string, unknown>;
+}
+
+/** Positional arguments of each tool command a plain shell line can run; omp binds these from the tool's schema. */
+const SHELL_TOOL_POSITIONALS: Readonly<Record<string, readonly string[]>> = { lsp: ["action"] };
+
+const SHELL_OPERATORS = /[;&|<>()$`\\\r\n]/;
+
+/** Quoted words of a line with no shell syntax beyond quoting; undefined when the line needs a shell to interpret it. */
+function plainShellWords(line: string): string[] | undefined {
+  const words: string[] = [];
+  let word: string | undefined;
+  let quote: string | undefined;
+  for (const char of line.trim()) {
+    if (quote) {
+      if (char === quote) quote = undefined;
+      else if (quote === '"' && SHELL_OPERATORS.test(char)) return undefined;
+      else word += char;
+    } else if (char === "'" || char === '"') {
+      quote = char;
+      word ??= "";
+    } else if (/\s/.test(char)) {
+      if (word !== undefined) words.push(word);
+      word = undefined;
+    } else if (SHELL_OPERATORS.test(char)) {
+      return undefined;
+    } else {
+      word = (word ?? "") + char;
+    }
+  }
+  if (quote) return undefined;
+  if (word !== undefined) words.push(word);
+  return words;
+}
+
+function flagValue(raw: string): unknown {
+  if (raw === "true" || raw === "false") return raw === "true";
+  return /^-?(?:0|[1-9]\d*)$/.test(raw) ? Number(raw) : raw;
+}
+
+/** The tool and arguments a background job's command line runs, as omp would bind them; undefined for any other shell line. */
+export function shellToolCommand(line: string): ShellToolCommand | undefined {
+  const [tool, ...words] = plainShellWords(line) ?? [];
+  const positionals = tool === undefined ? undefined : SHELL_TOOL_POSITIONALS[tool];
+  if (!positionals) return undefined;
+  const args: Record<string, unknown> = {};
+  let nextPositional = 0;
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index];
+    if (word === "--help" || word === "--json") return undefined;
+    if (word.startsWith("--")) {
+      const equals = word.indexOf("=");
+      const key = word.slice(2, equals < 0 ? undefined : equals).replaceAll("-", "_");
+      const next = words[index + 1];
+      const raw = equals >= 0 ? word.slice(equals + 1) : next === undefined || next.startsWith("--") ? "true" : words[++index];
+      if (!key) return undefined;
+      args[key] = flagValue(raw);
+    } else if (word.startsWith("-") || nextPositional >= positionals.length) {
+      return undefined;
+    } else {
+      args[positionals[nextPositional++]] = word;
+    }
+  }
+  return { tool, args };
+}
+
 /** Names for a call's handoff icons; dispatch records take precedence over a live shell preview. */
 export function ranToolNames(toolName: string, result?: ToolResultMessage): readonly string[] {
   if (!isBashToolName(toolName)) return [toolName];

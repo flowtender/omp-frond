@@ -2,8 +2,8 @@
 
 import type { ScrollAnchor } from "./hold-scroll-target";
 
-/** The boxes a hit marks: replies, thinking, tool cards, shell output and user bubbles. Mirrored by the find rules in `globals.css`. */
-const FIND_BLOCK_SELECTOR = ".chat-reply-card, .chat-thinking-card, .chat-tool-card, .shell-output-preview, .transcript-user-bubble";
+/** The boxes a hit marks: replies, thinking, tool cards and user bubbles. Mirrored by the find rules in `globals.css`. */
+const FIND_BLOCK_SELECTOR = ".chat-reply-card, .chat-thinking-card, .chat-tool-card, .transcript-user-bubble";
 /** A block's matches past this are not highlighted; a model looping in its thinking can write megabytes. */
 const MAX_SPANS_PER_BLOCK = 500;
 /** A match this close to the scroller's edge is not counted as in view. */

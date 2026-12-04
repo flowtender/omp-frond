@@ -1,6 +1,6 @@
 /** Parses omp task-tool results and async delivery reports into display cards, attaching deferred results to the transcript entries that spawned them. */
 
-import { shellToolDispatches } from "./inline-tool-display";
+import { shellToolCommand, shellToolDispatches, type ShellToolCommand } from "./inline-tool-display";
 import type { AgentMessage, CustomMessage, ToolResultMessage } from "./types";
 
 type TaskStatus = "pending" | "running" | "completed" | "failed" | "cancelled" | "interrupted";
@@ -13,6 +13,8 @@ export interface TaskResultCard {
   status: TaskStatus;
   durationMs?: number;
   output: string;
+  /** The tool a bash job's command line runs, when it is exactly one tool command. */
+  toolCommand?: ShellToolCommand;
   error?: string;
 }
 
@@ -136,11 +138,14 @@ export function asyncResultCards(message: CustomMessage): readonly AsyncResultCa
     const agentId = text(job.agentId) || job.jobId;
     const body = content.slice(heading.index + heading[0].length, headings[index + 1]?.index).replace(/\r?\n$/, "");
     const envelope = tool === "task" ? taskEnvelope(body.trim(), agentId) : undefined;
+    const target = heading[2] || text(job.label) || (tool === "task" ? "" : job.jobId);
+    const toolCommand = tool === "bash" ? shellToolCommand(target) : undefined;
     cards.push({ id: job.jobId, agentId, tool,
       label: envelope?.label || (tool === "task" ? agentId : tool),
-      target: heading[2] || text(job.label) || (tool === "task" ? "" : job.jobId),
+      target,
       status: envelope?.cancelled ? "cancelled" : jobStatus, durationMs: duration(job.durationMs),
-      output: envelope?.output ?? body, error: envelope?.error });
+      output: envelope?.output ?? body, error: envelope?.error,
+      ...(toolCommand && { toolCommand }) });
   }
   return cards;
 }

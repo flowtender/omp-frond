@@ -75,7 +75,7 @@ const REPLY_FOOTER_HEIGHT = 4 + REPLY_COPY_BUTTON_HEIGHT;
 const NORMAL_LINE_HEIGHT = 1.25;
 /** Collapsed `ToolCard`: 1px borders around its header button's padding and one line of text. */
 const TOOL_CARD_HEIGHT = BORDER + 2 * TOOL_HEADER_PADDING_Y + Math.round(TOOL_HEADER_FONT_SIZE * NORMAL_LINE_HEIGHT);
-/** Collapsed shell card: `.shell-command-line` pads 11px above and 9px below inside a 1px border. */
+/** Collapsed shell card: the command line pads 11px above and 9px below inside a 1px border. */
 const SHELL_LINE_HEIGHT = Math.round(SHELL_COMMAND_FONT_SIZE * SHELL_COMMAND_LINE_HEIGHT);
 const SHELL_CHROME = BORDER + 11 + 9;
 /** A failed result opens its card: `.shell-output-body` at 12px, line height 1.55, padding and divider, capped at 420px. */
