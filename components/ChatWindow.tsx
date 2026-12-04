@@ -56,6 +56,7 @@ import { useScrollbarVisibility } from "@/hooks/useScrollbarVisibility";
 import { useScreenWakeLock } from "@/hooks/useScreenWakeLock";
 import type { SessionStatsInfo, ToolEntry } from "@/lib/omp-types";
 import { GoalBar } from "./GoalBar";
+import { NewChatSkills } from "./NewChatSkills";
 import type { AppUpdateResponse } from "@/lib/api-types";
 import type { OmpSettingsShortcut } from "@/lib/settings-navigation";
 import { findChatScrollAnchor, type ChatScrollPosition } from "@/lib/chat-scroll-position";
@@ -1443,6 +1444,13 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
                 </div>
               </div>
               {newSessionContextBar}
+            </div>
+          </div>
+        )}
+        {isEmptyNew && newSessionCwd && (
+          <div style={{ paddingLeft: 16, paddingRight: isMobile ? 16 : 52 }}>
+            <div className="new-session-hero-inner" style={{ maxWidth: "var(--chat-content-max-width, 820px)" }}>
+              <NewChatSkills cwd={newSessionCwd} />
             </div>
           </div>
         )}

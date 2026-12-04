@@ -7,12 +7,14 @@ components/AskAnswers.tsx              An ask call's questions over the answers 
 components/ExtensionStatusBar.tsx      React component and helpers that render extension status items as a shelf of text spans and clickable slash-command buttons, alongside any extension widgets.
 components/ExtensionWidgets.tsx        A React client component that renders extension widget triggers and an expandable panel, flagging widgets whose lines recently changed.
 components/FormDialog.tsx              The ask tool's HTML form, drawn natively (ui.formDialog) and docked in the composer's place so the conversation stays readable.
+components/NewChatSkills.tsx           Lists the skills a new conversation would load in a folder as a collapsible checklist, and stores the ones switched off for it.
 components/PluginsConfig.tsx           Modal for installed omp plugins.
 components/ToolBlockIcon.tsx           Picks a tool's icon kind and color from its name, or its custom icon from the chat's index, and renders the glyph as a themed mask.
 components/ToolDefinitionsPanel.tsx    Renders a two-pane React panel that lists the active tools sent to the model and shows the selected tool's description, parameters, and guidelines.
 components/ToolIconProvider.tsx        Supplies the chat's custom tool-icon index to every tool icon beneath it.
 components/ToolReportDialog.tsx        A modal dialog component that displays a markdown tools report with a localized title, close button, and Escape-key dismissal.
 hooks/useAskAnswersView.ts             Gives a transcript card the questions and answers of a finished ask call, undefined until the server has read them or when it cannot.
+hooks/useNextChatSkills.ts             A shared store, kept in localStorage, for the names of the skills the next new chat starts without.
 hooks/useToolIconIndex.ts              A React hook that loads the custom tool-icon index for a chat's folder and session, and reloads it when either changes.
 lib/ask-answers.ts                     Builds an ask result's questions and answers from the SDK's parse of the form, with password and unidentified answers masked.
 lib/ask-display.ts                     The shape of an ask result's questions and answers, and the client's cached request for it; the server builds it in `ask-answers.ts`.

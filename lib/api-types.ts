@@ -52,6 +52,8 @@ export interface SkillsResponse {
   skills: SkillInfo[];
   diagnostics: ResourceDiagnostic[];
   projectResourcesLoaded: boolean;
+  /** Skills the effective `disabledExtensions` already hides from sessions; they are listed here all the same. */
+  disabledSkills: string[];
 }
 
 export interface SkillContentResponse {

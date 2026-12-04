@@ -9,6 +9,7 @@ hooks/useAgentSession.ts               Messages + streaming + SSE + fork/navigat
 lib/agent-event-stream.ts              Opens a server-sent events stream for one agent session, applying backpressure, coalescing tool updates and reply deltas, and closing when the session shuts down.
 lib/agent-event-wire.ts                Filters and reshapes agent session events into the slimmer payloads the Frond browser client receives; server-only, since it imports the SDK.
 lib/blob-images.ts                     Maps images that omp stored in its content-addressed blob directory to `/api/blobs/<hash>` URLs and reads them back with a sniffed MIME type.
+lib/chat-disabled-skills.ts            Snapshots the skills a chat starts without into its session file and hides them from that chat's settings overlay.
 lib/chat-model-roles.ts                Snapshots a chat's model roles into its session file and applies them as that chat's settings overlay.
 lib/compact-modes.ts                   omp's one-off compaction modes (`session/compact-modes.ts` in the SDK), kept here because the browser cannot bundle the SDK.
 lib/message-signatures.ts              Strips provider signature fields from message content blocks so browser-facing copies omit model-context signatures.
@@ -34,6 +35,7 @@ No reference doc names these files, but most of the files they import or that im
 ```
 components/CompactHelpDialog.tsx             A modal help dialog that explains each chat compaction mode's purpose, pros, cons, and focus so users can pick one from the compact menu.
 lib/agent-event-connection.ts                Manages a single EventSource to an agent session, including the readiness handshake, timeouts, and passive reconnect scheduling for the client.
+lib/model-presets.ts                         Omp's model presets: list, create, edit, delete, activate into a scope.
 lib/session-liveness.ts                      Maintains per-session liveness leases and a global provider registry that keeps browser-selected sessions from being idle-evicted.
 lib/slash-display.ts                         Display-only restoration for the exact envelope emitted by pi's `_expandSkillCommand`.
 lib/tool-execution-events.ts                 Recognizes `tool_execution_*` events of calls that another tool made; imported by browser code, so it must not import the SDK.

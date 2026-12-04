@@ -50,6 +50,7 @@ import { isNestedToolExecutionEvent } from "./tool-execution-events";
 import { resolveSessionSystemPrompts } from "./session-system-prompt";
 import { readDefaultModelRole } from "./model-roles";
 import { appendChatModelRoles, applyChatModelRoles, chatLocalSettings, overlayChatModelRoles, parseActiveRoleInput, parseChatModelRolesInput, readChatModelRoles, resetChatModelRoles, type ChatModelRoles } from "./chat-model-roles";
+import { appendChatDisabledSkills, applyChatDisabledSkills, parseChatDisabledSkillsInput, readChatDisabledSkills } from "./chat-disabled-skills";
 import { getOmpRuntime, getSettingsForCwd } from "./omp-runtime";
 import { isMcpReconnectCommand } from "./mcp-command";
 import { isStreamingBuiltinSlashCommand } from "./slash-command-streaming";
@@ -243,6 +244,8 @@ export interface RpcSessionStartOptions {
   thinkingLevel?: ConfiguredThinkingLevel;
   /** Roles to pin to a new chat; an existing chat reads its own from the session file. */
   modelRoles?: ChatModelRoles;
+  /** Skills to leave out of a new chat; an existing chat reads its own from the session file. */
+  disabledSkills?: string[];
   openingId?: string;
 }
 
@@ -1810,6 +1813,16 @@ export class AgentSessionWrapper {
         }
       }
 
+      case "set_chat_disabled_skills": {
+        // The new-chat screen's checklist changed after the empty runtime was created: skills are fixed once the first message is in.
+        if (this.inner.sessionManager.buildSessionContext().messages.length > 0) throw new Error("Skills can only be changed before the first message");
+        const skills = parseChatDisabledSkillsInput(command.disabledSkills);
+        applyChatDisabledSkills(this.inner.settings, skills);
+        appendChatDisabledSkills(this.inner.sessionManager, skills);
+        await this.inner.refreshSkills?.();
+        return null;
+      }
+
       case "fork": {
         if (this.inner.isBashRunning) {
           throw new Error("Cannot fork while a shell command is running");
@@ -1838,6 +1851,8 @@ export class AgentSessionWrapper {
           await newManager.newSession({ parentSession: currentSessionFile });
           const roles = readChatModelRoles(branchBeforeFork);
           if (roles) appendChatModelRoles(newManager, roles);
+          const skills = readChatDisabledSkills(branchBeforeFork);
+          if (skills) appendChatDisabledSkills(newManager, skills);
           await newManager.ensureOnDisk();
           newSessionFile = newManager.getSessionFile() as string;
         } else {
@@ -3446,6 +3461,8 @@ export async function startRpcSession(
       const baseSettings = projectTrusted ? scopedSettings : scopedSettings.overlay({ "mcp.enableProjectConfig": false });
       const chatModelRoles = sessionFile ? readChatModelRoles(sessionManager.getBranch()) : options.modelRoles;
       const settings = overlayChatModelRoles(baseSettings, chatModelRoles);
+      const chatDisabledSkills = sessionFile ? readChatDisabledSkills(sessionManager.getBranch()) : options.disabledSkills;
+      if (chatDisabledSkills) applyChatDisabledSkills(settings, chatDisabledSkills);
 
       // Never scan project executable sources until the opening has consent.
       // Explicit-only roots also constrain reloads and child sessions, not just
@@ -3506,6 +3523,7 @@ export async function startRpcSession(
       const { session: inner, eventBus, setToolUIContext, mcpManager } = await createAgentSession(sessionOptions);
       // Appended after the SDK has recorded the initial model: an earlier entry would make it treat the new chat as a restored one.
       if (!sessionFile && options.modelRoles) appendChatModelRoles(sessionManager, options.modelRoles);
+      if (!sessionFile && options.disabledSkills) appendChatDisabledSkills(sessionManager, options.disabledSkills);
       // omp titles an unnamed chat in the background, possibly after the run's agent_end already refreshed the list.
       inner.sessionManager.onSessionNameChanged(invalidateSessionListCache);
 

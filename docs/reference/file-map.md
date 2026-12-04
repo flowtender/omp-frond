@@ -10,14 +10,14 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 
 - [Browser client](file-map/client.md), 24 files named, 14 by imports: Mobile keyboard, audio, composer run states, the file tree, source view, uploads, the sidebar breakpoint, old-Safari compatibility and theming.
 - [Composer draft sync](file-map/composer-draft-sync.md), 7 files named, 3 by imports
-- [Tools, project trust, plugins, skills and the ask form](file-map/extensions-and-tools.md), 27 files named, 10 by imports: How omp-frond exposes omp's tool settings and extension surfaces to the browser.
+- [Tools, project trust, plugins, skills and the ask form](file-map/extensions-and-tools.md), 29 files named, 10 by imports: How omp-frond exposes omp's tool settings and extension surfaces to the browser.
 - [MCP settings and session connections](file-map/mcp.md), 16 files named, 2 by imports: Settings edits configuration files and signs servers in and out.
 - [Models, roles and credentials](file-map/models-and-auth.md), 21 files named, 24 by imports: How omp-frond shares omp's runtime, model roles, model filters and provider credentials.
 - [Prompt cache](file-map/prompt-cache.md), 9 files named, 6 by imports: Frond displays omp's estimate of whether the next request can reuse the provider's prompt cache.
 - [Prompt files](file-map/prompt-files.md), 19 files named, 3 by imports: These behaviors belong to the prompt file editor.
 - [Server-side access and process behavior](file-map/server.md), 19 files named, 28 by imports: Password access, file access, git child processes, worktrees and HTTP proxying.
 - [Session dock](file-map/session-dock.md), 11 files named, 2 by imports: SessionDock shows the todo list, subagents and background jobs of the selected session over the chat column.
-- [Sessions, transcripts and live events](file-map/sessions.md), 22 files named, 8 by imports: Behavior of the session lifecycle, forking and branching, transcript reading, the event stream, polling and compaction.
+- [Sessions, transcripts and live events](file-map/sessions.md), 23 files named, 9 by imports: Behavior of the session lifecycle, forking and branching, transcript reading, the event stream, polling and compaction.
 - [Settings panels](file-map/settings-panels.md), 10 files named, 8 by imports
 - [Session sidebar](file-map/sidebar.md), 17 files named, 10 by imports
 - [Subagents and background jobs](file-map/subagents.md), 5 files: omp's task tool runs subagents.
@@ -34,7 +34,7 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [lib: eval-*](file-map/lib-eval.md), 3 files
 - [lib: extension-*](file-map/lib-extension.md), 3 files
 - [lib: file-*](file-map/lib-file.md), 3 files
-- [lib: model-*](file-map/lib-model.md), 5 files
+- [lib: model-*](file-map/lib-model.md), 4 files
 - [lib: omp-*](file-map/lib-omp.md), 3 files
 - [lib: other](file-map/lib-other.md), 51 files
 - [lib: project-*](file-map/lib-project.md), 3 files

@@ -51,6 +51,7 @@ import { chatModelRolesOf } from "@/lib/model-preset-client";
 import { nextChatChoiceOf, roleApplicationCommand, type ChatRolesSnapshot, type RoleApplication } from "@/lib/model-role-edits";
 import { useChatRoleViews } from "./useChatRoleViews";
 import { getNextChatRoles, setNextChatRoles, useNextChatRoles } from "./useNextChatRoles";
+import { getNextChatDisabledSkills, useNextChatDisabledSkills } from "./useNextChatSkills";
 import { bareMcpOpensSettings, isMcpReconnectCommand, isMcpSettingsCommand } from "@/lib/mcp-command";
 import type { OmpSettingsShortcut } from "@/lib/settings-navigation";
 import type { RunHint } from "@/lib/session-run-hint";
@@ -665,6 +666,15 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const modelPresetsRef = useRef(modelPresets);
   modelPresetsRef.current = modelPresets;
   const nextChat = useNextChatRoles();
+  const sentDisabledSkillsRef = useRef("[]");
+  // Tells a runtime that already exists which skills the new chat starts without, when they differ from what it was started with.
+  const syncDisabledSkills = useCallback(async (sid: string) => {
+    const disabledSkills = getNextChatDisabledSkills();
+    const key = JSON.stringify(disabledSkills);
+    if (key === sentDisabledSkillsRef.current) return;
+    sentDisabledSkillsRef.current = key;
+    await sendAgentCommand(sid, { type: "set_chat_disabled_skills", disabledSkills }, runtimeIdRef);
+  }, []);
   // The roles a fresh composer will pin to its chat: a hand-edited set, or the chosen preset (one removed or broken since it was chosen is ignored).
   const nextChatPreset = isNew && nextChat?.presetName ? modelPresets?.find((preset) => preset.name === nextChat.presetName && !preset.invalid) : undefined;
   const pinnedRoles: ChatRolesSnapshot | null = isNew
@@ -1027,6 +1037,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       const selectedModel = newSessionModelOverrideRef.current;
       const selectedThinkingLevel = thinkingLevelOverrideRef.current;
       const choice = getNextChatRoles();
+      const disabledSkills = getNextChatDisabledSkills();
+      sentDisabledSkillsRef.current = JSON.stringify(disabledSkills);
       const nextPreset = choice?.presetName ? modelPresetsRef.current?.find((preset) => preset.name === choice.presetName && !preset.invalid) : undefined;
       const pinnedChatRoles = choice?.roles ?? (nextPreset ? chatModelRolesOf(nextPreset) : undefined);
       if (selectedModel) setPendingModel(selectedModel);
@@ -1041,6 +1053,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
             ? { thinkingLevel: selectedThinkingLevel }
             : {}),
           ...(pinnedChatRoles ? { modelRoles: pinnedChatRoles } : {}),
+          ...(disabledSkills.length > 0 ? { disabledSkills } : {}),
         }),
       });
       if (!res.ok) {
@@ -1062,6 +1075,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       sessionIdRef.current = realId;
       runtimeIdRef.current = result.runtimeId ?? null;
       if (result.runtimeId) rememberSessionContinuation(realId, result.runtimeId);
+      await syncDisabledSkills(realId);
       if (result.model && newSessionModelOverrideRef.current === selectedModel) {
         setPendingModel(result.model);
         if (!selectedModel) setNewSessionDefaultModel(result.model);
@@ -1096,7 +1110,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     } finally {
       ensuringNewSessionRef.current = null;
     }
-  }, [isNew, newSessionCwd]);
+  }, [isNew, newSessionCwd, syncDisabledSkills]);
 
   // Opening the System or Tools panel may initialize an otherwise dormant
   // session. This is deliberately a non-prompt command: it creates no message
@@ -1418,6 +1432,13 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       },
     });
   }, []);
+  // A skill toggled after ensureNewSession built the empty runtime reaches it through the same command.
+  const nextChatDisabledSkills = useNextChatDisabledSkills();
+  useEffect(() => {
+    const sid = sessionIdRef.current;
+    if (!isNew || !sid) return;
+    syncDisabledSkills(sid).catch((error) => addNotice({ type: "error", message: error instanceof Error ? error.message : String(error) }));
+  }, [addNotice, isNew, nextChatDisabledSkills, syncDisabledSkills]);
   // A slash command only omp's TUI implements is refused here: omp's text mode skips it,
   // so sending it would put the text in front of the model. Returns the notice shown, or null.
   const refuseNotImplementedSlashCommand = useCallback((text: string): string | null => {

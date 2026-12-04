@@ -7,8 +7,9 @@ import { resolveAgentDir } from "@/bin/web-auth-store";
 import type { SkillInfo, SkillsResponse } from "@/lib/api-types";
 import { annotateSkillsWithInstallInfo } from "@/lib/skill-lock";
 import { getProjectTrustStatus } from "@/lib/project-trust";
-import { getSettingsForCwd } from "@/lib/omp-runtime";
-import { getSkillsSettings } from "@/lib/omp-settings";
+import { getOmpRuntime, getSettingsForCwd } from "@/lib/omp-runtime";
+import type { Settings } from "@oh-my-pi/pi-coding-agent";
+import { getSetting, getSkillsSettings } from "@/lib/omp-settings";
 
 /**
  * Skills exactly as an omp session would see them.
@@ -20,6 +21,7 @@ import { getSkillsSettings } from "@/lib/omp-settings";
 export async function loadSkillsWithInstallInfo(cwd: string): Promise<SkillsResponse> {
   const agentDir = getAgentDir();
   const settings = await getSettingsForCwd(cwd);
+  const { trusted } = await getProjectTrustStatus(cwd, resolveAgentDir());
   const { skills, warnings } = await loadSkills({ cwd, ...getSkillsSettings(settings) });
 
   const infos: SkillInfo[] = skills.map((skill) => ({
@@ -41,8 +43,15 @@ export async function loadSkillsWithInstallInfo(cwd: string): Promise<SkillsResp
       message: warning.message,
       path: warning.skillPath,
     })),
-    projectResourcesLoaded: (await getProjectTrustStatus(cwd, resolveAgentDir())).trusted,
+    projectResourcesLoaded: trusted,
+    disabledSkills: disabledSkillNames(trusted ? settings : (await getOmpRuntime()).settings.grantAuthority()),
   };
+}
+
+/** The skills the effective `disabledExtensions` hides; an untrusted project's own layer does not count, as in its sessions. */
+function disabledSkillNames(settings: Settings): string[] {
+  const ids = getSetting(settings, "disabledExtensions");
+  return Array.isArray(ids) ? ids.flatMap((id) => typeof id === "string" && id.startsWith("skill:") ? [id.slice("skill:".length)] : []) : [];
 }
 
 /**
