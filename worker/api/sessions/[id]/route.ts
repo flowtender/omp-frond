@@ -1,7 +1,7 @@
 /** Session. */
 
 import { existsSync, statSync, unlinkSync } from "fs";
-import { dirname } from "path";
+import { forgetDeletedSessionState, reparentChildrenOf } from "@/lib/session-forget";
 import { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
 import {
   resolveSessionPath,
@@ -14,10 +14,7 @@ import {
   readSessionHeader,
   CONTEXT_DEFAULT_TAIL,
 } from "@/lib/session-reader";
-import { sessionPathKey } from "@/lib/session-path";
-import { childrenToReparent, reparentSessionFile } from "@/lib/session-reparent";
 import { setSessionArchived } from "@/lib/session-archive";
-import { forgetSessionDrafts } from "@/lib/session-draft-store";
 import { getRpcSession, renameRpcSession } from "@/lib/rpc-manager";
 import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security";
 import { projectTreeForResponse } from "@/lib/project-tree";
@@ -181,19 +178,11 @@ export async function DELETE(
     const parentSessionPath = readSessionHeader(filePath)?.parentSession;
 
     // Re-attach direct children before removing their parent.
-    const targetPathKey = sessionPathKey(filePath);
-    for (const child of childrenToReparent(dirname(filePath), (key) => key === targetPathKey)) {
-      reparentSessionFile(child.path, parentSessionPath);
-    }
+    reparentChildrenOf(filePath, parentSessionPath);
 
     await getRpcSession(id)?.shutdown();
     unlinkSync(filePath);
-    // The unsent draft goes with the session; the file is already gone, so a failure here only logs.
-    try {
-      forgetSessionDrafts([id]);
-    } catch (error) {
-      console.warn(`[omp-frond] could not clear the unsent draft of ${id}: ${error instanceof Error ? error.message : String(error)}`);
-    }
+    await forgetDeletedSessionState(id);
     invalidateSessionPathCache(id);
     invalidateSessionListCache();
     return Response.json({ ok: true });

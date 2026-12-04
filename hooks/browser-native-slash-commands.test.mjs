@@ -12,6 +12,7 @@ const jiti = createJiti(import.meta.url);
 const { BROWSER_NATIVE_SLASH_COMMANDS } = await jiti.import("../lib/rpc-manager.ts");
 const { SLASH_DISPOSITIONS, findRefusedSlashCommand, slashRefusalMessage } = await jiti.import("../lib/slash-dispositions.ts");
 const { parseCompactSlashCommand } = await jiti.import("../lib/compact-modes.ts");
+const { sessionSlashAction } = await jiti.import("../lib/session-slash-command.ts");
 
 const hookSource = (await readFile(new URL("./useAgentSession.ts", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 const hookFile = ts.createSourceFile("useAgentSession.ts", hookSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
@@ -59,16 +60,24 @@ const goalStatus = (overrides = {}) => ({
   ...overrides,
 });
 
-function hook({ sessionId = "session-1", reply = async () => ({}), slashCommands = [], widgetOpens = true } = {}) {
-  const calls = { commands: [], notices: [], output: [], goal: [], forks: 0, restored: [], widgetOpened: 0 };
+function hook({ sessionId = "session-1", reply = async () => ({}), slashCommands = [], widgetOpens = true, running = false, confirmDelete = () => true } = {}) {
+  const calls = { commands: [], notices: [], output: [], goal: [], forks: 0, restored: [], widgetOpened: 0, statsPanelOpened: 0, deleteAsked: [] };
   const scope = {
     sessionIdRef: { current: sessionId },
     runtimeIdRef: { current: null },
+    agentRunningRef: { current: running },
+    mountedRef: { current: true },
     slashCommandsRef: { current: slashCommands },
     opts: { chatInputRef: { current: { openModelWidget: () => { calls.widgetOpened += 1; return widgetOpens; } } } },
+    onSessionStatsPanelOpen: () => { calls.statsPanelOpened += 1; },
+    onConfirmSessionDelete: (id, proceed) => {
+      calls.deleteAsked.push({ id, proceed });
+      return confirmDelete(id);
+    },
     composerDraftKey: "draft-1",
     findRefusedSlashCommand,
     parseCompactSlashCommand,
+    sessionSlashAction,
     slashRefusalMessage,
     translate: (key, params = {}) => `${key}${Object.keys(params).length ? JSON.stringify(params) : ""}`,
     ensureNewSession: async () => null,
@@ -86,6 +95,7 @@ function hook({ sessionId = "session-1", reply = async () => ({}), slashCommands
   scope.refuseNotImplementedSlashCommand = compiled.refuseNotImplementedSlashCommand(scope);
   return {
     calls,
+    scope,
     run: compiled.handleBuiltinSlashCommand(scope),
     send: compiled.handleSend(scope),
     sendStreaming: compiled.sendStreamingPrompt(scope),
@@ -179,6 +189,91 @@ test("/model and /models with a selector go to omp's text handler like any built
     ["execute_slash_command", "/model sonnet"],
     ["execute_slash_command", "/models sonnet"],
   ]);
+});
+
+test("/name is gone: omp's /rename does its job, and /name goes on as an unknown command", async () => {
+  const h = hook({ reply: async () => ({ handled: false }) });
+
+  assert.deepEqual(await h.run("/name Fresh title"), { handled: false });
+  assert.deepEqual(h.calls.commands.map((command) => [command.type, command.message]), [["execute_slash_command", "/name Fresh title"]]);
+});
+
+test("/rename, with or without a title, goes to omp's text handler", async () => {
+  const h = hook({ reply: async () => ({ handled: true, output: [] }) });
+  await h.run("/rename New title");
+  await h.run("/rename");
+
+  assert.deepEqual(h.calls.commands.map((command) => [command.type, command.message]), [
+    ["execute_slash_command", "/rename New title"],
+    ["execute_slash_command", "/rename"],
+  ]);
+});
+
+test("bare /session and /session info open the stats panel without a request", async () => {
+  const h = hook();
+  for (const text of ["/session", "/session info", "/session  INFO "]) {
+    assert.deepEqual(await h.run(text), { handled: true, action: "openSessionStats" }, text);
+  }
+
+  assert.equal(h.calls.statsPanelOpened, 3);
+  assert.deepEqual(h.calls.commands, []);
+});
+
+test("/session pin goes to omp's text handler and its answer joins the transcript", async () => {
+  const h = hook({ reply: async () => ({ handled: true, output: ["OAuth accounts for Anthropic:\n1. me@example.com (active)"] }) });
+  const result = await h.run("/session pin 1");
+
+  assert.deepEqual(result, { handled: true });
+  assert.deepEqual(h.calls.commands.map((command) => [command.type, command.message]), [["execute_slash_command", "/session pin 1"]]);
+  assert.deepEqual(h.calls.output, ["OAuth accounts for Anthropic:\n1. me@example.com (active)"]);
+  assert.equal(h.calls.statsPanelOpened, 0);
+});
+
+test("/session delete asks on the sidebar row first and runs omp's handler only after the answer, then reports omp's text", async () => {
+  const output = "Session deleted: /sessions/old.jsonl. New session: s2 (/sessions/new.jsonl).";
+  const h = hook({ reply: async () => {
+    h.scope.sessionIdRef.current = "session-2";
+    return { handled: true, output: [output] };
+  } });
+  const result = await h.run("/session delete");
+
+  assert.deepEqual(result, { handled: true, action: "confirmSessionDelete" });
+  assert.deepEqual(h.calls.deleteAsked.map((ask) => ask.id), ["session-1"]);
+  assert.deepEqual(h.calls.commands, []);
+
+  h.calls.deleteAsked[0].proceed();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(h.calls.commands.map((command) => [command.sid, command.type, command.message]), [["session-1", "execute_slash_command", "/session delete"]]);
+  assert.deepEqual(h.calls.notices, [{ type: "success", message: output }]);
+});
+
+test("/session delete that omp refuses reports omp's refusal as an error, because the session did not change", async () => {
+  const h = hook({ reply: async () => ({ handled: true, output: ["Cannot delete the session while streaming."] }) });
+  await h.run("/session delete");
+  h.calls.deleteAsked[0].proceed();
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(h.calls.notices, [{ type: "error", message: "Cannot delete the session while streaming." }]);
+});
+
+test("/session delete while a reply streams is refused before any question or request", async () => {
+  const h = hook({ running: true });
+  const result = await h.run("/session delete");
+
+  assert.deepEqual(result, { handled: true, error: 'slash.notWhileStreaming{"name":"session delete"}' });
+  assert.deepEqual(h.calls.deleteAsked, []);
+  assert.deepEqual(h.calls.commands, []);
+});
+
+test("/session delete in a chat with no saved row is an error, and it never creates a session to delete", async () => {
+  const unsaved = hook({ sessionId: null });
+  const noRow = hook({ confirmDelete: () => false });
+
+  for (const h of [unsaved, noRow]) {
+    assert.deepEqual(await h.run("/session delete"), { handled: true, error: "No session file to delete (in-memory session)." });
+    assert.deepEqual(h.calls.commands, []);
+  }
+  assert.deepEqual(unsaved.calls.deleteAsked, []);
 });
 
 test("/compact and /handoff typed while a reply streams are refused with a notice and kept in the composer, never queued", async () => {

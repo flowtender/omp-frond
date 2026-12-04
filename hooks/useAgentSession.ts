@@ -22,6 +22,7 @@ import { isBlockingExtensionUiRequest } from "@/lib/browser-notifications";
 import { closeCustomView, hiddenCustomViewCount, pushCustomView, retainCustomViews, topCustomView } from "@/lib/custom-view-stack";
 import { mergeSubagentSnapshots } from "@/lib/subagent-snapshots";
 import { compactCommand, parseCompactSlashCommand, type CompactRequest } from "@/lib/compact-modes";
+import { sessionSlashAction } from "@/lib/session-slash-command";
 import { normalizeToolCalls } from "@/lib/normalize";
 import { TRANSCRIPT_NOTICES_KEY, withTranscriptNotices, type TranscriptNotice } from "@/lib/transcript-notices";
 import { stripAnsi } from "@/lib/ansi";
@@ -185,7 +186,7 @@ export interface CompactResultInfo {
 
 export type BuiltinSlashCommandResult =
   | { handled: false }
-  | { handled: true; message?: string; error?: string; prompt?: string; action?: "openSessionStats" | "openSettings" | "openModelWidget" };
+  | { handled: true; message?: string; error?: string; prompt?: string; action?: "openSessionStats" | "confirmSessionDelete" | "openSettings" | "openModelWidget" };
 
 /** A run ended; `aborted` when it was stopped rather than finished. */
 export interface AgentEndInfo {
@@ -231,6 +232,8 @@ export interface UseAgentSessionOptions {
   /** Registers an action that lazily starts the session and loads its prompt and tools. */
   onSystemInfoLoaderChange?: (loader: (() => Promise<void>) | null) => void;
   onSessionStatsPanelOpen?: () => void;
+  /** Asks the shell to confirm deleting a session on its sidebar row, then runs `proceed`; false when no row could ask. */
+  onConfirmSessionDelete?: (sessionId: string, proceed: () => void) => boolean;
   onToolsReport?: (markdown: string) => void;
   /** Holds the initial chat scroll until an external anchor resolves. */
   deferInitialScroll?: boolean;
@@ -431,7 +434,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const {
     session, newSessionCwd, newSessionDraftKey, onAgentEnd, onToolEnd, onAttentionNeeded, onSessionCreated, onSessionForked,
     modelsRefreshKey, onBranchDataChange, onSystemPromptChange, onSystemToolsChange, onSystemInfoLoaderChange,
-    onSessionStatsPanelOpen, onOpenSettings, onToolsReport, translate,
+    onSessionStatsPanelOpen, onConfirmSessionDelete, onOpenSettings, onToolsReport, translate,
   } = opts;
   const deferInitialScroll = opts.deferInitialScroll ?? false;
   const sessionRunning = opts.sessionRunning === true;
@@ -529,7 +532,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const slashCommandsGenerationRef = useRef(0);
   const slashCommandsLoadRef = useRef<Promise<SlashCommandInfo[] | null> | null>(null);
   const [noticeState, dispatchNotice] = useReducer(noticeReducer, { visible: [], pending: [] });
-  const [sessionStatsOverride, setSessionStatsOverride] = useState<SessionStatsInfo | null>(null);
   const [extensionDialog, setExtensionDialog] = useState<ExtensionUiDialogRequest | null>(null);
   // Every open ctx.ui.custom() view, oldest first; the newest takes the screen and the input.
   const [extensionCustomUis, setExtensionCustomUis] = useState<ExtensionUiCustomRequest[]>([]);
@@ -705,9 +707,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     : currentModel;
 
   const sessionStats = useMemo(() => {
-    if (sessionStatsOverride) {
-      return { ...sessionStatsOverride, totalActiveMs: data?.totalActiveMs };
-    }
     const tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 };
     let cost = 0;
     let userMessages = 0;
@@ -744,7 +743,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       totalActiveMs: data?.totalActiveMs,
       ...(contextUsage ? { contextUsage } : {}),
     } satisfies SessionStatsInfo;
-  }, [messages, sessionStatsOverride, contextUsage, data?.filePath, data?.totalActiveMs, session?.id, session?.name]);
+  }, [messages, contextUsage, data?.filePath, data?.totalActiveMs, session?.id, session?.name]);
 
   const closeEvents = useCallback(() => {
     const source = eventSourceRef.current;
@@ -2892,6 +2891,26 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         return { handled: true, error: message };
       }
     }
+    // omp deletes the session and starts a new one in the same runtime; the sidebar row asks first, as its own Delete does.
+    if (commandName === "session" && sessionSlashAction(args) === "delete") {
+      const sessionId = sessionIdRef.current;
+      const deleteSession = (id: string) => {
+        sendAgentCommand<{ output?: string[] }>(id, { type: "execute_slash_command", message: "/session delete" }, runtimeIdRef)
+          .then((result) => addNotice({
+            type: sessionIdRef.current === id ? "error" : "success",
+            message: result?.output?.join("\n") || "Command completed",
+          }))
+          .catch((error) => addNotice({ type: "error", message: error instanceof Error ? error.message : String(error) }));
+      };
+      const message = agentRunningRef.current
+        ? translate("slash.notWhileStreaming", { name: "session delete" })
+        : sessionId && onConfirmSessionDelete?.(sessionId, () => deleteSession(sessionId)) ? null : "No session file to delete (in-memory session).";
+      if (message) {
+        addNotice({ type: "error", message });
+        return { handled: true, error: message };
+      }
+      return { handled: true, action: "confirmSessionDelete" };
+    }
     const sid = sessionIdRef.current ?? await ensureNewSession();
     const complete = (result: BuiltinSlashCommandResult): BuiltinSlashCommandResult => {
       if (!result.handled) return result;
@@ -2912,6 +2931,24 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       const output = result.output?.filter((line) => line.trim()).join("\n\n") ?? "";
       if (output) appendCommandOutput(output);
       return output ? { handled: true } : complete({ handled: true, message: "Command completed" });
+    };
+    // omp's text handler runs the command; its output joins the transcript, and a returned prompt goes to the composer.
+    const runOmpCommand = async (): Promise<BuiltinSlashCommandResult> => {
+      if (!sid) return complete({ handled: true, error: "No active session" });
+      const result = await sendAgentCommand<{
+        handled: boolean;
+        output?: string[];
+        prompt?: string;
+      }>(sid, {
+        type: "execute_slash_command",
+        message: text,
+      }, runtimeIdRef);
+      if (!result?.handled) return { handled: false };
+      const output = result.output?.filter((line) => line.trim()).join("\n\n") ?? "";
+      if (output) appendCommandOutput(output);
+      if (result.prompt) return { handled: true, prompt: result.prompt };
+      if (output) return { handled: true };
+      return complete({ handled: true, message: "Command completed" });
     };
 
     try {
@@ -2945,20 +2982,10 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           return complete({ handled: true, message: "Reloaded session resources" });
         }
 
-        case "name": {
-          if (!sid) return complete({ handled: true, error: "No active session to name" });
-          if (!args) return complete({ handled: true, error: "Usage: /name <name>" });
-          await sendAgentCommand(sid, { type: "set_session_name", name: args }, runtimeIdRef);
-          if (await loadSession(sid)) promoteNewSession();
-          return complete({ handled: true, message: `Session renamed to ${args}` });
-        }
-
         case "session": {
+          // Bare /session and `info` open the stats panel; delete and pin run in omp's text handler.
+          if (sessionSlashAction(args) !== "panel") return await runOmpCommand();
           if (!sid) return complete({ handled: true, error: "No active session" });
-          const stats = await sendAgentCommand<SessionStatsInfo>(sid, { type: "get_session_stats" }, runtimeIdRef);
-          if (stats) {
-            setSessionStatsOverride(stats);
-          }
           if (!mountedRef.current) return { handled: true };
           onSessionStatsPanelOpen?.();
           return complete({ handled: true, action: "openSessionStats" });
@@ -3030,28 +3057,13 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           return complete({ handled: true, message: result?.message ?? "Command completed" });
         }
 
-        default: {
-          if (!sid) return complete({ handled: true, error: "No active session" });
-          const result = await sendAgentCommand<{
-            handled: boolean;
-            output?: string[];
-            prompt?: string;
-          }>(sid, {
-            type: "execute_slash_command",
-            message: text,
-          }, runtimeIdRef);
-          if (!result?.handled) return { handled: false };
-          const output = result.output?.filter((line) => line.trim()).join("\n\n") ?? "";
-          if (output) appendCommandOutput(output);
-          if (result.prompt) return { handled: true, prompt: result.prompt };
-          if (output) return { handled: true };
-          return complete({ handled: true, message: "Command completed" });
-        }
+        default:
+          return await runOmpCommand();
       }
     } catch (e) {
       return complete({ handled: true, error: e instanceof Error ? e.message : String(e) });
     }
-  }, [addNotice, appendCommandOutput, ensureNewSession, handleFork, isCompacting, loadModels, loadSession, loadSlashCommands, loadTools, onOpenSettings, onSessionStatsPanelOpen, onToolsReport, opts.chatInputRef, promoteNewSession, refuseNotImplementedSlashCommand, resolveCommandSession, runHandoff, sendAskingCacheLoss, slashCommandsForMcp, translate]);
+  }, [addNotice, appendCommandOutput, ensureNewSession, handleFork, isCompacting, loadModels, loadSession, loadSlashCommands, loadTools, onConfirmSessionDelete, onOpenSettings, onSessionStatsPanelOpen, onToolsReport, opts.chatInputRef, promoteNewSession, refuseNotImplementedSlashCommand, resolveCommandSession, runHandoff, sendAskingCacheLoss, slashCommandsForMcp, translate]);
 
   // Queued (undelivered) messages live in the queue panel only; the chat gets
   // the real user message when pi delivers it (user message_end event). An
@@ -3587,10 +3599,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       }
     };
   }, [noticeState.visible, pausedNoticeId]);
-
-  useEffect(() => {
-    setSessionStatsOverride(null);
-  }, [messages.length, contextUsage?.tokens, contextUsage?.percent, contextUsage?.contextWindow]);
 
   const messageKeys = useMemo(
     () => messageRenderKeys(entryIds, messages.length, messageKeyState.aliases, messageKeyState.epoch),

@@ -79,7 +79,7 @@ export const SLASH_DISPOSITIONS: Readonly<Record<string, SlashDisposition>> = Ob
   fork: { kind: "frond", note: "Forks into a new browser session; omp's pane, window and tab placements are not offered." },
   goal: { kind: "frond", note: "Driven by frond's own goal runtime, because omp implements /goal only in the TUI." },
   copy: { kind: "frond", note: "Copies the last assistant message at once; omp's TUI opens a picker for text and code blocks." },
-  session: { kind: "frond", note: "Opens frond's stats panel; omp's info, delete and pin subcommands are not offered." },
+  session: { kind: "frond", note: "Bare /session and /session info open frond's stats panel; /session delete asks on the sidebar row first, then omp runs it; /session pin runs in omp's text handler." },
   handoff: { kind: "frond", note: "Runs as `/compact handoff` through frond's compact controls; the whole argument is the focus, as in omp." },
 
   // Implemented only in omp's TUI.

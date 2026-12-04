@@ -77,6 +77,29 @@ export interface NavigateTreeResult {
   aborted?: boolean;
 }
 
+/** A label and value omp formats for its `/session` panel, in English. */
+export interface SessionInfoRow {
+  label: string;
+  value: string;
+  /** Draws the value in the warning colour, as omp does. */
+  tone?: "warning";
+}
+
+/** The panel rows of omp's `/session` that the stats lack (lib/session-info.ts). */
+export interface SessionInfoDetails {
+  /** Folder behind the session's `local://` URLs. */
+  localRoot: string;
+  /** Builds that wrote the session, numbered from 1; omp leaves out the middle ones of a long history. */
+  builds: Array<{ n: number; label: string }>;
+  /** The build running now, when it is not the newest one recorded. */
+  runningBuild?: string;
+  modes: SessionInfoRow[];
+  /** Empty without a model. */
+  provider: SessionInfoRow[];
+  /** Empty without a prompt-cache report. */
+  promptCache: SessionInfoRow[];
+}
+
 export interface SessionStatsInfo {
   sessionFile?: string;
   sessionId: string;
@@ -97,6 +120,16 @@ export interface SessionStatsInfo {
   contextUsage?: ContextUsage;
   /** Estimated active time across all entries in the session file. */
   totalActiveMs?: number;
+  premiumRequests?: number;
+  credits?: { cost: number; committedCost: number; acuCost: number };
+  /** Server-reported AI credits in nano-AIU (1e9 = 1 credit); `unknownCalls` makes it a lower bound. */
+  aiu?: { nano: number; unknownCalls: number };
+  /** Concrete model ids that served the replies, with turn counts. */
+  routedModels?: Record<string, number>;
+  /** Failed edits by omp's `errorKind`. */
+  editRejections?: Record<string, number>;
+  /** Present on a worker answer; the client's own estimate has none. */
+  details?: SessionInfoDetails;
 }
 
 /** Where a slash command came from, in the shape the browser consumes. */

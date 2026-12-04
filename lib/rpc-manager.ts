@@ -43,7 +43,8 @@ import { resolve } from "path";
 import { validateAgentImages } from "./image-attachments";
 import { invalidateModelsCache } from "./models-cache";
 import { resolveVisibleModels, selectInitialModelScope } from "./model-scope";
-import { cacheSessionPath, invalidateSessionListCache, readLatestSessionEntryId } from "./session-reader";
+import { cacheSessionPath, invalidateSessionListCache, invalidateSessionPathCache, readLatestSessionEntryId, readSessionHeader } from "./session-reader";
+import { forgetDeletedSessionState, reparentChildrenOf } from "./session-forget";
 import { bindProjectOpening, getChatProjectPolicy, RpcProjectTrustError } from "./project-trust";
 import { hasActiveSessionLivenessProvider } from "./session-liveness";
 import { isNestedToolExecutionEvent } from "./tool-execution-events";
@@ -61,6 +62,7 @@ import { PromptBaseTracker, readPromptProvenance } from "./prompt-provenance";
 import { invalidatePromptFileCache } from "./prompt-sources";
 import { isPathWithinRoots } from "./path-security";
 import { assertPromptCacheLossConfirmed, livePromptCacheReport } from "./prompt-cache";
+import { readSessionInfoDetails, type SessionInfoSource } from "./session-info";
 import type { PromptCacheChange, PromptCacheReport } from "./prompt-cache-shared";
 import { defaultRoleThinkingLevel } from "./model-presets";
 import { persistExplicitStartupPreferences } from "./startup-preferences";
@@ -336,23 +338,21 @@ function appendSlashCommand(
  * Builtins the browser runs itself. `/fork` and `/goal` have no shared SDK
  * handler: `/goal` is a mode command omp implements as a TUI-only handler, so it
  * never reaches ACP discovery, and omp-frond drives the same GoalRuntime itself
- * (lib/goal-mode.ts). `/copy` is TUI-only too. `/session` has an SDK text
- * handler, but the browser opens its stats panel instead. Advertised with their
+ * (lib/goal-mode.ts). `/copy` is TUI-only too. Advertised with their
  * canonical registry metadata, ahead of discovery, so the browser's description
  * wins a name collision.
  */
-export const BROWSER_NATIVE_SLASH_COMMANDS = ["fork", "goal", "copy", "session"] as const;
+export const BROWSER_NATIVE_SLASH_COMMANDS = ["fork", "goal", "copy"] as const;
 
 /**
  * Registry metadata that does not describe the browser handler. omp 18.10 gave
  * /fork pane/window/tab subcommands that open the fork in a terminal
  * multiplexer; the browser fork ignores them, so it keeps its own description.
- * The same goes for /session's info/delete/pin and the TUI's copy picker.
+ * The same goes for the TUI's copy picker.
  */
 const BROWSER_NATIVE_DESCRIPTIONS: Partial<Record<(typeof BROWSER_NATIVE_SLASH_COMMANDS)[number], string>> = {
   fork: "Create a new fork from a previous message",
   copy: "Copy the last assistant message",
-  session: "Show session message, token, and cost stats",
 };
 
 /**
@@ -361,7 +361,6 @@ const BROWSER_NATIVE_DESCRIPTIONS: Partial<Record<(typeof BROWSER_NATIVE_SLASH_C
  */
 export const FROND_ONLY_SLASH_COMMANDS: SlashCommandInfo[] = [
   { name: "reload", description: "Reload extensions, skills, prompts, and tools", source: "builtin", allowArgs: false },
-  { name: "name", description: "Set the session display name", source: "builtin", input: { hint: "<name>" }, allowArgs: true },
 ];
 
 /**
@@ -1903,18 +1902,11 @@ export class AgentSessionWrapper {
         }
       }
 
-      case "set_session_name": {
-        const name = (command.name as string | undefined)?.trim();
-        if (!name) throw new Error("Session name cannot be empty");
-        await this.inner.sessionManager.setSessionName(name, "user");
-        invalidateSessionListCache();
-        return null;
-      }
-
       case "get_session_stats": {
         return {
           ...this.inner.getSessionStats(),
           sessionName: this.inner.sessionManager.getSessionName(),
+          details: readSessionInfoDetails(this.inner as SessionInfoSource),
         };
       }
 
@@ -2006,6 +1998,10 @@ export class AgentSessionWrapper {
         if (reloadsResources && !this.isSessionRunningForReplacement()) {
           this.confirmPromptCacheLoss({ kind: "reload" }, command.confirmCacheLoss === true);
         }
+        // omp's `/session delete` removes the file itself, so what the sidebar's delete would do for the chat is read first and done after.
+        const deleting = slash?.name === "session" && slash.args?.trim().toLowerCase() === "delete" && this.sessionFile
+          ? { id: this.sessionId, file: this.sessionFile, parent: readSessionHeader(this.sessionFile)?.parentSession }
+          : undefined;
         const chatSettingsBefore = chatLocalSettings(this.inner.settings);
         const result: AcpBuiltinSlashCommandResult = await executeAcpBuiltinSlashCommand(command.message as string, {
           session: this.inner as never,
@@ -2025,6 +2021,11 @@ export class AgentSessionWrapper {
             invalidateModelsCache();
           },
         });
+        if (deleting && this.sessionId !== deleting.id) {
+          reparentChildrenOf(deleting.file, deleting.parent);
+          await forgetDeletedSessionState(deleting.id);
+          invalidateSessionPathCache(deleting.id);
+        }
         // A chat's settings layer is never saved, so a setting the command changed holds for this chat only.
         if (chatLocalSettings(this.inner.settings) !== chatSettingsBefore) output.push(CHAT_ONLY_SETTING_NOTICE);
         if (result === false) return { handled: false, output };

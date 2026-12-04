@@ -275,6 +275,8 @@ export interface SessionSidebarControl {
   refreshWorktrees(): void;
   /** Creates a worktree of `project` and lists it at once; the caller starts the session in it. */
   createWorktree(project: ProjectChoice, branch: string): Promise<{ path: string } | { error: string }>;
+  /** Asks "delete?" on the session's own row, as the row menu's Delete does, and runs `proceed` on Delete instead of the sidebar's delete; false when the list has no saved session of that id. */
+  confirmDelete(sessionId: string, proceed: () => void): boolean;
 }
 
 type WorktreeEntry = WorktreeChoice;
@@ -1419,6 +1421,7 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
     },
     refreshWorktrees,
     createWorktree,
+    confirmDelete: (sessionId, proceed) => confirmDeleteRef.current(sessionId, proceed),
   }), [createWorktree, refreshWorktrees]);
 
   // Header "+": a new session in the sidebar's current cwd (worktree).
@@ -2039,6 +2042,26 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
     setConfirmForkRootId(family.root.id);
   }, []);
 
+  // The archive and active views hide a main-tree row; leaving them and unfolding its group shows it.
+  const showMainTreeRow = (session: SessionInfo) => {
+    archiveCloseFocusRef.current = null;
+    if (archiveView || activeView) {
+      // The main tree's saved position would be put back over the reveal.
+      const main = sessionsPanelRef.current?.querySelector(".sidebar-sessions-view .session-tree-scroll");
+      if (main) panelScrollTopsRef.current.delete(main);
+      setArchiveView(false);
+      setActiveView(false);
+    }
+    const groupKey = workspaceKeyOf(session);
+    if (Object.hasOwn(shownGroupExpansion, groupKey) && shownGroupExpansion[groupKey] === false) {
+      const next = { ...groupExpansion };
+      // Re-inserted, so the choice counts as the newest one kept.
+      delete next[groupKey];
+      next[groupKey] = true;
+      saveGroupChoices(next, [groupKey]);
+    }
+  };
+
   // Fork (the row menu's F): the server copies the family's current branch
   // into a new session beside it (POST /api/sessions/[id]/fork) and leaves
   // the source as it is, running or not. The copy opens where its row is: the
@@ -2052,22 +2075,7 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
   // its source and only the sidebar (its row, the toast) tells them apart.
   // null is the toast's Open, which opens the copy as a row click does.
   const openForked = (forked: SessionInfo, fromRowKey: string | null) => {
-    archiveCloseFocusRef.current = null;
-    if (archiveView || activeView) {
-      // The main tree's saved position would be put back over the reveal.
-      const main = sessionsPanelRef.current?.querySelector(".sidebar-sessions-view .session-tree-scroll");
-      if (main) panelScrollTopsRef.current.delete(main);
-      setArchiveView(false);
-      setActiveView(false);
-    }
-    const groupKey = workspaceKeyOf(forked);
-    if (Object.hasOwn(shownGroupExpansion, groupKey) && shownGroupExpansion[groupKey] === false) {
-      const next = { ...groupExpansion };
-      // Re-inserted, so the choice counts as the newest one kept.
-      delete next[groupKey];
-      next[groupKey] = true;
-      saveGroupChoices(next, [groupKey]);
-    }
+    showMainTreeRow(forked);
     handleSelectSessionFromList(forked, undefined, undefined, { keepSidebarOpen: fromRowKey !== null });
     // The route invalidated the list: the next load has the copy.
     void loadSessions();
@@ -2082,6 +2090,27 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
   };
   const openForkedRef = useRef(openForked);
   openForkedRef.current = openForked;
+
+  // The composer's `/session delete` asks on the session's own row, then runs `proceed` where the sidebar's delete would run.
+  const deleteProceedRef = useRef<{ id: string; proceed: () => void } | null>(null);
+  if (deleteProceedRef.current && deleteProceedRef.current.id !== confirmDeleteRootId) deleteProceedRef.current = null;
+  const confirmDeleteRef = useRef<(sessionId: string, proceed: () => void) => boolean>(() => false);
+  confirmDeleteRef.current = (sessionId, proceed) => {
+    const family = familyByRootId.get(sessionId);
+    if (!family || family.root.transient) return false;
+    treeRevealIdRef.current += 1;
+    const reveal = { id: treeRevealIdRef.current, at: Date.now() };
+    if (archiveIndex.ids.has(sessionId)) {
+      openArchiveView(workspaceKeyOf(family.root));
+      setArchiveReveal({ ...reveal, rowKey: `session:archive:${sessionId}` });
+    } else {
+      showMainTreeRow(family.root);
+      setTreeReveal({ ...reveal, rowKey: `session:group:${sessionId}` });
+    }
+    requestDelete(family, false);
+    deleteProceedRef.current = { id: sessionId, proceed };
+    return true;
+  };
 
   // One fork per session at a time: F again on a session whose fork is under
   // way does nothing; another session's Fork goes ahead.
@@ -2817,7 +2846,16 @@ export function SessionSidebar({ selectedSessionId, selectedRuntimeId, sessionBr
     onRenameCancel: () => setRenamingRootId(null),
     onRenameProjectCommit: commitProjectRename,
     onRenameProjectCancel: () => { if (renamingProjectKey) endProjectRename(renamingProjectKey); },
-    onDeleteConfirm: (family: SessionFamily) => { void performDelete(family); },
+    onDeleteConfirm: (family: SessionFamily) => {
+      const pending = deleteProceedRef.current;
+      if (pending?.id !== family.root.id) {
+        void performDelete(family);
+        return;
+      }
+      deleteProceedRef.current = null;
+      setConfirmDeleteRootId(null);
+      pending.proceed();
+    },
     onDeleteCancel: () => {
       const rootId = confirmDeleteRootId;
       setConfirmDeleteRootId(null);

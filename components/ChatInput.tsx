@@ -1114,7 +1114,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
         clearInput();
         cleared = true;
       }
-      // omp's built-ins (e.g. /name flows) can ask the composer to send a
+      // A built-in can ask the composer to send a
       // follow-up prompt once the command succeeded.
       if (!result.error && result.prompt) onSend(result.prompt);
       return true;

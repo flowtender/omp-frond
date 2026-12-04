@@ -33,6 +33,7 @@ import { useViewportHeight } from "@/hooks/useViewportHeight";
 import { useResizablePanel } from "@/hooks/useResizablePanel";
 import { useAudio } from "@/hooks/useAudio";
 import { useShowCostWithUsage } from "@/hooks/useShowCostWithUsage";
+import { useSessionInfo } from "@/hooks/useSessionInfo";
 import { canApplySessionIdentity, type SessionIdentity } from "@/lib/agent-client";
 import { copyText } from "@/lib/clipboard";
 import { sendAgentCommand } from "@/lib/agent-client";
@@ -80,6 +81,7 @@ import type { ChatInputHandle } from "./ChatInput";
 import type { AgentEndInfo, NewSessionChoices } from "@/hooks/useAgentSession";
 import type { SessionStatsInfo, ToolEntry } from "@/lib/omp-types";
 import { formatActiveDuration, formatCompactCount, formatCostShort, usageLevelColor } from "@/lib/session-stats-format";
+import { creditRows, editRejectionsValue, routedModelsValue, sessionBuildRows } from "@/lib/session-info-view";
 import type { ProviderUsageSummary } from "@/lib/provider-usage-types";
 import { ProviderUsageCompact, providerUsageRows, providerUsageTooltipParts } from "./ProviderUsageStats";
 import type { FileViewerState } from "@/lib/file-viewer-state";
@@ -443,6 +445,18 @@ export function AppShell() {
     if (isMobile) setSidebarOpen(false);
     setMobileToolbarMoreOpen(false);
     setActiveTopPanel("session");
+  }, [isMobile]);
+  // The sidebar has the delete confirmation: open it where it was hidden, and let a phone's drawer close once the delete starts.
+  const confirmSessionDelete = useCallback((sessionId: string, proceed: () => void) => {
+    const asked = sidebarControlRef.current?.confirmDelete(sessionId, () => {
+      if (isMobile) setSidebarOpen(false);
+      proceed();
+    }) ?? false;
+    if (asked) {
+      setSidebarOpen(true);
+      if (!isMobile) desktopSidebarOpenRef.current = true;
+    }
+    return asked;
   }, [isMobile]);
 
   const openSettingsSection = useCallback((section: OmpSettingsShortcut) => {
@@ -1091,6 +1105,17 @@ export function AppShell() {
     handleSessionForked(identity.sessionId, identity.runtimeId);
     return true;
   }, [handleSessionForked]);
+
+  // omp's own stats and `/session` details for the open chat, read while the Session panel shows; the browser's estimate stands in until they arrive.
+  const { info: sessionInfo, error: sessionInfoError } = useSessionInfo(
+    activeTopPanel === "session",
+    selectedSession?.id,
+    selectedSession?.runtimeId,
+    projectOpeningId,
+    handleRuntimeIdentity,
+    `${sessionStats?.totalMessages}:${sessionStats?.tokens.total}`,
+  );
+  const panelStats = sessionInfo ?? sessionStats;
 
   const handleAutoName = useCallback(async () => {
     const sessionId = selectedSession?.id;
@@ -2409,14 +2434,19 @@ export function AppShell() {
                   boxShadow: "0 10px 28px rgba(0,0,0,0.10)",
                   padding: "12px 16px",
                 }}>
-                  {sessionStats ? (() => {
-                    const totalActiveMs = sessionStats.totalActiveMs ?? 0;
+                  {panelStats ? (() => {
+                    const totalActiveMs = panelStats.totalActiveMs ?? 0;
                     const ws = selectedSession;
+                    const details = panelStats.details;
                     const sessionRows = [
-                       ...(sessionStats.sessionName ? [{ label: translate("session.name"), value: sessionStats.sessionName, copyField: null }] : []),
-                       { label: translate("session.file"), value: sessionStats.sessionFile ?? translate("session.inMemory"), copyField: "file" as const },
-                       { label: translate("session.id"), value: sessionStats.sessionId, copyField: "id" as const },
+                       ...(panelStats.sessionName ? [{ label: translate("session.name"), value: panelStats.sessionName, copyField: null }] : []),
+                       { label: translate("session.file"), value: panelStats.sessionFile ?? translate("session.inMemory"), copyField: "file" as const },
+                       { label: translate("session.id"), value: panelStats.sessionId, copyField: "id" as const },
                        ...(totalActiveMs > 0 ? [{ label: translate("session.totalActive"), value: formatActiveDuration(totalActiveMs), copyField: null }] : []),
+                       ...(details ? [
+                         { label: translate("session.local"), value: details.localRoot, copyField: null },
+                         ...sessionBuildRows(details, translate).map(([label, value]) => ({ label, value, copyField: null })),
+                       ] : []),
                     ];
                     const projectRows = [
                       ...(ws ? [{ label: translate("session.projectDir"), value: ws.projectRoot ?? ws.cwd, copyField: "projectDir" as const }] : []),
@@ -2424,26 +2454,32 @@ export function AppShell() {
                       ...(ws?.isWorktree ? [{ label: translate("session.gitWorktree"), value: ws.cwd, copyField: "gitWorktree" as const }] : []),
                     ];
                     const messageRows = [
-                       [translate("session.user"), sessionStats.userMessages.toLocaleString(locale)],
-                       [translate("session.assistant"), sessionStats.assistantMessages.toLocaleString(locale)],
-                       [translate("session.toolCalls"), sessionStats.toolCalls.toLocaleString(locale)],
-                       [translate("session.toolResults"), sessionStats.toolResults.toLocaleString(locale)],
-                       [translate("session.total"), sessionStats.totalMessages.toLocaleString(locale)],
+                       [translate("session.user"), panelStats.userMessages.toLocaleString(locale)],
+                       [translate("session.assistant"), panelStats.assistantMessages.toLocaleString(locale)],
+                       [translate("session.toolCalls"), panelStats.toolCalls.toLocaleString(locale)],
+                       [translate("session.toolResults"), panelStats.toolResults.toLocaleString(locale)],
+                       ...(panelStats.editRejections ? [[translate("session.editRejections"), editRejectionsValue(panelStats.editRejections)]] : []),
+                       [translate("session.total"), panelStats.totalMessages.toLocaleString(locale)],
                     ];
+                    const providerRows = [
+                       ...(details?.provider ?? []).map((row) => [row.label, row.value]),
+                       ...(panelStats.routedModels ? [[translate("session.served"), routedModelsValue(panelStats.routedModels)]] : []),
+                    ];
+                    const creditRowsOfSession = creditRows(panelStats, translate, locale);
                     const tokenRows = [
-                       [translate("session.input"), sessionStats.tokens.input.toLocaleString(locale)],
-                       [translate("session.output"), sessionStats.tokens.output.toLocaleString(locale)],
-                       ...(sessionStats.tokens.cacheRead > 0 ? [[translate("session.cacheRead"), sessionStats.tokens.cacheRead.toLocaleString(locale)]] : []),
-                       ...(sessionStats.tokens.cacheWrite > 0 ? [[translate("session.cacheWrite"), sessionStats.tokens.cacheWrite.toLocaleString(locale)]] : []),
-                       [translate("session.total"), sessionStats.tokens.total.toLocaleString(locale)],
+                       [translate("session.input"), panelStats.tokens.input.toLocaleString(locale)],
+                       [translate("session.output"), panelStats.tokens.output.toLocaleString(locale)],
+                       ...(panelStats.tokens.cacheRead > 0 ? [[translate("session.cacheRead"), panelStats.tokens.cacheRead.toLocaleString(locale)]] : []),
+                       ...(panelStats.tokens.cacheWrite > 0 ? [[translate("session.cacheWrite"), panelStats.tokens.cacheWrite.toLocaleString(locale)]] : []),
+                       [translate("session.total"), panelStats.tokens.total.toLocaleString(locale)],
                     ];
-                    const ctx = contextUsage ?? sessionStats.contextUsage;
+                    const ctx = contextUsage ?? panelStats.contextUsage;
                     const extraTokenRows = [
-                       ...(sessionStats.cost > 0 && !hideCost ? [[translate("session.cost"), `$${sessionStats.cost.toFixed(4)}`]] : []),
+                       ...(panelStats.cost > 0 && !hideCost ? [[translate("session.cost"), `$${panelStats.cost.toFixed(4)}`]] : []),
                        ...(ctx?.contextWindow ? [[translate("session.context"), `${ctx.percent !== null ? `${ctx.percent.toFixed(1)}%` : "?"} / ${formatCompactCount(ctx.contextWindow)}`]] : []),
                        // Cache hit rate = cache reads / (input + cache writes + cache reads) — the denominator covers all input-class tokens.
-                       ...(sessionStats.tokens.cacheRead + sessionStats.tokens.cacheWrite > 0 && sessionStats.tokens.cacheRead + sessionStats.tokens.cacheWrite + sessionStats.tokens.input > 0
-                         ? [[translate("session.cacheHitRate"), `${(sessionStats.tokens.cacheRead / (sessionStats.tokens.cacheRead + sessionStats.tokens.cacheWrite + sessionStats.tokens.input) * 100).toFixed(1)}%`]]
+                       ...(panelStats.tokens.cacheRead + panelStats.tokens.cacheWrite > 0 && panelStats.tokens.cacheRead + panelStats.tokens.cacheWrite + panelStats.tokens.input > 0
+                         ? [[translate("session.cacheHitRate"), `${(panelStats.tokens.cacheRead / (panelStats.tokens.cacheRead + panelStats.tokens.cacheWrite + panelStats.tokens.input) * 100).toFixed(1)}%`]]
                          : []),
                     ];
                     const section = (
@@ -2461,11 +2497,11 @@ export function AppShell() {
                             rowGap: 4,
                             justifyContent: compact ? "start" : undefined,
                           }}>
-                            {sectionRows.map(([label, value], index) => (
+                            {sectionRows.map(([label, value, tone], index) => (
                               <div key={`${title}:${index}`} style={{ display: "contents" }}>
                                 <div style={{ color: "var(--text-dim)", whiteSpace: "nowrap" }}>{label}</div>
                                 <div style={{
-                                  color: "var(--text-muted)",
+                                  color: tone === "warning" ? "var(--warning)" : "var(--text-muted)",
                                   minWidth: 0,
                                   overflowWrap: compact ? "normal" : "anywhere",
                                   textAlign: valueAlign,
@@ -2585,11 +2621,16 @@ export function AppShell() {
                         <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? 16 : 20 }}>
                           {sessionInfoSection}
                           {projectInfoSection}
+                          {details && section(translate("session.modesSection"), details.modes.map((row) => [row.label, row.value]))}
+                          {providerRows.length > 0 && section(translate("session.providerSection"), providerRows)}
                         </div>
                          {section(translate("session.messages"), messageRows)}
                          <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? 16 : 20, minWidth: 0 }}>
                            {section(translate("session.tokens"), [...tokenRows, ...extraTokenRows], "right", true)}
                            {providerUsage && section(translate("providerUsage.usage"), providerUsageRows(providerUsage, translate, locale, Date.now()))}
+                           {details && details.promptCache.length > 0 && section(translate("session.promptCacheSection"), details.promptCache.map((row) => [row.label, row.value, row.tone ?? ""]))}
+                           {creditRowsOfSession.length > 0 && section(translate("session.creditsSection"), creditRowsOfSession)}
+                           {sessionInfoError && !sessionInfo && <div style={{ color: "var(--text-dim)", fontStyle: "italic" }}>{translate("session.detailsFailed", { error: sessionInfoError })}</div>}
                          </div>
                       </div>
                     );
@@ -2638,6 +2679,7 @@ export function AppShell() {
               onSystemInfoLoaderChange={handleSystemInfoLoaderChange}
               onSessionStatsChange={handleSessionStatsChange}
               onSessionStatsPanelOpen={openSessionStatsPanel}
+              onConfirmSessionDelete={confirmSessionDelete}
               onOpenSettings={openSettingsSection}
               onContextUsageChange={handleContextUsageChange}
               onProviderUsageChange={setProviderUsage}
