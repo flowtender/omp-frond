@@ -34,7 +34,7 @@ function provideI18n() {
   const context = provider.type._context ?? provider.type;
   context._currentValue = provider.props.value;
 }
-LayoutRouterContext._currentValue = { parentCacheNode: { bfcacheId: "test" } };
+LayoutRouterContext._currentValue = { parentRenderTree: { data: { bfcacheId: 0 } } };
 
 const json = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
 const settle = async () => { for (let index = 0; index < 10; index++) await new Promise((resolve) => setImmediate(resolve)); };
