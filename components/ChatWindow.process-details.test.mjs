@@ -429,7 +429,7 @@ test("renders one model row while awaiting the first assistant snapshot", () => 
     const store = createStreamingStore();
     const noticeVisibility = { cache_miss: false, model_usage: false, model_change: false, thinking_level_change: false, service_tier_change: false };
     const renderReply = (waitingForModel) => render(createElement(StreamingTranscript, {
-      store, onCommit: () => {}, displayOptions: {}, waitingForModel,
+      store, onCommit: () => {}, displayOptions: {}, waitingForModel, keyEpoch: 0,
       autoFollowPaused: false,
       model: { provider: "test", modelId: "pending-model" },
       transcript: buildChatTranscript([], {}, noticeVisibility), messages: [], entryIds: [], messageKeys: [],
@@ -456,11 +456,11 @@ test("keeps the reply's DOM when the streamed message commits", () => {
     const noticeVisibility = { cache_miss: false, model_usage: false, model_change: false, thinking_level_change: false, service_tier_change: false };
     const streamed = reply("final words", { timestamp: 1234 });
     const renderTranscript = (messages) => render(createElement(StreamingTranscript, {
-      store, onCommit: () => {}, displayOptions: {}, waitingForModel: false,
+      store, onCommit: () => {}, displayOptions: {}, waitingForModel: false, keyEpoch: 0,
       autoFollowPaused: false,
       model: null,
       transcript: buildChatTranscript(messages, {}, noticeVisibility), messages, entryIds: [],
-      messageKeys: messages.map((_, index) => `live::${index}`),
+      messageKeys: messages.map((_, index) => `live:0::${index}`),
       toolResultsMap: new Map(), modelNames: {}, messageCwd: "/project", sessionId: "fixture",
       sessionBusy: false, isStreaming: false, isCompacting: false, loading: false, restoringScroll: false,
       visibleCount: 100, hasEarlierMessages: false, earlierTurnCount: 0,
@@ -509,7 +509,7 @@ test("entrances wait for visibility only while auto-follow is on", () => {
       const messages = [reply("new reply")];
       const renderReply = (autoFollowPaused) => render(createElement(ChatAnimationsContext, { value: 800 }, createElement(StreamingTranscript, {
         store, onCommit: () => {}, displayOptions: {}, waitingForModel: false, model: null, autoFollowPaused,
-        transcript: buildChatTranscript(messages, {}, {}), messages, entryIds: [], messageKeys: ["reply"],
+        transcript: buildChatTranscript(messages, {}, {}), messages, entryIds: [], messageKeys: ["reply"], keyEpoch: 0,
         toolResultsMap: new Map(), modelNames: {}, sessionId: `entrance-${trigger}`,
         sessionBusy: false, isStreaming: false, isCompacting: false, loading: false, restoringScroll: false,
         visibleCount: 100, hasEarlierMessages: false, earlierTurnCount: 0,

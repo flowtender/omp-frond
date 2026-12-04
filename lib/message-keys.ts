@@ -16,15 +16,22 @@ import { userMessageKey } from "./prompt-recovery";
  * or all of a run longer than the first page), and, at the run's end, the process
  * messages moving into Process details (and an answer that followed thinking in
  * its message, whose blocks move up).
+ *
+ * A place is only unique within one branch. Moving the leaf to an earlier entry
+ * (edit from here, the branch switcher) leaves the next run at the place the
+ * abandoned branch's run held, so its keys would adopt that run's mounted rows
+ * and their played animations. The `epoch` in a live key, advanced by
+ * `carryMessageKeys()` when the loaded branch no longer holds the last entry,
+ * keeps the new run's keys apart from the abandoned run's.
  */
-const liveKey = (anchor: string | undefined, offset: number) => `live:${anchor ?? ""}:${offset}`;
+const liveKey = (epoch: number, anchor: string | undefined, offset: number) => `live:${epoch}:${anchor ?? ""}:${offset}`;
 
-export function messageRenderKeys(entryIds: readonly string[], count: number, aliases: ReadonlyMap<string, string>): string[] {
+export function messageRenderKeys(entryIds: readonly string[], count: number, aliases: ReadonlyMap<string, string>, epoch: number): string[] {
   const anchor = entryIds[entryIds.length - 1];
   const keys: string[] = [];
   for (let i = 0; i < count; i++) {
     const id = entryIds[i];
-    keys.push(id === undefined ? liveKey(anchor, i - entryIds.length) : aliases.get(id) ?? id);
+    keys.push(id === undefined ? liveKey(epoch, anchor, i - entryIds.length) : aliases.get(id) ?? id);
   }
   return keys;
 }
@@ -45,22 +52,25 @@ function sameMessage(live: AgentMessage, loaded: AgentMessage): boolean {
  * their id keys and remount. Keys never collide: an alias is its entry's place
  * after the anchor on its branch, and a loaded window is one branch, where each
  * place holds one entry (the reader shows an entry as one message at most).
+ * The epoch advances when the branch that held the anchor is left, so the next
+ * live keys cannot meet the keys the abandoned branch's rows still hold.
  */
 export function carryMessageKeys(
-  previous: { messages: readonly AgentMessage[]; entryIds: readonly string[]; aliases: ReadonlyMap<string, string> },
+  previous: { messages: readonly AgentMessage[]; entryIds: readonly string[]; aliases: ReadonlyMap<string, string>; epoch: number },
   next: { messages: readonly AgentMessage[]; entryIds: readonly string[] },
-): Map<string, string> {
+): { aliases: Map<string, string>; epoch: number } {
   const loaded = new Set(next.entryIds);
   const aliases = new Map([...previous.aliases].filter(([id]) => loaded.has(id)));
   const liveStart = previous.entryIds.length;
   const anchor = previous.entryIds[liveStart - 1];
+  const epoch = anchor !== undefined && !loaded.has(anchor) ? previous.epoch + 1 : previous.epoch;
   const start = anchor === undefined ? 0 : next.entryIds.indexOf(anchor) + 1;
   // The window starts after the anchor (a run longer than the first page).
-  if (start === 0 && anchor !== undefined) return aliases;
+  if (start === 0 && anchor !== undefined) return { aliases, epoch };
   for (let offset = 0; liveStart + offset < previous.messages.length; offset++) {
     const id = next.entryIds[start + offset];
     if (id === undefined || !sameMessage(previous.messages[liveStart + offset], next.messages[start + offset])) break;
-    aliases.set(id, liveKey(anchor, offset));
+    aliases.set(id, liveKey(previous.epoch, anchor, offset));
   }
-  return aliases;
+  return { aliases, epoch };
 }

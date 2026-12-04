@@ -456,7 +456,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const [entryIds, setEntryIds] = useState<string[]>([]);
   // React keys carried across history reloads so paging does not remount
   // (and re-animate) rows that stay visible.
-  const [messageKeyAliases, setMessageKeyAliases] = useState<Map<string, string>>(() => new Map());
+  const [messageKeyState, setMessageKeyState] = useState<{ aliases: Map<string, string>; epoch: number }>(() => ({ aliases: new Map(), epoch: 0 }));
   // Streaming text lives outside React so a chunk re-renders only the rows
   // subscribed to it; this mirror only exists to recompute the live region's
   // size, which decides whether older rows lazy-load their bodies.
@@ -850,8 +850,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       // cursor and the render-key carry (which keeps reloaded rows mounted
       // across paging) have anything to track.
       if ("oldestEntryId" in d.context) {
-        setMessageKeyAliases((aliases) => carryMessageKeys(
-          { messages: messagesRef.current, entryIds: entryIdsRef.current, aliases },
+        setMessageKeyState((keyState) => carryMessageKeys(
+          { messages: messagesRef.current, entryIds: entryIdsRef.current, ...keyState },
           { messages: d.context.messages, entryIds: nextEntryIds },
         ));
         setHistoryCursor(d.context.oldestEntryId ?? null);
@@ -3545,13 +3545,13 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   }, [messages.length, contextUsage?.tokens, contextUsage?.percent, contextUsage?.contextWindow]);
 
   const messageKeys = useMemo(
-    () => messageRenderKeys(entryIds, messages.length, messageKeyAliases),
-    [entryIds, messages.length, messageKeyAliases],
+    () => messageRenderKeys(entryIds, messages.length, messageKeyState.aliases, messageKeyState.epoch),
+    [entryIds, messages.length, messageKeyState],
   );
 
   return {
     // State
-    data, loading, error, activeLeafId, messages, activeToolResults, entryIds, messageKeys, historyCursor, hasEarlierMessages, earlierTurnCount, streamingStore,
+    data, loading, error, activeLeafId, messages, activeToolResults, entryIds, messageKeys, keyEpoch: messageKeyState.epoch, historyCursor, hasEarlierMessages, earlierTurnCount, streamingStore,
     agentRunning, modelNames, modelList, modelError, modelScopeWarnings, modelThinkingLevels, modelThinkingLevelMaps, modelRoles: roleViews, pinnedRoles, activeModelRole, newSessionModel, thinkingLevel,
     effectiveThinkingLevel,
     retryInfo, contextUsage, promptCache, systemPrompt, forkingEntryId,

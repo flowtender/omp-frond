@@ -253,7 +253,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   const modelPresets = useModelPresets(session?.cwd ?? newSessionCwd, modelsRefreshKey);
 
   const {
-    loading, error, messages, activeToolResults, entryIds, messageKeys, historyCursor, hasEarlierMessages, earlierTurnCount, streamingStore,
+    loading, error, messages, activeToolResults, entryIds, messageKeys, keyEpoch, historyCursor, hasEarlierMessages, earlierTurnCount, streamingStore,
     agentRunning, bashRunning, pendingBash, modelNames, modelList, modelError, modelScopeWarnings, modelThinkingLevels, modelRoles, thinkingLevel,
     effectiveThinkingLevel,
     composerStatus,
@@ -1266,7 +1266,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
               store={streamingStore} onCommit={updatePromptAnchor} displayOptions={displayOptions}
               autoFollowPaused={autoFollowPaused}
               waitingForModel={waitingForModel || (showTokenFlow && isStreaming)} model={displayModelValue}
-              transcript={transcript} messages={messages} entryIds={entryIds} messageKeys={messageKeys}
+              transcript={transcript} messages={messages} entryIds={entryIds} messageKeys={messageKeys} keyEpoch={keyEpoch}
               toolResultsMap={toolResultsMap} modelNames={modelNames} messageCwd={messageCwd}
               sessionId={session?.id ?? sessionIdRef.current ?? undefined}
               tokenDisplay={tokenDisplay} showTokenFlow={showTokenFlow} noticeVisibility={noticeVisibility} hideCost={hideCost}

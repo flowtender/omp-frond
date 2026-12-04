@@ -21,7 +21,7 @@ type TranscriptProps = Omit<ComponentProps<typeof ChatTranscript>, "streamingInd
  * committed one will take, so its key is the same before and after `message_end` and React keeps its DOM:
  * sparks, fades and entrances run through the commit.
  */
-export function StreamingTranscript({ store, onCommit, autoFollowPaused, waitingForModel, model, displayOptions, ...props }: TranscriptProps & {
+export function StreamingTranscript({ store, onCommit, autoFollowPaused, waitingForModel, model, displayOptions, keyEpoch, ...props }: TranscriptProps & {
   store: StreamingStore;
   /** Runs after each visible update is in the DOM, with the live reply (null when none or already committed). */
   onCommit: (liveReply: AssistantMessage | null) => void;
@@ -29,6 +29,8 @@ export function StreamingTranscript({ store, onCommit, autoFollowPaused, waiting
   waitingForModel: boolean;
   model: { provider: string; modelId: string } | null;
   displayOptions: DisplayOptions;
+  /** The epoch of the live message keys; see `messageRenderKeys`. */
+  keyEpoch: number;
 }) {
   const { messages, transcript, entryIds, messageKeys, noticeVisibility, tokenDisplay } = props;
   const { t } = useI18n();
@@ -54,9 +56,9 @@ export function StreamingTranscript({ store, onCommit, autoFollowPaused, waiting
     return {
       messages: withLive,
       transcript: buildChatTranscript(withLive, displayOptions, noticeVisibility, messages.length),
-      messageKeys: [...messageKeys, messageRenderKeys(entryIds, withLive.length, NO_ALIASES).at(-1)!],
+      messageKeys: [...messageKeys, messageRenderKeys(entryIds, withLive.length, NO_ALIASES, keyEpoch).at(-1)!],
     };
-  }, [liveMessage, messages, transcript, messageKeys, entryIds, displayOptions, noticeVisibility]);
+  }, [liveMessage, messages, transcript, messageKeys, entryIds, keyEpoch, displayOptions, noticeVisibility]);
 
   return (
     <TranscriptWaitForScrollContext value={!autoFollowPaused}>
