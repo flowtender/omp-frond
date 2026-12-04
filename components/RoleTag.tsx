@@ -14,8 +14,13 @@ export function roleColorVar(token: string | undefined): string {
   return (token && ROLE_COLOR_VAR[token]) || "var(--text-muted)";
 }
 
-export function RoleTag({ tag, color, title }: { tag: string; color?: string; title?: string }) {
+/**
+ * `shortenable` splits the tag after its first character, so a style rule can hide the rest
+ * (`.role-tag-rest`) and leave the tag as its initial; `title` then names the role in full.
+ */
+export function RoleTag({ tag, color, title, shortenable = false }: { tag: string; color?: string; title?: string; shortenable?: boolean }) {
   const ink = roleColorVar(color);
+  const initial = shortenable ? Array.from(tag)[0] ?? "" : tag;
   return (
     <span
       title={title}
@@ -33,7 +38,8 @@ export function RoleTag({ tag, color, title }: { tag: string; color?: string; ti
         lineHeight: 1.4,
       }}
     >
-      {tag}
+      {initial}
+      {shortenable && <span className="role-tag-rest">{tag.slice(initial.length)}</span>}
     </span>
   );
 }

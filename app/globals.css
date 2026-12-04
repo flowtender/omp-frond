@@ -4377,6 +4377,186 @@ html[data-theme="dark"] .chat-input-controls {
   --composer-label: var(--text-muted);
 }
 
+/* The controls row stays one row at every width. ChatInput sets `data-shed` on it
+   (0 to 6) and each step hides one more piece, in the order
+   lib/composer-controls-fit.ts lists; `data-name-min` is set only while it
+   measures. Before the script runs there is no attribute, so nothing is hidden. */
+.chat-input-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chat-controls-start {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.chat-controls-meter {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.chat-controls-end {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  position: relative;
+}
+
+.chat-controls-cluster {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+@media (max-width: 640px) {
+  .chat-controls-cluster {
+    gap: 1px;
+  }
+}
+
+/* Step 5: the model name truncates, down to a few characters. */
+.chat-input-controls .chat-composer-value {
+  min-width: 5ch;
+}
+
+.chat-input-controls[data-name-min] .chat-composer-value {
+  flex: none;
+  width: 5ch;
+}
+
+.chat-model-trigger > :not(.chat-composer-value) {
+  flex-shrink: 0;
+}
+
+/* Step 1 */
+.chat-input-controls[data-shed]:not([data-shed="0"]) .chat-context-label {
+  display: none;
+}
+
+/* Step 2: Compact keeps its icon. */
+.chat-input-controls[data-shed]:not([data-shed="0"], [data-shed="1"]) .chat-compact-label {
+  display: none;
+}
+
+.chat-input-controls[data-shed]:not([data-shed="0"], [data-shed="1"]) .chat-compact-button {
+  min-width: 32px;
+}
+
+/* Step 3 */
+.chat-input-controls[data-shed]:not([data-shed="0"], [data-shed="1"], [data-shed="2"]) .chat-context-figures {
+  display: none;
+}
+
+/* Step 4: the role tag keeps its first letter. */
+.chat-input-controls[data-shed]:not([data-shed="0"], [data-shed="1"], [data-shed="2"], [data-shed="3"]) .role-tag-rest {
+  display: none;
+}
+
+/* Step 6: the meter's bar shortens, and stays short at step 7. */
+.chat-context-bar {
+  width: 58px;
+  flex: 0 1 58px;
+}
+
+.chat-input-controls:is([data-shed="6"], [data-shed="7"]) .chat-context-bar {
+  width: 14px;
+  flex-basis: 14px;
+}
+
+/* The triangle goes too: the bar's and the percentage's colour still carry the warning. */
+.chat-input-controls:is([data-shed="6"], [data-shed="7"]) .chat-context-warning-icon {
+  display: none;
+}
+
+.chat-compact-button {
+  padding: 8px 12px;
+}
+
+@media (max-width: 640px) {
+  .chat-compact-button {
+    padding: 0 6px;
+  }
+}
+
+/* The compact menu hangs from the controls' right edge on a phone and in the
+   collapsed controls, which keeps it on screen wherever the button sits. */
+.chat-compact-anchor {
+  position: relative;
+}
+
+@media (max-width: 640px) {
+  .chat-compact-anchor {
+    position: static;
+  }
+}
+
+/* Step 6: compact and sound wait behind a button of one icon, narrower than what they take. */
+.chat-controls-more {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 9px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.chat-controls-more:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.chat-input-controls[data-shed="7"] .chat-controls-more {
+  display: flex;
+}
+
+.chat-input-controls[data-shed="7"][data-controls-open] .chat-controls-more {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.chat-input-controls[data-shed="7"] .chat-compact-anchor {
+  position: static;
+}
+
+.chat-input-controls[data-shed="7"] .chat-controls-cluster {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  padding: 1px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  justify-content: flex-end;
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-panel) 92%, var(--bg));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  backdrop-filter: blur(10px);
+  visibility: hidden;
+}
+
+.chat-input-controls[data-shed="7"][data-controls-open] .chat-controls-cluster {
+  visibility: visible;
+}
+
+.chat-input-controls[data-shed="7"] .chat-controls-cluster .chat-compact-label {
+  display: inline;
+}
+
 /* The preset widget's popup (components/ModelRoleEditor.tsx). It is its own
    size container: beside the role table the presets stand as a column, and
    below ~400px (a phone) they wrap under it as a row of chips. */

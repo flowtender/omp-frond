@@ -5,6 +5,7 @@
 import React, { memo, useRef, useState, useCallback, useEffect, useLayoutEffect, useImperativeHandle, forwardRef, KeyboardEvent } from "react";
 import { CompactControl } from "./CompactControl";
 import type { CompactRequest } from "@/lib/compact-modes";
+import { controlsShedLevel, SHED_CONTROLS_COLLAPSED } from "@/lib/composer-controls-fit";
 import type { BuiltinSlashCommandResult, CompactResultInfo, QueuedMessages } from "@/hooks/useAgentSession";
 import type { ModelPresetView, ModelRoleAssignment, SkillsResponse } from "@/lib/api-types";
 import type { ContextUsage, SlashCommandInfo } from "@/lib/omp-types";
@@ -342,23 +343,26 @@ export function stacksComposerLayout(compact: boolean, isMobile: boolean, isStre
   return compact || (isMobile && isStreaming);
 }
 
-/** Labels in the controls row that cut themselves short with an ellipsis. */
-const TRUNCATING_CONTROL_LABELS = ".chat-composer-value";
-
-/**
- * Width a controls group takes with none of its labels cut short: from its
- * first child's left edge to its last child's right edge, plus whatever each
- * truncated label is hiding.
- */
-function untruncatedGroupWidth(group: HTMLElement): number {
-  const children = Array.from(group.children);
-  if (children.length === 0) return 0;
-  const span = children[children.length - 1].getBoundingClientRect().right - children[0].getBoundingClientRect().left;
-  let hidden = 0;
-  for (const label of group.querySelectorAll<HTMLElement>(TRUNCATING_CONTROL_LABELS)) {
-    hidden += Math.max(0, label.scrollWidth - label.clientWidth);
+/** Width the controls row needs at each shed step: its max-content width with that step's pieces hidden (steps 5 and 6 with the model name at its minimum). */
+function measureShedWidths(row: HTMLElement): number[] {
+  const shed = row.dataset.shed;
+  const widths: number[] = [];
+  row.style.width = "max-content";
+  for (let step = 0; step <= SHED_CONTROLS_COLLAPSED; step++) {
+    row.dataset.shed = String(step);
+    if (step === 5) row.dataset.nameMin = "";
+    widths.push(row.getBoundingClientRect().width);
   }
-  return span + hidden;
+  row.style.width = "";
+  delete row.dataset.nameMin;
+  if (shed === undefined) delete row.dataset.shed;
+  else row.dataset.shed = shed;
+  return widths;
+}
+
+/** What the measured widths depend on: the breakpoint and every label in the row, hidden ones included. */
+function controlsSignature(row: HTMLElement, isMobile: boolean): string {
+  return `${isMobile}|${row.textContent}`;
 }
 
 const SLASH_SOURCES: SlashCommandSource[] = ["builtin", "extension", "custom", "mcp_prompt", "prompt", "file", "skill"];
@@ -689,9 +693,6 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
   const [value, setValue] = useState(() => (draftKey ? getDraft(draftKey)?.value ?? "" : ""));
 
   const [controlsMenuOpen, setControlsMenuOpen] = useState(false);
-  // Mobile only: whether compact and sound fit beside the model widget
-  // without cutting it short; otherwise they wait behind "More".
-  const [controlsFitInline, setControlsFitInline] = useState(true);
   const [attachedImages, setAttachedImages] = useState<AttachedImage[]>(() => (
     draftKey ? draftImagesToAttachedImages(getDraft(draftKey)?.images) : []
   ));
@@ -727,8 +728,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const controlsMenuRef = useRef<HTMLDivElement>(null);
   const controlsRowRef = useRef<HTMLDivElement>(null);
-  const controlsLeftRef = useRef<HTMLDivElement>(null);
-  const controlsClusterRef = useRef<HTMLDivElement>(null);
+  const controlsWidthsRef = useRef<{ signature: string; needed: number[] } | null>(null);
   const historyMenuRef = useRef<HTMLDivElement>(null);
   const composerAnchorRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1782,36 +1782,44 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
   }, [isStreaming]);
   const isStrayClick = (e: React.MouseEvent) => isRunEndStrayClick(e.detail, performance.now() - runEndedAtRef.current);
 
-  useEffect(() => {
-    if (!isMobile) setControlsMenuOpen(false);
+  // The row sheds pieces until it fits (lib/composer-controls-fit.ts). What each
+  // step needs is measured when the row's text or the breakpoint changes; a
+  // resize only compares the row's width with those numbers.
+  const fitControls = useCallback(() => {
+    const row = controlsRowRef.current;
+    if (!row) return;
+    const width = row.getBoundingClientRect().width;
+    if (width === 0) return; // hidden while the keyboard is up; the resize on its return measures
+    const signature = controlsSignature(row, isMobile);
+    let measured = controlsWidthsRef.current;
+    if (measured?.signature !== signature) {
+      measured = { signature, needed: measureShedWidths(row) };
+      controlsWidthsRef.current = measured;
+    }
+    const level = String(controlsShedLevel(measured.needed, width));
+    if (row.dataset.shed !== level) row.dataset.shed = level;
+    if (level !== String(SHED_CONTROLS_COLLAPSED)) setControlsMenuOpen(false);
   }, [isMobile]);
 
-  // The cluster keeps its full width while collapsed (hidden, not removed),
-  // so this measures the same thing in both states and cannot flip-flop.
-  const measureControlsFit = useCallback(() => {
-    const row = controlsRowRef.current;
-    const left = controlsLeftRef.current;
-    const cluster = controlsClusterRef.current;
-    if (!row || !left || !cluster) return;
-    const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
-    const fits = untruncatedGroupWidth(left) + gap + cluster.getBoundingClientRect().width <= row.clientWidth;
-    setControlsFitInline(fits);
-    if (fits) setControlsMenuOpen(false);
-  }, []);
-
-  // Labels change with the model, role, reasoning level and run state; a
-  // layout read per render is cheaper than tracking every one of them.
+  // The row's text changes with the model, role, context figures and run state.
   useLayoutEffect(() => {
-    if (isMobile) measureControlsFit();
+    const row = controlsRowRef.current;
+    if (row && controlsWidthsRef.current?.signature !== controlsSignature(row, isMobile)) fitControls();
   });
 
   useEffect(() => {
     const row = controlsRowRef.current;
-    if (!isMobile || !row) return;
-    const observer = new ResizeObserver(measureControlsFit);
+    if (!row) return;
+    const observer = new ResizeObserver(fitControls);
     observer.observe(row);
-    return () => observer.disconnect();
-  }, [isMobile, compact, measureControlsFit]);
+    // A web font that arrives late changes every width.
+    const refit = () => { controlsWidthsRef.current = null; fitControls(); };
+    document.fonts.addEventListener("loadingdone", refit);
+    return () => {
+      observer.disconnect();
+      document.fonts.removeEventListener("loadingdone", refit);
+    };
+  }, [compact, fitControls]);
 
 
 
@@ -2551,33 +2559,15 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
              {t("chat.shell")} · {bashExcluded ? t("chat.outputLocal") : t("chat.outputModel")}
           </div>
         )}
-        {isMobile && (
-          <div style={{
-            display: "flex",
-            justifyContent: "flex-end",
-            alignItems: "center",
-            gap: 6,
-            minWidth: 0,
-            marginTop: 6,
-          }}>
-            <ContextUsageMeter usage={contextUsage} t={t} />
-            <PromptCacheIndicator report={promptCache} />
-          </div>
-        )}
-
-        {/* Bottom bar: left | center (context) | right */}
-        {!compact && <div ref={controlsRowRef} className="chat-input-controls" data-composer-source={composerSource} data-shimmer={busyShimmer} style={{
+        {/* One row at every width. fitControls() sets `data-shed` on it; app/globals.css hides the pieces of each shed step. */}
+        {!compact && <div ref={controlsRowRef} className="chat-input-controls" data-composer-source={composerSource} data-shimmer={busyShimmer} data-controls-open={controlsMenuOpen || undefined} style={{
           "--composer-accent-dark": sessionAccent?.dark,
           "--composer-accent-light": sessionAccent?.light,
           marginTop: isMobile ? 4 : 8,
-          display: isMobile ? "grid" : "flex",
-          gridTemplateColumns: isMobile ? "minmax(0, 1fr) auto" : undefined,
-          alignItems: "center",
-          gap: 6,
         } as React.CSSProperties}>
 
-          {/* LEFT: model selector (idle) or steer/followup toggle (streaming) */}
-          <div ref={controlsLeftRef} style={{ flex: isMobile ? "1 1 auto" : "0 0 auto", minWidth: 0, display: "flex", alignItems: "center", gap: 2 }}>
+          {/* LEFT: model, role and reasoning widget */}
+          <div className="chat-controls-start">
             {/* One widget for model, role and reasoning; disabled while the session or a switch is busy */}
             {onApplyModelRoles && (
               <ModelPresetSwitcher
@@ -2600,117 +2590,12 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
             )}
           </div>
 
-          {!isMobile && (
-            <div style={{
-              flex: 1,
-              minWidth: 0,
-              display: "flex",
-              justifyContent: "center",
-              alignItems: "center",
-              gap: 6,
-            }}>
-              <ContextUsageMeter usage={contextUsage} t={t} />
-              <PromptCacheIndicator report={promptCache} />
-            </div>
-          )}
-          {/* RIGHT: thinking + tools preset + compact + sound (idle) | Stop + sound (streaming) */}
-          <div ref={controlsMenuRef} style={{
-            flex: "0 0 auto",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "flex-end",
-            position: "relative",
-            marginLeft: isMobile ? 0 : "auto",
-          }}>
-            {isMobile && !controlsFitInline && (
-              <button
-                type="button"
-                title={controlsMenuOpen ? undefined : t("chat.moreControls")}
-                aria-label={t("chat.moreControls")}
-                aria-expanded={controlsMenuOpen}
-                aria-hidden={controlsMenuOpen || undefined}
-                tabIndex={controlsMenuOpen ? -1 : undefined}
-                onClick={() => {
-                  setControlsMenuOpen(true);
-                }}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 4,
-                  height: 32,
-                  padding: "8px 10px",
-                  background: "none",
-                  border: "none",
-                  borderRadius: 9,
-                  color: "var(--text-muted)",
-                  cursor: controlsMenuOpen ? "default" : "pointer",
-                  fontSize: 12,
-                  fontWeight: 500,
-                  whiteSpace: "nowrap",
-                  visibility: controlsMenuOpen ? "hidden" : "visible",
-                  pointerEvents: controlsMenuOpen ? "none" : "auto",
-                  transition: "background 0.12s, color 0.12s",
-                }}
-                onMouseEnter={(e) => {
-                  if (controlsMenuOpen) return;
-                  e.currentTarget.style.background = "var(--bg-hover)";
-                  e.currentTarget.style.color = "var(--text)";
-                }}
-                onMouseLeave={(e) => {
-                  if (controlsMenuOpen) return;
-                  e.currentTarget.style.background = "none";
-                  e.currentTarget.style.color = "var(--text-muted)";
-                }}
-              >
-                {t("chat.moreControlsShort")}
-                <svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <line x1="2" y1="7" x2="11" y2="7" />
-                  <polyline points="7.5 3 12 7 7.5 11" />
-                </svg>
-              </button>
-            )}
-            {/* Collapsed but closed, the cluster stays laid out (hidden) so
-                measureControlsFit can keep reading its width. */}
-            <div ref={controlsClusterRef} inert={isMobile && !controlsFitInline && !controlsMenuOpen} style={{
-              display: "flex",
-              alignItems: "center",
-              gap: isMobile ? 1 : 2,
-              ...(isMobile && !controlsFitInline ? {
-                position: "absolute",
-                right: 0,
-                bottom: 0,
-                zIndex: 60,
-                padding: 1,
-                width: "max-content",
-                maxWidth: "calc(100vw - 32px)",
-                flexWrap: "nowrap",
-                justifyContent: "flex-end",
-                border: "1px solid color-mix(in srgb, var(--border) 72%, transparent)",
-                borderRadius: 10,
-                background: "color-mix(in srgb, var(--bg-panel) 92%, var(--bg))",
-                boxShadow: "0 8px 24px rgba(0,0,0,0.14)",
-                backdropFilter: "blur(10px)",
-                visibility: controlsMenuOpen ? "visible" : "hidden",
-              } : null),
-            }}>
-            {(!isStreaming || isCompacting) && onCompact && (
-              <CompactControl
-                isMobile={isMobile}
-                isCompacting={Boolean(isCompacting)}
-                isStrayClick={isStrayClick}
-                onCompact={onCompact}
-                onPrimeCompact={(mode) => {
-                  const ta = textareaRef.current;
-                  if (!ta) return;
-                  const existing = ta.value.trim();
-                  replaceTextareaRange(ta, 0, ta.value.length, `/compact ${mode} focus on ${existing}`.trimEnd() + (existing ? "" : " "));
-                  setAtQuery(null);
-                }}
-                onAbortCompaction={onAbortCompaction}
-              />
-            )}
-
+          <div className="chat-controls-meter">
+            <ContextUsageMeter usage={contextUsage} t={t} />
+            <PromptCacheIndicator report={promptCache} />
+          </div>
+          {/* RIGHT: Stop (streaming), then compact and sound; the last two wait behind "more" when the row is too narrow */}
+          <div ref={controlsMenuRef} className="chat-controls-end">
             {isStreaming && (
               <button
                 onClick={onAbort}
@@ -2736,6 +2621,40 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                 </svg>
                  {t("chat.stop")}
               </button>
+            )}
+            <button
+              type="button"
+              className="chat-controls-more"
+              title={controlsMenuOpen ? undefined : t("chat.moreControls")}
+              aria-label={t("chat.moreControls")}
+              aria-expanded={controlsMenuOpen}
+              aria-hidden={controlsMenuOpen || undefined}
+              tabIndex={controlsMenuOpen ? -1 : undefined}
+              onClick={() => {
+                setControlsMenuOpen(true);
+              }}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="5" cy="12" r="2" />
+                <circle cx="12" cy="12" r="2" />
+                <circle cx="19" cy="12" r="2" />
+              </svg>
+            </button>
+            <div className="chat-controls-cluster">
+            {(!isStreaming || isCompacting) && onCompact && (
+              <CompactControl
+                isCompacting={Boolean(isCompacting)}
+                isStrayClick={isStrayClick}
+                onCompact={onCompact}
+                onPrimeCompact={(mode) => {
+                  const ta = textareaRef.current;
+                  if (!ta) return;
+                  const existing = ta.value.trim();
+                  replaceTextareaRange(ta, 0, ta.value.length, `/compact ${mode} focus on ${existing}`.trimEnd() + (existing ? "" : " "));
+                  setAtQuery(null);
+                }}
+                onAbortCompaction={onAbortCompaction}
+              />
             )}
 
             {onSoundToggle !== undefined && (
@@ -2782,7 +2701,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                 )}
               </button>
             )}
-            {isMobile && controlsMenuOpen && (
+            {controlsMenuOpen && (
               <button
                 type="button"
                  title={t("chat.collapseControls")}
@@ -2905,16 +2824,15 @@ function ContextUsageMeter({
         whiteSpace: "nowrap",
       }}
     >
-      <span style={{ color: "var(--text-dim)", letterSpacing: 0.2 }}>
+      <span className="chat-context-label" style={{ color: "var(--text-dim)", letterSpacing: 0.2 }}>
         {t("chat.contextUsageLabel")}
       </span>
       <span
+        className="chat-context-bar"
         aria-hidden="true"
         style={{
           display: "block",
-          width: 58,
           height: 4,
-          flex: "0 1 58px",
           overflow: "hidden",
           borderRadius: 999,
           background: "var(--bg-subtle)",
@@ -2933,13 +2851,13 @@ function ContextUsageMeter({
         />
       </span>
       {level !== "normal" && (
-        <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg className="chat-context-warning-icon" width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M6 1.2 11 10.5H1L6 1.2Z" />
           <path d="M6 4.2v3" />
           <path d="M6 9h.01" />
         </svg>
       )}
-      <span>{usedLabel} / {limitLabel}</span>
+      <span className="chat-context-figures">{usedLabel} / {limitLabel}</span>
       <span style={{ color: "inherit", opacity: 0.82 }}>{percentLabel}</span>
     </div>
   );

@@ -14,8 +14,7 @@ import { SelectorRow } from "./SelectorRow";
  * composer with a `/compact` command (snapcompact, which takes no focus, runs at
  * once). It also offers a help dialog; while compacting, it stops the compaction.
  */
-export function CompactControl({ isMobile, isCompacting, isStrayClick, onCompact, onPrimeCompact, onAbortCompaction }: {
-  isMobile: boolean;
+export function CompactControl({ isCompacting, isStrayClick, onCompact, onPrimeCompact, onAbortCompaction }: {
   isCompacting: boolean;
   /** A click that landed on this button only because Stop vacated its place. */
   isStrayClick: (event: MouseEvent) => boolean;
@@ -44,16 +43,15 @@ export function CompactControl({ isMobile, isCompacting, isStrayClick, onCompact
   const restingColor = isCompacting ? "#ef4444" : menuOpen ? "var(--text)" : "var(--text-muted)";
 
   return (
-    // On a phone the menu hangs from the controls' right edge, which keeps it on screen wherever this button sits.
-    <div ref={containerRef} style={{ position: isMobile ? "static" : "relative" }}>
+    // The menu hangs from the controls' right edge on a phone and in the collapsed controls (app/globals.css), which keeps it on screen wherever this button sits.
+    <div ref={containerRef} className="chat-compact-anchor">
       <button
         onClick={isCompacting ? onAbortCompaction : (event) => { if (!isStrayClick(event)) setMenuOpen((open) => !open); }}
         aria-haspopup={isCompacting ? undefined : "menu"}
         aria-expanded={isCompacting ? undefined : menuOpen}
+        className="chat-compact-button"
         style={{
           display: "flex", alignItems: "center", justifyContent: "center", gap: 5,
-          padding: isMobile ? "0 6px" : "8px 12px",
-          width: isMobile ? "auto" : undefined,
           height: 32,
           background: restingBackground,
           border: "none",
@@ -77,12 +75,12 @@ export function CompactControl({ isMobile, isCompacting, isStrayClick, onCompact
         aria-label={label}
       >
         {isCompacting ? (
-          <><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><rect x="2" y="2" width="6" height="6" rx="1" fill="currentColor" /></svg><span style={{ whiteSpace: "nowrap" }}>{t("chat.compacting")}</span></>
+          <><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><rect x="2" y="2" width="6" height="6" rx="1" fill="currentColor" /></svg><span className="chat-compact-label" style={{ whiteSpace: "nowrap" }}>{t("chat.compacting")}</span></>
         ) : (
           <><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="4 14 10 14 10 20" /><polyline points="20 10 14 10 14 4" />
             <line x1="10" y1="14" x2="3" y2="21" /><line x1="21" y1="3" x2="14" y2="10" />
-          </svg><span style={{ whiteSpace: "nowrap" }}>{t("chat.compact")}</span></>
+          </svg><span className="chat-compact-label" style={{ whiteSpace: "nowrap" }}>{t("chat.compact")}</span></>
         )}
       </button>
       {menuOpen && !isCompacting && (

@@ -128,7 +128,7 @@ export function ModelPresetSwitcher({
   return (
     <div
       ref={ref}
-      style={{ position: "relative", minWidth: 0, flexShrink: 1 }}
+      style={{ position: "relative", minWidth: 0, flexShrink: 1, maxWidth: isMobile ? undefined : 340 }}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !open) return;
         event.preventDefault();
@@ -139,6 +139,7 @@ export function ModelPresetSwitcher({
       <button
         ref={buttonRef}
         type="button"
+        className="chat-model-trigger"
         onClick={() => setOpen((value) => !value)}
         disabled={inactive}
         title={title}
@@ -151,7 +152,7 @@ export function ModelPresetSwitcher({
           justifyContent: isMobile ? "flex-start" : undefined,
           padding: isMobile ? "8px 10px" : "8px 12px",
           height: 32,
-          maxWidth: isMobile ? "100%" : 340,
+          maxWidth: "100%",
           overflow: "hidden",
           background: open ? "var(--bg-hover)" : "none",
           border: "none",
@@ -179,10 +180,10 @@ export function ModelPresetSwitcher({
         ) : model ? (
           <ModelIcons provider={model.provider} modelId={model.modelId} size={13} />
         ) : null}
-        <span className="chat-composer-value" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
+        <span className="chat-composer-value" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {modelName}
         </span>
-        <RoleTag tag={tag} color={activeView?.color} />
+        <RoleTag tag={tag} color={activeView?.color} title={activeView?.name ?? activeRole} shortenable />
         <ThinkingGlyph level={level} size={13} />
       </button>
       {open && (

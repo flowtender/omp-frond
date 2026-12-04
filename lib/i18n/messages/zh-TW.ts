@@ -796,7 +796,6 @@ export const zhTWLocale: LocalePlugin = {
     "chat.saveDefaultModel": "設為新工作階段預設模型",
     "chat.defaultModel": "新工作階段預設模型",
     "chat.moreControls": "更多控制項",
-    "chat.moreControlsShort": "更多",
     "chat.collapseControls": "收起控制項",
     "chat.shell": "Shell",
     "terminal.title": "終端機",

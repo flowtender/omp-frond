@@ -1002,7 +1002,6 @@ export const zhCNLocale: LocalePlugin = {
     "chat.saveDefaultModel": "设为新会话默认模型",
     "chat.defaultModel": "新会话默认模型",
     "chat.moreControls": "更多控件",
-    "chat.moreControlsShort": "更多",
     "chat.collapseControls": "收起控件",
     "chat.shell": "Shell",
     "terminal.title": "终端",

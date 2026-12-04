@@ -1002,7 +1002,6 @@ export const enLocale: LocalePlugin = {
     "chat.saveDefaultModel": "Save as default model for new chats",
     "chat.defaultModel": "Default model for new chats",
     "chat.moreControls": "More controls",
-    "chat.moreControlsShort": "More",
     "chat.collapseControls": "Collapse controls",
     "chat.shell": "Shell",
     "terminal.title": "Terminal",

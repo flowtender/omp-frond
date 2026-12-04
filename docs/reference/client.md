@@ -39,6 +39,22 @@ Mobile keyboard, audio, composer run states, the file tree, source view, uploads
 - `data-shimmer` on `.chat-input-controls` carries omp's resolved `display.shimmer` mode (`classic` or `kitt`, or `disabled` when motion effects are off; `lib/session-composer.ts`). `ChatInput` sets it only while the session is streaming or switching models. `.chat-composer-value` and the toolbar model selector then animate with `chat-composer-shimmer`, only inside `[data-chat-animations]` (set by `ChatWindow`) and under `prefers-reduced-motion: no-preference`. `classic` highlights with the composer accent; `kitt` highlights with `--danger` and alternates direction. The highlight is a gradient pseudo-element that translates under the label, whose glyphs are a static `-webkit-mask-clip: text` mask, so the loop runs on the compositor; a browser without that mask keeps the plain label.
 - When a run ends, Compact and the tools button take the place Stop held in the controls row. `ChatInput` ignores a pointer click on them for `RUN_END_CLICK_GUARD_MS` (600 ms) after the run ended (`isRunEndStrayClick()`), so the second click of a double-click on Stop does not land on them. A keyboard activation (`event.detail` 0) is never ignored.
 
+## Composer controls row
+
+- `.chat-input-controls` (`components/ChatInput.tsx`) is one row at every width: the model widget (`.chat-controls-start`), the context meter and cache marker (`.chat-controls-meter`) and Stop, the "more controls" button and the compact and sound controls (`.chat-controls-end`). It never wraps and never splits into two rows on a phone.
+- The row gives up detail only when it lacks room, in this order (`controlsShedLevel()` in `lib/composer-controls-fit.ts` picks the step from the measured widths and the row's width):
+  1. the meter's "Context" word (`.chat-context-label`);
+  2. the word on the Compact button (`.chat-compact-label`);
+  3. the meter's "used / limit" figures (`.chat-context-figures`), keeping the bar and the percentage;
+  4. the role tag, which keeps its first letter and its colour (`RoleTag` with `shortenable`; `.role-tag-rest` hides the rest);
+  5. the model name, which truncates with an ellipsis down to `5ch` (`.chat-composer-value`);
+  6. the meter's bar, which shrinks from 58 px to 14 px (`.chat-context-bar`); this is what a phone-sized streaming row needs, because Stop stays whole;
+  7. compact and sound, which move behind a one-icon "more controls" button when that frees room. A row that holds only Stop and sound stays at step 6, because the button is as wide as the sound toggle.
+- The meter's warning and critical colour and its triangle stay at every step. Stop stays in the row while a run streams and is never shortened; the title and accessible name of every shortened control keep the full text.
+- `ChatInput` sets `data-shed` (0 to 7) on the row. `app/globals.css` hides one more piece per step with `:not([data-shed="…"])` rules, and shows the collapsed controls as a popup that hangs from the row's right edge. `measureShedWidths()` measures the row's max-content width at each step with `data-shed` (and, for steps 5 to 7, `data-name-min`) set in turn, in one synchronous pass. It runs when the row's text or the phone breakpoint changes (`controlsSignature()`) and when `document.fonts` finishes loading a font; a resize only compares the row's width with those numbers (`ResizeObserver`), so a boundary width always gives the same step.
+- While the on-screen keyboard is up the row is hidden (see [Mobile software keyboard](#mobile-software-keyboard)); `fitControls()` skips a row of width 0 and measures again when the row returns.
+- The compact menu hangs from the controls' right edge on a phone and in the collapsed popup (`.chat-compact-anchor`), and from its own button elsewhere.
+
 ## File tree
 
 - Nothing watches the file system. The explorer (`components/FileExplorer.tsx`) reloads its root, every open folder and git status when `explorerRefreshKey` changes in `AppShell`, and when its own `treeRefreshKey` changes. The triggers are:
