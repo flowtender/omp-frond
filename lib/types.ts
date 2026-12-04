@@ -421,6 +421,11 @@ export interface CompactionEntry extends SessionEntryBase {
   summary: string;
   firstKeptEntryId: string;
   tokensBefore: number;
+  tokensAfter?: number;
+  /** Absent on sessions written before omp recorded it, and on extension compactions. */
+  method?: "remote" | "snapcompact" | "handoff" | "soft" | "shake";
+  fromExtension?: boolean;
+  warning?: string;
   details?: unknown;
   fromHook?: boolean;
   usage?: AgentUsage;

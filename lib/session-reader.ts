@@ -963,6 +963,10 @@ function entryToUiMessage(
         details: {
           tokensBefore: entry.tokensBefore,
           firstKeptEntryId: entry.firstKeptEntryId,
+          tokensAfter: entry.tokensAfter,
+          method: entry.method,
+          fromExtension: entry.fromExtension,
+          warning: entry.warning,
         },
         timestamp: parseEntryTimestamp(entry.timestamp),
       };

@@ -1417,6 +1417,11 @@ test("collapses the compaction summary to its title and token count, as pi's TUI
   assert.ok(html.includes(`Compacted from ${(123456).toLocaleString()} tokens`));
   assert.doesNotMatch(html, /Ship the parser fix|following summary|File context|lib\/read\.ts|lib\/changed\.ts/);
   assert.doesNotMatch(renderMessage({ ...message, details: undefined }), /Compacted from/);
+  const rich = renderMessage({ ...message, details: { ...message.details, tokensAfter: 4567, method: "handoff", warning: "Freed too little context" } });
+  assert.ok(rich.includes(`Compacted from ${(123456).toLocaleString()} to ${(4567).toLocaleString()} tokens`));
+  assert.match(rich, /handoff/);
+  assert.match(rich, /role="alert"[^>]*>Freed too little context/);
+  assert.doesNotMatch(html, /role="alert"/);
 
   // What the toggle reveals.
   const details = renderToStaticMarkup(React.createElement(

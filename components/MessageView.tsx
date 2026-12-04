@@ -2716,7 +2716,10 @@ function CompactionMessageView({ message, showFlow }: { message: CustomMessage; 
   const [expanded, toggleExpanded] = useBlockExpansion("compaction");
   const summary = getMessageText(message.content);
   const time = formatTime(message.timestamp);
-  const tokensBefore = (message.details as { tokensBefore?: unknown } | undefined)?.tokensBefore;
+  const details = (message.details ?? {}) as { tokensBefore?: unknown; tokensAfter?: unknown; method?: unknown; fromExtension?: unknown; warning?: unknown };
+  const { tokensBefore, tokensAfter } = details;
+  const method = typeof details.method === "string" ? details.method : details.fromExtension ? "extension" : undefined;
+  const warning = typeof details.warning === "string" && details.warning ? details.warning : undefined;
 
   return (
     <div className="transcript-message">
@@ -2744,9 +2747,18 @@ function CompactionMessageView({ message, showFlow }: { message: CustomMessage; 
           <span style={{ fontFamily: "var(--font-mono)", fontSize: 11, fontWeight: 650 }}>
             compaction
           </span>
+          {method && (
+            <span style={{ padding: "1px 6px", border: "1px solid var(--border)", borderRadius: 999, fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--text-dim)" }}>
+              {method}
+            </span>
+          )}
           {!showFlow && time && <span style={{ marginLeft: "auto", color: "var(--text-dim)", fontSize: 10 }}>{time}</span>}
         </div>
-
+        {warning && (
+          <div role="alert" style={{ padding: "7px 13px", borderBottom: "1px solid var(--border)", background: "var(--bg-panel)", color: "var(--text)", fontSize: "calc(13px + var(--chat-font-size-offset, 0px))", lineHeight: 1.5 }}>
+            {warning}
+          </div>
+        )}
         <div style={{ padding: "11px 13px 12px" }}>
           <button
             type="button"
@@ -2776,7 +2788,9 @@ function CompactionMessageView({ message, showFlow }: { message: CustomMessage; 
               </span>
               {typeof tokensBefore === "number" && Number.isFinite(tokensBefore) && (
                 <span style={{ display: "block", marginTop: 3, color: "var(--text-muted)", fontSize: "calc(13px + var(--chat-font-size-offset, 0px))", lineHeight: 1.5 }}>
-                  {t("i18n.compactedFromTokens", { tokens: tokensBefore.toLocaleString() })}
+                  {typeof tokensAfter === "number" && Number.isFinite(tokensAfter)
+                    ? t("i18n.compactedFromToTokens", { before: tokensBefore.toLocaleString(), after: tokensAfter.toLocaleString() })
+                    : t("i18n.compactedFromTokens", { tokens: tokensBefore.toLocaleString() })}
                 </span>
               )}
             </span>

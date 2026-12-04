@@ -126,10 +126,11 @@ Location: `<agentDir>/sessions/<encoded-cwd>/<timestamp>_<uuid>.jsonl`. The SDK 
 {"type":"message","id":"<id>","parentId":"<id>","message":{"role":"user","content":"..."}}
 {"type":"message","id":"<id>","parentId":"<id>","message":{"role":"assistant","content":[...],...}}
 {"type":"message","id":"<id>","parentId":"<id>","message":{"role":"toolResult","toolCallId":"...","content":[...]}}
-{"type":"compaction","id":"<id>","parentId":"<id>","summary":"...","firstKeptEntryId":"<id>","tokensBefore":N}
+{"type":"compaction","id":"<id>","parentId":"<id>","summary":"...","firstKeptEntryId":"<id>","tokensBefore":N,"tokensAfter":N,"method":"handoff"}
 ```
 
 - The mutable session title is the fixed-width `title` record at the top of the file (`SESSION_TITLE_SLOT_ENTRY_TYPE`), which omp rewrites in place on every rename. The SDK's list reads only that slot; `lib/session-list-scanner.ts` follows it and ignores legacy `session_info` names and `title_change` entries. The header's own `title` is the auto-generated title.
 - Other header fields include `parentSession`, `origin`, `additionalDirectories` and `titleSource`. Entries form a tree through `id` and `parentId`; types besides those above include `thinking_level_change`, `branch_summary`, `custom`, `custom_message`, `label` and `session_init`.
 - `model_change` carries a `provider/modelId` string in `model` and an optional `role` (an absent role means `default`). `SessionContext.models` is a role → selector record, and `models.default` is what the UI shows as the session's model. Roles such as `fallback`, `prewalk` and `temporary` mark switches that no configured role made.
+- `compaction` entries may also carry `tokensAfter`, `method` (`remote`, `snapcompact`, `handoff`, `soft` or `shake`), `fromExtension` and `warning`. Sessions written before omp recorded `method`, and compactions an extension made, have no `method`. `entryToUiMessage()` in `lib/session-reader.ts` copies these fields into the compaction message's `details`.
 - `listSessionsIncremental()` sorts rows by `modified` descending, then file mtime descending, then reverse basename, so ties keep the order in which the SDK lists files (newest mtime first, then reverse file name).
