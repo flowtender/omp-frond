@@ -3578,7 +3578,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   return {
     // State
     data, loading, error, activeLeafId, messages, activeToolResults, entryIds, messageKeys, keyEpoch: messageKeyState.epoch, historyCursor, hasEarlierMessages, earlierTurnCount, streamingStore,
-    agentRunning, modelNames, modelList, modelError, modelScopeWarnings, modelThinkingLevels, modelThinkingLevelMaps, modelRoles: roleViews, pinnedRoles, activeModelRole, newSessionModel, thinkingLevel,
+    agentRunning, modelNames, modelList, modelError, modelScopeWarnings, modelThinkingLevels, modelRoles: roleViews, pinnedRoles, activeModelRole, newSessionModel, thinkingLevel,
     effectiveThinkingLevel,
     retryInfo, contextUsage, promptCache, systemPrompt, forkingEntryId,
     isCompacting, compactError, compactResult, currentModel, displayModel, modelSwitching, sessionStats, autoCompactionEnabled,
