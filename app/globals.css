@@ -1091,7 +1091,17 @@ html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark
   opacity: 0;
   pointer-events: none;
 }
-.transcript-user-bubble { min-width: 0; }
+/* Keep the spark on the bubble's frame; only the prompt content scrolls. */
+.transcript-user-bubble {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: clip;
+}
+.transcript-user-scroll {
+  position: relative;
+  overflow-y: auto;
+}
 /* Keep even a short bubble's rounded corner clear of the 75% rail. */
 .transcript-flow-layout .transcript-user-bubble { min-width: calc(25% + 12px); }
 
