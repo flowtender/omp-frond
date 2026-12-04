@@ -2055,13 +2055,18 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
 }
 .inline-tool-facts {
   min-width: 0;
+  max-width: 45%;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--text-muted);
   font-size: 11px;
 }
-.inline-tool-facts[title] {
-  overflow-wrap: anywhere;
+.tool-card-target-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .tool-card-label-stack {
   display: flex;

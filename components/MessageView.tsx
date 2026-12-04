@@ -1549,6 +1549,7 @@ function ToolCallBody({ block, result, duration, liveTiming, pendingShellToolNam
         : (readTarget ?? (patchLabel || (codemode ? codemodeScriptPreview(codemode.code) : inputView.target ?? (inlineTarget || todoTitle || getToolPreview(block)))))}
       targetLanguage={inputView.targetLanguage}
       targetTail={inputView.targetTail}
+      clampTarget={readTarget !== undefined}
       facts={inlineResult}
       metadata={readPreviews && readPreview && <ReadHeaderMetadata preview={readPreview} target={readTarget} />}
       labelBadge={inputView.labelBadge}
@@ -1727,7 +1728,7 @@ function formatToolTime(duration: number | undefined, timeout: number | null | u
   return `${duration === undefined ? "—" : (duration / 1000).toFixed(1)}/${timeout === null ? "-" : timeout === 0 ? "∞" : `${timeout}s`}`;
 }
 
-function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isError, target, targetLanguage, targetTail, facts, metadata, labelBadge, labelFooter, endFooter, badge, timeout, duration, liveTiming, count = 0, children, spark, repeatSpark, wide }: {
+function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isError, target, targetLanguage, targetTail, clampTarget, facts, metadata, labelBadge, labelFooter, endFooter, badge, timeout, duration, liveTiming, count = 0, children, spark, repeatSpark, wide }: {
   callId: string;
   toolName: string;
   label?: string;
@@ -1738,6 +1739,8 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
   targetLanguage?: string;
   /** Lines shown under the target, indented, such as a search's paths. */
   targetTail?: string[];
+  /** Caps the target at two lines; the full text stays in its title. */
+  clampTarget?: boolean;
   facts?: string;
   metadata?: ReactNode;
   labelBadge?: ReactNode;
@@ -1791,7 +1794,7 @@ function ToolCard({ callId, toolName, label, mcpLabel, isError, hasFailure = isE
             return labelFooter ? <span className="tool-card-label-stack">{label_}{labelFooter}</span> : label_;
           })()}
           {labelBadge}
-          <span title={target} style={{
+          <span title={target} className={clampTarget && !expanded ? "tool-card-target-clamp" : undefined} style={{
             color: "var(--text-dim)", fontFamily: "var(--font-mono)", fontSize: 11, flex: 1, minWidth: 0,
             whiteSpace: "pre-wrap", overflowWrap: "anywhere",
           }}>
