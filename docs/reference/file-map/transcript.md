@@ -13,7 +13,7 @@ components/ReorderSlide.tsx             Wraps keyed children and, when `order` c
 components/StickyPromptToggle.tsx       Renders the button on a floating prompt that pushes it to the side, and the pull-tab that brings it back.
 components/TokenFlow.tsx                A React component that renders a token-usage flow diagram, showing input, output, and cache token counts around a model icon, with optional live animation and collapsible fold support.
 components/ToolCallIcons.tsx            Draws a batch of tool calls as handoff icons: a running call sparks, a failed call is tinted, and an icon-only call opens its card on click.
-components/TranscriptFind.tsx           Renders the conversation find bar above the composer: query field, hit count, previous and next, a thinking-and-tools toggle, and a magnifier that opens it on phones.
+components/TranscriptFind.tsx           Renders the conversation find bar at the top of the transcript column: query field, occurrence count, previous and next, a thinking-and-tools toggle, and a magnifier that opens it on phones.
 components/TranscriptNotices.tsx        Renders muted inline notice lines for transcript events such as cache misses and model changes, and translates them into display text.
 components/TranscriptViewportRow.tsx    A React component that virtualizes chat transcript rows by unmounting off-screen content while preserving their height, keeping rows mounted when pinned, focused, selected, or expanded by the reader.
 components/WireDraw.tsx                 Draws a live token-flow rail in with compositor-only scale and opacity animations on overlay pieces, while the real rail stays hidden until the draw ends.
@@ -26,7 +26,7 @@ hooks/useStickyPrompt.ts                React hooks and persisted setters for fl
 hooks/useStreamingSelector.ts           Provides React hooks that subscribe components to slices of the streaming chat store and pace the reveal of streamed reply text.
 hooks/useStreamingStats.ts              Estimates a streaming reply's token count from its blocks and smooths its tokens-per-second rate while it streams.
 hooks/useStuckRow.ts                    Reports whether a sticky transcript row is floating at the top of the scroller, by watching the empty marker ChatTranscript places at the row's place in the flow.
-hooks/useTranscriptFind.ts              Holds the conversation find bar's state: instant hits in the loaded messages, the server's hits for the rest of the branch, and the hit the reader is on.
+hooks/useTranscriptFind.ts              Holds the conversation find bar's state: instant hits in the loaded messages, the server's hits for the rest of the branch, and the occurrence the reader is on.
 lib/apply-patch.ts                      Rendering support for Codex-style `apply_patch` tools (e.g.
 lib/cache-miss-markers.ts               Omp's cache-miss marker per assistant entry (history routes + live message_end).
 lib/chat-transcript.ts                  Builds the chat transcript rows for an agent conversation by partitioning messages into visible items and folding runs of tool calls, model requests, and results between user-facing text.
