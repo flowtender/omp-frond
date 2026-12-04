@@ -14,7 +14,6 @@ const {
   savedModelIds,
   serializeHeaderRows,
   setCompatBool,
-  setCompatFlag,
   trackAddedModels,
   updateHeaderRow,
 } = await jiti.import("./models-config-helpers.ts");
@@ -24,7 +23,7 @@ const source = await readFile(new URL("./ModelsConfig.tsx", import.meta.url), "u
 test("custom model config exposes provider-level request headers", () => {
   const providerDetail = source.slice(
     source.indexOf("function ProviderDetail"),
-    source.indexOf("// ── ThinkingLevelMap editor"),
+    source.indexOf("// ── Thinking editor"),
   );
   assert.match(providerDetail, /<HeaderListEditor/);
   assert.match(providerDetail, /headers=\{provider\.headers\}/);
@@ -50,26 +49,6 @@ test("disabling the developer role writes an explicit false override", () => {
   );
 });
 
-test("switching adaptive thinking off removes the override instead of writing false", () => {
-  const on = setCompatFlag({ id: "claude-opus-5-5" }, "forceAdaptiveThinking", true);
-  assert.deepEqual(on, { id: "claude-opus-5-5", compat: { forceAdaptiveThinking: true } });
-  assert.deepEqual(setCompatFlag(on, "forceAdaptiveThinking", false), { id: "claude-opus-5-5", compat: undefined });
-  assert.deepEqual(
-    setCompatFlag({ compat: { supportsStore: true, forceAdaptiveThinking: true } }, "forceAdaptiveThinking", false),
-    { compat: { supportsStore: true } },
-  );
-});
-
-test("a model switches off adaptive thinking its provider turns on with an explicit false", () => {
-  assert.deepEqual(
-    setCompatFlag({ id: "claude-haiku-4-5" }, "forceAdaptiveThinking", false, true),
-    { id: "claude-haiku-4-5", compat: { forceAdaptiveThinking: false } },
-  );
-  const entry = { id: "claude-opus-5-5", compat: { forceAdaptiveThinking: false } };
-  assert.deepEqual(setCompatFlag(entry, "forceAdaptiveThinking", true, true), { id: "claude-opus-5-5", compat: undefined });
-  const plain = { id: "claude-opus-5-5" };
-  assert.equal(setCompatFlag(plain, "forceAdaptiveThinking", false), plain);
-});
 test("editing a header preserves row order and stable identities", () => {
   const rows = [
     { id: 10, name: "X-First", value: "one" },

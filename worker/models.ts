@@ -79,7 +79,6 @@ async function loadModels(cwd: string): Promise<ModelsData> {
       defaultThinkingLevel,
       savedDefaultThinkingLevel,
       thinkingLevels,
-      thinkingLevelMaps: {},
       thinkingLevelPins,
       roles,
       ...(warnings.length > 0 ? { modelScopeWarnings: warnings } : {}),
@@ -95,7 +94,6 @@ const EMPTY_MODELS: ModelsData = {
   defaultThinkingLevel: null,
   savedDefaultThinkingLevel: null,
   thinkingLevels: {},
-  thinkingLevelMaps: {},
   thinkingLevelPins: {},
   roles: [],
 };

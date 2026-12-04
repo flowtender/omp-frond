@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync } from "fs";
 import { dirname, join } from "path";
 import { getAgentDir } from "@oh-my-pi/pi-utils";
+import { getModelsConfigSchema } from "@oh-my-pi/pi-coding-agent/config/models-config-schema-bundle";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { writePrivateFileAtomicSync } from "@/lib/atomic-file";
 import { invalidateModelsCache } from "@/lib/models-cache";
@@ -62,6 +63,20 @@ function readModelsConfig(): Record<string, unknown> {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * omp's schema problems under a `thinking` block, as `path: problem`. omp rejects the whole file for any
+ * schema problem and then drops every custom model, so a bad block is refused before it is written.
+ * Problems elsewhere in the file are left to omp, which already reports them.
+ */
+function thinkingSchemaProblems(config: Record<string, unknown>): string[] {
+  const checked: unknown = getModelsConfigSchema()(config);
+  // The schema answers the parsed config, or an iterable of errors.
+  if (typeof checked !== "object" || checked === null || !(Symbol.iterator in checked)) return [];
+  return [...(checked as Iterable<{ path: readonly PropertyKey[]; problem: string }>)]
+    .filter((error) => error.path.includes("thinking"))
+    .map((error) => `${error.path.join(".")}: ${error.problem}`);
 }
 
 // Drop blank model rows (empty/whitespace string ids) before persisting, but
@@ -126,6 +141,10 @@ export async function PUT(req: Request) {
     // anything touches disk; values already in the file pass as long as the
     // SDK itself tolerates them.
     const normalized = normalizeContextWindowOverrides(config);
+    const thinkingProblems = thinkingSchemaProblems(normalized);
+    if (thinkingProblems.length > 0) {
+      return Response.json({ error: `Invalid thinking block: ${thinkingProblems.join("; ")}` }, { status: 400 });
+    }
     // Refuse to replace a current config this panel could not read: the draft
     // being saved was not built from it, so writing would discard its contents.
     readModelsConfig();

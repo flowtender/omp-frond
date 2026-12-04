@@ -196,3 +196,59 @@ test("a model's thinking block and the legacy thinking fields survive Save, and 
   assert.equal(registry.find("relay", "native").thinking.mode, "anthropic-adaptive");
   assert.deepEqual(registry.find("relay", "native").thinking.efforts, ["low", "high"]);
 });
+
+test("a thinking block the editor wrote is read by omp, and Save refuses a block omp's schema rejects", async () => {
+  const [{ discoverAuthStorage }, { ModelRegistry }, { editorToThinking, thinkingToEditor }] = await Promise.all([
+    import("@oh-my-pi/pi-coding-agent/session/auth-broker-config"),
+    import("@oh-my-pi/pi-coding-agent/config/model-registry"),
+    jiti.import("@/lib/model-thinking-config"),
+  ]);
+  const thinking = editorToThinking({ ...thinkingToEditor(undefined), mode: "effort", levels: ["low", "high"], wireValues: { high: "maximum" }, defaultLevel: "low", requiresEffort: true });
+  const config = { providers: { relay: {
+    baseUrl: "https://synthetic.invalid/v1", api: "openai-completions", apiKey: "synthetic-not-a-key",
+    models: [{ id: "tuned", reasoning: true, thinking }, { id: "plain", reasoning: true }],
+  } } };
+  assert.equal((await PUT(put(config))).status, 200);
+  assert.deepEqual(await (await GET(get())).json(), config);
+  const registry = new ModelRegistry(await discoverAuthStorage(testAgentDir), modelsWritePath, { cacheDbPath: modelsStorePath });
+  await registry.refresh("offline", { refreshCommandCredentials: true });
+  assert.equal(registry.getError(), undefined);
+  const read = registry.find("relay", "tuned").thinking;
+  assert.equal(read.mode, "effort");
+  assert.deepEqual([...read.efforts], ["low", "high"]);
+  assert.equal(read.defaultLevel, "low");
+  assert.equal(read.effortMap.high, "maximum");
+  assert.equal(read.requiresEffort, true);
+
+  const broken = structuredClone(config);
+  broken.providers.relay.models[0].thinking = { efforts: ["low"] };
+  const refused = await PUT(put(broken));
+  assert.equal(refused.status, 400);
+  assert.match((await refused.json()).error, /providers\.relay\.models\.0\.thinking.*mode/);
+  assert.deepEqual(await (await GET(get())).json(), config);
+  broken.providers.relay.models[0].thinking = { mode: "effort", efforts: ["low", "turbo"] };
+  assert.equal((await PUT(put(broken))).status, 400);
+});
+
+test("the catalog hint is what omp resolves for a saved model with no thinking block", async () => {
+  const [{ discoverAuthStorage }, { ModelRegistry }, { resolveCatalogThinking }] = await Promise.all([
+    import("@oh-my-pi/pi-coding-agent/session/auth-broker-config"),
+    import("@oh-my-pi/pi-coding-agent/config/model-registry"),
+    jiti.import("@/lib/model-catalog-thinking"),
+  ]);
+  const models = [
+    { id: "claude-opus-4-7", api: "anthropic-messages", reasoning: true },
+    { id: "claude-haiku-4-5", api: "anthropic-messages", reasoning: true },
+    { id: "gpt-5", api: "openai-responses", reasoning: true },
+    { id: "some-gateway-model", api: "openai-completions", reasoning: true },
+  ];
+  assert.equal((await PUT(put({ providers: { relay: { baseUrl: "https://synthetic.invalid/v1", apiKey: "synthetic-not-a-key", models } } }))).status, 200);
+  const registry = new ModelRegistry(await discoverAuthStorage(testAgentDir), modelsWritePath, { cacheDbPath: modelsStorePath });
+  await registry.refresh("offline", { refreshCommandCredentials: true });
+  for (const { id, api } of models) {
+    const hint = resolveCatalogThinking("relay", id, api);
+    const actual = registry.find("relay", id).thinking;
+    assert.equal(hint.mode, actual.mode, id);
+    assert.deepEqual(hint.efforts, [...actual.efforts], id);
+  }
+});

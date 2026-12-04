@@ -11,7 +11,6 @@ export interface ModelsData {
   /** `defaultThinkingLevel` as saved in settings, which the reasoning selector's star marks. */
   savedDefaultThinkingLevel: string | null;
   thinkingLevels: Record<string, string[]>;
-  thinkingLevelMaps: Record<string, Record<string, string | null>>;
   /** `provider/modelId` → thinking level pinned by an `enabledModels` `:level` suffix. */
   thinkingLevelPins: Record<string, string>;
   /** omp's model roles (default/smol/slow/plan/commit/…) with their assignments. */

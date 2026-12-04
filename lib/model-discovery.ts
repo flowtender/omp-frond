@@ -1,14 +1,13 @@
 /** Parses model-list responses from OpenAI-compatible, Anthropic, and Google gateways into deduplicated, sorted model records with capability metadata. */
 
-const EFFORT_LEVELS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
-type EffortLevel = typeof EFFORT_LEVELS[number];
+import { discoveredThinking, type ThinkingBlock } from "./model-thinking-config";
 
 export interface DiscoveredModel {
   id: string;
   name?: string;
   // Capabilities the upstream list publishes, as models.json fields.
   reasoning?: true;
-  thinkingLevelMap?: Partial<Record<EffortLevel, string | null>>;
+  thinking?: ThinkingBlock;
   contextWindow?: number;
   maxTokens?: number;
 }
@@ -40,40 +39,27 @@ function firstPositiveInteger(value: Record<string, unknown>, fields: readonly s
   return undefined;
 }
 
-/**
- * An advertised effort list names pi's own levels, which pi sends as the
- * effort when thinkingLevelMap has no entry. Every level it leaves out is
- * marked unsupported (null), and `xhigh` / `max` need an entry to be offered at
- * all. `off` stays unmapped: the list does not say whether thinking can be
- * turned off. A list naming none of pi's levels maps nothing.
- */
-function thinkingLevelMapFromEfforts(value: Record<string, unknown>): DiscoveredModel["thinkingLevelMap"] {
-  const list = EFFORT_LIST_FIELDS.map((field) => value[field]).find(Array.isArray);
-  if (!list) return undefined;
-  const advertised = new Set(list.filter((effort): effort is string => typeof effort === "string"));
-  if (!EFFORT_LEVELS.some((level) => advertised.has(level))) return undefined;
-  const map: NonNullable<DiscoveredModel["thinkingLevelMap"]> = {};
-  for (const level of EFFORT_LEVELS) {
-    if (!advertised.has(level)) map[level] = null;
-    else if (level === "xhigh" || level === "max") map[level] = level;
-  }
-  return map;
+/** Whether omp's catalog treats `api` as an OpenAI-style effort surface, the only kind whose advertised effort list becomes a `thinking` block. */
+function isOpenAiShaped(api: string): boolean {
+  return api.startsWith("openai-") || api === "azure-openai-responses";
 }
 
-function capabilitiesFromValue(value: Record<string, unknown>): Omit<DiscoveredModel, "id" | "name"> {
+function capabilitiesFromValue(value: Record<string, unknown>, openAiShaped: boolean): Omit<DiscoveredModel, "id" | "name"> {
   const reasoning = REASONING_FIELDS.some((field) => value[field] === true);
-  const thinkingLevelMap = reasoning ? thinkingLevelMapFromEfforts(value) : undefined;
+  // Like omp's `withAdvertisedEfforts`: an advertised ladder in `effort` mode. No list, or one naming none of omp's levels, adds none.
+  const advertised = EFFORT_LIST_FIELDS.map((field) => value[field]).find(Array.isArray);
+  const thinking = reasoning && openAiShaped && advertised ? discoveredThinking(advertised) : undefined;
   const contextWindow = firstPositiveInteger(value, CONTEXT_WINDOW_FIELDS);
   const maxTokens = firstPositiveInteger(value, MAX_TOKENS_FIELDS);
   return {
     ...(reasoning ? { reasoning: true } : {}),
-    ...(thinkingLevelMap ? { thinkingLevelMap } : {}),
+    ...(thinking ? { thinking } : {}),
     ...(contextWindow ? { contextWindow } : {}),
     ...(maxTokens ? { maxTokens } : {}),
   };
 }
 
-function modelFromValue(value: unknown): DiscoveredModel | null {
+function modelFromValue(value: unknown, openAiShaped: boolean): DiscoveredModel | null {
   if (typeof value === "string") {
     const id = value.trim();
     return id ? { id } : null;
@@ -87,7 +73,7 @@ function modelFromValue(value: unknown): DiscoveredModel | null {
   const name = cleanString(value.display_name)
     ?? cleanString(value.displayName)
     ?? (cleanString(value.id) || cleanString(value.model) ? cleanString(value.name) : undefined);
-  return { id, ...(name && name !== id ? { name } : {}), ...capabilitiesFromValue(value) };
+  return { id, ...(name && name !== id ? { name } : {}), ...capabilitiesFromValue(value, openAiShaped) };
 }
 
 function listFromResponse(value: unknown): unknown[] {
@@ -101,11 +87,12 @@ function listFromResponse(value: unknown): unknown[] {
   return [];
 }
 
-export function parseDiscoveredModels(value: unknown): DiscoveredModel[] {
+export function parseDiscoveredModels(value: unknown, api: string): DiscoveredModel[] {
   const seen = new Set<string>();
   const models: DiscoveredModel[] = [];
+  const openAiShaped = isOpenAiShaped(api);
   for (const item of listFromResponse(value)) {
-    const model = modelFromValue(item);
+    const model = modelFromValue(item, openAiShaped);
     if (!model || seen.has(model.id)) continue;
     seen.add(model.id);
     models.push(model);

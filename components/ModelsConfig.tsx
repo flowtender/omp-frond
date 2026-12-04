@@ -8,6 +8,17 @@ import { SearchableSelect } from "./SearchableSelect";
 import type { ModelCatalogPreset, ModelCatalogRecommendation } from "@/lib/model-catalog";
 import type { DiscoveredModel } from "@/lib/model-discovery";
 import { ContextWindowError, normalizeContextWindowOverrides, withContextWindowOverride } from "@/lib/model-context";
+import {
+  editorToThinking,
+  seedThinkingEditor,
+  THINKING_EFFORT_LEVELS,
+  THINKING_MODES,
+  thinkingToEditor,
+  toggleThinkingLevel,
+  type ThinkingBlock,
+  type ThinkingEditorState,
+  type ThinkingMode,
+} from "@/lib/model-thinking-config";
 import type { ModelContextSettings } from "./ModelContextWindow";
 import {
   EnabledModelsBanner,
@@ -31,7 +42,6 @@ import {
   savedModelIds,
   serializeHeaderRows,
   setCompatBool,
-  setCompatFlag,
   trackAddedModels,
   renameProviderEntry,
   updateHeaderRow,
@@ -90,7 +100,7 @@ interface ModelEntry {
   api?: string;
   baseUrl?: string;
   reasoning?: boolean;
-  thinkingLevelMap?: Record<string, string | null>;
+  thinking?: unknown;
   input?: string[];
   contextWindow?: number;
   maxTokens?: number;
@@ -556,140 +566,147 @@ function ProviderDetail({ name, editingName, provider, onChange, onEditingNameCh
   );
 }
 
-// ── ThinkingLevelMap editor ───────────────────────────────────────────────────
+// ── Thinking editor ───────────────────────────────────────────────────────────
 
-const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
-type ThinkingLevel = typeof THINKING_LEVELS[number];
+const THINKING_MODE_HELP_KEYS = {
+  effort: "models.thinkingModeEffort",
+  budget: "models.thinkingModeBudget",
+  "google-level": "models.thinkingModeGoogleLevel",
+  "anthropic-adaptive": "models.thinkingModeAnthropicAdaptive",
+  "anthropic-budget-effort": "models.thinkingModeAnthropicBudgetEffort",
+} as const satisfies Record<ThinkingMode, string>;
 
-const LEVEL_COLORS: Record<ThinkingLevel, string> = {
-  off:     "var(--text-dim)",
-  minimal: "#6b7280",
-  low:     "#60a5fa",
-  medium:  "#a78bfa",
-  high:    "#f472b6",
-  xhigh:   "#fb923c",
-  max:     "#ef4444",
-};
+const thinkingHintStyle = { fontSize: 10, color: "var(--text-dim)" } as const;
 
-function ThinkingLevelMapEditor({
-  value,
-  onChange,
-}: {
-  value: Record<string, string | null> | undefined;
-  onChange: (v: Record<string, string | null> | undefined) => void;
+/** The mode, levels and default omp's catalog resolves for a model id on an API; undefined until it answers, null when it resolves none. */
+function useCatalogThinking(provider: string, id: string, api: string): ThinkingBlock | null | undefined {
+  const [answer, setAnswer] = useState<{ key: string; thinking: ThinkingBlock | null } | null>(null);
+  const key = JSON.stringify([provider, id, api]);
+  useEffect(() => {
+    if (!id) return;
+    const controller = new AbortController();
+    // The id field is typed into, so wait for a pause.
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams({ provider, id, api });
+      fetch(`/api/models-config/thinking?${params}`, { signal: controller.signal })
+        .then((res) => (res.ok ? res.json() as Promise<{ thinking: ThinkingBlock | null }> : null))
+        .then((data) => setAnswer({ key, thinking: data?.thinking ?? null }))
+        .catch(() => {});
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [api, id, key, provider]);
+  return answer?.key === key ? answer.thinking : undefined;
+}
+
+function ThinkingEditor({ providerName, provider, model, onChange }: {
+  providerName: string;
+  provider: ProviderEntry;
+  model: ModelEntry;
+  onChange: (m: ModelEntry) => void;
 }) {
-  const map = value ?? {};
+  const { t } = useI18n();
+  const catalog = useCatalogThinking(providerName, model.id, model.api ?? provider.api ?? "openai-completions");
+  // A block the model entry cannot hold yet: no mode chosen, or one omp could not read.
+  const [draft, setDraft] = useState<ThinkingEditorState | null>(null);
+  const state = draft ?? thinkingToEditor(model.thinking);
+  const custom = draft !== null || model.thinking !== undefined;
+  const resolved = thinkingToEditor(catalog);
 
-  const setLevel = (level: ThinkingLevel, entry: string | null | "omit") => {
-    const next = { ...map };
-    if (entry === "omit") {
-      delete next[level];
-    } else {
-      next[level] = entry;
-    }
-    onChange(Object.keys(next).length ? next : undefined);
+  const edit = (next: ThinkingEditorState) => {
+    const block = editorToThinking(next, model.thinking);
+    setDraft(block ? null : next);
+    if (block) onChange({ ...model, thinking: block });
+  };
+  const useOmpDefault = () => {
+    setDraft(null);
+    onChange({ ...model, thinking: undefined });
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-      {THINKING_LEVELS.map((level) => {
-        const raw = map[level];
-        const state: "omit" | "null" | "string" =
-          !(level in map) ? "omit" : raw === null ? "null" : "string";
-        const strVal = typeof raw === "string" ? raw : "";
-        const color = LEVEL_COLORS[level];
-
-        const btnBase: React.CSSProperties = {
-          padding: "4px 10px",
-          fontSize: 10,
-          border: "none",
-          cursor: "pointer",
-          fontWeight: 400,
-          transition: "background 0.1s, color 0.1s",
-          whiteSpace: "nowrap",
-          background: "var(--bg-panel)",
-          color: "var(--text-dim)",
-        };
-        const btnActive: React.CSSProperties = {
-          background: "var(--accent)",
-          color: "var(--accent-contrast)",
-          fontWeight: 600,
-        };
-        const btnActiveDisabled: React.CSSProperties = {
-          background: "#ef4444",
-          color: "#fff",
-          fontWeight: 600,
-        };
-
-        return (
-          <div
-            key={level}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              padding: "5px 4px",
-              borderRadius: 6,
-              background: "transparent",
-              border: "1px solid transparent",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 5, width: 68, flexShrink: 0 }}>
-              <span style={{ width: 6, height: 6, borderRadius: "50%", background: color, flexShrink: 0, opacity: state === "null" ? 0.3 : 1 }} />
-              <span style={{
-                fontSize: 11,
-                fontFamily: "var(--font-mono)",
-                color: state === "null" ? "var(--text-dim)" : "var(--text-muted)",
-                textDecoration: state === "null" ? "line-through" : "none",
-              }}>
-                {level}
-              </span>
-            </div>
-
-            <div style={{ display: "flex", borderRadius: 5, border: "1px solid var(--border)", overflow: "hidden", flexShrink: 0 }}>
-              <button
-                onClick={() => setLevel(level, "omit")}
-                style={{ ...btnBase, ...(state === "omit" ? btnActive : {}) }}
-              >
-                Default
-              </button>
-              <button
-                onClick={() => setLevel(level, null)}
-                style={{ ...btnBase, borderLeft: "1px solid var(--border)", ...(state === "null" ? btnActiveDisabled : {}) }}
-              >
-                Disabled
-              </button>
-            </div>
-
-            <div style={{ display: "flex", borderRadius: 5, border: `1px solid ${state === "string" ? "var(--accent)" : "var(--border)"}`, overflow: "hidden", transition: "border-color 0.1s" }}>
-              <button
-                onClick={() => setLevel(level, strVal || level)}
-                style={{ ...btnBase, ...(state === "string" ? btnActive : {}), borderRight: "1px solid var(--border)", flexShrink: 0 }}
-              >
-                Custom
-              </button>
-              <input
-                value={strVal}
-                onChange={(e) => setLevel(level, e.target.value)}
-                onFocus={() => { if (state !== "string") setLevel(level, strVal || level); }}
-                placeholder={level}
-                maxLength={10}
-                style={{
-                  width: "12ch",
-                  background: state === "string" ? "var(--bg)" : "var(--bg-panel)",
-                  border: "none",
-                  outline: "none",
-                  color: state === "string" ? "var(--text)" : "var(--text-dim)",
-                  fontFamily: "var(--font-mono)",
-                  fontSize: 11,
-                  padding: "4px 7px",
-                  transition: "background 0.1s, color 0.1s",
-                }}
-              />
-            </div>
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+        <SectionTitle>{t("models.thinking")}</SectionTitle>
+        {custom && <ConfigButton size="small" onClick={useOmpDefault}>{t("models.thinkingUseDefault")}</ConfigButton>}
+      </div>
+      {!custom ? (
+        <>
+          {resolved.mode && (
+            <span style={thinkingHintStyle}>
+              {t(resolved.defaultLevel ? "models.thinkingCatalogDefault" : "models.thinkingCatalog", {
+                mode: resolved.mode,
+                levels: resolved.levels.join(", "),
+                level: resolved.defaultLevel,
+              })}
+            </span>
+          )}
+          <div>
+            <ConfigButton size="small" disabled={catalog === undefined} onClick={() => edit(seedThinkingEditor(catalog))}>
+              {t("models.thinkingCustomize")}
+            </ConfigButton>
           </div>
-        );
-      })}
+        </>
+      ) : (
+        <>
+          <Field label={t("models.thinkingMode")}>
+            <Select
+              value={state.mode}
+              required={state.mode !== ""}
+              options={THINKING_MODES}
+              onChange={(value) => {
+                const mode = THINKING_MODES.find((entry) => entry === value);
+                if (mode) edit({ ...state, mode });
+              }}
+            />
+            <span style={thinkingHintStyle}>{state.mode ? t(THINKING_MODE_HELP_KEYS[state.mode]) : t("models.thinkingModePending")}</span>
+          </Field>
+          <Field label={t("models.thinkingLevels")}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              {THINKING_EFFORT_LEVELS.map((level) => {
+                const enabled = state.levels.includes(level);
+                return (
+                  <div key={level} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 30 }}>
+                    <label style={{ display: "flex", alignItems: "center", gap: 6, width: 92, flexShrink: 0, cursor: "pointer", fontSize: 12, fontFamily: "var(--font-mono)", color: enabled ? "var(--text)" : "var(--text-dim)" }}>
+                      <input
+                        type="checkbox"
+                        checked={enabled}
+                        disabled={enabled && state.levels.length === 1}
+                        onChange={(e) => edit(toggleThinkingLevel(state, level, e.target.checked))}
+                        style={{ width: 13, height: 13, accentColor: "var(--accent)", cursor: "pointer" }}
+                      />
+                      {level}
+                    </label>
+                    {enabled && (
+                      <input
+                        value={state.wireValues[level] ?? ""}
+                        onChange={(e) => edit({ ...state, wireValues: { ...state.wireValues, [level]: e.target.value } })}
+                        placeholder={level}
+                        aria-label={t("models.thinkingWireValue", { level })}
+                        style={{ ...inputStyle, width: "14ch", minWidth: 0, fontFamily: "var(--font-mono)" }}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <span style={thinkingHintStyle}>{t("models.thinkingLevelsHelp")}</span>
+          </Field>
+          <Field label={t("models.thinkingDefaultLevel")}>
+            <Select
+              value={state.defaultLevel}
+              options={state.levels}
+              onChange={(value) => edit({ ...state, defaultLevel: THINKING_EFFORT_LEVELS.find((entry) => entry === value) ?? "" })}
+            />
+          </Field>
+          <Check
+            label={t("models.thinkingRequiresEffort")}
+            checked={state.requiresEffort === true}
+            onChange={(value) => edit({ ...state, requiresEffort: value ? true : undefined })}
+          />
+        </>
+      )}
     </div>
   );
 }
@@ -1039,8 +1056,8 @@ function ModelDetail({
     compatibilityOverrideCount
       ? t("models.compatSummary", { count: compatibilityOverrideCount })
       : null,
-    Object.keys(model.thinkingLevelMap ?? {}).length
-      ? t("models.thinkingSummary", { count: Object.keys(model.thinkingLevelMap ?? {}).length })
+    model.thinking !== undefined
+      ? t("models.thinkingSummary", { count: thinkingToEditor(model.thinking).levels.length })
       : null,
   ].filter((part): part is string => Boolean(part));
   const advancedSummary = advancedSummaryParts.length
@@ -1276,49 +1293,22 @@ function ModelDetail({
             </Field>
 
             {model.reasoning && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                <SectionTitle>{t("models.compatibility")}</SectionTitle>
-                <Check
-                  label={t("models.deepSeekThinkingCompat")}
-                  checked={hasDeepseekCompat(model)}
-                  onChange={(v) => onChange(setDeepseekCompat(model, v))}
-                />
-                <Check
-                  label={t("models.developerRole")}
-                  checked={effectiveCompat(provider, model)["supportsDeveloperRole"] !== false}
-                  onChange={(v) => onChange(setCompatBool(model, "supportsDeveloperRole", v))}
-                />
-                {(model.api ?? provider.api) === "anthropic-messages" && (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                    <Check
-                      label={t("models.adaptiveThinking")}
-                      checked={effectiveCompat(provider, model)["forceAdaptiveThinking"] === true}
-                      onChange={(v) => onChange(setCompatFlag(model, "forceAdaptiveThinking", v, provider.compat?.["forceAdaptiveThinking"] === true))}
-                    />
-                    <code style={{ fontSize: 10, color: "var(--text-dim)", fontFamily: "var(--font-mono)", paddingLeft: 19 }}>
-                      compat.forceAdaptiveThinking
-                    </code>
-                  </div>
-                )}
-                <div style={{ marginTop: 4 }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 8 }}>
-                    <SectionTitle>{t("models.thinkingLevelMap")}</SectionTitle>
-                    {model.thinkingLevelMap && (
-                      <button
-                        type="button"
-                        onClick={() => set("thinkingLevelMap", undefined)}
-                        style={{ fontSize: 10, padding: "2px 5px", background: "none", border: "none", color: "var(--text-dim)", cursor: "pointer" }}
-                      >
-                        {t("models.clearAll")}
-                      </button>
-                    )}
-                  </div>
-                  <ThinkingLevelMapEditor
-                    value={model.thinkingLevelMap}
-                    onChange={(v) => set("thinkingLevelMap", v)}
+              <>
+                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                  <SectionTitle>{t("models.compatibility")}</SectionTitle>
+                  <Check
+                    label={t("models.deepSeekThinkingCompat")}
+                    checked={hasDeepseekCompat(model)}
+                    onChange={(v) => onChange(setDeepseekCompat(model, v))}
+                  />
+                  <Check
+                    label={t("models.developerRole")}
+                    checked={effectiveCompat(provider, model)["supportsDeveloperRole"] !== false}
+                    onChange={(v) => onChange(setCompatBool(model, "supportsDeveloperRole", v))}
                   />
                 </div>
-              </div>
+                <ThinkingEditor providerName={providerName} provider={provider} model={model} onChange={onChange} />
+              </>
             )}
           </div>
         )}

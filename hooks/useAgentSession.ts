@@ -416,7 +416,6 @@ type ModelsResponse = {
   /** `defaultThinkingLevel` as saved in settings; starred in the reasoning menu. */
   savedDefaultThinkingLevel?: string | null;
   thinkingLevels?: Record<string, string[]>;
-  thinkingLevelMaps?: Record<string, Record<string, string | null>>;
   thinkingLevelPins?: Record<string, string>;
   roles?: ModelRoleAssignment[];
   modelError?: string;
@@ -498,7 +497,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const [modelError, setModelError] = useState<string | null>(null);
   const [modelScopeWarnings, setModelScopeWarnings] = useState<string[]>([]);
   const [modelThinkingLevels, setModelThinkingLevels] = useState<Record<string, string[]>>({});
-  const [modelThinkingLevelMaps, setModelThinkingLevelMaps] = useState<Record<string, Record<string, string | null>>>({});
   const [modelRoles, setModelRoles] = useState<ModelRoleAssignment[]>([]);
   const [newSessionModel, setNewSessionModel] = useState<SelectedModel | null>(null);
   const [newSessionDefaultModel, setNewSessionDefaultModel] = useState<SelectedModel | null>(null);
@@ -2811,7 +2809,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     setModelError(d.modelError ?? null);
     setModelScopeWarnings(d.modelScopeWarnings ?? []);
     setModelThinkingLevels(d.thinkingLevels ?? {});
-    setModelThinkingLevelMaps(d.thinkingLevelMaps ?? {});
     setModelRoles(d.roles ?? []);
     const nextModelList = d.modelList ?? [];
     setModelList(nextModelList);
