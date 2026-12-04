@@ -17,7 +17,7 @@ components/ToolCallIcons.tsx            Draws a batch of tool calls as handoff i
 components/TranscriptFind.tsx           Renders the conversation find bar at the top of the transcript column: query field, occurrence count, previous and next, a thinking-and-tools toggle, and a magnifier that opens it on phones.
 components/TranscriptNotices.tsx        Renders muted inline notice lines for transcript events such as cache misses and model changes, and translates them into display text.
 components/TranscriptViewportRow.tsx    A React component that virtualizes chat transcript rows by unmounting off-screen content while preserving their height, keeping rows mounted when pinned, focused, selected, or expanded by the reader.
-components/WireDraw.tsx                 Draws a live token-flow rail in with compositor-only scale and opacity animations on overlay pieces, while the real rail stays hidden until the draw ends.
+components/WireDraw.tsx                 Draws a live token-flow rail in with compositor-only scale and opacity animations on overlay pieces, while the real rail stays hidden until the overlay's timer ends.
 components/useTranscriptFold.ts         Animates the collapse and expand of transcript sections: the content tilts about its top edge while the rows below follow it, with bracket sweeps in flow mode.
 hooks/useChatAnimations.ts              Stores the chat animation toggle, duration and card glow style in localStorage; its hooks return the effective animation length, zero when motion is off or reduced.
 hooks/useFindHighlights.ts              Marks the conversation find's hits in the mounted transcript: a tint and rule on each hit block, and highlights on the matched text.
@@ -36,7 +36,7 @@ lib/entry-notices.ts                    Notices for model usage and model/thinki
 lib/find-highlights.ts                  Locates the blocks and text a conversation find hit marks in the mounted transcript, and announces the current hit.
 lib/find-rail.ts                        Places conversation find hits along the transcript's height for the find rail and buckets them into ticks.
 lib/flow-wires.ts                       Builds the token-flow wires' fixed-shape SVG paths from the transcript's width alone, measuring no row, gap or neighbour.
-lib/fold-motion.ts                      Computes the tilt of a transcript fold's content and the shifts of the rows below it.
+lib/fold-motion.ts                      Computes a transcript fold's content tilt, the shifts of the rows below it and the scroll offsets of a collapse.
 lib/markdown-blocks.ts                  Splits streaming markdown into top-level blocks at safe blank-line boundaries, so finished blocks are not reparsed as chunks arrive.
 lib/message-display.ts                  Provides the display helpers for assistant messages in the chat transcript, covering thinking previews and pieces, block filtering, answer splitting, and error or truncation notices.
 lib/message-keys.ts                     Assigns stable React render keys to chat messages so unchanged messages stay mounted when the session file is reread.

@@ -4,6 +4,7 @@ Files that the reference doc [extensions-and-tools.md](../extensions-and-tools.m
 
 ```
 components/AskAnswers.tsx              An ask call's questions over the answers the model received, in place of the form's HTML and the answers' JSON.
+components/BooldeckCards.tsx           The ask form's `<booldeck>`: yes/no cards shown one at a time, swiped (touch), clicked or answered with arrow keys.
 components/ExtensionStatusBar.tsx      React component and helpers that render extension status items as a shelf of text spans and clickable slash-command buttons, alongside any extension widgets.
 components/ExtensionWidgets.tsx        A React client component that renders extension widget triggers and an expandable panel, flagging widgets whose lines recently changed.
 components/FormDialog.tsx              The ask tool's HTML form, drawn natively (ui.formDialog) and docked in the composer's place so the conversation stays readable.
