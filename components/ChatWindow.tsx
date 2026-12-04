@@ -19,6 +19,7 @@ import { useTranscriptFind } from "@/hooks/useTranscriptFind";
 import { useFindHighlights } from "@/hooks/useFindHighlights";
 import { blockOf, jumpAnchor, pulseBlock } from "@/lib/find-highlights";
 import { TranscriptFind } from "./TranscriptFind";
+import { FindHitRail } from "./FindHitRail";
 import { attachDeferredTaskResults, undeliveredJobs } from "@/lib/task-tool-display";
 import { buildQuotedSelection } from "@/lib/quoted-selection";
 import { dropMentionText, splitDroppedItems, uploadFiles, type DroppedItem } from "@/lib/file-upload-client";
@@ -1310,6 +1311,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
             </div>
           </div>
         </div>
+        <FindHitRail find={find} scrollRef={scrollContainerRef} isMobile={isMobile} />
         </>}
       </div>
 

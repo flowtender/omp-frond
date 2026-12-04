@@ -39,6 +39,8 @@ export interface TranscriptFindState {
   failed: boolean;
   next: () => void;
   previous: () => void;
+  /** Jumps to `hit`: its first occurrence, or the current one when it is the block the reader is on. */
+  goTo: (hit: FindHit) => void;
 }
 
 const NO_HITS: readonly FindHit[] = [];
@@ -133,6 +135,10 @@ export function useTranscriptFind({ sessionId, leafId, messages, entryIds, hasEa
   const step = useCallback((delta: 1 | -1) => {
     select(stepFindPosition(hits, activeIndex < 0 ? null : { index: activeIndex, occurrence: activeOccurrence }, delta));
   }, [hits, activeIndex, activeOccurrence, select]);
+  const goTo = useCallback((hit: FindHit) => {
+    const index = hits.indexOf(hit);
+    if (index >= 0) select({ index, occurrence: index === activeIndex ? activeOccurrence : 0 });
+  }, [hits, activeIndex, activeOccurrence, select]);
 
   return {
     open, setOpen, query, setQuery, deep, setDeep,
@@ -144,5 +150,6 @@ export function useTranscriptFind({ sessionId, leafId, messages, entryIds, hasEa
     searchingFarther, failed,
     next: useCallback(() => step(1), [step]),
     previous: useCallback(() => step(-1), [step]),
+    goTo,
   };
 }

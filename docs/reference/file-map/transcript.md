@@ -6,6 +6,7 @@ Files that the reference doc [transcript.md](../transcript.md) names. Back to th
 components/ChatInput.tsx                Input bar + model/role/thinking/tools/compact controls. (also: composer-draft-sync)
 components/ChatTranscript.tsx           Renders the chat message transcript in React, combining message rows, tool results, token flow, notices, and scroll-anchor behavior for the session view. (also: session-dock)
 components/CodemodeToolView.tsx         A React component that renders the list of tool calls a codemode script made, with status icons, durations, costs, and a button to reveal calls folded beyond the first 20.
+components/FindHitRail.tsx              Draws a tick in a strip beside the transcript for each conversation find hit, at the hit's place in the conversation; clicking one jumps to it.
 components/MarkdownBody.tsx             Markdown renderer.
 components/MessageView.tsx              Renders one message (user/assistant/toolCall/toolResult). (also: session-dock)
 components/ProcessDetailsGroup.tsx      A collapsible React component that groups a turn's chat messages, model requests, tool calls, and token usage into one expandable transcript fold, with a flow-mode variant that draws the group along a token-flow wire.
@@ -33,6 +34,7 @@ lib/chat-transcript.ts                  Builds the chat transcript rows for an a
 lib/codemode-view.ts                    Display helpers for pi's `codemode` tool, whose calls carry a JavaScript script and whose results list the tool calls the script made.
 lib/entry-notices.ts                    Notices for model usage and model/thinking/service-tier changes, per message.
 lib/find-highlights.ts                  Locates the blocks and text a conversation find hit marks in the mounted transcript, and announces the current hit.
+lib/find-rail.ts                        Places conversation find hits along the transcript's height for the find rail and buckets them into ticks.
 lib/flow-wires.ts                       Builds the token-flow wires' fixed-shape SVG paths from the transcript's width alone, measuring no row, gap or neighbour.
 lib/fold-motion.ts                      Computes the tilt of a transcript fold's content and the shifts of the rows below it.
 lib/markdown-blocks.ts                  Splits streaming markdown into top-level blocks at safe blank-line boundaries, so finished blocks are not reparsed as chunks arrive.

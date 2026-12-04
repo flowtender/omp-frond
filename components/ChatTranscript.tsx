@@ -15,6 +15,7 @@ import { asyncResultSourceIds } from "@/lib/task-tool-display";
 import { getTurnDurationMs } from "@/lib/turn-duration";
 import { extractTurnWrittenFiles, type WrittenFile } from "@/lib/turn-written-files";
 import type { AgentMessage, AssistantContentBlock, AssistantMessage, ToolCallContent, ToolResultMessage, UserMessage } from "@/lib/types";
+import { encodeRowSpans, type RowSpan } from "@/lib/find-rail";
 import { estimateItemBlocks, foldEstimateBlocks, type EstimateBlock } from "@/lib/row-height-estimate";
 import { estimateMissingRows, getRowHeightsGeneration, subscribeRowHeights } from "@/lib/row-height-cache";
 import { rowExpansionState, rowHeightKey, useRowExpansionVersion } from "@/lib/row-expansion";
@@ -104,6 +105,12 @@ export function ChatTranscript({
     const index = message.content.indexOf(block);
     return index >= item.part.start && index < item.part.end;
   };
+  /** The entry blocks an item shows. The model and handoff items draw wires, and a result's text belongs to its call. */
+  const spansOf = (item: ChatTranscriptItem): RowSpan[] => {
+    const entryId = entryIds[item.index];
+    if (!entryId || item.kind === "model" || item.kind === "user-handoff" || item.kind === "result") return [];
+    return [item.kind === "assistant" ? { entryId, start: item.part.start, end: item.part.end } : { entryId, start: 0, end: Infinity }];
+  };
   const renderItem = (item: ChatTranscriptItem, writtenFiles?: WrittenFile[], turnDurationMs?: number): ReactNode => {
     const idx = item.index;
     const msg = messages[idx];
@@ -179,7 +186,7 @@ export function ChatTranscript({
     );
   };
 
-  const rendered: { key: string; heightKey: string; pinned?: boolean; target?: boolean; live: boolean; prompt?: boolean; absorbedKeys?: string[]; blocks: () => EstimateBlock[]; render: () => ReactNode }[] = [];
+  const rendered: { key: string; heightKey: string; pinned?: boolean; target?: boolean; live: boolean; prompt?: boolean; absorbedKeys?: string[]; spans: string; blocks: () => EstimateBlock[]; render: () => ReactNode }[] = [];
   const liveFrom = streamingIndex ?? Infinity;
   let writtenStart = 0;
   let durationAnchor: number | undefined;
@@ -200,6 +207,7 @@ export function ChatTranscript({
         blocks: () => estimateItemBlocks(messages[row.index], row, { tokenFlow: showTokenFlow, results: toolResultsMap }),
         key: itemKey(row),
         heightKey: heightKeyOf(row),
+        spans: encodeRowSpans(spansOf(row)),
         pinned: pinMessage(row.index),
         prompt: row.kind === "user" && row.index === lastUserIdx,
         target: isTargetEntry(entryIds[row.index]),
@@ -233,6 +241,7 @@ export function ChatTranscript({
     rendered.push({
       key: `fold-${row.after ? itemKey(row.after) : itemKey(row.items[0])}`,
       heightKey: rowHeightKey(`fold-${row.after ? itemKey(row.after) : itemKey(row.items[0])}`, rowExpansionState([])),
+      spans: encodeRowSpans(row.items.flatMap(spansOf)),
       pinned: reveal,
       target: reveal,
       live: row.items.some((item) => item.index >= liveFrom),
@@ -298,11 +307,11 @@ export function ChatTranscript({
           {t("chat.loadEarlier", { count: earlierTurnCount })}
         </div>
       )}
-      {rendered.slice(startIndex).map(({ key, heightKey, pinned, prompt, absorbedKeys, render }, index) => (
+      {rendered.slice(startIndex).map(({ key, heightKey, pinned, prompt, absorbedKeys, spans, render }, index) => (
         <Fragment key={key}>
           {/* Stays at the prompt's place in the flow while a floating prompt moves: the scroll code measures from here. */}
           {prompt && <div ref={latestPromptRef} aria-hidden="true" />}
-          <TranscriptViewportRow sticky={prompt && stickyPrompt} cacheKey={heightKey} absorbedKeys={absorbedKeys} pinned={pinned || index + startIndex >= rendered.length - 2} render={render} />
+          <TranscriptViewportRow sticky={prompt && stickyPrompt} cacheKey={heightKey} absorbedKeys={absorbedKeys} spans={spans} pinned={pinned || index + startIndex >= rendered.length - 2} render={render} />
         </Fragment>
       ))}
     </SnapshotLinesContext.Provider>

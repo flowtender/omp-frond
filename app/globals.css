@@ -2932,6 +2932,84 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
   outline-offset: 2px;
 }
 
+/* The find rail (FindHitRail): a strip right of the transcript column, clear of the scrollbar. Same `--warning` hue as the hit blocks; the current hit is longer, thicker and full strength. Static positions only, nothing animates. */
+.chat-find-rail {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 12px;
+  pointer-events: none;
+}
+
+.chat-find-rail-track {
+  position: absolute;
+  inset: 30px 0 10px;
+}
+
+.chat-find-rail-tick {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 6px;
+  margin-top: -3px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.chat-find-rail-tick::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 0;
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--warning) 55%, transparent);
+}
+
+.chat-find-rail-tick:hover::after,
+.chat-find-rail-tick:focus-visible::after {
+  background: var(--warning);
+}
+
+.chat-find-rail-tick[data-current] {
+  z-index: 1;
+}
+
+.chat-find-rail-tick[data-current]::after {
+  top: 1px;
+  width: 12px;
+  height: 4px;
+  background: var(--warning);
+  box-shadow: 0 0 0 1px var(--bg);
+}
+
+.chat-find-rail-earlier {
+  position: absolute;
+  top: 8px;
+  right: 0;
+  padding: 0 4px;
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+  border-radius: 7px;
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.chat-find-rail-earlier:hover,
+.chat-find-rail-earlier[data-current] {
+  border-color: var(--warning);
+  color: var(--text);
+}
+
 /* Find results in the transcript (useFindHighlights). One hue, `--warning`; intensity says the state: a hit block has a faint tint and rule,
    the current one a full rule and ring. A closed block (thinking, tool card) shows a magnifier chip, outlined for a hit and filled for the
    current one. `data-find-pulse` gives any block the current look while `pulseBlock` animates the opacity of this layer. */
