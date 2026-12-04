@@ -6,6 +6,7 @@ Files that the reference doc [sessions.md](../sessions.md) names. Back to the [f
 components/CompactControl.tsx          Renders the composer's compact button, which opens a menu of compaction modes and a help dialog or stops an in-progress compaction.
 components/SessionSidebar.tsx          Session tree + FileExplorer. (also: sidebar)
 hooks/useAgentSession.ts               Messages + streaming + SSE + fork/navigate/reconciliation logic. (also: transcript, client, composer-draft-sync, extensions-and-tools, mcp, session-dock, subagents)
+hooks/useSessionInfo.ts                Reads omp's own session stats and `/session` details for the open chat while the Session panel shows.
 lib/agent-event-stream.ts              Opens a server-sent events stream for one agent session, applying backpressure, coalescing tool updates and reply deltas, and closing when the session shuts down.
 lib/agent-event-wire.ts                Filters and reshapes agent session events into the slimmer payloads the Frond browser client receives; server-only, since it imports the SDK.
 lib/blob-images.ts                     Maps images that omp stored in its content-addressed blob directory to `/api/blobs/<hash>` URLs and reads them back with a sniffed MIME type.
@@ -16,8 +17,11 @@ lib/message-signatures.ts              Strips provider signature fields from mes
 lib/normalize.ts                       NormalizeToolCalls() — field name mismatch between file format and our types.
 lib/rpc-manager.ts                     AgentSessionWrapper + registry + startRpcSession. (also: mcp, prompt-files, client, prompt-cache, session-dock, extensions-and-tools, models-and-auth, subagents, transcript)
 lib/session-family.ts                  Wraps each session in a family row for the sidebar, sorted by latest activity.
+lib/session-forget.ts                  Cleans up after a deleted session file: re-attaches the forks that named it as parent and drops its sidebar pin, archive entry and unsent draft.
 lib/session-fork-name.ts               Builds the display name for a forked session copy, pairing a shortened source title with a random hex suffix so the copy can be told apart in the sidebar tree.
 lib/session-fork.ts                    Writes a session fork to disk as a named copy of a session's branch, beside the source, without starting an agent.
+lib/session-info-view.ts               Turns omp's session stats and `/session` details into the label and value rows of the Session panel.
+lib/session-info.ts                    Reads the parts of omp's `/session` panel the session stats lack: builds, modes, provider, append-only context and prompt cache.
 lib/session-list-scanner.ts            Cache session-list metadata without building the SDK's unused allMessagesText. (also: sidebar)
 lib/session-reader.ts                  Session listing + path cache + buildSessionContext adapter. (also: sidebar, transcript)
 lib/session-reparent.ts                Rewrites child session files so they point to a new parent, or to none, after their parent session is deleted.

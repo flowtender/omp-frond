@@ -17,6 +17,7 @@ components/ToolReportDialog.tsx        A modal dialog component that displays a 
 hooks/useAskAnswersView.ts             Gives a transcript card the questions and answers of a finished ask call, undefined until the server has read them or when it cannot.
 hooks/useNextChatSkills.ts             A shared store, kept in localStorage, for the names of the skills the next new chat starts without.
 hooks/useToolIconIndex.ts              A React hook that loads the custom tool-icon index for a chat's folder and session, and reloads it when either changes.
+lib/api-types.ts                       Declares the TypeScript types shared between the omp-frond web UI and its API for MCP, skill, and project trust settings.
 lib/ask-answers.ts                     Builds an ask result's questions and answers from the SDK's parse of the form, with password and unidentified answers masked.
 lib/ask-display.ts                     The shape of an ask result's questions and answers, and the client's cached request for it; the server builds it in `ask-answers.ts`.
 lib/custom-view-stack.ts               Keeps open `ctx.ui.custom()` views as a stack: the newest takes the screen and input, and closing it returns to the one beneath.
@@ -25,6 +26,7 @@ lib/extension-source.ts                Lists the source files of a standalone ex
 lib/extension-ui-request.ts            Classifies which extension UI requests block the run until a person answers them.
 lib/form-dialog-types.ts               Wire types of the browser form dialog (`ui.formDialog`).
 lib/form-media.ts                      Pictures of an ask form, as bytes plus a MIME type for the browser to draw.
+lib/omp-plugins.ts                     Reads installed omp plugins and their effective enablement through the omp SDK's plugin managers.
 lib/plugin-updates.ts                  Checks configured plugin packages for newer npm or git versions and reports each one's update state. (also: settings-panels)
 lib/project-trust.ts                   Gates a project's executable resources.
 lib/source-format.ts                   Lazily loads Prettier and per-language parser plugins to produce display-only formatted text for supported source file types.

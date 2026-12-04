@@ -3,7 +3,7 @@
 Files that the reference doc [mcp.md](../mcp.md) names. Back to the [file map](../file-map.md).
 
 ```
-components/AppShell.tsx          Layout + URL state + tab management. (also: session-dock)
+components/AppShell.tsx          Layout + URL state + tab management. (also: session-dock, sessions)
 components/ApplyToChatOffer.tsx  Offers to apply a saved prompt-file or MCP edit to the chat that was open when it was saved, asking first while its prompt cache is warm. (also: prompt-cache, prompt-files)
 components/McpStatusPanel.tsx    Lists the open chat's MCP servers with status, tool count and masked error, and reconnects one server or all of them.
 components/OAuthPastePanel.tsx   A React panel that shows OAuth sign-in paste instructions and a box for the redirected address or code, with Enter and button submission rules.

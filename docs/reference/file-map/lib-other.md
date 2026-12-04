@@ -4,7 +4,6 @@ Files that no reference doc names, grouped by directory and filename prefix. Bac
 
 ```
 lib/animation-queue.ts             Serializes animation steps so each starts only after the previous one settles or is cancelled, for UI callers.
-lib/api-types.ts                   Declares the TypeScript types shared between the omp-frond web UI and its API for MCP, skill, and project trust settings.
 lib/app-update.ts                  Compares stable semver strings and builds GitHub release URLs for pi-web app update checks.
 lib/auth-throttle.ts               Global exponential backoff for password authentication failures.
 lib/bash-output.ts                 Provides safe, size-limited reading of saved bash output log files, rejecting symlinks and paths outside the temp directory.
@@ -20,6 +19,8 @@ lib/default-cwd.ts                 Builds the daily scratch folder path, ~/omp-c
 lib/format-tokens.ts               Compact token count for status chips: 1234 → "1k", 2_500_000 → "2.5M".
 lib/frontmatter.ts                 Parses YAML frontmatter from Markdown documents and formats its values and titles for display.
 lib/goal-mode.ts                   Manages the /goal command for omp-frond, restoring goal mode state and driving continuation turns through GoalRuntime.
+lib/i18n/messages/zh-CN.ts         Defines the Simplified Chinese locale plugin for omp-frond, mapping every interface string key to its zh-CN translation.
+lib/i18n/messages/zh-TW.ts         Traditional Chinese (zh-TW) locale definition for omp-frond's UI, mapping message keys to translated strings for settings, auth, skills, plugins, and agents.
 lib/i18n/registry.ts               Registers the built-in English, Simplified Chinese, and Traditional Chinese locale plugins and resolves browser language preferences to a supported locale.
 lib/i18n/types.ts                  内置的可用界面语言。
 lib/initial-navigation.ts          Parses the URL's cwd, session, and sidebar parameters into an initial navigation state, and applies per-tab session memory after mount to avoid hydration mismatches.

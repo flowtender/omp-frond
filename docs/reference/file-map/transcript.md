@@ -3,7 +3,7 @@
 Files that the reference doc [transcript.md](../transcript.md) names. Back to the [file map](../file-map.md).
 
 ```
-components/ChatInput.tsx                Input bar + model/role/thinking/tools/compact controls. (also: composer-draft-sync)
+components/ChatInput.tsx                Input bar + model/role/thinking/tools/compact controls. (also: client, composer-draft-sync)
 components/ChatTranscript.tsx           Renders the chat message transcript in React, combining message rows, tool results, token flow, notices, and scroll-anchor behavior for the session view. (also: session-dock)
 components/CodemodeToolView.tsx         A React component that renders the list of tool calls a codemode script made, with status icons, durations, costs, and a button to reveal calls folded beyond the first 20.
 components/FindHitRail.tsx              Draws a tick in a strip beside the transcript for each conversation find hit, at the hit's place in the conversation; clicking one jumps to it.
