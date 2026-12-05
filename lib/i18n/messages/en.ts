@@ -290,7 +290,7 @@ export const enLocale: LocalePlugin = {
     "config.examples": "Examples",
     "config.name": "Name",
     "config.saveTo": "Save to",
-    "agents.reloadRequired": "Reload the session to apply skill changes; extension and tool changes need a new chat.",
+    "agents.reloadRequired": "Reload the session to apply skill, slash command, agent and MCP server changes; extension and tool changes need a new chat.",
     "agents.modelsLoading": "Loading models...",
     "codemode.calls": "Tool calls",
     "codemode.callCount": "{count} calls",

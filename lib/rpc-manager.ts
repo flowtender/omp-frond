@@ -3,7 +3,9 @@
 import "./debug-request-log";
 import { isDeepStrictEqual } from "node:util";
 import { resolveAgentDir } from "../bin/web-auth-store";
+import { clearPluginCaches } from "@/lib/omp-plugins";
 import { getSetting } from "@/lib/omp-settings";
+import { refreshAgentDiscovery } from "@oh-my-pi/pi-coding-agent/task";
 import type { ConfiguredThinkingLevel } from "@oh-my-pi/pi-coding-agent/utils/render-utils";
 import { COMPACT_MODES, type CompactMode } from "@/lib/compact-modes";
 import { CompactionCancelledError } from "@oh-my-pi/pi-agent-core/compaction";
@@ -2021,12 +2023,9 @@ export class AgentSessionWrapper {
           },
           refreshCommands: () => {},
           reloadPlugins: async () => {
-            await this.waitForExtensionsBound();
-            this.extensionStatuses.clear();
-            this.resetExtensionWidgetsForReload();
-            await this.inner.reload();
-            await this.inner.refreshSkills?.();
-            invalidateModelsCache();
+            // omp's own `/reload-plugins` reads no session file, so frond does not reload the session either.
+            await this.refreshPluginResources();
+            output.push(...await this.reconnectMcpAfterCommand());
           },
         });
         if (deleting && this.sessionId !== deleting.id) {
@@ -2066,9 +2065,9 @@ export class AgentSessionWrapper {
         this.resetExtensionWidgetsForReload();
         this.syncProjectTrust();
         await this.inner.reload();
-        await this.inner.refreshSkills?.();
+        await this.refreshPluginResources();
         invalidateModelsCache();
-        return { success: true };
+        return { success: true, errors: await this.reconnectMcpServers() };
       }
 
       case "abort_compaction": {
@@ -2330,6 +2329,17 @@ export class AgentSessionWrapper {
 
   private getExtensionWidgets(): ExtensionWidgetItem[] {
     return Array.from(this.extensionWidgets.values());
+  }
+
+  /**
+   * Refreshes what omp's `/reload-plugins` refreshes besides MCP (`reloadTuiPluginState`): the plugin-root caches, task agents,
+   * skills and file slash commands. Extension modules, hooks and tools stay as bound at session creation.
+   */
+  private async refreshPluginResources(): Promise<void> {
+    const cwd = this.inner.sessionManager.getCwd();
+    await clearPluginCaches(cwd);
+    await refreshAgentDiscovery(cwd, this.inner.effectiveExtensionRoots);
+    await this.inner.refreshSkillsAndCommands?.();
   }
 
   /** Reconnects this session's MCP servers against the config files as they are now; resolves `name: error` for each that failed. */

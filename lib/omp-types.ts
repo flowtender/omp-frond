@@ -1,5 +1,6 @@
 /** Structural view of omp's AgentSession. */
 
+import type { EffectiveExtensionRoots } from "@oh-my-pi/pi-coding-agent/capability/types";
 import type {
   AgentSessionEvent,
   ExtensionUISelectItem,
@@ -270,6 +271,10 @@ export interface AgentSessionLike {
   readonly bindExtensions?: unknown;
   reload(options?: { beforeSessionStart?: () => void | Promise<void> }): Promise<void>;
   refreshSkills?(): Promise<void>;
+  /** Rediscovers skills and file slash commands, rebuilds the system prompt and notifies command-metadata listeners; what omp's `/reload-plugins` runs. */
+  refreshSkillsAndCommands?(): Promise<void>;
+  /** The extension roots the session's discovery runs against; task-agent discovery takes the same value. */
+  readonly effectiveExtensionRoots?: EffectiveExtensionRoots;
   /** Reconnects the session's own MCP servers against the current config files and rebinds their tools; undefined when the session shares or disables MCP. */
   reloadMCPServers?(): Promise<{ errors: ReadonlyMap<string, string> } | undefined>;
   refreshBaseSystemPrompt?(): Promise<void>;
