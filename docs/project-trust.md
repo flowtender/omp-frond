@@ -24,13 +24,15 @@ the project or choose the provider account a chat uses:
 | Extensions | `.omp/extensions`, `.pi/extensions`, `.claude/extensions`, `.agents/extensions`, `.codex/extensions` |
 | Hooks | the `hooks/` directory and `hooks.json` under each of those config roots |
 | Custom tools | the `tools/` directory under each of those config roots |
+| Plugins | `.omp/plugins/installed_plugins.json` with at least one plugin, `.omp/plugins/node_modules` with an entry that is not hidden, and `.omp/plugin-overrides.json` with a non-empty `disabled`, `features` or `settings` entry. omp loads a project's plugins from the first two paths; the overrides disable an installed plugin or choose its features and settings for the project |
 | MCP servers | `mcp.json`, `.mcp.json`, `.omp/.mcp.json`, `.omp/mcp.json`, `.pi/mcp.json`, `.claude/.mcp.json`, `.claude/mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.windsurf/mcp_config.json`, and MCP entries in `.gemini/settings.json` |
 | Prompt template paths | a `systemPromptTemplates` entry in `.omp/settings.json` or `.omp/config.yml` that is not inside the checkout or the agent folder. `~` expands to the home folder and links are followed. A path with `..`, one that does not exist, and a value that is not a string count as outside |
 | Account policies and pools | an `auth.accountPolicies` list with at least one entry, or a `task.agentAccountPools` map with at least one agent, under `auth:` / `task:` or as the dotted key, in `.omp/settings.json` or `.omp/config.yml`. An empty list or map, a value of another type and other `auth` or `task` settings do not count |
 
 The inventory also checks extension entries in `.omp/config.yml` and
-`.omp/config.yaml`, and extensions, packages, enabled plugins and hooks in
-`settings.json` under `.omp`, `.pi` and `.claude`. It checks from the chat's
+`.omp/config.yaml`, and extensions and hooks in `settings.json` under `.omp`,
+`.pi` and `.claude`. It does not check the `packages` and `enabledPlugins` keys
+of those files, because omp reads neither. It checks from the chat's
 working directory up to the checkout root. The dialog lists the paths without
 running the resources. The MCP detail panel groups previews by source file and
 masks credentials. It flags references to host credentials, possible
@@ -97,6 +99,13 @@ In restricted mode, omp-frond skips project executable discovery and hands
 
 User-level extensions and tools in `~/.omp/agent` keep working throughout, so an
 untrusted project is a *narrowed* session, not a crippled one.
+
+A project-scope plugin still contributes its skills, commands, rules and
+subagents in restricted mode: omp reads them as data from the project's plugin
+registry, as it reads `.omp/skills`. Its MCP servers fall under
+`mcp.enableProjectConfig: false`. Its extensions, tools and hooks do not load,
+because restricted mode passes the preloaded lists above and turns extension
+discovery off, so omp never scans the project's plugin registry for code.
 
 To change the decision, click **Restricted mode** in the chat or, for a trusted
 chat, **Project resource permissions** in the project's sidebar menu.

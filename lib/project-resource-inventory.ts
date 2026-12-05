@@ -1,4 +1,4 @@
-/** Lists project tools, extensions, hooks, MCP configs, account policies and prompt-template paths outside the checkout and agent folder that need a trust decision, without reading links that point outside the checkout. */
+/** Lists the project's tools, extensions, plugin installs, hooks, MCP configs, account policies and template paths that need a trust decision. A link that points outside the checkout is listed but never read. */
 
 import { lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -58,6 +58,17 @@ export function listProjectExecutableResources(cwd: string, checkoutRoot: string
           if (realIndex && statSync(realIndex).isFile()) add(kind, index);
         }
       }
+    } catch (error) {
+      if (!missing(error)) add(kind, path);
+    }
+  }
+
+  /** Lists `path` itself when it holds an entry that is not hidden; the SDK decides which entries are plugins. */
+  function populatedDirectory(kind: ProjectExecutableResource["kind"], path: string): void {
+    const realPath = target(kind, path);
+    if (!realPath) return;
+    try {
+      if (readdirSync(realPath).some((name) => !name.startsWith("."))) add(kind, path);
     } catch (error) {
       if (!missing(error)) add(kind, path);
     }
@@ -124,9 +135,13 @@ export function listProjectExecutableResources(cwd: string, checkoutRoot: string
     config(join(dir, ".omp", "config.yml"), "accountPolicies", [], true, namesAccountSelection);
     config(join(dir, ".omp", "settings.json"), "template", [], false, namesTemplateOutsideRoots);
     config(join(dir, ".omp", "settings.json"), "accountPolicies", [], false, namesAccountSelection);
+    // The SDK loads a project's plugins from `.omp/plugins` (marketplace installs, npm-layout packages) and adjusts them with `.omp/plugin-overrides.json`.
+    config(join(dir, ".omp", "plugins", "installed_plugins.json"), "extension", ["plugins"]);
+    populatedDirectory("extension", join(dir, ".omp", "plugins", "node_modules"));
+    config(join(dir, ".omp", "plugin-overrides.json"), "extension", ["disabled", "features", "settings"]);
     for (const base of [".omp", ".pi", ".claude"]) {
       const path = join(dir, base, "settings.json");
-      config(path, "extension", ["extensions", "packages", "enabledPlugins"]);
+      config(path, "extension", ["extensions"]);
       config(path, "hook", ["hooks"]);
     }
     for (const file of MCP_FILES) config(join(dir, file), "mcp", ["mcpServers", "servers"]);
