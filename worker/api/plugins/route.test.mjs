@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -263,6 +264,130 @@ test("an untrusted project's plugins are not listed and cannot be switched, whil
   assert.equal(userScope.status, 200);
   assert.equal((await readJson(userRegistryPath())).plugins["user-plugin@market"][0].enabled, false);
   assert.equal(await readFile(join(untrusted, ".pi", "settings.json"), "utf8"), "{}");
+});
+
+/**
+ * A local npm registry: `bun install` (run by the SDK's `PluginManager`) resolves `publish`ed packages
+ * from it, so install and upgrade run for real without the network.
+ */
+const registryPackages = new Map();
+const registry = Bun.serve({
+  port: 0,
+  fetch(request) {
+    const { pathname } = new URL(request.url);
+    const name = decodeURIComponent(pathname.slice(1));
+    const tarball = /^(.+)-(\d+\.\d+\.\d+)\.tgz$/.exec(name);
+    if (tarball) {
+      const body = registryPackages.get(tarball[1])?.get(tarball[2]);
+      return body ? new Response(body) : new Response("not found", { status: 404 });
+    }
+    const versions = registryPackages.get(name);
+    if (!versions) return new Response("not found", { status: 404 });
+    const published = [...versions.keys()];
+    return Response.json({
+      name,
+      "dist-tags": { latest: published.at(-1) },
+      versions: Object.fromEntries(published.map((version) => [
+        version,
+        { name, version, dist: { tarball: `http://127.0.0.1:${registry.port}/${name}-${version}.tgz` } },
+      ])),
+    });
+  },
+});
+// Keeps bun's package cache out of the real one.
+Bun.env.BUN_INSTALL_CACHE_DIR = join(root, "bun-cache");
+after(() => registry.stop(true));
+
+/** Publishes `name@version` as an omp plugin with one optional feature, `extra`. */
+async function publishPlugin(name, version) {
+  const packageDir = join(root, "published", `${name}-${version}`);
+  await writeJson(join(packageDir, "package", "package.json"), { name, version, omp: { features: { extra: { description: "x" } } } });
+  const tarballPath = join(packageDir, "package.tgz");
+  const packed = spawnSync("tar", ["czf", tarballPath, "-C", packageDir, "package"]);
+  assert.equal(packed.status, 0, String(packed.stderr));
+  if (!registryPackages.has(name)) registryPackages.set(name, new Map());
+  registryPackages.get(name).set(version, await readFile(tarballPath));
+}
+
+/** Points the user plugins root's bun at the local registry; the root is recreated before every test. */
+async function useLocalRegistry() {
+  await mkdir(getPluginsDir(), { recursive: true });
+  await writeFile(join(getPluginsDir(), "bunfig.toml"), `[install]\nregistry = "http://127.0.0.1:${registry.port}/"\n`);
+}
+
+test("an installed npm plugin appears in the answer and an uninstall drops it", async () => {
+  await publishPlugin("route-install", "1.0.0");
+  await useLocalRegistry();
+
+  const installed = await postPlugins({ action: "install", source: "route-install" });
+  const installedBody = await installed.json();
+  assert.equal(installed.status, 200);
+  assert.deepEqual(
+    { kind: rowOf(installedBody, "route-install").kind, version: rowOf(installedBody, "route-install").version, effective: rowOf(installedBody, "route-install").effective },
+    { kind: "npm", version: "1.0.0", effective: true },
+  );
+  assert.equal((await readLock()).plugins["route-install"].enabled, true);
+
+  const uninstalled = await postPlugins({ action: "uninstall", source: "route-install" });
+  const uninstalledBody = await uninstalled.json();
+  assert.equal(uninstalled.status, 200);
+  assert.equal(rowOf(uninstalledBody, "route-install"), undefined);
+  assert.equal((await readLock()).plugins["route-install"], undefined);
+});
+
+test("an upgrade reports the versions and keeps a disabled plugin disabled with its features", async () => {
+  await publishPlugin("route-upgrade", "1.0.0");
+  await useLocalRegistry();
+  assert.equal((await postPlugins({ action: "install", source: "route-upgrade[extra]" })).status, 200);
+  assert.equal((await postPlugins({ action: "disable", source: "route-upgrade", scope: "global" })).status, 200);
+  await publishPlugin("route-upgrade", "1.1.0");
+
+  const upgraded = await postPlugins({ action: "upgrade", source: "route-upgrade" });
+  const body = await upgraded.json();
+  assert.equal(upgraded.status, 200);
+  assert.deepEqual(body.upgrade, { from: "1.0.0", to: "1.1.0", changed: true });
+  assert.deepEqual(
+    { version: rowOf(body, "route-upgrade").version, globalEnabled: rowOf(body, "route-upgrade").globalEnabled, effective: rowOf(body, "route-upgrade").effective },
+    { version: "1.1.0", globalEnabled: false, effective: false },
+  );
+  assert.deepEqual((await readLock()).plugins["route-upgrade"], { version: "1.1.0", enabledFeatures: ["extra"], enabled: false });
+
+  const again = await (await postPlugins({ action: "upgrade", source: "route-upgrade" })).json();
+  assert.deepEqual(again.upgrade, { from: "1.1.0", to: "1.1.0", changed: false });
+});
+
+test("install, uninstall and upgrade are refused for the project scope and change nothing", async () => {
+  await publishPlugin("route-project", "1.0.0");
+  await useLocalRegistry();
+  await installNpmPlugin("route-kept");
+
+  for (const action of ["install", "uninstall", "upgrade"]) {
+    const response = await postPlugins({ action, source: action === "install" ? "route-project" : "route-kept", scope: "project" });
+    assert.equal(response.status, 400, action);
+    assert.match((await response.json()).error, /for the user only/);
+  }
+
+  const listing = await (await getListing()).json();
+  assert.equal(rowOf(listing, "route-project"), undefined);
+  assert.equal(rowOf(listing, "route-kept").version, "1.0.0");
+});
+
+test("an upgrade of a plugin omp cannot upgrade is a 400 with the SDK's reason", async () => {
+  await installNpmPlugin("route-local");
+  const manifestPath = join(getPluginsDir(), "package.json");
+  const manifest = await readJson(manifestPath);
+  manifest.dependencies["route-local"] = "file:../route-local";
+  await writeJson(manifestPath, manifest);
+
+  const local = await postPlugins({ action: "upgrade", source: "route-local" });
+  assert.equal(local.status, 400);
+  assert.match((await local.json()).error, /installed from a local path/);
+
+  const unknown = await postPlugins({ action: "upgrade", source: "route-unknown" });
+  assert.equal(unknown.status, 400);
+  assert.match((await unknown.json()).error, /not installed/);
+
+  assert.equal((await postPlugins({ action: "install" })).status, 400);
 });
 
 const globalConfigPath = join(agentDir, "config.yml");

@@ -484,6 +484,19 @@ export interface PluginsResponse extends InstalledPluginsResponse {
   extensionSettings: PluginExtensionSettings;
 }
 
+/** The versions an upgrade of an npm or git plugin moved between; `from` is empty when omp recorded none. */
+export interface PluginUpgradeResult {
+  from: string;
+  to: string;
+  /** The version or the resolved revision differs; a git plugin on a moving ref can change with the version unchanged. */
+  changed: boolean;
+}
+
+/** `POST /api/plugins` `upgrade`: the plugins list read after the upgrade, with its outcome. */
+export interface PluginUpgradeResponse extends PluginsResponse {
+  upgrade: PluginUpgradeResult;
+}
+
 /** An npm, git or linked plugin from omp's plugin manager; each layer of its enablement is a separate field. */
 export interface InstalledNpmPluginInfo {
   kind: "npm";

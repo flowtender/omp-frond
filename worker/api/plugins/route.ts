@@ -1,4 +1,4 @@
-/** Serves the omp plugin inventory and standalone extensions, and switches, installs, removes and updates plugins. */
+/** Serves the omp plugin inventory and standalone extensions, and switches, installs, uninstalls and upgrades plugins. */
 
 import { existsSync, readdirSync, realpathSync, statSync, type Dirent } from "fs";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
@@ -23,9 +23,13 @@ import type {
   PluginStandaloneExtensionInfo,
   ProjectTrustStatus,
   PluginsResponse,
+  PluginUpgradeResult,
 } from "@/lib/api-types";
 
-type PluginAction = "install" | "remove" | "update" | "disable" | "enable" | "override-extensions" | "use-global-extensions";
+type PluginAction = "install" | "uninstall" | "upgrade" | "disable" | "enable" | "override-extensions" | "use-global-extensions";
+
+/** The actions on npm and git plugins, which omp installs for the user only. */
+const PACKAGE_ACTIONS: Partial<Record<PluginAction, true>> = { install: true, uninstall: true, upgrade: true };
 
 const EXTENSION_FILE = /\.(ts|js)$/;
 
@@ -48,6 +52,7 @@ const UNTRUSTED_PROJECT_ERROR = "Project resources must be trusted before modify
 const NOT_INSTALLED_ERROR = "Plugin is not installed";
 const PROJECT_OVERRIDE_READ_ONLY_ERROR =
   "A project override of an npm plugin is read-only: omp has no writer for .omp/plugin-overrides.json";
+const PACKAGE_USER_ONLY_ERROR = "npm and git plugins install for the user only";
 
 function readDirEntriesSafe(dir: string): Dirent[] {
   try {
@@ -220,7 +225,9 @@ export async function GET(req: Request) {
 // POST /api/plugins body: { action, source?, scope?, extension?, cwd }
 // enable/disable switch the plugin named by `source`: a marketplace id in `scope`
 // (`global` is the user registry), or an npm plugin globally. With `extension` they
-// switch a standalone extension module instead.
+// switch a standalone extension module instead. install/uninstall/upgrade act on npm and
+// git plugins as `omp plugin install|uninstall|upgrade` do, user scope only: `source` is
+// the install spec, or the plugin name for the other two.
 export async function POST(req: Request) {
   if (!isApiRequestAllowed(req)) {
     return Response.json({ error: "Untrusted API request" }, { status: 403 });
@@ -274,29 +281,37 @@ export async function POST(req: Request) {
       return Response.json(await readPlugins(body.cwd));
     }
 
+    if (PACKAGE_ACTIONS[body.action] && body.scope === "project") {
+      return Response.json({ error: PACKAGE_USER_ONLY_ERROR }, { status: 400 });
+    }
+
     const scope = readScope(body.scope);
     if (scope === "project" && !canEditProjectPlugins) {
       return Response.json({ error: UNTRUSTED_PROJECT_ERROR }, { status: 403 });
     }
 
     const source = body.source?.trim();
-    // omp installs npm and git plugins into one shared tree (`<agentDir>/plugins`), so
-    // install/remove/update act on it whatever scope the panel was showing.
     const manager = new PluginManager(body.cwd);
+    let upgrade: PluginUpgradeResult | undefined;
 
     // The SDK's plugin managers do not drop its cached plugin roots, so every change clears them,
     // and the response below is read afterwards.
     try {
-      if (body.action === "install") {
+      if (PACKAGE_ACTIONS[body.action]) {
         if (!source) return Response.json({ error: "source required" }, { status: 400 });
-        await manager.install(source);
-      } else if (body.action === "remove") {
-        if (!source) return Response.json({ error: "source required" }, { status: 400 });
-        await manager.uninstall(source);
-      } else if (body.action === "update") {
-        // omp has no in-place update: reinstalling the same spec re-resolves it.
-        if (!source) return Response.json({ error: "source required" }, { status: 400 });
-        await manager.install(source, { force: true });
+        if (body.action === "install") {
+          await manager.install(source);
+        } else if (body.action === "uninstall") {
+          await manager.uninstall(source);
+        } else {
+          try {
+            await manager.validateUpgrade(source);
+          } catch (error) {
+            return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 400 });
+          }
+          const { from, plugin, changed } = await manager.upgrade(source);
+          upgrade = { from: from ?? "", to: plugin.version, changed };
+        }
       } else if (body.action === "disable" || body.action === "enable") {
         if (!source) return Response.json({ error: "source required" }, { status: 400 });
         const registryScope = scope === "project" ? "project" : "user";
@@ -323,7 +338,8 @@ export async function POST(req: Request) {
       await clearPluginCaches(body.cwd);
     }
 
-    return Response.json(await readPlugins(body.cwd));
+    const plugins = await readPlugins(body.cwd);
+    return Response.json(upgrade ? { ...plugins, upgrade } : plugins);
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
   }
