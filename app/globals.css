@@ -4532,6 +4532,33 @@ html[data-theme="dark"] .chat-input-controls {
   flex-basis: 14px;
 }
 
+/* Subscription usage bars (ProviderUsageBars): stacked, as thin as the context bar. */
+.provider-usage-bar {
+  position: relative;
+  display: block;
+  width: 58px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.provider-usage-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.2s ease, background 0.2s ease;
+}
+
+.provider-usage-bar-tick {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 1px;
+  margin-left: -0.5px;
+  background: var(--text);
+}
+
 /* The triangle goes too: the bar's and the percentage's colour still carry the warning. */
 .chat-input-controls:is([data-shed="6"], [data-shed="7"]) .chat-context-warning-icon {
   display: none;

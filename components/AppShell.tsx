@@ -83,7 +83,8 @@ import type { SessionStatsInfo, ToolEntry } from "@/lib/omp-types";
 import { formatActiveDuration, formatCompactCount, formatCostShort, usageLevelColor } from "@/lib/session-stats-format";
 import { creditRows, editRejectionsValue, routedModelsValue, sessionBuildRows } from "@/lib/session-info-view";
 import type { ProviderUsageSummary } from "@/lib/provider-usage-types";
-import { ProviderUsageCompact, providerUsageRows, providerUsageTooltipParts } from "./ProviderUsageStats";
+import { ProviderUsageBars, ProviderUsageCompact, providerUsageRows, providerUsageTooltipParts } from "./ProviderUsageStats";
+import { useUsageDisplaySettings } from "@/hooks/useUsageDisplay";
 import type { FileViewerState } from "@/lib/file-viewer-state";
 
 type SessionCopyField = "file" | "id" | "projectDir" | "gitBranch" | "gitWorktree";
@@ -396,6 +397,7 @@ export function AppShell() {
   // Subscription usage of the current model's account — populated by ChatWindow; replaces cost when present
   const [providerUsage, setProviderUsage] = useState<ProviderUsageSummary | null>(null);
   const showCostWithUsage = useShowCostWithUsage();
+  const usageDisplay = useUsageDisplaySettings();
   const hideCost = providerUsage !== null && !showCostWithUsage;
 
   // Single active panel — only one dropdown open at a time
@@ -1805,7 +1807,7 @@ export function AppShell() {
     let contextColor = "var(--text-muted)";
     let desktopContextText: string | null = null;
     let mobileContextText: string | null = null;
-    if (contextUsage?.contextWindow) {
+    if (contextUsage?.contextWindow && usageDisplay.contextPlacement === "header") {
       const percent = contextUsage.percent;
       contextColor = usageLevelColor(percent);
       desktopContextText = percent !== null
@@ -1828,12 +1830,16 @@ export function AppShell() {
     }
     if (providerUsage) tooltipParts.push(...providerUsageTooltipParts(providerUsage, translate, now));
     const tooltip = tooltipParts.join("  |  ");
+    const headerUsage = providerUsage && usageDisplay.usagePlacement === "header" ? providerUsage : null;
+    const usageReadout = headerUsage && (usageDisplay.usageStyle === "bars"
+      ? <ProviderUsageBars usage={headerUsage} now={now} />
+      : <ProviderUsageCompact usage={headerUsage} mobile={mobile} now={now} />);
     const covered = mobile && isNarrowMobile && mobileToolbarMoreOpen;
     const hasMobileValues = Boolean(
       (tokens && (tokens.input > 0 || tokens.output > 0))
       || costText
       || mobileContextText
-      || providerUsage,
+      || headerUsage,
     );
 
     return (
@@ -1898,7 +1904,7 @@ export function AppShell() {
                 {costText}
               </span>
             )}
-            {providerUsage && <ProviderUsageCompact usage={providerUsage} mobile now={now} />}
+            {usageReadout}
             {mobileContextText && (
               <span style={{ color: contextColor, flexShrink: 0 }}>
                 {mobileContextText}
@@ -1941,7 +1947,7 @@ export function AppShell() {
                 {costText}
               </span>
             )}
-            {providerUsage && <ProviderUsageCompact usage={providerUsage} mobile={false} now={now} />}
+            {usageReadout}
             {desktopContextText && (
               <span style={{ display: "flex", alignItems: "center", gap: 4, color: contextColor }}>
                 <svg width="12" height="12" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

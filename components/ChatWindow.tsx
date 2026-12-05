@@ -1140,6 +1140,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
       queuedMessages={queuedMessages}
       contextUsage={contextUsage}
       promptCache={promptCache}
+      providerUsage={providerUsage}
       inputHistory={inputHistory}
       onRecallQueue={handleRecallQueue}
       slashCommands={slashCommands}

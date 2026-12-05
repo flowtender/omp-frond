@@ -12,8 +12,8 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [Composer draft sync](file-map/composer-draft-sync.md), 7 files named, 3 by imports
 - [Tools, project trust, plugins, skills and the ask form](file-map/extensions-and-tools.md), 36 files named, 11 by imports: How omp-frond exposes omp's tool settings and extension surfaces to the browser.
 - [MCP settings and session connections](file-map/mcp.md), 16 files named, 2 by imports: Settings edits configuration files and signs servers in and out.
-- [Models, roles and credentials](file-map/models-and-auth.md), 30 files named, 29 by imports: How omp-frond shares omp's runtime, model roles, model filters and provider credentials.
-- [Prompt cache](file-map/prompt-cache.md), 9 files named, 5 by imports: Frond displays omp's estimate of whether the next request can reuse the provider's prompt cache.
+- [Models, roles and credentials](file-map/models-and-auth.md), 31 files named, 29 by imports: How omp-frond shares omp's runtime, model roles, model filters and provider credentials.
+- [Prompt cache](file-map/prompt-cache.md), 9 files named, 4 by imports: Frond displays omp's estimate of whether the next request can reuse the provider's prompt cache.
 - [Prompt files](file-map/prompt-files.md), 19 files named, 3 by imports: These behaviors belong to the prompt file editor.
 - [Server-side access and process behavior](file-map/server.md), 20 files named, 28 by imports: Password access, file access, git child processes, worktrees and HTTP proxying.
 - [Session dock](file-map/session-dock.md), 11 files named, 2 by imports: SessionDock shows the todo list, subagents and background jobs of the selected session over the chat column.
@@ -31,7 +31,7 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [components: Model*](file-map/components-model.md), 3 files
 - [components: other](file-map/components-other.md), 28 files
 - [components: Provider*](file-map/components-provider.md), 3 files
-- [hooks: other](file-map/hooks-other.md), 21 files
+- [hooks: other](file-map/hooks-other.md), 22 files
 - [hooks: useSession*](file-map/hooks-usesession.md), 3 files
 - [lib: eval-*](file-map/lib-eval.md), 3 files
 - [lib: extension-*](file-map/lib-extension.md), 3 files

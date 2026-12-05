@@ -22,6 +22,7 @@ import { useEnterSendMode, setEnterSendMode } from "@/hooks/useEnterSendMode";
 import { useChatScrollMode, setChatScrollMode } from "@/hooks/useChatScrollMode";
 import { useStickyPrompt, setStickyPrompt } from "@/hooks/useStickyPrompt";
 import { useShowCostWithUsage, setShowCostWithUsage } from "@/hooks/useShowCostWithUsage";
+import { setUsageDisplaySettings, USAGE_PLACEMENTS, USAGE_STYLES, useUsageDisplaySettings, type UsageDisplaySettings } from "@/hooks/useUsageDisplay";
 import { setCombineTokenInput, setTokenDisplay, TOKEN_DISPLAY_MODES, useCombineTokenInput, useTokenDisplay } from "@/hooks/useTokenDisplay";
 import { useFilesPlacement, setFilesPlacement } from "@/hooks/useFilesPlacement";
 import { headerLanguageSwitch, headerThemeSwitch } from "@/hooks/useHeaderControls";
@@ -89,6 +90,25 @@ function ExpansionSetting({ kind, label, modes, icon }: { kind: ExpansionKind; l
   const { t } = useI18n();
   const value = useExpansionPreference(kind);
   return <ExpansionRow name={kind} icon={icon} label={t(label)} modes={modes} value={value} onSelect={(mode) => setExpansionPreference(kind, mode)} />;
+}
+
+function UsageDisplaySetting<K extends keyof UsageDisplaySettings>({ field, options }: { field: K; options: readonly UsageDisplaySettings[K][] }) {
+  const { t } = useI18n();
+  const value = useUsageDisplaySettings()[field];
+  return (
+    <div className="settings-chat-option settings-chat-switch-option" role="radiogroup" aria-label={t(`settings.usageDisplay.${field}`)}>
+      <span>{t(`settings.usageDisplay.${field}`)}</span>
+      <div className="settings-send-mode-options">
+        {options.map((option) => (
+          <label key={option} className="settings-send-mode-option">
+            <input type="radio" name={`usage-display-${field}`} value={option} checked={value === option}
+              onChange={() => setUsageDisplaySettings({ [field]: option } as Partial<UsageDisplaySettings>)} className="sr-only" />
+            <span className="settings-send-mode-label">{t(`settings.usageDisplay.option.${option}`)}</span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function ToolExpansionRow({ toolName }: { toolName: string }) {
@@ -540,10 +560,14 @@ export function UiSettings({ quoteSelectionEnabled, onQuoteSelectionChange, tool
               onChange={setShowCostWithUsage}
             />
           </div>
+          <UsageDisplaySetting field="usageStyle" options={USAGE_STYLES} />
+          <UsageDisplaySetting field="usagePlacement" options={USAGE_PLACEMENTS} />
+          <UsageDisplaySetting field="contextPlacement" options={USAGE_PLACEMENTS} />
         </div>
         <p id="settings-chat-scroll-anchor-description" className="settings-general-description">{t("settings.chatScrollAnchorDescription")}</p>
         <p id="settings-sticky-prompt-description" className="settings-general-description">{t("settings.stickyPromptDescription")}</p>
         <p id="settings-show-cost-with-usage-description" className="settings-general-description">{t("settings.showCostWithUsageDescription")}</p>
+        <p className="settings-general-description">{t("settings.usageDisplayDescription")}</p>
       </section>
 
       <section className="settings-general-section">

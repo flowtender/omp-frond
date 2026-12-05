@@ -58,6 +58,9 @@ import { type ModelOption } from "./ModelOptionList";
 import { ModelPresetSwitcher } from "./ModelPresetSwitcher";
 import { PromptCacheIndicator } from "./PromptCacheIndicator";
 import type { PromptCacheReport } from "@/lib/prompt-cache-shared";
+import { ProviderUsageBars, ProviderUsageCompact, providerUsageTooltipParts } from "./ProviderUsageStats";
+import type { ProviderUsageSummary } from "@/lib/provider-usage-types";
+import { useUsageDisplaySettings } from "@/hooks/useUsageDisplay";
 
 export { filterModelOptions } from "./ModelOptionList";
 
@@ -126,6 +129,8 @@ interface Props {
   contextUsage?: ContextUsage | null;
   /** The session's prompt-cache status, for the marker beside the context meter. */
   promptCache?: PromptCacheReport | null;
+  /** The account's subscription usage, shown beside the context meter when the usage display settings place it there. */
+  providerUsage?: ProviderUsageSummary | null;
   /** Files picked with the attach button, handled like files dropped onto the chat. Without it the button takes images only. */
   onAttachFiles?: (files: File[]) => void;
 }
@@ -684,11 +689,14 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
   cwd,
   contextUsage,
   promptCache,
+  providerUsage,
   onAttachFiles,
   compact = false,
 }: Props, ref) {
   const { t } = useI18n();
   const isMobile = useIsMobile();
+  const usageDisplay = useUsageDisplaySettings();
+  const renderNow = Date.now();
   const enterSendMode = useEnterSendMode();
   const [value, setValue] = useState(() => (draftKey ? getDraft(draftKey)?.value ?? "" : ""));
 
@@ -2591,7 +2599,10 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
           </div>
 
           <div className="chat-controls-meter">
-            <ContextUsageMeter usage={contextUsage} t={t} />
+            {usageDisplay.contextPlacement === "composer" && <ContextUsageMeter usage={contextUsage} t={t} />}
+            {providerUsage && usageDisplay.usagePlacement === "composer" && (usageDisplay.usageStyle === "bars"
+              ? <ProviderUsageBars usage={providerUsage} now={renderNow} title={providerUsageTooltipParts(providerUsage, t, renderNow).join("  |  ")} />
+              : <ProviderUsageCompact usage={providerUsage} mobile={isMobile} now={renderNow} />)}
             <PromptCacheIndicator report={promptCache} />
           </div>
           {/* RIGHT: Stop (streaming), then compact and sound; the last two wait behind "more" when the row is too narrow */}
