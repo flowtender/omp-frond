@@ -19,7 +19,7 @@ into `OMP_FROND_DIST_DIR` and never touches the dev `.next/`.
 
 The dev server on 30141 uses the real agent dir, so it is usually locked
 (`omp-frond-auth.json`). For a visual check, run a second dev server on a throwaway
-agent dir; it starts unlocked and never touches the real config:
+agent dir; it starts unlocked and leaves the real agent dir alone:
 
 ```bash
 AGENT_DIR=$(mktemp -d /tmp/omp-frond-verify.XXXXXX)/agent && mkdir "$AGENT_DIR"
@@ -30,6 +30,9 @@ NODE_ENV=development PI_CODING_AGENT_DIR="$AGENT_DIR" OMP_FROND_DIST_DIR=.next-v
 - `PI_CODING_AGENT_DIR` moves both omp's agent dir and the password store
   (`bin/web-auth-store.js`). The empty dir means default settings: no sessions,
   no providers, omp's default `theme.light`/`theme.dark`.
+- omp's plugin tree and marketplace registry (`~/.omp/plugins`, `~/.omp/marketplaces.json`)
+  follow `HOME`, not `PI_CODING_AGENT_DIR`. To show plugins, start the server with `HOME` set
+  to a directory in the temp dir and seed it there, never under the real home.
 - `OMP_FROND_DIST_DIR=.next-verify` keeps it off the main server's `.next/`. It is
   gitignored, and its `tsconfig.json` includes are already present, so Next does not
   rewrite that file. Use this name: another one makes Next add new includes there.
@@ -40,7 +43,9 @@ NODE_ENV=development PI_CODING_AGENT_DIR="$AGENT_DIR" OMP_FROND_DIST_DIR=.next-v
   `next dev` then fails every CSS file with "Module parse failed: Unexpected character '@'".
 - In dev, the Next "Compiling…" badge sits over the sidebar's Settings button and
   blocks clicks there; focus the button and press Enter instead.
-- Stop the server and `rm -rf` the temp dir afterwards.
+- Stop the server by its own PID (or `o2ctl services stop <name>`) and `rm -rf` the temp dir
+  afterwards. Never `pkill -f` by pattern: it also matches the dev server on 30141 and the
+  omp-frond the agent itself runs in.
 
 ### Everything runs on Bun
 
@@ -127,6 +132,7 @@ Run `bun run docs:check` after editing markdown or adding, renaming or deleting 
 - **`pi` identifiers** (`.pi` paths, the `pi-web:session-row-contextmenu` event, `globalThis.__piSessions`, SDK imports) are not renamed mechanically: some are compatibility contracts. Check the route and the SDK adapter first.
 - **SDK-facing behavior** (tools, extensions, subagents, MCP, trust, event lifecycles) is checked against the pinned `@oh-my-pi/*` source in `node_modules`; an inherited pi note or comment is not evidence. See [SDK upgrades](docs/upstream-maintenance.md).
 - **`isPathWithinRoots()`** (`lib/path-security.ts`) is the only containment check behind file access; do not add a second one. See [server](docs/reference/server.md).
+- **omp's plugin tree and marketplace registry** (`~/.omp/plugins`, `~/.omp/marketplaces.json`) follow `HOME`, which Bun caches at startup, so a test that writes them runs in a child bun under a fixture home: `enterFixtureHome()` in `scripts/test-fixture-home.mjs`. Never `rm` them from a test without it.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
