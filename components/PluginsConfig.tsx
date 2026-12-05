@@ -6,7 +6,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import type { RuntimeSessionBinding } from "@/lib/agent-client";
 import { useSessionReload } from "@/hooks/useSessionReload";
 import type {
-  PluginPackageInfo,
+  InstalledPluginInfo,
+  PluginScope,
   PluginsResponse,
   PluginStandaloneExtensionInfo,
   PluginExtensionSettings,
@@ -30,7 +31,6 @@ import {
   ConfigDetailStack,
   ConfigEmptyState,
   ConfigFooter,
-  ConfigFooterStatus,
   ConfigListAction,
   ConfigPanelShell,
   ConfigSaveTarget,
@@ -42,7 +42,6 @@ import {
   ConfigSidebarItem,
   ConfigSidebarList,
   ConfigSidebarText,
-  ConfigSectionTitle,
   ConfigSplitView,
   ConfigStatusDot,
   ConfigSwitch,
@@ -51,7 +50,7 @@ import {
 import { itemsToSwitch, projectTrustReloadKey } from "./settings-ui-helpers";
 import { ExtensionSourcePane } from "./ExtensionSourcePane";
 
-type PluginScope = PluginPackageInfo["scope"];
+type PluginStatus = "loaded" | "disabled";
 type PluginAction = "install" | "remove" | "update" | "disable" | "enable";
 type Translate = ReturnType<typeof useI18n>["t"];
 
@@ -64,8 +63,27 @@ function normalizePluginSourceInput(value: string): string {
   return match?.[1] ?? value;
 }
 
-function packageKey(pkg: Pick<PluginPackageInfo, "source" | "scope">): string {
-  return `${pkg.scope}\0${pkg.source}`;
+/** The name omp switches, removes and updates a plugin by. */
+function pluginSource(plugin: InstalledPluginInfo): string {
+  return plugin.kind === "npm" ? plugin.name : plugin.id;
+}
+
+/** npm plugins are user-wide and listed with the global ones; a marketplace plugin sits in its own registry's scope. */
+function pluginScope(plugin: InstalledPluginInfo): PluginScope {
+  return plugin.kind === "marketplace" && plugin.scope === "project" ? "project" : "global";
+}
+
+/** What the plugin's own switch changes: the runtime lock for npm plugins, the registry entry for marketplace ones. */
+function pluginEnabled(plugin: InstalledPluginInfo): boolean {
+  return plugin.kind === "npm" ? plugin.globalEnabled : plugin.entryEnabled;
+}
+
+function pluginStatus(plugin: InstalledPluginInfo): PluginStatus {
+  return plugin.effective ? "loaded" : "disabled";
+}
+
+function packageKey(plugin: InstalledPluginInfo): string {
+  return `${pluginScope(plugin)}\0${pluginSource(plugin)}`;
 }
 
 type ExtensionListAction = "override-extensions" | "use-global-extensions";
@@ -76,71 +94,28 @@ function extensionKey(extension: Pick<PluginStandaloneExtensionInfo, "path" | "s
 }
 
 function firstResourceKey(data: PluginsResponse): string | null {
-  const firstPackage = data.packages[0];
+  const firstPackage = data.plugins[0];
   if (firstPackage) return packageKey(firstPackage);
   const firstExtension = data.standaloneExtensions[0];
   return firstExtension ? extensionKey(firstExtension) : null;
 }
 
-/**
- * The packages a scope's group switch would change: those not already in the
- * requested state. Switching a group off also leaves out a filtered package:
- * disabling empties its resource lists and nothing keeps the filters, so that
- * stays a decision for its own switch.
- */
-export function packagesToSwitch<T extends Pick<PluginPackageInfo, "disabled" | "filtered">>(
-  packages: T[],
-  enabled: boolean,
-): T[] {
-  return itemsToSwitch(packages, enabled, (pkg) => !pkg.disabled, (pkg) => pkg.filtered);
-}
-
-/** Enabled filtered packages, which switching their group off leaves on. */
-export function filteredPackagesKeptOn<T extends Pick<PluginPackageInfo, "disabled" | "filtered">>(
-  packages: T[],
-): T[] {
-  return packages.filter((pkg) => !pkg.disabled && pkg.filtered);
+/** The plugins a scope's group switch would change: those not already in the requested state. */
+export function packagesToSwitch(plugins: InstalledPluginInfo[], enabled: boolean): InstalledPluginInfo[] {
+  return itemsToSwitch(plugins, enabled, pluginEnabled);
 }
 
 function scopeLabel(scope: PluginScope, t: Translate): string {
   return scope === "project" ? t("skills.scope.project") : t("skills.scope.global");
 }
 
-/** A package status as shown; English keeps the lower-case API value. */
-function statusLabel(status: PluginPackageInfo["status"], t: Translate): string {
+/** A plugin status as shown; English keeps the lower-case value. */
+function statusLabel(status: PluginStatus, t: Translate): string {
   return t(`plugins.status.${status}`);
 }
 
-/** The footer's resource totals, in the order of a package's resource summary. */
-function totalsSummary(totals: PluginsResponse["totals"], t: Translate): string {
-  return [
-    t("i18n.resourceCount", { count: totals.extensions, label: t("i18n.extensionShort") }),
-    t("i18n.resourceCount", { count: totals.skills, label: t("i18n.skillShort") }),
-    t("i18n.resourceCount", { count: totals.prompts, label: t("i18n.promptShort") }),
-    t("i18n.resourceCount", { count: totals.themes, label: t("i18n.themeShort") }),
-  ].join(" · ");
-}
-
-function diagnosticText(diagnostic: PluginsResponse["diagnostics"][number]): string {
-  return `${diagnostic.type}: ${diagnostic.source ? `${diagnostic.source}: ` : ""}${diagnostic.message}`;
-}
-
-function resourceSummary(pkg: PluginPackageInfo, t: Translate): string {
-  if (pkg.disabled) return t("i18n.disabled");
-  const parts = [
-    pkg.counts.extensions ? t("i18n.resourceCount", { count: pkg.counts.extensions, label: t("i18n.extensionShort") }) : "",
-    pkg.counts.skills ? t("i18n.resourceCount", { count: pkg.counts.skills, label: t("i18n.skillShort") }) : "",
-    pkg.counts.prompts ? t("i18n.resourceCount", { count: pkg.counts.prompts, label: t("i18n.promptShort") }) : "",
-    pkg.counts.themes ? t("i18n.resourceCount", { count: pkg.counts.themes, label: t("i18n.themeShort") }) : "",
-  ].filter(Boolean);
-  return parts.length ? parts.join(" · ") : t("i18n.noResources");
-}
-
-function versionSummary(pkg: PluginPackageInfo, t: Translate): string {
-  const parts = [];
-  if (pkg.version) parts.push(t("i18n.installedVersion", { version: pkg.version }));
-  if (pkg.configuredVersion) parts.push(t("i18n.configuredVersion", { version: pkg.configuredVersion }));
-  return parts.length ? parts.join(" · ") : t("i18n.unknown");
+function versionSummary(plugin: InstalledPluginInfo, t: Translate): string {
+  return plugin.version ? t("i18n.installedVersion", { version: plugin.version }) : t("i18n.unknown");
 }
 
 /** Where omp installs a package of this scope. */
@@ -150,112 +125,16 @@ function installLocation(scope: PluginScope, cwd: string): string {
     : "~/.omp/plugins";
 }
 
-function findInstalledPackage(
-  packages: PluginPackageInfo[],
-  source: string,
-  scope: PluginScope,
-): PluginPackageInfo | undefined {
+function findInstalledPackage(plugins: InstalledPluginInfo[], source: string): InstalledPluginInfo | undefined {
   const trimmed = source.trim();
   const withoutNpmPrefix = trimmed.startsWith("npm:") ? trimmed.slice(4) : trimmed;
-  return packages.find((pkg) => pkg.scope === scope && pkg.source === trimmed)
-    ?? packages.find((pkg) => pkg.scope === scope && pkg.source === `npm:${withoutNpmPrefix}`)
-    ?? packages.find((pkg) => pkg.scope === scope && pkg.source.endsWith(trimmed));
+  return plugins.find((plugin) => pluginSource(plugin) === trimmed)
+    ?? plugins.find((plugin) => pluginSource(plugin) === withoutNpmPrefix)
+    ?? plugins.find((plugin) => pluginSource(plugin).endsWith(trimmed));
 }
 
-function statusColor(status: PluginPackageInfo["status"]): string {
-  if (status === "loaded") return "var(--accent)";
-  if (status === "installed") return "#f59e0b";
-  if (status === "disabled") return "var(--text-dim)";
-  return "#ef4444";
-}
-
-function ResourceList({ pkg }: { pkg: PluginPackageInfo }) {
-  const { t } = useI18n();
-  const groups = ([
-    ["extension", t("i18n.extensions")],
-    ["skill", t("i18n.skills")],
-    ["prompt", t("i18n.prompts")],
-    ["theme", t("i18n.themes")],
-  ] as const)
-    .map(([kind, label]) => ({
-      kind,
-      label,
-      resources: pkg.resources.filter((resource) => resource.kind === kind),
-    }))
-    .filter((group) => group.resources.length > 0);
-
-  if (groups.length === 0) {
-    return (
-      <div style={{ fontSize: 12, color: "var(--text-dim)" }}>
-        {pkg.disabled ? t("i18n.packageDisabled") : t("i18n.noResolvedResources")}
-      </div>
-    );
-  }
-
-  return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: 12,
-      }}
-    >
-      {groups.map((group, groupIndex) => (
-        <div
-          key={group.kind}
-          style={{
-            borderTop: groupIndex === 0 ? "none" : "1px solid var(--border)",
-            paddingTop: groupIndex === 0 ? 0 : 12,
-          }}
-        >
-          <div
-            style={{
-              fontSize: 10,
-              fontWeight: 700,
-              color: "var(--text-dim)",
-              textTransform: "uppercase",
-              marginBottom: 6,
-            }}
-          >
-            {group.label}
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {group.resources.map((resource) => (
-              <div key={`${resource.kind}:${resource.path}`} style={{ minWidth: 0 }}>
-                <div
-                  style={{
-                    fontSize: 12,
-                    color: "var(--text)",
-                    fontFamily: "var(--font-mono)",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                  title={resource.path}
-                >
-                  {resource.name}
-                </div>
-                <div
-                  style={{
-                    fontSize: 10,
-                    color: "var(--text-dim)",
-                    fontFamily: "var(--font-mono)",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                    marginTop: 1,
-                  }}
-                  title={resource.path}
-                >
-                  {resource.relativePath}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+function statusColor(status: PluginStatus): string {
+  return status === "loaded" ? "var(--accent)" : "var(--text-dim)";
 }
 
 function AddPluginPanel({
@@ -344,19 +223,21 @@ function PackageDetail({
   onAction,
   onReloadSession,
 }: {
-  pkg: PluginPackageInfo;
+  pkg: InstalledPluginInfo;
   busyKey: string | null;
   actionError: string | null;
   actionMessage: string | null;
   sessionId: string | null;
-  onAction: (action: PluginAction, pkg: PluginPackageInfo) => void;
+  onAction: (action: PluginAction, pkg: InstalledPluginInfo) => void;
   onReloadSession: () => void;
 }) {
   const { t } = useI18n();
   const key = packageKey(pkg);
   const busy = (busyKey?.endsWith(key) || busyKey?.startsWith("bulk:")) ?? false;
   const reloadBusy = busyKey === "reload";
-  const enabled = !pkg.disabled;
+  const enabled = pluginEnabled(pkg);
+  const status = pluginStatus(pkg);
+  const installedPath = pkg.kind === "npm" ? pkg.path : pkg.installPath;
   const reloadReasonId = useId();
 
   return (
@@ -364,8 +245,8 @@ function PackageDetail({
       <div className="config-detail-heading">
         <ConfigDetailHeader className="is-top-aligned">
           <ConfigDetailHeaderInfo>
-            <ConfigScopeTag scope={pkg.scope}>{scopeLabel(pkg.scope, t)}</ConfigScopeTag>
-            {pkg.disabled ? (
+            <ConfigScopeTag scope={pluginScope(pkg)}>{scopeLabel(pluginScope(pkg), t)}</ConfigScopeTag>
+            {!enabled && (
               <span
                 style={{
                   fontSize: 10,
@@ -376,18 +257,6 @@ function PackageDetail({
                 }}
               >
                 {t("i18n.disabled")}
-              </span>
-            ) : pkg.filtered && (
-              <span
-                style={{
-                  fontSize: 10,
-                  padding: "1px 5px",
-                  borderRadius: 3,
-                  background: "rgba(245,158,11,0.12)",
-                  color: "#d97706",
-                }}
-              >
-                {t("i18n.filtered")}
               </span>
             )}
             <span
@@ -400,18 +269,20 @@ function PackageDetail({
                 whiteSpace: "nowrap",
               }}
             >
-              {pkg.source}
+              {pluginSource(pkg)}
             </span>
           </ConfigDetailHeaderInfo>
 
           <ConfigDetailActions>
-            <ConfigButton
-              size="small"
-              onClick={() => onAction("update", pkg)}
-              disabled={busy || reloadBusy}
-            >
-               {busyKey === `update:${key}` ? t("i18n.updating") : t("i18n.update")}
-            </ConfigButton>
+            {pkg.kind === "npm" && (
+              <ConfigButton
+                size="small"
+                onClick={() => onAction("update", pkg)}
+                disabled={busy || reloadBusy}
+              >
+                 {busyKey === `update:${key}` ? t("i18n.updating") : t("i18n.update")}
+              </ConfigButton>
+            )}
             <ConfigButton
               size="small"
               onClick={onReloadSession}
@@ -420,19 +291,21 @@ function PackageDetail({
             >
                {reloadBusy ? t("i18n.reloading") : t("i18n.reloadSession")}
             </ConfigButton>
-            <ConfigButton
-              variant="danger"
-              size="small"
-              onClick={() => onAction("remove", pkg)}
-              disabled={busy || reloadBusy}
-            >
-               {busyKey === `remove:${key}` ? t("i18n.removing") : t("i18n.remove")}
-            </ConfigButton>
+            {pkg.kind === "npm" && (
+              <ConfigButton
+                variant="danger"
+                size="small"
+                onClick={() => onAction("remove", pkg)}
+                disabled={busy || reloadBusy}
+              >
+                 {busyKey === `remove:${key}` ? t("i18n.removing") : t("i18n.remove")}
+              </ConfigButton>
+            )}
             <ConfigSwitch
               checked={enabled}
               loading={busy || reloadBusy}
-              onChange={() => onAction(pkg.disabled ? "enable" : "disable", pkg)}
-              label={pkg.disabled ? t("i18n.enablePackage") : t("i18n.disablePackage")}
+              onChange={() => onAction(enabled ? "disable" : "enable", pkg)}
+              label={enabled ? t("i18n.disablePackage") : t("i18n.enablePackage")}
             />
           </ConfigDetailActions>
         </ConfigDetailHeader>
@@ -447,28 +320,17 @@ function PackageDetail({
         <ConfigDetailGridRow
           label={t("i18n.status")}
           tone="plain"
-          style={{ color: statusColor(pkg.status), textTransform: "capitalize" }}
+          style={{ color: statusColor(status), textTransform: "capitalize" }}
         >
-          {statusLabel(pkg.status, t)}
+          {statusLabel(status, t)}
         </ConfigDetailGridRow>
         <ConfigDetailGridRow label={t("i18n.version")} tone="plain">
           {versionSummary(pkg, t)}
         </ConfigDetailGridRow>
-        <ConfigDetailGridRow label={t("i18n.package")} mono>
-          {pkg.packageName ?? t("i18n.unknown")}
-        </ConfigDetailGridRow>
-        <ConfigDetailGridRow label={t("i18n.resources")}>
-          {resourceSummary(pkg, t)}
-        </ConfigDetailGridRow>
-        <ConfigDetailGridRow label={t("i18n.installedPath")} tone={pkg.installedPath ? "muted" : "error"} mono>
-          {pkg.installedPath ? shortenPath(pkg.installedPath) : t("i18n.notFound")}
+        <ConfigDetailGridRow label={t("i18n.installedPath")} tone={installedPath ? "muted" : "error"} mono>
+          {installedPath ? shortenPath(installedPath) : t("i18n.notFound")}
         </ConfigDetailGridRow>
       </ConfigDetailGrid>
-
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <ConfigSectionTitle>{t("i18n.resolvedResources")}</ConfigSectionTitle>
-        <ResourceList pkg={pkg} />
-      </div>
 
       {actionMessage && (
         <div style={{ fontSize: 12, color: "#16a34a" }}>
@@ -653,9 +515,9 @@ export function PluginsConfig({
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   // What the last group switch left undone, shown under that scope's heading.
-  const [groupStatus, setGroupStatus] = useState<{ scope: PluginScope; error?: string; note?: string } | null>(null);
+  const [groupStatus, setGroupStatus] = useState<{ scope: PluginScope; error: string } | null>(null);
 
-  const packages = useMemo(() => data?.packages ?? [], [data?.packages]);
+  const packages = useMemo(() => data?.plugins ?? [], [data?.plugins]);
   const selectedPackage = packages.find((pkg) => packageKey(pkg) === selected) ?? null;
   const extensions = useMemo(() => data?.standaloneExtensions ?? [], [data?.standaloneExtensions]);
   const selectedExtension = extensions.find((extension) => extensionKey(extension) === selected) ?? null;
@@ -665,7 +527,7 @@ export function PluginsConfig({
     return (["project", "global"] as PluginScope[])
       .map((scope) => ({
         scope,
-        packages: packages.filter((pkg) => pkg.scope === scope),
+        packages: packages.filter((pkg) => pluginScope(pkg) === scope),
         extensions: extensions.filter((extension) => extension.scope === scope),
       }))
       .filter((group) => group.packages.length > 0 || group.extensions.length > 0);
@@ -682,7 +544,7 @@ export function PluginsConfig({
       setData(next);
       setAddMode((current) => firstResourceKey(next) === null || current);
       setSelected((current) => {
-        const stillThere = next.packages.some((pkg) => packageKey(pkg) === current)
+        const stillThere = next.plugins.some((pkg) => packageKey(pkg) === current)
           || next.standaloneExtensions.some((extension) => extensionKey(extension) === current);
         return current && stillThere ? current : firstResourceKey(next);
       });
@@ -714,7 +576,7 @@ export function PluginsConfig({
     if (selected) setLastSettingsSelection("plugins", selected, cwd);
   }, [cwd, selected]);
 
-  const runAction = useCallback(async (action: PluginAction, pkg: PluginPackageInfo) => {
+  const runAction = useCallback(async (action: PluginAction, pkg: InstalledPluginInfo) => {
     const key = packageKey(pkg);
     setBusyKey(`${action}:${key}`);
     setActionError(null);
@@ -724,7 +586,7 @@ export function PluginsConfig({
       const res = await fetch("/api/plugins", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, source: pkg.source, scope: pkg.scope, cwd }),
+        body: JSON.stringify({ action, source: pluginSource(pkg), scope: pluginScope(pkg), cwd }),
       });
       const next = (await res.json()) as PluginsResponse & { error?: string };
       if (!res.ok || next.error) throw new Error(next.error ?? `HTTP ${res.status}`);
@@ -795,35 +657,34 @@ export function PluginsConfig({
     }
   }, [cwd, t]);
 
-  // Behaves like the package switch, for every package of one scope: the
-  // confirmation appears in the package detail and the session is reloaded by
-  // hand. Packages the route refuses keep their state and are named under the
-  // scope's heading, and so are the filtered packages switching off leaves on.
+  // Behaves like the plugin switch, for every plugin of one scope: the
+  // confirmation appears in the plugin detail and the session is reloaded by
+  // hand. Plugins the route refuses keep their state and are named under the
+  // scope's heading.
   const setGroupPackages = useCallback(async (
     scope: PluginScope,
-    groupPackages: PluginPackageInfo[],
+    groupPackages: InstalledPluginInfo[],
     enabled: boolean,
   ) => {
     const targets = packagesToSwitch(groupPackages, enabled);
-    const keptOn = enabled ? 0 : filteredPackagesKeptOn(groupPackages).length;
-    const note = keptOn > 0 ? t("plugins.bulkKeptFiltered", { count: keptOn }) : undefined;
     setActionError(null);
     setActionMessage(null);
-    setGroupStatus(note ? { scope, note } : null);
+    setGroupStatus(null);
     if (targets.length === 0) return;
     const action = enabled ? "enable" : "disable";
     setBusyKey(`bulk:${scope}`);
     try {
-      // omp's route toggles one source per request; run the group through it
-      // and track per-package outcomes the way the bulk response reported them.
+      // omp's route toggles one plugin per request; run the group through it
+      // and track the outcome of each.
       const results: Array<{ source: string; error?: string }> = [];
       let latest: PluginsResponse | null = null;
-      for (const { source } of targets) {
+      for (const pkg of targets) {
+        const source = pluginSource(pkg);
         try {
           const res = await fetch("/api/plugins", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action, source, scope, cwd }),
+            body: JSON.stringify({ action, source, scope: pluginScope(pkg), cwd }),
           });
           const next = (await res.json()) as PluginsResponse & { error?: string };
           if (!res.ok || next.error) throw new Error(next.error ?? `HTTP ${res.status}`);
@@ -842,7 +703,6 @@ export function PluginsConfig({
       if (failures.length > 0) {
         setGroupStatus({
           scope,
-          note,
           error: [
             t("plugins.bulkFailed", { count: failures.length, total: results.length }),
             ...failures.map((failure) => `${failure.source}: ${failure.error}`),
@@ -850,7 +710,7 @@ export function PluginsConfig({
         });
       }
     } catch (err) {
-      setGroupStatus({ scope, note, error: err instanceof Error ? err.message : String(err) });
+      setGroupStatus({ scope, error: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusyKey(null);
     }
@@ -874,7 +734,7 @@ export function PluginsConfig({
       const next = (await res.json()) as PluginsResponse & { error?: string };
       if (!res.ok || next.error) throw new Error(next.error ?? `HTTP ${res.status}`);
       setData(next);
-      const installed = findInstalledPackage(next.packages, source, installScope);
+      const installed = findInstalledPackage(next.plugins, source);
       setSelected(installed ? packageKey(installed) : key);
       setAddMode(false);
       setInstallSource("");
@@ -931,7 +791,7 @@ export function PluginsConfig({
               ) : (
                 <>
                   {groupedResources.map((group) => {
-                    const enabledCount = group.packages.filter((pkg) => !pkg.disabled).length;
+                    const enabledCount = group.packages.filter(pluginEnabled).length;
                     const allEnabled = enabledCount === group.packages.length;
                     return (
                       <div key={group.scope} className="config-sidebar-group">
@@ -950,7 +810,7 @@ export function PluginsConfig({
                           {scopeLabel(group.scope, t)}
                         </ConfigSidebarGroupLabel>
                         {groupStatus?.scope === group.scope && (
-                          <ConfigSidebarGroupStatus error={groupStatus.error} note={groupStatus.note} />
+                          <ConfigSidebarGroupStatus error={groupStatus.error} />
                         )}
                         {group.packages.map((pkg) => {
                           const key = packageKey(pkg);
@@ -959,7 +819,7 @@ export function PluginsConfig({
                             <ConfigSidebarItem
                               key={key}
                               active={isSelected}
-                              title={pkg.source}
+                              title={pluginSource(pkg)}
                               onClick={() => {
                                 setSelected(key);
                                 setAddMode(false);
@@ -967,9 +827,9 @@ export function PluginsConfig({
                                 setActionMessage(null);
                               }}
                             >
-                              <ConfigStatusDot active={!pkg.disabled} color={statusColor(pkg.status)} />
-                              <ConfigSidebarText className={`is-grow${pkg.disabled ? " is-muted" : ""}`}>
-                                {pkg.source}
+                              <ConfigStatusDot active={pkg.effective} color={statusColor(pluginStatus(pkg))} />
+                              <ConfigSidebarText className={`is-grow${pkg.effective ? "" : " is-muted"}`}>
+                                {pluginSource(pkg)}
                               </ConfigSidebarText>
                             </ConfigSidebarItem>
                           );
@@ -1063,19 +923,7 @@ export function PluginsConfig({
           </ConfigDetail>
         </ConfigSplitView>
 
-        <ConfigFooter status={
-            data?.diagnostics.length ? (
-              <ConfigFooterStatus
-                tone={data.diagnostics.some((d) => d.type === "error") ? "error" : "warning"}
-                summary={data.diagnostics.length === 1
-                  ? t("plugins.diagnostic")
-                  : t("plugins.diagnostics", { count: data.diagnostics.length })}
-                details={data.diagnostics.map(diagnosticText)}
-              />
-            ) : (
-              <ConfigFooterStatus summary={data ? totalsSummary(data.totals, t) : ""} />
-            )}
-        >
+        <ConfigFooter>
           {!embedded && <ConfigButton onClick={onClose}>{t("i18n.close")}</ConfigButton>}
           <ConfigButton variant="secondary" onClick={() => void loadPlugins()} disabled={footerBusy}>
              {t("i18n.refresh")}

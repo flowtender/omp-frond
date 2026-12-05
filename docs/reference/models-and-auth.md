@@ -9,7 +9,7 @@ would open a second SQLite handle on `~/.omp/agent/agent.db` and split
 `credential_disabled` events. Per-project settings come from
 `settings.cloneForCwd(cwd)`, never from a second `Settings.init()`.
 
-`createRuntime()` refreshes the registry with `online-if-uncached`, or `offline` when `PI_OFFLINE` has a non-empty value. After credentials or `models.yml` change, the write routes call `refreshOmpRuntime()` (`refresh("offline")`) and `invalidateModelsCache()`. Live sessions keep the shared registry, so the routes refresh it in place. `invalidateOmpRuntime()` replaces the runtime; reserve it for changes the registry cannot reload, such as plugin changes.
+`createRuntime()` refreshes the registry with `online-if-uncached`, or `offline` when `PI_OFFLINE` has a non-empty value. After credentials or `models.yml` change, the write routes call `refreshOmpRuntime()` (`refresh("offline")`) and `invalidateModelsCache()`. Live sessions keep the shared registry, so the routes refresh it in place. `invalidateOmpRuntime()` replaces the runtime and strands live sessions on the old registry, so plugin changes do not use it: the plugin routes call `clearPluginCaches(cwd)` (`lib/omp-plugins.ts`), which drops the SDK's cached plugin roots.
 
 `discoverAuthStorage()` reads `auth.accountPolicies` and `retry.usageReservePct` from the global config once, when the runtime is created. The settings route calls `applyGlobalAccountPolicies()` after a global write or clear of either, which re-applies the global values to the live storage with `authStorage.setAccountPolicies()`, so chats that are open pick them up without a worker restart. A project's `auth.accountPolicies` is not applied, and the setting is global-only in the editor and the route.
 

@@ -423,20 +423,6 @@ export interface PushConfigResponse {
 export type PluginScope = "global" | "project";
 export type PluginResourceKind = "extension" | "skill" | "prompt" | "theme";
 
-export interface PluginResourceCounts {
-  extensions: number;
-  skills: number;
-  prompts: number;
-  themes: number;
-}
-
-export interface PluginDiagnostic {
-  type: "warning" | "error";
-  message: string;
-  source?: string;
-  path?: string;
-}
-
 export interface PluginResourceInfo {
   kind: PluginResourceKind;
   name: string;
@@ -485,46 +471,17 @@ export interface PluginUpdateResult {
   message?: string;
 }
 
-export interface PluginPackageInfo {
-  source: string;
-  scope: PluginScope;
-  canCheckForUpdates: boolean;
-  filtered: boolean;
-  disabled: boolean;
-  installedPath?: string;
-  packageName?: string;
-  version?: string;
-  configuredVersion?: string;
-  description?: string;
-  counts: PluginResourceCounts;
-  resources: PluginResourceInfo[];
-  status: "loaded" | "installed" | "missing" | "disabled";
-}
-
 /** Where omp's `disabledExtensions` is read and written for the project: the layer it comes from and that layer's config file. */
 export interface PluginExtensionSettings {
   layer: "global" | "project";
   path: string;
 }
 
-export interface PluginsResponse {
-  packages: PluginPackageInfo[];
+/** The plugins list: the SDK inventory, the standalone extensions and the `disabledExtensions` list that switches them. */
+export interface PluginsResponse extends InstalledPluginsResponse {
   standaloneExtensions: PluginStandaloneExtensionInfo[];
-  totals: PluginResourceCounts;
-  diagnostics: PluginDiagnostic[];
   projectResourcesLoaded: boolean;
   extensionSettings: PluginExtensionSettings;
-}
-
-/** One package of a bulk enable/disable; `error` means it was left as it was. */
-export interface PluginToggleResult {
-  source: string;
-  scope: PluginScope;
-  error?: string;
-}
-
-export interface PluginsBulkResponse extends PluginsResponse {
-  results: PluginToggleResult[];
 }
 
 /** An npm, git or linked plugin from omp's plugin manager; each layer of its enablement is a separate field. */

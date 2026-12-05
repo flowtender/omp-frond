@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import test, { after } from "node:test";
+import { dirname, join } from "node:path";
+import test, { after, beforeEach } from "node:test";
 import { createJiti } from "jiti";
-import { refreshDirsFromEnv } from "@oh-my-pi/pi-utils";
+import { getPluginsDir, refreshDirsFromEnv } from "@oh-my-pi/pi-utils";
+import { getInstalledPluginsRegistryPath } from "@oh-my-pi/pi-coding-agent/extensibility/plugins/marketplace";
 import { parse as parseYaml } from "yaml";
 
 const root = await mkdtemp(join(tmpdir(), "pi-web-plugin-route-"));
@@ -24,6 +26,9 @@ const { allowFileRoot } = await jiti.import("../../../lib/file-access.ts");
 const { GET, POST } = await jiti.import("./route.ts");
 const { GET: getSource } = await jiti.import("./source/route.ts");
 allowFileRoot(cwd);
+const { clearPluginCaches } = await jiti.import("../../../lib/omp-plugins.ts");
+const { getProjectTrustStatus, setProjectTrustDecision } = await jiti.import("../../../lib/project-trust.ts");
+const { resolveAgentDir } = await jiti.import("../../../bin/web-auth-store.js");
 
 after(async () => {
   if (previousAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
@@ -32,55 +37,8 @@ after(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-test("lists auto-discovered top-level extensions", async () => {
-  const response = await GET(new Request(`http://localhost/api/plugins?cwd=${encodeURIComponent(cwd)}`));
-  const body = await response.json();
-
-  assert.equal(response.status, 200);
-  assert.deepEqual(body.packages, []);
-  const [rtk] = body.standaloneExtensions;
-  assert.equal(body.standaloneExtensions.length, 1);
-  assert.equal(rtk.name, "rtk");
-  assert.equal(rtk.relativePath, "extensions/rtk.ts");
-  assert.equal(rtk.scope, "global");
-  assert.equal(rtk.enabled, true);
-  assert.deepEqual(rtk.files, [{ path: join(agentDir, "extensions", "rtk.ts"), relativePath: "rtk.ts" }]);
-  assert.equal(body.totals.extensions, 1);
-});
-
-test("reports the package description from package.json", async () => {
-  const packageDir = join(root, "pkg-with-description");
-  await mkdir(join(packageDir, "extensions"), { recursive: true });
-  await writeFile(join(packageDir, "package.json"), JSON.stringify({
-    name: "pkg-with-description",
-    version: "1.2.3",
-    description: "Adds descriptions to the Plugins panel.",
-  }));
-  await writeFile(join(packageDir, "extensions", "index.ts"), "export default () => {};\n");
-  await writeFile(join(agentDir, "settings.json"), JSON.stringify({ packages: [packageDir] }));
-
-  const response = await GET(new Request(`http://localhost/api/plugins?cwd=${encodeURIComponent(cwd)}`));
-  const body = await response.json();
-
-  assert.equal(response.status, 200);
-  const installed = body.packages.find((pkg) => pkg.source === packageDir);
-  assert.ok(installed, "configured package is listed");
-  assert.equal(installed.description, "Adds descriptions to the Plugins panel.");
-});
-
-async function makePackage(name) {
-  const packageDir = join(root, name);
-  await mkdir(join(packageDir, "extensions"), { recursive: true });
-  await writeFile(join(packageDir, "package.json"), JSON.stringify({ name, version: "1.0.0" }));
-  await writeFile(join(packageDir, "extensions", "index.ts"), "export default () => {};\n");
-  return packageDir;
-}
-
-const off = { extensions: [], skills: [], prompts: [], themes: [] };
-const settingsPath = join(agentDir, "settings.json");
-
-async function readPackages() {
-  return JSON.parse(await readFile(settingsPath, "utf8")).packages;
+function getListing(projectCwd = cwd) {
+  return GET(new Request(`http://localhost/api/plugins?cwd=${encodeURIComponent(projectCwd)}`));
 }
 
 function postPlugins(body, projectCwd = cwd) {
@@ -91,125 +49,220 @@ function postPlugins(body, projectCwd = cwd) {
   }));
 }
 
-test("bulk disable writes every listed package and reports each one", async () => {
-  const [alpha, beta, gamma] = await Promise.all(["bulk-alpha", "bulk-beta", "bulk-gamma"].map(makePackage));
-  await writeFile(settingsPath, JSON.stringify({
-    packages: [alpha, { source: beta, ...off }, gamma],
-  }));
+async function writeJson(path, value) {
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, JSON.stringify(value));
+}
 
-  const response = await postPlugins({
-    action: "disable",
-    packages: [
-      { source: alpha, scope: "global" },
-      { source: beta, scope: "global" },
-      { source: "npm:removed-since-load", scope: "global" },
+/** Writes an omp plugin package and records it in the user plugins root's package.json and runtime lock. */
+async function installNpmPlugin(name, { enabled = true } = {}) {
+  const pluginsRoot = getPluginsDir();
+  await writeJson(join(pluginsRoot, "node_modules", name, "package.json"), { name, version: "1.0.0", omp: {} });
+  const manifestPath = join(pluginsRoot, "package.json");
+  const lockPath = join(pluginsRoot, "omp-plugins.lock.json");
+  const manifest = await readJson(manifestPath).catch(() => ({ name: "omp-plugins", dependencies: {} }));
+  const lock = await readJson(lockPath).catch(() => ({ plugins: {}, settings: {} }));
+  manifest.dependencies[name] = "1.0.0";
+  lock.plugins[name] = { version: "1.0.0", enabledFeatures: null, enabled };
+  await writeJson(manifestPath, manifest);
+  await writeJson(lockPath, lock);
+}
+
+async function readJson(path) {
+  return JSON.parse(await readFile(path, "utf8"));
+}
+
+const readLock = () => readJson(join(getPluginsDir(), "omp-plugins.lock.json"));
+
+function marketplaceEntry(scope, enabled) {
+  const entry = {
+    scope,
+    installPath: join(root, "cache", scope),
+    version: "2.0.0",
+    installedAt: "2026-01-01T00:00:00Z",
+    lastUpdated: "2026-01-01T00:00:00Z",
+  };
+  return enabled === undefined ? entry : { ...entry, enabled };
+}
+
+const writeRegistry = (path, plugins) => writeJson(path, { version: 2, plugins });
+const userRegistryPath = () => getInstalledPluginsRegistryPath();
+const projectRegistryPath = (project) => join(project, ".omp", "plugins", "installed_plugins.json");
+
+let projectCount = 0;
+async function makeProject() {
+  const project = join(root, `plugin-project-${projectCount++}`);
+  await mkdir(join(project, ".omp"), { recursive: true });
+  allowFileRoot(project);
+  // The project's plugin registry and overrides need an explicit trust decision.
+  const status = await getProjectTrustStatus(project, resolveAgentDir());
+  await setProjectTrustDecision(project, resolveAgentDir(), status.projectRoot, "always-trust", randomUUID());
+  return project;
+}
+
+const rowOf = (body, key, scope) => body.plugins.find((plugin) => (plugin.name ?? plugin.id) === key && (scope === undefined || plugin.scope === scope));
+
+async function assertNoSettingsJson() {
+  await assert.rejects(readFile(join(agentDir, "settings.json"), "utf8"), { code: "ENOENT" });
+}
+
+beforeEach(async () => {
+  await rm(getPluginsDir(), { recursive: true, force: true });
+  await rm(userRegistryPath(), { force: true });
+  await clearPluginCaches(cwd);
+});
+
+test("lists auto-discovered top-level extensions", async () => {
+  const response = await getListing();
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(body.plugins, []);
+  const [rtk] = body.standaloneExtensions;
+  assert.equal(body.standaloneExtensions.length, 1);
+  assert.equal(rtk.name, "rtk");
+  assert.equal(rtk.relativePath, "extensions/rtk.ts");
+  assert.equal(rtk.scope, "global");
+  assert.equal(rtk.enabled, true);
+  assert.deepEqual(rtk.files, [{ path: join(agentDir, "extensions", "rtk.ts"), relativePath: "rtk.ts" }]);
+});
+
+test("lists the SDK's npm and marketplace plugins and ignores a legacy settings.json packages list", async () => {
+  await installNpmPlugin("listed-npm");
+  await writeFile(join(agentDir, "settings.json"), JSON.stringify({ packages: ["npm:legacy-only"] }));
+  const project = await makeProject();
+  await writeRegistry(userRegistryPath(), { "listed@market": [marketplaceEntry("user")] });
+  await writeRegistry(projectRegistryPath(project), { "project-only@market": [marketplaceEntry("project")] });
+
+  const body = await (await getListing(project)).json();
+  await rm(join(agentDir, "settings.json"));
+
+  assert.deepEqual(
+    body.plugins.map(({ kind, name, id, scope, effective }) => ({ kind, name, id, scope, effective })),
+    [
+      { kind: "npm", name: "listed-npm", id: undefined, scope: undefined, effective: true },
+      { kind: "marketplace", name: undefined, id: "project-only@market", scope: "project", effective: true },
+      { kind: "marketplace", name: undefined, id: "listed@market", scope: "user", effective: true },
     ],
-  });
-  const body = await response.json();
-
-  assert.equal(response.status, 200);
-  assert.deepEqual(body.results, [
-    { source: alpha, scope: "global" },
-    { source: beta, scope: "global" },
-    { source: "npm:removed-since-load", scope: "global", error: "Package is not configured" },
-  ]);
-  // gamma was not listed, so the bulk write leaves it alone.
-  assert.deepEqual(await readPackages(), [{ source: alpha, ...off }, { source: beta, ...off }, gamma]);
-  const disabled = Object.fromEntries(body.packages.map((pkg) => [pkg.source, pkg.disabled]));
-  assert.deepEqual(disabled, { [alpha]: true, [beta]: true, [gamma]: false });
+  );
 });
 
-test("bulk enable restores disabled packages and keeps a filtered one's filters", async () => {
-  const [alpha, beta] = await Promise.all(["bulk-alpha", "bulk-beta"].map(makePackage));
-  const filtered = { source: beta, extensions: ["extensions/index.ts"] };
-  await writeFile(settingsPath, JSON.stringify({ packages: [{ source: alpha, ...off }, filtered] }));
+test("an npm plugin switches in the user lock, and the answer already reflects the change", async () => {
+  await installNpmPlugin("npm-switch");
+  await getListing();
 
-  const response = await postPlugins({
-    action: "enable",
-    packages: [{ source: alpha, scope: "global" }, { source: beta, scope: "global" }],
-  });
-  const body = await response.json();
+  const disabled = await postPlugins({ action: "disable", source: "npm-switch", scope: "global" });
+  const disabledBody = await disabled.json();
+  assert.equal(disabled.status, 200);
+  assert.equal((await readLock()).plugins["npm-switch"].enabled, false);
+  assert.deepEqual(
+    { globalEnabled: rowOf(disabledBody, "npm-switch").globalEnabled, effective: rowOf(disabledBody, "npm-switch").effective },
+    { globalEnabled: false, effective: false },
+  );
 
-  assert.equal(response.status, 200);
-  assert.deepEqual(body.results.map((result) => result.error), [undefined, undefined]);
-  assert.deepEqual(await readPackages(), [alpha, filtered]);
+  const enabled = await postPlugins({ action: "enable", source: "npm-switch", scope: "global" });
+  const enabledBody = await enabled.json();
+  assert.equal(enabled.status, 200);
+  assert.equal((await readLock()).plugins["npm-switch"].enabled, true);
+  assert.equal(rowOf(enabledBody, "npm-switch").effective, true);
+  await assertNoSettingsJson();
 });
 
-test("bulk toggles refuse an untrusted project's packages without stopping global ones", async () => {
-  const alpha = await makePackage("bulk-alpha");
-  const untrusted = join(root, "untrusted-project");
+test("a marketplace plugin switches only in the registry of the requested scope", async () => {
+  const project = await makeProject();
+  await writeRegistry(userRegistryPath(), { "shared@market": [marketplaceEntry("user")] });
+  await writeRegistry(projectRegistryPath(project), { "shared@market": [marketplaceEntry("project")] });
+  const enabledIn = async (path) => (await readJson(path)).plugins["shared@market"][0].enabled;
+
+  const user = await postPlugins({ action: "disable", source: "shared@market", scope: "global" }, project);
+  const userBody = await user.json();
+  assert.equal(user.status, 200);
+  assert.equal(await enabledIn(userRegistryPath()), false);
+  assert.equal(await enabledIn(projectRegistryPath(project)), undefined);
+  assert.equal(rowOf(userBody, "shared@market", "user").entryEnabled, false);
+  assert.equal(rowOf(userBody, "shared@market", "project").entryEnabled, true);
+
+  const projectOff = await postPlugins({ action: "disable", source: "shared@market", scope: "project" }, project);
+  assert.equal(projectOff.status, 200);
+  assert.equal(await enabledIn(projectRegistryPath(project)), false);
+  assert.equal(await enabledIn(userRegistryPath()), false);
+
+  const projectOn = await postPlugins({ action: "enable", source: "shared@market", scope: "project" }, project);
+  const projectOnBody = await projectOn.json();
+  assert.equal(projectOn.status, 200);
+  assert.equal(await enabledIn(projectRegistryPath(project)), true);
+  assert.equal(rowOf(projectOnBody, "shared@market", "project").effective, true);
+  await assertNoSettingsJson();
+});
+
+test("a project override of an npm plugin is shown and cannot be edited through the route", async () => {
+  await installNpmPlugin("overridden");
+  const project = await makeProject();
+  const overridesPath = join(project, ".omp", "plugin-overrides.json");
+  await writeJson(overridesPath, { disabled: ["overridden"] });
+  const overrides = await readFile(overridesPath, "utf8");
+  const lock = await readFile(join(getPluginsDir(), "omp-plugins.lock.json"), "utf8");
+
+  const listed = rowOf(await (await getListing(project)).json(), "overridden");
+  assert.deepEqual(
+    { globalEnabled: listed.globalEnabled, projectDisabled: listed.projectDisabled, effective: listed.effective },
+    { globalEnabled: true, projectDisabled: true, effective: false },
+  );
+
+  for (const action of ["enable", "disable"]) {
+    const refused = await postPlugins({ action, source: "overridden", scope: "project" }, project);
+    assert.equal(refused.status, 409);
+  }
+  assert.equal(await readFile(overridesPath, "utf8"), overrides);
+  assert.equal(await readFile(join(getPluginsDir(), "omp-plugins.lock.json"), "utf8"), lock);
+
+  const globalOff = await postPlugins({ action: "disable", source: "overridden", scope: "global" }, project);
+  assert.equal(globalOff.status, 200);
+  assert.equal((await readLock()).plugins.overridden.enabled, false);
+  assert.equal(await readFile(overridesPath, "utf8"), overrides);
+});
+
+test("an unknown plugin is a 404 and changes nothing", async () => {
+  const project = await makeProject();
+  await installNpmPlugin("known-npm");
+  await writeRegistry(userRegistryPath(), { "user-only@market": [marketplaceEntry("user")] });
+  const registry = await readFile(userRegistryPath(), "utf8");
+  const lock = await readFile(join(getPluginsDir(), "omp-plugins.lock.json"), "utf8");
+
+  const refusals = [
+    { source: "missing-npm", scope: "global" },
+    { source: "missing-npm", scope: "project" },
+    { source: "missing@market", scope: "global" },
+    { source: "user-only@market", scope: "project" },
+  ];
+  for (const refusal of refusals) {
+    const response = await postPlugins({ action: "disable", ...refusal }, project);
+    assert.equal(response.status, 404, JSON.stringify(refusal));
+  }
+  assert.equal(await readFile(userRegistryPath(), "utf8"), registry);
+  assert.equal(await readFile(join(getPluginsDir(), "omp-plugins.lock.json"), "utf8"), lock);
+});
+
+test("an untrusted project's plugins are not listed and cannot be switched, while user scope still works", async () => {
+  const untrusted = join(root, "untrusted-plugins-project");
   await mkdir(join(untrusted, ".pi"), { recursive: true });
-  const projectSettings = JSON.stringify({ packages: ["npm:project-only"] });
-  await writeFile(join(untrusted, ".pi", "settings.json"), projectSettings);
+  await writeFile(join(untrusted, ".pi", "settings.json"), "{}");
   allowFileRoot(untrusted);
-  await writeFile(settingsPath, JSON.stringify({ packages: [alpha] }));
+  await writeRegistry(userRegistryPath(), { "user-plugin@market": [marketplaceEntry("user")] });
+  await writeRegistry(projectRegistryPath(untrusted), { "project-plugin@market": [marketplaceEntry("project")] });
+  const projectRegistry = await readFile(projectRegistryPath(untrusted), "utf8");
 
-  const response = await postPlugins({
-    action: "disable",
-    packages: [{ source: alpha, scope: "global" }, { source: "npm:project-only", scope: "project" }],
-  }, untrusted);
-  const body = await response.json();
+  const listed = await (await getListing(untrusted)).json();
+  assert.deepEqual(listed.plugins.map((plugin) => plugin.id), ["user-plugin@market"]);
 
-  assert.equal(response.status, 200);
-  assert.equal(body.results[0].error, undefined);
-  assert.match(body.results[1].error, /must be trusted/);
-  assert.deepEqual(await readPackages(), [{ source: alpha, ...off }]);
-  assert.equal(await readFile(join(untrusted, ".pi", "settings.json"), "utf8"), projectSettings);
-});
+  const refused = await postPlugins({ action: "disable", source: "project-plugin@market", scope: "project" }, untrusted);
+  assert.equal(refused.status, 403);
+  assert.equal(await readFile(projectRegistryPath(untrusted), "utf8"), projectRegistry);
 
-test("bulk toggles report a settings file the SDK could not load instead of success", async () => {
-  const alpha = await makePackage("bulk-alpha");
-  await writeFile(settingsPath, `{ "packages": ["${alpha}"]`);
-
-  const response = await postPlugins({ action: "disable", packages: [{ source: alpha, scope: "global" }] });
-  const body = await response.json();
-
-  assert.equal(response.status, 200);
-  assert.ok(body.results[0].error.startsWith(settingsPath), body.results[0].error);
-  assert.equal(await readFile(settingsPath, "utf8"), `{ "packages": ["${alpha}"]`);
-  await writeFile(settingsPath, JSON.stringify({ packages: [] }));
-});
-
-test("bulk toggles reject malformed package lists and other actions", async () => {
-  const notAList = await postPlugins({ action: "disable", packages: "npm:x" });
-  assert.equal(notAList.status, 400);
-  const missingSource = await postPlugins({ action: "disable", packages: [{ scope: "global" }] });
-  assert.equal(missingSource.status, 400);
-  const remove = await postPlugins({ action: "remove", packages: [{ source: "npm:x", scope: "global" }] });
-  assert.equal(remove.status, 400);
-});
-
-test("bulk disable preserves resource filters and disables autoload-only packages", async () => {
-  const [alpha, beta] = await Promise.all(["bulk-alpha", "bulk-beta"].map(makePackage));
-  const autoloadOnly = { source: alpha, autoload: false };
-  const filtered = { source: beta, extensions: ["extensions/index.ts"] };
-  await writeFile(settingsPath, JSON.stringify({ packages: [autoloadOnly, filtered] }));
-
-  const response = await postPlugins({
-    action: "disable",
-    packages: [{ source: alpha, scope: "global" }, { source: beta, scope: "global" }],
-  });
-  const body = await response.json();
-
-  assert.equal(response.status, 200);
-  assert.equal(body.results[0].error, undefined);
-  assert.match(body.results[1].error, /resource filters/);
-  // Disabling would have emptied its lists, and enabling cannot restore them.
-  assert.deepEqual(await readPackages(), [{ ...autoloadOnly, ...off }, filtered]);
-});
-
-test("enabling keeps an entry's own settings such as autoload", async () => {
-  const [alpha, beta] = await Promise.all(["bulk-alpha", "bulk-beta"].map(makePackage));
-  await writeFile(settingsPath, JSON.stringify({
-    packages: [{ source: alpha, autoload: false, ...off }, { source: beta, autoload: false, ...off }],
-  }));
-
-  const single = await postPlugins({ action: "enable", source: alpha, scope: "global" });
-  assert.equal(single.status, 200);
-  const bulk = await postPlugins({ action: "enable", packages: [{ source: beta, scope: "global" }] });
-  assert.equal(bulk.status, 200);
-
-  assert.deepEqual(await readPackages(), [{ source: alpha, autoload: false }, { source: beta, autoload: false }]);
+  const userScope = await postPlugins({ action: "disable", source: "user-plugin@market", scope: "global" }, untrusted);
+  assert.equal(userScope.status, 200);
+  assert.equal((await readJson(userRegistryPath())).plugins["user-plugin@market"][0].enabled, false);
+  assert.equal(await readFile(join(untrusted, ".pi", "settings.json"), "utf8"), "{}");
 });
 
 const globalConfigPath = join(agentDir, "config.yml");

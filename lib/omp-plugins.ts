@@ -1,5 +1,5 @@
 /**
- * Reads installed omp plugins and their effective enablement through the omp SDK's plugin managers.
+ * Reads installed omp plugins with their effective state and switches them on or off through the SDK's plugin managers.
  * An untrusted project contributes no plugins, registry or overrides.
  */
 import { readFile } from "node:fs/promises";
@@ -16,6 +16,7 @@ import {
   resolveActiveProjectRegistryPath,
   resolveOrDefaultProjectRegistryPath,
 } from "@oh-my-pi/pi-coding-agent/discovery/helpers";
+import { setInstalledPluginEnabled } from "@oh-my-pi/pi-coding-agent/extensibility/plugins/toggle";
 import { getAgentDir, getProjectPluginOverridesPath } from "@oh-my-pi/pi-utils";
 import type { InstalledPluginInfo, InstalledPluginsResponse } from "@/lib/api-types";
 
@@ -87,4 +88,22 @@ export async function readInstalledPlugins(
 export async function clearPluginCaches(cwd: string): Promise<void> {
   const projectRegistryPath = await resolveActiveProjectRegistryPath(cwd);
   clearPluginRootsAndCaches(projectRegistryPath ? [projectRegistryPath] : undefined);
+}
+
+/**
+ * Switches an installed plugin as `omp plugin enable|disable` does: a marketplace id in the given registry scope,
+ * any other name in the user runtime lock, where `scope` does not apply.
+ */
+export async function setPluginEnabled(
+  cwd: string,
+  { name, enabled, scope, projectTrusted }: { name: string; enabled: boolean; scope: "user" | "project"; projectTrusted: boolean },
+): Promise<void> {
+  const marketplace = createMarketplaceManager(projectTrusted ? await resolveOrDefaultProjectRegistryPath(cwd) : undefined);
+  await setInstalledPluginEnabled(name, {
+    enabled,
+    scope,
+    marketplaceIds: new Set((await marketplace.listInstalledPlugins()).map((plugin) => plugin.id)),
+    marketplace,
+    npm: new PluginManager(getAgentDir()),
+  });
 }
