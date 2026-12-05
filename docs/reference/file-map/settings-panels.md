@@ -5,10 +5,12 @@ Files that the reference doc [settings-panels.md](../settings-panels.md) names. 
 ```
 components/AgentDetail.tsx         Settings › Agents detail: one agent's enabled switch, model, prewalk, advisor, request budget, service tier, compaction limit and account pool.
 components/AgentsConfig.tsx        Settings › Agents: lists the agents omp discovers and edits each one's task.* settings, one entry at a time, globally or in the project's config.
+components/MarketplacesPanel.tsx   Lists, adds, refreshes and removes omp marketplaces, and browses one marketplace's catalog to install, upgrade and uninstall its plugins.
 components/SettingsUi.tsx          A set of React components that build the shell, sidebar, detail pane, and scope controls for a settings dialog or embedded configuration panel.
 components/SkillSourcesPanel.tsx   Edits omp's skills.* discovery settings (master switch, source folders, ignore, allow and load-on-demand lists) globally or per project.
 components/SkillsConfig.tsx        Modal for loaded/search/installable skills, and the skill sources that decide which skills load.
 components/StructuredSettings.tsx  Edits a structured omp setting inside a settings row: key-value rows for a record, or JSON text for a list or nested record; the user saves explicitly.
+components/marketplace-helpers.ts  Searches a marketplace catalog and matches its plugins with the installed marketplace plugins and the available updates.
 components/settings-ui-helpers.ts  Filters the rows a group switch would change and builds the reload key for project trust state.
 lib/agent-settings.ts              Lists the agents omp discovers with their per-agent task.* settings, and writes one agent's entry at a time in the global or a project's config.
 lib/display-path.ts                Display-only path shortening for the settings panels.

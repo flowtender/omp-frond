@@ -567,6 +567,10 @@
   color: var(--text-dim);
 }
 
+.config-sidebar-text.is-accent {
+  color: var(--accent);
+}
+
 .config-sidebar-message {
   padding: 10px 8px;
   color: var(--text-muted);
@@ -971,6 +975,131 @@
   color: #ef4444;
   font-size: 12px;
   white-space: pre-wrap;
+}
+
+/* Settings › Plugins › Marketplaces (components/MarketplacesPanel.tsx). A row's
+   actions wrap under its text on a phone instead of narrowing it, and a long
+   source or plugin name breaks anywhere, so no row widens the pane. */
+.marketplace-add-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.marketplace-add-row .config-add-source-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.marketplace-hint {
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.marketplace-message {
+  color: #16a34a;
+  font-size: 12px;
+}
+
+.marketplace-list,
+.marketplace-plugin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.marketplace-row,
+.marketplace-plugin {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-panel);
+}
+
+.marketplace-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.marketplace-row-info {
+  display: flex;
+  flex: 1 1 14em;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.marketplace-row-name {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.marketplace-row-source {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.marketplace-row-meta,
+.marketplace-plugin-meta,
+.marketplace-plugin-version {
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.marketplace-plugin {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.marketplace-plugin-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.marketplace-plugin-name {
+  min-width: 0;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.marketplace-plugin-description {
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.marketplace-plugin-installed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.marketplace-plugin-installed-version {
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.marketplace-badge {
+  padding: 1px 7px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 11px;
 }
 
 .config-notice {

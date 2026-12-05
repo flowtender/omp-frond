@@ -1,12 +1,13 @@
 "use client";
 
-/** Modal for installed omp plugins. */
+/** Lists the installed omp plugins and standalone extensions, installs npm plugins, and opens the marketplaces pane. */
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { RuntimeSessionBinding } from "@/lib/agent-client";
 import { useSessionReload } from "@/hooks/useSessionReload";
 import type {
   InstalledPluginInfo,
+  MarketplacePluginUpdateInfo,
   PluginScope,
   PluginsResponse,
   PluginStandaloneExtensionInfo,
@@ -50,9 +51,19 @@ import {
 } from "./SettingsUi";
 import { itemsToSwitch, projectTrustReloadKey } from "./settings-ui-helpers";
 import { ExtensionSourcePane } from "./ExtensionSourcePane";
+import {
+  MarketplacesPanel,
+  changeMarketplacePlugin,
+  fetchMarketplaceUpdates,
+  withChatNote,
+  type MarketplacePluginChange,
+} from "./MarketplacesPanel";
+import { marketplaceUpdate, type ChatApply } from "./marketplace-helpers";
 
 type PluginStatus = "loaded" | "disabled" | "shadowed" | "disabledByProject";
 type PluginAction = "install" | "uninstall" | "upgrade" | "disable" | "enable";
+/** What the detail side shows: the selected resource, the npm add form or the marketplaces. */
+type Pane = "resource" | "add" | "marketplaces";
 type Translate = ReturnType<typeof useI18n>["t"];
 
 const REGISTRATION_KINDS = ["hooks", "commands", "tools", "shortcuts", "flags"] as const;
@@ -129,10 +140,16 @@ function kindLabel(plugin: InstalledPluginInfo, t: Translate): string {
   return t(plugin.scope === "project" ? "plugins.kind.marketplaceProject" : "plugins.kind.marketplaceUser");
 }
 
-/** What a sidebar row adds to the plugin's name: why it is not loaded when the cause is not its own switch (the narrow sidebar has no room for the kind too), else its kind. */
-function sidebarHint(plugin: InstalledPluginInfo, t: Translate): string {
+/** What a sidebar row adds to the plugin's name: why it is not loaded when the cause is not its own switch, else an available update, else its kind (the narrow sidebar has no room for more than one). */
+function sidebarHint(plugin: InstalledPluginInfo, update: MarketplacePluginUpdateInfo | undefined, t: Translate): string {
   const status = pluginStatus(plugin);
-  return status === "shadowed" || status === "disabledByProject" ? statusLabel(status, t) : kindLabel(plugin, t);
+  if (status === "shadowed" || status === "disabledByProject") return statusLabel(status, t);
+  return update ? t("plugins.updateBadge") : kindLabel(plugin, t);
+}
+
+/** The upgrade the catalog offers for a marketplace plugin. */
+function pluginUpdate(plugin: InstalledPluginInfo, updates: readonly MarketplacePluginUpdateInfo[]): MarketplacePluginUpdateInfo | undefined {
+  return plugin.kind === "marketplace" ? marketplaceUpdate(updates, plugin.id, plugin.scope) : undefined;
 }
 
 function versionSummary(plugin: InstalledPluginInfo, t: Translate): string {
@@ -225,14 +242,18 @@ function PackageDetail({
   actionMessage,
   sessionId,
   onAction,
+  update,
+  onMarketplaceChange,
   onReloadSession,
 }: {
   pkg: InstalledPluginInfo;
+  update: MarketplacePluginUpdateInfo | undefined;
   busyKey: string | null;
   actionError: string | null;
   actionMessage: string | null;
   sessionId: string | null;
   onAction: (action: PluginAction, pkg: InstalledPluginInfo) => void;
+  onMarketplaceChange: (key: string, change: MarketplacePluginChange) => void;
   onReloadSession: () => void;
 }) {
   const { t } = useI18n();
@@ -243,6 +264,14 @@ function PackageDetail({
   const status = pluginStatus(pkg);
   const installedPath = pkg.kind === "npm" ? pkg.path : pkg.installPath;
   const reloadReasonId = useId();
+  const upgrade = () => {
+    if (pkg.kind === "npm") onAction("upgrade", pkg);
+    else if (update) onMarketplaceChange(`upgrade:${key}`, { action: "upgrade", update });
+  };
+  const uninstall = () => {
+    if (pkg.kind === "npm") onAction("uninstall", pkg);
+    else onMarketplaceChange(`uninstall:${key}`, { action: "uninstall", plugin: pkg });
+  };
 
   return (
     <ConfigDetailStack>
@@ -265,10 +294,10 @@ function PackageDetail({
           </ConfigDetailHeaderInfo>
 
           <ConfigDetailActions>
-            {pkg.kind === "npm" && (
+            {(pkg.kind === "npm" || update) && (
               <ConfigButton
                 size="small"
-                onClick={() => onAction("upgrade", pkg)}
+                onClick={upgrade}
                 disabled={busy || reloadBusy}
               >
                 {busyKey === `upgrade:${key}` ? t("plugins.upgrading") : t("plugins.upgrade")}
@@ -282,16 +311,14 @@ function PackageDetail({
             >
                {reloadBusy ? t("i18n.reloading") : t("i18n.reloadSession")}
             </ConfigButton>
-            {pkg.kind === "npm" && (
-              <ConfigButton
-                variant="danger"
-                size="small"
-                onClick={() => onAction("uninstall", pkg)}
-                disabled={busy || reloadBusy}
-              >
-                {busyKey === `uninstall:${key}` ? t("plugins.uninstalling") : t("plugins.uninstall")}
-              </ConfigButton>
-            )}
+            <ConfigButton
+              variant="danger"
+              size="small"
+              onClick={uninstall}
+              disabled={busy || reloadBusy}
+            >
+              {busyKey === `uninstall:${key}` ? t("plugins.uninstalling") : t("plugins.uninstall")}
+            </ConfigButton>
             <ConfigSwitch
               checked={enabled}
               loading={busy || reloadBusy}
@@ -318,6 +345,11 @@ function PackageDetail({
         <ConfigDetailGridRow label={t("i18n.version")} tone="plain">
           {versionSummary(pkg, t)}
         </ConfigDetailGridRow>
+        {update && (
+          <ConfigDetailGridRow label={t("plugins.updateAvailableLabel")} tone="plain">
+            {update.from} → {update.to}
+          </ConfigDetailGridRow>
+        )}
         <ConfigDetailGridRow label={t("i18n.installedPath")} tone={installedPath ? "muted" : "error"} mono>
           {installedPath ? shortenPath(installedPath) : t("i18n.notFound")}
         </ConfigDetailGridRow>
@@ -505,7 +537,8 @@ export function PluginsConfig({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(() => getLastSettingsSelection("plugins", cwd));
-  const [addMode, setAddMode] = useState(false);
+  const [pane, setPane] = useState<Pane>("resource");
+  const [updates, setUpdates] = useState<MarketplacePluginUpdateInfo[]>([]);
   const [installSource, setInstallSource] = useState("");
   // npm and git plugins install for the user only, so the install form has no scope to choose.
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -535,11 +568,13 @@ export function PluginsConfig({
     setError(null);
     setGroupStatus(null);
     try {
+      const pendingUpdates = fetchMarketplaceUpdates(cwd);
       const res = await fetch(`/api/plugins?cwd=${encodeURIComponent(cwd)}`);
       const next = (await res.json()) as PluginsResponse & { error?: string };
       if (!res.ok || next.error) throw new Error(next.error ?? `HTTP ${res.status}`);
       setData(next);
-      setAddMode((current) => firstResourceKey(next) === null || current);
+      setUpdates(await pendingUpdates);
+      setPane((current) => (current === "resource" && firstResourceKey(next) === null ? "add" : current));
       setSelected((current) => {
         const stillThere = next.plugins.some((pkg) => packageKey(pkg) === current)
           || next.standaloneExtensions.some((extension) => extensionKey(extension) === current);
@@ -573,6 +608,36 @@ export function PluginsConfig({
     if (selected) setLastSettingsSelection("plugins", selected, cwd);
   }, [cwd, selected]);
 
+  const sessionReload = useSessionReload({ sessionId, runtimeId, openingId, onRuntimeIdentity, onReloaded });
+
+  // A marketplace change reaches the open chat as omp's `/marketplace` does: through a plugin reload, which asks
+  // first while the chat's prompt cache is warm.
+  const applyPluginChange = useCallback(async (): Promise<ChatApply> => {
+    await loadPlugins();
+    if (!sessionId) return "no-chat";
+    return (await sessionReload.reload()) ? "applied" : "pending";
+  }, [loadPlugins, sessionId, sessionReload]);
+
+  const refreshUpdates = useCallback(async () => {
+    setUpdates(await fetchMarketplaceUpdates(cwd));
+  }, [cwd]);
+
+  const runMarketplaceChange = useCallback(async (key: string, change: MarketplacePluginChange) => {
+    setBusyKey(key);
+    setActionError(null);
+    setActionMessage(null);
+    setGroupStatus(null);
+    try {
+      const done = await changeMarketplacePlugin(cwd, change, t);
+      setActionMessage(done);
+      setActionMessage(withChatNote(done, await applyPluginChange(), t));
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyKey(null);
+    }
+  }, [applyPluginChange, cwd, t]);
+
   const runAction = useCallback(async (action: PluginAction, pkg: InstalledPluginInfo) => {
     const key = packageKey(pkg);
     setBusyKey(`${action}:${key}`);
@@ -591,7 +656,7 @@ export function PluginsConfig({
       if (action === "uninstall") {
         const nextKey = firstResourceKey(next);
         setSelected(nextKey);
-        if (nextKey === null) setAddMode(true);
+        if (nextKey === null) setPane("add");
         setActionMessage(t("i18n.packageRemoved"));
       } else if (action === "upgrade" && next.upgrade) {
         setActionMessage(next.upgrade.changed
@@ -736,7 +801,7 @@ export function PluginsConfig({
       setData(next);
       const installed = findInstalledPackage(next.plugins, source);
       setSelected(installed ? packageKey(installed) : firstResourceKey(next));
-      setAddMode(false);
+      setPane("resource");
       setInstallSource("");
       setActionMessage(t("i18n.packageInstalled"));
     } catch (err) {
@@ -746,7 +811,6 @@ export function PluginsConfig({
     }
   }, [cwd, installSource, t]);
 
-  const sessionReload = useSessionReload({ sessionId, runtimeId, openingId, onRuntimeIdentity, onReloaded });
   const reloadSession = useCallback(async () => {
     if (!sessionId) return;
     setBusyKey("reload");
@@ -814,7 +878,8 @@ export function PluginsConfig({
                         )}
                         {group.packages.map((pkg) => {
                           const key = packageKey(pkg);
-                          const isSelected = !addMode && selected === key;
+                          const update = pluginUpdate(pkg, updates);
+                          const isSelected = pane === "resource" && selected === key;
                           return (
                             <ConfigSidebarItem
                               key={key}
@@ -822,7 +887,7 @@ export function PluginsConfig({
                               title={pluginSource(pkg)}
                               onClick={() => {
                                 setSelected(key);
-                                setAddMode(false);
+                                setPane("resource");
                                 setActionError(null);
                                 setActionMessage(null);
                               }}
@@ -831,8 +896,8 @@ export function PluginsConfig({
                               <ConfigSidebarText className={`is-grow${pkg.effective ? "" : " is-muted"}`}>
                                 {pluginSource(pkg)}
                               </ConfigSidebarText>
-                              <ConfigSidebarText className="is-muted">
-                                {sidebarHint(pkg, t)}
+                              <ConfigSidebarText className={`is-muted${update ? " is-accent" : ""}`}>
+                                {sidebarHint(pkg, update, t)}
                               </ConfigSidebarText>
                             </ConfigSidebarItem>
                           );
@@ -843,11 +908,11 @@ export function PluginsConfig({
                           return (
                             <ConfigSidebarItem
                               key={key}
-                              active={!addMode && selected === key}
+                              active={pane === "resource" && selected === key}
                               title={extension.path}
                               onClick={() => {
                                 setSelected(key);
-                                setAddMode(false);
+                                setPane("resource");
                                 setActionError(null);
                                 setActionMessage(null);
                               }}
@@ -869,20 +934,31 @@ export function PluginsConfig({
               )}
             </ConfigSidebarList>
             <ConfigListAction
-                active={addMode}
+                active={pane === "add"}
                 onClick={() => {
-                  setAddMode(true);
+                  setPane("add");
                   setActionError(null);
                   setActionMessage(null);
                 }}
               >
                  {t("i18n.addPlugin")}
             </ConfigListAction>
+            <ConfigListAction
+                active={pane === "marketplaces"}
+                icon={<path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" />}
+                onClick={() => {
+                  setPane("marketplaces");
+                  setActionError(null);
+                  setActionMessage(null);
+                }}
+              >
+                 {t("plugins.marketplace.title")}
+            </ConfigListAction>
           </ConfigSidebar>
 
           <ConfigDetail>
             <ConfigDetailStack className="is-fill">
-              {addMode ? (
+              {pane === "add" ? (
               <AddPluginPanel
                 source={installSource}
                 busy={addBusy}
@@ -890,15 +966,25 @@ export function PluginsConfig({
                 onSourceChange={setInstallSource}
                 onInstall={installPlugin}
               />
+            ) : pane === "marketplaces" ? (
+              <MarketplacesPanel
+                cwd={cwd}
+                projectTrusted={projectResourcesLoaded}
+                installed={packages}
+                onCatalogChanged={refreshUpdates}
+                onPluginsChanged={applyPluginChange}
+              />
             ) : loading ? null : selectedPackage ? (
               <PackageDetail
                 key={packageKey(selectedPackage)}
                 pkg={selectedPackage}
                 busyKey={busyKey}
+                update={pluginUpdate(selectedPackage, updates)}
                 actionError={actionError}
                 actionMessage={actionMessage}
                 sessionId={sessionId}
                 onAction={runAction}
+                onMarketplaceChange={runMarketplaceChange}
                 onReloadSession={reloadSession}
               />
               ) : selectedExtension && data ? (
