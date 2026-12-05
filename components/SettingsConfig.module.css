@@ -229,6 +229,17 @@
 .settingNote { color: var(--text-muted); }
 .settingWarning { color: var(--warning); }
 .settingControl { min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.settingRow[data-wide="true"] { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.settingRow[data-wide="true"] .settingControl { flex-wrap: wrap; justify-content: flex-start; }
+
+.structured { flex: 1 0 100%; min-width: 0; display: grid; gap: 8px; }
+.structuredEntry { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 34px; gap: 6px; }
+.structuredEntry .textInput, .structuredEntry .select { min-width: 0; }
+.structuredEmpty { color: var(--text-dim); font: 11px var(--font-mono); }
+.structuredActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.removeEntry { height: 34px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--text-muted); cursor: pointer; font: 15px/1 var(--font-mono); }
+.removeEntry:hover:not(:disabled) { background: var(--bg-hover); color: var(--danger); }
+.removeEntry:disabled { cursor: not-allowed; opacity: .5; }
 
 .select, .textInput, .jsonEditor, .numberInput {
   width: 100%;
@@ -408,6 +419,11 @@
   .scrollContent { padding: 24px 16px 40px; }
   .settingRow { grid-template-columns: 1fr; gap: 10px; }
   .settingControl, .multiSelect { justify-content: flex-start; }
+  .structuredEntry { grid-template-columns: minmax(0, 1fr) 44px; }
+  .structuredEntry > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .structuredEntry > :nth-child(3) { grid-column: 2; grid-row: 1; }
+  .structuredEntry .textInput, .structuredEntry .select, .removeEntry { height: 44px; }
+  .structuredActions button { min-height: 44px; }
   .themeGrid { grid-template-columns: 1fr; }
   .mcpLayout { grid-template-columns: 1fr; }
   .mcpList { min-height: 180px; border-right: 0; border-bottom: 1px solid var(--border); }

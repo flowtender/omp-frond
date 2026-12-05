@@ -46,8 +46,9 @@ import {
   ConfigStatusDot,
 } from "./SettingsUi";
 import { SettingsScopeToggle } from "./SettingsScopeToggle";
+import { CompactionLimitsPane } from "./CompactionLimitsPane";
 
-type Selection = { type: "current" } | { type: "preset"; name: string } | { type: "new" };
+type Selection = { type: "current" } | { type: "compaction" } | { type: "preset"; name: string } | { type: "new" };
 
 type Translate = (key: string, params?: TranslationParams) => string;
 
@@ -524,6 +525,14 @@ export function ModelRolesConfig({ cwd, scope, onScopeChange, session, openingId
     loadPresets().catch((caught: unknown) => setLoadError(errorText(caught)));
   };
 
+  /** A compaction limit changed: the role cards show where omp now compacts. */
+  const compactionLimitsChanged = useCallback(() => {
+    fetch(`/api/model-roles${cwdQuery}`)
+      .then((response) => readJson<ModelRoleSettingsResponse>(response))
+      .then((data) => setRoles(data.roles))
+      .catch((caught: unknown) => setLoadError(errorText(caught)));
+  }, [cwdQuery]);
+
   const activate = async (name: string) => {
     setSelection({ type: "preset", name });
     setActivating(name);
@@ -555,6 +564,9 @@ export function ModelRolesConfig({ cwd, scope, onScopeChange, session, openingId
 
   const detail = (() => {
     if (loading) return null;
+    if (selection.type === "compaction") {
+      return <CompactionLimitsPane cwd={cwd} scope={scope} onChanged={compactionLimitsChanged} />;
+    }
     if (selection.type === "new") {
       return (
         <NewPresetPane
@@ -604,6 +616,12 @@ export function ModelRolesConfig({ cwd, scope, onScopeChange, session, openingId
                   <line x1="4" y1="17" x2="20" y2="17" /><circle cx="15" cy="17" r="2.2" />
                 </svg>
                 <ConfigSidebarText className="is-grow">{t("roles.current")}</ConfigSidebarText>
+              </ConfigSidebarItem>
+              <ConfigSidebarItem active={selection.type === "compaction"} onClick={() => setSelection({ type: "compaction" })}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ color: "var(--text-muted)", flexShrink: 0 }}>
+                  <path d="M4 5h16M4 19h16M12 8v8M9 11l3-3 3 3M9 13l3 3 3-3" />
+                </svg>
+                <ConfigSidebarText className="is-grow">{t("compactionLimits.nav")}</ConfigSidebarText>
               </ConfigSidebarItem>
             </div>
             {loading ? (

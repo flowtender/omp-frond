@@ -1,4 +1,4 @@
-/** Lists project tools, extensions, hooks, MCP configs and prompt-template paths outside the checkout and agent folder that need a trust decision, without reading links that point outside the checkout. */
+/** Lists project tools, extensions, hooks, MCP configs, account policies and prompt-template paths outside the checkout and agent folder that need a trust decision, without reading links that point outside the checkout. */
 
 import { lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -70,6 +70,19 @@ export function listProjectExecutableResources(cwd: string, checkoutRoot: string
     return Object.values(templates).some((path) => typeof path !== "string" || !isExistingPathWithinRoots(expandTilde(path), templateRoots));
   }
 
+  /** A project's `auth.accountPolicies` or `task.agentAccountPools` picks which provider account and credentials a chat or subagent uses; omp reads each from the nested or the dotted key. */
+  function namesAccountSelection(data: Record<string, unknown>): boolean {
+    const section = (name: string): Record<string, unknown> => {
+      const value = data[name];
+      return value !== null && typeof value === "object" ? value as Record<string, unknown> : {};
+    };
+    const hasPolicies = [section("auth").accountPolicies, data["auth.accountPolicies"]].some((policies) => Array.isArray(policies) && policies.length > 0);
+    const hasPools = [section("task").agentAccountPools, data["task.agentAccountPools"]].some(
+      (pools) => pools !== null && typeof pools === "object" && !Array.isArray(pools) && Object.keys(pools).length > 0,
+    );
+    return hasPolicies || hasPools;
+  }
+
   function config(
     path: string,
     kind: ProjectExecutableResource["kind"],
@@ -108,7 +121,9 @@ export function listProjectExecutableResources(cwd: string, checkoutRoot: string
     config(join(dir, ".omp", "config.yml"), "extension", ["extensions"], true);
     config(join(dir, ".omp", "config.yaml"), "extension", ["extensions"], true);
     config(join(dir, ".omp", "config.yml"), "template", [], true, namesTemplateOutsideRoots);
+    config(join(dir, ".omp", "config.yml"), "accountPolicies", [], true, namesAccountSelection);
     config(join(dir, ".omp", "settings.json"), "template", [], false, namesTemplateOutsideRoots);
+    config(join(dir, ".omp", "settings.json"), "accountPolicies", [], false, namesAccountSelection);
     for (const base of [".omp", ".pi", ".claude"]) {
       const path = join(dir, base, "settings.json");
       config(path, "extension", ["extensions", "packages", "enabledPlugins"]);

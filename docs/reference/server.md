@@ -89,6 +89,10 @@ TypeScript half type-checks against — keep the two in sync.
 - A cwd whose directory is gone, such as a finished subagent's worktree, is inferred back to its repository by name: `inferRemovedWorktree()` takes a parent folder named `<repo>-worktrees` and answers `<repo>` when that is a checkout or a bare repository. The session groups under that repository instead of a phantom project row. `/api/models` and `GET /api/worktrees` call `cwdOrInferredRepo()` to swap a missing cwd for that repository before checking it against the allowed roots like any cwd, so the fallback answers only for a project that was already allowed. `POST` and `DELETE /api/worktrees` do not infer: they act on the path they were given.
 - `listWorktrees()` omits worktrees git marks `prunable` and paths that no longer exist.
 
+## Agent settings (`/api/agents`)
+- `worker/api/agents/route.ts` is a worker route like `/api/compaction-limits`: the relay `app/api/[...workerPath]/route.ts` forwards it, and `worker/api.ts` maps the path to the handler. `GET ?cwd=&scope=global|project` answers 400 without `cwd`, and 403 for a `cwd` that `requireAllowedCwd()` refuses (the cwd must exist inside the allowed roots). It lists the agents `discoverAgents()` finds for that project with their per-agent `task.*` settings; see [Settings panels](settings-panels.md#editor-settings) for what the panel shows.
+- `PUT` needs `isApiRequestAllowed()` and a JSON `Content-Type` (415 otherwise), applies the same `cwd` check, and answers 400 for an agent that discovery does not return, an unknown `property`, a value of the wrong type, `enabled` in project scope, or a value the SDK rejects (its message in `error`). A project write goes to `<cwd>/.omp/config.yml` of the checked `cwd` and to no other path.
+
 ## HTTP proxying
 Bun's `fetch` reads `HTTP_PROXY` / `HTTPS_PROXY` **once at process start** and
 never proxies loopback — which is what local providers need. It ignores

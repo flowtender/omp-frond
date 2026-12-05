@@ -1,6 +1,6 @@
 "use client";
 
-/** Modal for loaded/search/installable skills. */
+/** Modal for loaded/search/installable skills, and the skill sources that decide which skills load. */
 
 import { useState, useEffect, useCallback, useLayoutEffect, useRef } from "react";
 import { useI18n } from "@/hooks/useI18n";
@@ -49,6 +49,7 @@ import {
 } from "./SettingsUi";
 import { itemsToSwitch, projectTrustReloadKey } from "./settings-ui-helpers";
 import { MarkdownBody } from "./MarkdownBody";
+import { SkillSourcesPanel } from "./SkillSourcesPanel";
 
 type SkillScope = "global" | "project" | "path";
 type Translate = ReturnType<typeof useI18n>["t"];
@@ -648,6 +649,7 @@ export function SkillsConfig({
   const [bulkGroup, setBulkGroup] = useState<string | null>(null);
   const [groupStatus, setGroupStatus] = useState<{ group: string; error: string } | null>(null);
   const [addMode, setAddMode] = useState(false);
+  const [sourcesMode, setSourcesMode] = useState(false);
   const [updateStatuses, setUpdateStatuses] = useState<Record<string, SkillUpdateResult>>({});
   const [checkingUpdates, setCheckingUpdates] = useState<Set<string>>(new Set());
   const [checkingAll, setCheckingAll] = useState(false);
@@ -655,8 +657,9 @@ export function SkillsConfig({
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [projectResourcesLoaded, setProjectResourcesLoaded] = useState(true);
 
-  const loadSkills = useCallback(async () => {
-    setLoading(true);
+  // `quiet` keeps the list on screen while it loads again after a skill source setting changed.
+  const loadSkills = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await fetch(`/api/skills?cwd=${encodeURIComponent(cwd)}`);
@@ -675,7 +678,7 @@ export function SkillsConfig({
       setError(String(e));
       return [];
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, [cwd]);
 
@@ -941,7 +944,7 @@ export function SkillsConfig({
                   }
                   const renderSkillRow = (skill: Skill) => {
                     const isSelected =
-                      !addMode && selected === skill.filePath;
+                      !addMode && !sourcesMode && selected === skill.filePath;
                     const disabled = skill.disableModelInvocation;
                     return (
                       <ConfigSidebarItem
@@ -950,6 +953,7 @@ export function SkillsConfig({
                         onClick={() => {
                           setSelected(skill.filePath);
                           setAddMode(false);
+                          setSourcesMode(false);
                         }}
                       >
                         <ConfigStatusDot active={!disabled} />
@@ -998,19 +1002,32 @@ export function SkillsConfig({
                 })()
               )}
             </ConfigSidebarList>
-            {/* Add skill button */}
+            {/* Add skill and skill sources buttons */}
             <ConfigListAction
-                onClick={() => setAddMode(true)}
+                onClick={() => { setAddMode(true); setSourcesMode(false); }}
                 active={addMode}
               >
                  {t("i18n.addSkill")}
             </ConfigListAction>
+            <ConfigListAction
+                icon={<><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>}
+                onClick={() => { setSourcesMode(true); setAddMode(false); }}
+                active={sourcesMode}
+              >
+                 {t("skills.sources.open")}
+            </ConfigListAction>
           </ConfigSidebar>
 
-          {/* Right: detail or add panel */}
+          {/* Right: detail, add panel or skill sources */}
           <ConfigDetail>
             <ConfigDetailStack className="is-fill">
-              {addMode ? (
+              {sourcesMode ? (
+              <SkillSourcesPanel
+                cwd={cwd}
+                projectResourcesLoaded={projectResourcesLoaded}
+                onChanged={() => { void loadSkills(true); }}
+              />
+              ) : addMode ? (
               <AddSkillPanel
                 cwd={cwd}
                 projectResourcesLoaded={projectResourcesLoaded}

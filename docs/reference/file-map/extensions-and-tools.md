@@ -8,7 +8,7 @@ components/BooldeckCards.tsx           The ask form's `<booldeck>`: yes/no cards
 components/ExtensionStatusBar.tsx      React component and helpers that render extension status items as a shelf of text spans and clickable slash-command buttons, alongside any extension widgets.
 components/ExtensionWidgets.tsx        A React client component that renders extension widget triggers and an expandable panel, flagging widgets whose lines recently changed.
 components/FormDialog.tsx              The ask tool's HTML form, drawn natively (ui.formDialog) and docked in the composer's place so the conversation stays readable.
-components/NewChatSkills.tsx           Lists the skills a new conversation would load in a folder as a collapsible checklist, and stores the ones switched off for it.
+components/NewChatSkills.tsx           Lists the skills a new conversation would load in a folder as a collapsible checklist, and stores the ones switched off for it. (also: settings-panels)
 components/PluginsConfig.tsx           Modal for installed omp plugins.
 components/ToolBlockIcon.tsx           Picks a tool's icon kind and color from its name, or its custom icon from the chat's index, and renders the glyph as a themed mask.
 components/ToolDefinitionsPanel.tsx    Renders a two-pane React panel that lists the active tools sent to the model and shows the selected tool's description, parameters, and guidelines.

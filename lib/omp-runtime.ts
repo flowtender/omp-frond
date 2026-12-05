@@ -2,6 +2,8 @@
 
 import { getAgentDir } from "@oh-my-pi/pi-utils";
 import { ModelRegistry } from "@oh-my-pi/pi-coding-agent/config/model-registry";
+import { loadAuthAccountPolicyConfig } from "@oh-my-pi/pi-ai/auth-broker/discover";
+import { getDefault, getLayerValue } from "./omp-settings";
 import { Settings } from "@oh-my-pi/pi-coding-agent/config/settings";
 import { discoverAuthStorage } from "@oh-my-pi/pi-coding-agent/session/auth-broker-config";
 import type { AuthStorage } from "@oh-my-pi/pi-coding-agent";
@@ -84,4 +86,18 @@ export function invalidateOmpRuntime(): void {
 export async function refreshOmpRuntime(): Promise<void> {
   const { modelRegistry } = await getOmpRuntime();
   await modelRegistry.refresh("offline");
+}
+
+/**
+ * After a global write or clear of `auth.accountPolicies` or `retry.usageReservePct`: re-applies the policy the
+ * live `AuthStorage` follows, from the persisted global layer only. omp reads both once at startup and a project's
+ * values are not applied to this process-wide storage. A policy omp rejects is thrown, leaving the previous one active.
+ */
+export async function applyGlobalAccountPolicies(): Promise<void> {
+  const { settings, authStorage } = await getOmpRuntime();
+  const global = settings.getGlobalSettings() as Record<string, unknown>;
+  authStorage.setAccountPolicies(await loadAuthAccountPolicyConfig({
+    accountPolicies: getLayerValue(global, "auth.accountPolicies") ?? getDefault("auth.accountPolicies"),
+    usageReservePct: getLayerValue(global, "retry.usageReservePct") ?? getDefault("retry.usageReservePct"),
+  }));
 }

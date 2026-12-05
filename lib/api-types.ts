@@ -89,8 +89,11 @@ export interface ProjectTrustStatus {
 export type ProjectTrustChoice = "trust-chat" | "distrust-chat" | "always-trust" | "always-distrust";
 
 export interface ProjectExecutableResource {
-  /** `template`: `systemPromptTemplates` in a project settings file names a path outside the checkout and the agent folder. */
-  kind: "tool" | "extension" | "hook" | "mcp" | "template";
+  /**
+   * `template`: `systemPromptTemplates` in a project settings file names a path outside the checkout and the agent folder.
+   * `accountPolicies`: a project settings file sets `auth.accountPolicies` or `task.agentAccountPools`, which select the provider account a chat or subagent uses.
+   */
+  kind: "tool" | "extension" | "hook" | "mcp" | "template" | "accountPolicies";
   /** Path to the source relative to this checkout's root. */
   path: string;
 }
@@ -652,6 +655,93 @@ export interface ModelRoleCandidate {
 export interface ModelRoleSettingsResponse {
   roles: ModelRoleAssignment[];
   candidates: Record<string, ModelRoleCandidate[]>;
+}
+
+/**
+ * One `compaction.modelThresholds` entry: where omp compacts a model's context. `key` is an exact
+ * `provider/model-id` or a `…*` prefix; `entry` is the stored value (a token count, `"f<tokens>"` or `"<n>%"`).
+ */
+export interface CompactionLimit {
+  key: string;
+  entry: number | string | null;
+  /** `entry` as omp's model hub shows it (`90k`, `f400k`, `80%`); empty for a `null` entry. */
+  text: string;
+  /** The config layer holding the entry. */
+  layer: ModelRoleScope;
+}
+
+/** The limits a scope shows: the global layer's, or for a project those two layers merged, the project's entry winning a shared key. */
+export interface CompactionLimitsResponse {
+  limits: CompactionLimit[];
+}
+
+/** Where omp found an agent definition. */
+export type AgentSource = "bundled" | "user" | "project";
+
+/**
+ * The per-agent settings that hold text in the panel, each one entry of a record setting keyed by agent name:
+ * `model` (`task.agentModelOverrides`), `prewalk` (`task.agentPrewalk`), `prewalkAuto` (`task.agentPrewalkAuto`),
+ * `advisor` (`task.agentAdvisor`), `requestBudget` (`task.agentSoftRequestBudget`), `serviceTier`
+ * (`task.agentServiceTierOverrides`) and `compactionLimit` (`task.agentCompactionThresholdOverrides`).
+ */
+export type AgentTextProperty = "model" | "prewalk" | "prewalkAuto" | "advisor" | "requestBudget" | "serviceTier" | "compactionLimit";
+
+/** One per-agent value as omp's own notation shows it, and the config layer that holds it. */
+export interface AgentSettingValue {
+  text: string;
+  layer: ModelRoleScope;
+}
+
+/** One agent omp discovers, with what `task.*` settings say about it in the scope shown. */
+export interface AgentSettingsEntry {
+  name: string;
+  description: string;
+  source: AgentSource;
+  /** The agent's definition file; absent for a bundled agent. */
+  filePath?: string;
+  /** `task.disabledAgents` lists the agent. */
+  disabled: boolean;
+  /** The layer whose list decides `disabled`: a project's own list replaces the global one whole. */
+  disabledLayer: ModelRoleScope;
+  /** What the agent's own definition says, which an override replaces. */
+  defaults: { model?: string; prewalk?: string; advisor?: string };
+  values: Partial<Record<AgentTextProperty, AgentSettingValue>>;
+  /** `task.agentAccountPools`: provider id → the identity keys of the OAuth accounts the agent may use. */
+  accountPools: Record<string, { keys: string[]; layer: ModelRoleScope }>;
+}
+
+/** A model an agent setting can name, as the Model roles pickers list it. */
+export interface AgentModelChoice {
+  selector: string;
+  provider: string;
+  name: string;
+}
+
+/** A stored OAuth account an agent's account pool can name. */
+export interface AgentAccount {
+  provider: string;
+  /** omp's identity key for the account, such as `email:you@example.com|org:<id>`. */
+  identityKey: string;
+  orgName?: string;
+}
+
+export interface AgentServiceTierChoice {
+  value: string;
+  label: string;
+  description: string;
+}
+
+/** The agents a scope shows: the global layer's settings, or for a project those and the project's own merged entry by entry. */
+export interface AgentsUpdateResponse {
+  agents: AgentSettingsEntry[];
+}
+
+export interface AgentsResponse extends AgentsUpdateResponse {
+  models: AgentModelChoice[];
+  accounts: AgentAccount[];
+  serviceTiers: AgentServiceTierChoice[];
+  /** `task.softRequestBudget`, the budget an agent without its own entry runs under. */
+  requestBudgetDefault: number;
 }
 
 /** The config layer that owns a model preset: omp reads the highest one whole, never merging same-name entries. */

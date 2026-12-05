@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ModelsConfig } from "./ModelsConfig";
 import { ModelRolesConfig } from "./ModelRolesConfig";
+import { AgentsConfig } from "./AgentsConfig";
 import { NewModelsBadge, useEnabledModels } from "./EnabledModelsSection";
 import { SkillsConfig } from "./SkillsConfig";
 import { PluginsConfig } from "./PluginsConfig";
@@ -15,6 +16,7 @@ import { ToolIconProvider } from "./ToolIconProvider";
 import type { ToolEntry } from "@/lib/omp-types";
 import { OptimizationsSettings } from "./OptimizationsSettings";
 import { SearchableSelect } from "./SearchableSelect";
+import { JsonSetting, KeyValueSetting } from "./StructuredSettings";
 import { PlugGlyph } from "./PlugGlyph";
 import { refreshOmpTheme, useTheme } from "@/hooks/useTheme";
 import { isDisplaySettingPath, refreshDisplaySettings } from "@/hooks/useDisplaySettings";
@@ -45,7 +47,7 @@ import type {
 } from "@/lib/settings-api";
 import styles from "./SettingsConfig.module.css";
 
-type SettingsSection = "ui" | "optimizations" | "models" | "roles" | "themes" | "skills" | "plugins" | "mcp" | "prompts" | "access" | `settings:${string}`;
+type SettingsSection = "ui" | "optimizations" | "models" | "roles" | "agents" | "themes" | "skills" | "plugins" | "mcp" | "prompts" | "access" | `settings:${string}`;
 
 interface SettingsConfigProps {
   cwd?: string | null;
@@ -73,6 +75,7 @@ const CORE_SECTIONS: Array<{ id: SettingsSection; label: string; icon: string; r
   { id: "optimizations", label: "settings.optimizations", icon: "optimizations", translated: true },
   { id: "models", label: "Models", icon: "model" },
   { id: "roles", label: "roles.title", icon: "roles", translated: true },
+  { id: "agents", label: "agents.title", icon: "agents", requiresCwd: true, translated: true },
   { id: "themes", label: "Themes", icon: "theme" },
   { id: "skills", label: "Skills", icon: "skill", requiresCwd: true },
   { id: "plugins", label: "Plugins", icon: "plugin", requiresCwd: true },
@@ -86,6 +89,7 @@ const ICON_PATHS: Record<string, React.ReactNode> = {
   optimizations: <><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></>,
   model: <><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9zM9 1v3m6-3v3M9 20v3m6-3v3M1 9h3m16 0h3M1 15h3m16 0h3"/></>,
   roles: <><path d="M4 16a8 8 0 0 1 16 0M2.5 16h19v2.5h-19zM12 8v8M9 9.5V16m6-6.5V16"/></>,
+  agents: <><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2A5 5 0 0 1 21 19"/></>,
   theme: <><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z"/></>,
   skill: <><path d="m12 3 8 4-8 4-8-4 8-4Z"/><path d="m4 12 8 4 8-4M4 17l8 4 8-4"/></>,
   plugin: <PlugGlyph />,
@@ -257,7 +261,7 @@ function MultiSelectSetting({ field, busy, onSave }: { field: SettingsField; bus
   );
 }
 
-function SettingControl({ field, busy, onSave, onClear }: { field: SettingsField; busy: boolean; onSave: (value: SettingsValue) => void; onClear?: () => void }) {
+function SettingControl({ field, busy, onSave, onClear }: { field: SettingsField; busy: boolean; onSave: (value: SettingsValue) => void | Promise<boolean>; onClear?: () => void }) {
   if (field.type === "boolean") return <button type="button" className={styles.switch} data-on={field.value === true} disabled={busy} aria-pressed={field.value === true} onClick={() => onSave(field.value !== true)} />;
   if (field.type === "select") {
     return <SearchableSelect value={String(field.value ?? "")} disabled={busy} ariaLabel={field.label} options={(field.options ?? []).map((option) => ({ value: option.value, label: option.label, description: option.description }))} onChange={(value) => onSave(typeof field.value === "number" || typeof field.defaultValue === "number" ? Number(value) : value)} />;
@@ -266,6 +270,8 @@ function SettingControl({ field, busy, onSave, onClear }: { field: SettingsField
   if (field.type === "list") return <ListSetting field={field} busy={busy} onSave={onSave} />;
   if (field.type === "number") return <NumberSetting field={field} busy={busy} onSave={onSave} onClear={onClear} />;
   if (field.type === "providerLimits") return <ProviderLimitsSetting field={field} busy={busy} onSave={onSave} />;
+  if (field.type === "keyvalue") return <KeyValueSetting field={field} busy={busy} onSave={onSave} />;
+  if (field.type === "json") return <JsonSetting field={field} busy={busy} onSave={onSave} />;
   return <TextSetting field={field} busy={busy} onSave={onSave} onClear={onClear} />;
 }
 
@@ -273,7 +279,8 @@ function SettingRow({ field, busy, error, onSave, onClear, usingGlobal, onUseGlo
   field: SettingsField;
   busy: boolean;
   error?: string;
-  onSave: (value: SettingsValue) => void;
+  /** A save that reports whether it succeeded lets a write-only field forget what the user typed. */
+  onSave: (value: SettingsValue) => void | Promise<boolean>;
   /** Given for a global field whose saved value can be removed, so the default applies again. */
   onClear?: () => void;
   /** Shown while editing a project: the project's config does not set this field, so the global value applies. */
@@ -291,14 +298,16 @@ function SettingRow({ field, busy, error, onSave, onClear, usingGlobal, onUseGlo
     if (focused) row.current?.scrollIntoView({ block: "center" });
   }, [focused]);
   const locked = field.readOnly === true || (projectScope && field.globalOnly === true);
+  const wide = field.type === "keyvalue" || field.type === "json";
   return (
-    <div ref={row} className={styles.settingRow} data-overridden={onUseGlobal !== undefined} data-focused={focused || undefined}>
+    <div ref={row} className={styles.settingRow} data-overridden={onUseGlobal !== undefined} data-focused={focused || undefined} data-wide={wide || undefined}>
       <div>
         <div className={styles.settingLabel}>{field.labelKey ? t(field.labelKey) : field.label}</div>
         <div className={styles.settingDescription}>{field.descriptionKey ? t(field.descriptionKey) : field.description}</div>
         {field.warningKey && <div className={styles.settingWarning}>{t(field.warningKey)}</div>}
         {field.envSource && <div className={styles.settingNote}>{t(field.readOnly ? "settingsHidden.envReadOnly" : "settingsHidden.envFallback", { name: field.envSource })}</div>}
         {error && <div className={styles.error}>{error}</div>}
+        {projectScope && field.merges && <div className={styles.settingNote}>{t("settingsHidden.projectNote.merges")}</div>}
       </div>
       <div className={styles.settingControl}>
         {usingGlobal && !field.globalOnly && <span className={styles.globalBadge}>using global</span>}
@@ -419,11 +428,11 @@ export function SettingsConfig({ cwd, sessionId, chatName, runtimeId, openingId,
     const project = scopedRoot;
     try {
       const result = await sendSettingsRequest("/api/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: field.path, value, ...(project ? { project } : {}) }) });
-      const update = (current: SettingsResponse | null) => current ? { ...current, fields: current.fields.map((item) => item.path === field.path ? { ...item, value: field.type === "secret" ? null : result.value ?? value, configured: true, ...(project ? { projectOverride: true } : {}) } : item) } : current;
+      const update = (current: SettingsResponse | null) => current ? { ...current, fields: current.fields.map((item) => item.path === field.path ? { ...item, value: field.type === "secret" || field.writeOnly ? null : result.value ?? value, configured: true, ...(project ? { projectOverride: true } : {}) } : item) } : current;
       if (project) {
         setProjectSettings(update);
         setNeedsReload(true);
-        return;
+        return true;
       }
       setSettings(update);
       if (field.path === "theme.dark" || field.path === "theme.light") {
@@ -436,8 +445,10 @@ export function SettingsConfig({ cwd, sessionId, chatName, runtimeId, openingId,
       } else {
         setNeedsReload(true);
       }
+      return true;
     } catch (error) {
       setSaveErrors((current) => ({ ...current, [field.path]: errorText(error) }));
+      return false;
     } finally {
       markSaving(field.path, false);
     }
@@ -551,7 +562,7 @@ export function SettingsConfig({ cwd, sessionId, chatName, runtimeId, openingId,
       const groupFields = fields.filter((field) => (field.group ?? "General") === group);
       if (!groupFields.length) return null;
       const first = groupFields[0];
-      return <section className={styles.group} key={group}><h3 className={styles.groupTitle}>{first.groupKey ? t(first.groupKey) : group}</h3>{first.groupDescriptionKey && <p className={styles.groupDescription}>{t(first.groupDescriptionKey)}</p>}{groupFields.map((field) => <SettingRow key={field.path} field={field} busy={saving.has(field.path)} error={saveErrors[field.path]} onSave={(value) => void saveSetting(field, value)} onClear={field.clearable && field.configured && !field.readOnly && scopedRoot === null ? () => void clearSetting(field) : undefined} projectScope={scopedRoot !== null} usingGlobal={scopedRoot !== null && !field.projectOverride} onUseGlobal={scopedRoot && field.projectOverride ? () => void restoreGlobalSetting(field) : undefined} focused={field.path === focusedSetting} />)}</section>;
+      return <section className={styles.group} key={group}><h3 className={styles.groupTitle}>{first.groupKey ? t(first.groupKey) : group}</h3>{first.groupDescriptionKey && <p className={styles.groupDescription}>{t(first.groupDescriptionKey)}</p>}{groupFields.map((field) => <SettingRow key={field.path} field={field} busy={saving.has(field.path)} error={saveErrors[field.path]} onSave={(value) => saveSetting(field, value)} onClear={field.clearable && field.configured && !field.readOnly && scopedRoot === null ? () => void clearSetting(field) : undefined} projectScope={scopedRoot !== null} usingGlobal={scopedRoot !== null && !field.projectOverride} onUseGlobal={scopedRoot && field.projectOverride ? () => void restoreGlobalSetting(field) : undefined} focused={field.path === focusedSetting} />)}</section>;
     });
   };
 
@@ -654,6 +665,7 @@ export function SettingsConfig({ cwd, sessionId, chatName, runtimeId, openingId,
             : section === "ui" ? <ToolIconProvider cwd={cwd} sessionId={sessionId} openingId={openingId}><UiSettings quoteSelectionEnabled={quoteSelectionEnabled} onQuoteSelectionChange={onQuoteSelectionChange} tools={tools} /></ToolIconProvider>
             : section === "models" ? <ModelsConfig embedded onClose={close} onModelsChanged={onModelsChanged} enabledModels={enabledModels} />
             : section === "roles" ? <ModelRolesConfig cwd={cwd ?? null} scope={scopedRoot ? "project" : "global"} onScopeChange={setScope} session={runtimeId ?? sessionId} openingId={openingId} onClose={close} onRolesChanged={rolesChanged} />
+            : section === "agents" ? (cwd ? <AgentsConfig cwd={cwd} key={cwd} trust={projectTrust} onClose={close} /> : null)
             : section === "themes" ? renderThemeSection()
             : section === "mcp" ? <McpSettings cwd={cwd} sessionId={sessionId} chatName={chatName} runtimeId={runtimeId} openingId={openingId} onRuntimeIdentity={onRuntimeIdentity} trust={projectTrust} onRequestProjectTrust={onRequestProjectTrust} />
             : section === "optimizations" ? <OptimizationsSettings />

@@ -120,7 +120,7 @@ test("a value an environment variable fixes is reported with its source and cann
 test("settings with a host default say so, and an unknown or unplaced setting is refused", async () => {
   assert.equal((await field("async.maxJobs")).hostDefault, true);
   assert.equal((await patch({ path: "setupVersion", value: 3 })).status, 400);
-  assert.equal((await patch({ path: "task.disabledAgents", value: ["x"] })).status, 400);
+  assert.equal((await patch({ path: "compaction.modelThresholds", value: { "acme/big": "50%" } })).status, 400);
   assert.equal((await remove("path=no.such.setting")).status, 400);
 });
 

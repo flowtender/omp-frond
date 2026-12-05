@@ -2780,3 +2780,221 @@
   font-weight: 400;
   line-height: 1.4;
 }
+
+/* A labelled setting in a detail pane: the label and what it does on the left, its control on the right (below on a narrow pane). */
+.config-setting-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-width: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.config-setting-text {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.config-setting-label {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.config-setting-hint {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.config-setting-hint.is-warning {
+  color: #d97706;
+}
+
+.config-setting-error {
+  margin-top: 4px;
+  color: #ef4444;
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.config-setting-control {
+  display: flex;
+  flex: 0 1 320px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.config-setting-textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 6px 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.config-setting-textarea:focus,
+.config-setting-input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.config-setting-input {
+  min-width: 0;
+  padding: 5px 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+/* A per-model limit: the model name, its limit, and the actions; wraps on a narrow pane. */
+.compaction-limit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.compaction-limit-row > .config-setting-input {
+  flex: 0 1 150px;
+}
+
+.config-setting-hint + .config-setting-hint {
+  margin-top: 6px;
+}
+
+.compaction-limit-row > .compaction-limit-key-input {
+  flex: 1 1 220px;
+}
+
+.compaction-limit-key {
+  flex: 1 1 220px;
+  min-width: 0;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* Settings › Agents (components/AgentDetail.tsx): a wide control takes its own line under a setting's text, so a model picker keeps its width on a phone. */
+.config-setting-control.is-wide {
+  flex: 1 1 100%;
+}
+
+.agent-pattern-control {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.agent-row-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.agent-row-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.agent-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.agent-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.agent-file {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.agent-account-pool {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.agent-account-provider {
+  min-width: 0;
+  margin: 0;
+  padding: 6px 10px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.agent-account-provider legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.agent-account-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 28px;
+  color: var(--text);
+  font-size: 12px;
+}
+
+.agent-account-option code {
+  min-width: 0;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.agent-account-note {
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.agent-account-note.is-warning {
+  color: #d97706;
+}

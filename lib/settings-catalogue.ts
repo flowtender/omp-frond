@@ -6,7 +6,7 @@ import type { SettingTab } from "@oh-my-pi/pi-coding-agent/config/settings-defs"
 export type CataloguePage = SettingTab | "advanced";
 
 /** Why a setting is written at global scope only: picks the warning shown at its field. */
-export type GlobalOnlyKind = "credential" | "path" | "endpoint" | "credentialStore" | "privacy" | "unattended";
+export type GlobalOnlyKind = "credential" | "path" | "endpoint" | "credentialStore" | "accountSelection" | "privacy" | "unattended";
 
 interface CatalogueGroup {
   page: CataloguePage;
@@ -144,6 +144,11 @@ export const CATALOGUE_GROUPS: Record<string, CatalogueGroup> = {
     ],
   },
   credentialStore: { page: "providers", ids: ["auth.broker.url", "auth.broker.token", "auth.encrypt"] },
+  accountPolicies: { page: "providers", ids: ["auth.accountPolicies"] },
+  modelTags: { page: "model", ids: ["modelTags"] },
+  imageUrlDestinations: { page: "model", ids: ["images.urls.options", "images.urls.credentials"] },
+  editModelVariants: { page: "files", ids: ["edit.modelVariants"] },
+  bashInterceptorRules: { page: "shell", ids: ["bashInterceptor.patterns"] },
   judgment: { page: "advanced", ids: ["judgment.attemptTimeoutMs"] },
   auxiliaryModels: { page: "advanced", ids: ["models.noJudge", "models.noSpotlight", "models.offline"] },
   spotlight: {
@@ -187,6 +192,8 @@ export const GLOBAL_ONLY: Record<string, GlobalOnlyKind> = {
   "searxng.basicUsername": "credential",
   "searxng.basicPassword": "credential",
   "auth.encrypt": "credentialStore",
+  "images.urls.credentials": "credential",
+  "auth.accountPolicies": "accountSelection",
   "dev.autoqaConsent": "privacy",
   "gc.autoCompress": "unattended",
 };
@@ -206,34 +213,47 @@ export const NOT_EXPOSED: Record<string, string> = {
   "memories.enabled": "no reader: legacy flag migrated to `memory.backend`",
 };
 
-/** Settings with a structured value that another editor owns or will own, keyed to that editor. */
+/**
+ * Settings a dedicated editor owns, keyed by editor. The editor supplies its own labels. The Skills editor reads and
+ * writes its settings through `GET /api/settings?editor=<id>` and the settings route's PATCH and DELETE, which validate
+ * as for any setting; the Agents editor edits one agent's entry at a time through `/api/agents`.
+ */
+export const EDITOR_SETTINGS: Record<string, readonly string[]> = {
+  skills: [
+    "skills.enabled",
+    "skills.enableClaudeProject",
+    "skills.enablePiUser",
+    "skills.enablePiProject",
+    "skills.enableAgentsUser",
+    "skills.enableAgentsProject",
+    "skills.customDirectories",
+    "skills.ignoredSkills",
+    "skills.manualSkills",
+    "skills.includeSkills",
+  ],
+  agents: [
+    "task.disabledAgents",
+    "task.agentModelOverrides",
+    "task.agentPrewalk",
+    "task.agentPrewalkAuto",
+    "task.agentAdvisor",
+    "task.agentSoftRequestBudget",
+    "task.agentServiceTierOverrides",
+    "task.agentCompactionThresholdOverrides",
+    "task.agentAccountPools",
+  ],
+};
+
+const editorSettings = new Set(Object.values(EDITOR_SETTINGS).flat());
+
+/** Whether a dedicated editor owns `id` and the settings route serves it through `?editor=`. */
+export function isEditorSetting(id: string): boolean {
+  return editorSettings.has(id);
+}
+
+/** Settings with a structured value that another panel edits with its own controls, keyed to that panel. */
 export const ASSIGNED_ELSEWHERE: Record<string, string> = {
-  "skills.enabled": "Skill sources section of the Skills panel",
-  "skills.enableClaudeProject": "Skill sources section of the Skills panel",
-  "skills.enablePiUser": "Skill sources section of the Skills panel",
-  "skills.enablePiProject": "Skill sources section of the Skills panel",
-  "skills.enableAgentsUser": "Skill sources section of the Skills panel",
-  "skills.enableAgentsProject": "Skill sources section of the Skills panel",
-  "skills.customDirectories": "Skill sources section of the Skills panel",
-  "skills.ignoredSkills": "Skill sources section of the Skills panel",
-  "skills.manualSkills": "Skill sources section of the Skills panel",
-  "skills.includeSkills": "Skill sources section of the Skills panel",
-  "edit.modelVariants": "key-value record editor",
-  "images.urls.options": "key-value record editor",
-  "images.urls.credentials": "key-value record editor",
-  "auth.accountPolicies": "account policy editor",
-  "bashInterceptor.patterns": "rule-list editor",
-  modelTags: "key-value record editor",
-  "task.disabledAgents": "Agents panel",
-  "task.agentModelOverrides": "Agents panel",
-  "task.agentPrewalk": "Agents panel",
-  "task.agentPrewalkAuto": "Agents panel",
-  "task.agentAdvisor": "Agents panel",
-  "task.agentSoftRequestBudget": "Agents panel",
-  "task.agentServiceTierOverrides": "Agents panel",
-  "task.agentCompactionThresholdOverrides": "Agents panel",
-  "task.agentAccountPools": "Agents panel",
-  "compaction.modelThresholds": "per-model compaction limits editor",
+  "compaction.modelThresholds": "Compaction limits editor in the Model roles panel",
   cycleOrder: "role order control in the Model roles panel",
   disabledProviders: "provider switch in the Models panel",
   modelProviderOrder: "provider order control in the Models panel",

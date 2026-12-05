@@ -12,13 +12,13 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [Composer draft sync](file-map/composer-draft-sync.md), 7 files named, 3 by imports
 - [Tools, project trust, plugins, skills and the ask form](file-map/extensions-and-tools.md), 32 files named, 10 by imports: How omp-frond exposes omp's tool settings and extension surfaces to the browser.
 - [MCP settings and session connections](file-map/mcp.md), 16 files named, 2 by imports: Settings edits configuration files and signs servers in and out.
-- [Models, roles and credentials](file-map/models-and-auth.md), 26 files named, 28 by imports: How omp-frond shares omp's runtime, model roles, model filters and provider credentials.
-- [Prompt cache](file-map/prompt-cache.md), 9 files named, 6 by imports: Frond displays omp's estimate of whether the next request can reuse the provider's prompt cache.
+- [Models, roles and credentials](file-map/models-and-auth.md), 30 files named, 29 by imports: How omp-frond shares omp's runtime, model roles, model filters and provider credentials.
+- [Prompt cache](file-map/prompt-cache.md), 9 files named, 5 by imports: Frond displays omp's estimate of whether the next request can reuse the provider's prompt cache.
 - [Prompt files](file-map/prompt-files.md), 19 files named, 3 by imports: These behaviors belong to the prompt file editor.
-- [Server-side access and process behavior](file-map/server.md), 19 files named, 28 by imports: Password access, file access, git child processes, worktrees and HTTP proxying.
+- [Server-side access and process behavior](file-map/server.md), 21 files named, 28 by imports: Password access, file access, git child processes, worktrees and HTTP proxying.
 - [Session dock](file-map/session-dock.md), 11 files named, 2 by imports: SessionDock shows the todo list, subagents and background jobs of the selected session over the chat column.
 - [Sessions, transcripts and live events](file-map/sessions.md), 27 files named, 9 by imports: Behavior of the session lifecycle, forking and branching, transcript reading, the event stream, polling and compaction.
-- [Settings panels](file-map/settings-panels.md), 13 files named, 10 by imports
+- [Settings panels](file-map/settings-panels.md), 22 files named, 12 by imports
 - [Session sidebar](file-map/sidebar.md), 17 files named, 10 by imports
 - [Subagents and background jobs](file-map/subagents.md), 5 files: omp's task tool runs subagents.
 - [Transcript rendering](file-map/transcript.md), 53 files named, 30 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
@@ -28,7 +28,8 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [app: other](file-map/app-other.md), 4 files
 - [app/api: other](file-map/app-api-other.md), 4 files
 - [bin: other](file-map/bin-other.md), 4 files
-- [components: other](file-map/components-other.md), 30 files
+- [components: Model*](file-map/components-model.md), 3 files
+- [components: other](file-map/components-other.md), 28 files
 - [components: Provider*](file-map/components-provider.md), 3 files
 - [hooks: other](file-map/hooks-other.md), 21 files
 - [hooks: useSession*](file-map/hooks-usesession.md), 3 files
@@ -36,13 +37,11 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [lib: extension-*](file-map/lib-extension.md), 3 files
 - [lib: file-*](file-map/lib-file.md), 3 files
 - [lib: model-*](file-map/lib-model.md), 4 files
-- [lib: omp-*](file-map/lib-omp.md), 3 files
-- [lib: other](file-map/lib-other.md), 52 files
+- [lib: other](file-map/lib-other.md), 51 files
 - [lib: project-*](file-map/lib-project.md), 3 files
 - [lib: session-*](file-map/lib-session.md), 6 files
 - [lib: terminal-*](file-map/lib-terminal.md), 3 files
-- [worker: other](file-map/worker-other.md), 1 file
-- [worker/api: other](file-map/worker-api-other.md), 9 files
+- [worker/api: other](file-map/worker-api-other.md), 8 files
 - [worker/api/sessions](file-map/worker-api-sessions.md), 4 files
 - [worker/api/skills](file-map/worker-api-skills.md), 4 files
 - [worker/api/terminal](file-map/worker-api-terminal.md), 3 files

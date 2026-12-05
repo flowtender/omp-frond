@@ -17,7 +17,7 @@ whether to run a tool call.
 ## What requires trust
 
 Resources omp *executes*, and project settings that make omp read a file outside
-the project:
+the project or choose the provider account a chat uses:
 
 | Kind | Paths |
 | --- | --- |
@@ -26,6 +26,7 @@ the project:
 | Custom tools | the `tools/` directory under each of those config roots |
 | MCP servers | `mcp.json`, `.mcp.json`, `.omp/.mcp.json`, `.omp/mcp.json`, `.pi/mcp.json`, `.claude/.mcp.json`, `.claude/mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.windsurf/mcp_config.json`, and MCP entries in `.gemini/settings.json` |
 | Prompt template paths | a `systemPromptTemplates` entry in `.omp/settings.json` or `.omp/config.yml` that is not inside the checkout or the agent folder. `~` expands to the home folder and links are followed. A path with `..`, one that does not exist, and a value that is not a string count as outside |
+| Account policies and pools | an `auth.accountPolicies` list with at least one entry, or a `task.agentAccountPools` map with at least one agent, under `auth:` / `task:` or as the dotted key, in `.omp/settings.json` or `.omp/config.yml`. An empty list or map, a value of another type and other `auth` or `task` settings do not count |
 
 The inventory also checks extension entries in `.omp/config.yml` and
 `.omp/config.yaml`, and extensions, packages, enabled plugins and hooks in
@@ -55,6 +56,16 @@ sends the text to the model provider, and a project's settings file can name any
 path the server can read. omp-frond therefore treats an entry outside the checkout
 and the agent folder as a resource that requires trust. Templates inside either
 folder do not. See [ADR 0003](adr/0003-gate-project-code-before-agent-start.md).
+
+The `auth.accountPolicies` and `task.agentAccountPools` settings are the other
+ones. A project's list or map selects which stored provider account, and so which
+credentials, a chat or subagent in that project uses, so omp-frond treats a
+non-empty value as a resource that requires trust. An untrusted opening does not
+see the value, so it uses the global one. Settings › Providers › Account
+Policies saves at global scope only and is read-only in a project, because the
+process-wide auth storage does not apply a project's list yet; a project's
+`task.agentAccountPools` is written only by hand in the project file. See
+[ADR 0003](adr/0003-gate-project-code-before-agent-start.md).
 
 A project with none of the resources above never sees a prompt:
 `requiresTrust` is false. Empty tool directories do not count.
