@@ -7,7 +7,6 @@ app/api/[...workerPath]/route.ts     Relays every other /api request to the work
 bin/child-environment.js             Removes the host's own configuration variables from environments that processes started for a project inherit.
 bin/web-auth-store.js                Stores and verifies omp-frond's password lock credential as a `scrypt` digest.
 lib/allowed-roots.ts                 Stores directory roots in global memory so the file browser can access them alongside session-derived roots across hot reloads.
-lib/file-access.ts                   Allowed file roots for /api/files and worktrees.
 lib/file-paths.ts                    Client/server path encoding helpers.
 lib/file-tree-visibility.ts          Decides which directory entries the file tree lists, using Git ignore rules or a fixed name list outside Git.
 lib/git-changes.ts                   Builds git status summaries and per-file unified diffs for the code view, resolving each file's own repository.

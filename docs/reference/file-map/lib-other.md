@@ -27,8 +27,8 @@ lib/jsonc.ts                       JSON with comments and trailing commas, as ha
 lib/lazy.ts                        Wraps `compute` so it runs on the first call and later calls return that result.
 lib/markdown-list-continuation.ts  Computes the Enter-key edit for Markdown list items in a textarea, continuing the list or clearing an empty item.
 lib/minimap-preview-lock.ts        Per-browser choice of the minimap's lock toggle: while locked, hovering the minimap does not open the turn preview.
+lib/node-cli.ts                    Locates the bundled npm and npx CLI scripts so they can run directly through Node.js without a shell.
 lib/notice-text.ts                 Splits an extension notice into prose and block-character art runs, such as terminal QR codes, so the art keeps its monospace grid layout.
-lib/npm-source.ts                  Parses npm-prefixed pi package source strings into package name, spec, and pinned version for plugin update checks.
 lib/omp-types.ts                   Structural view of omp's AgentSession.
 lib/omp-updates.ts                 Fetches the latest omp-frond version from npm and GitHub, compares it with the running app, and builds update install plans.
 lib/panel-layout.ts                Defines width constants and clamping rules that keep the sidebar, right panel, and chat area sized within the viewport.

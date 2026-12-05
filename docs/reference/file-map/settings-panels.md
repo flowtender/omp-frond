@@ -16,7 +16,6 @@ lib/flow-rails.ts                  Derives the rail each token-flow wire row lea
 lib/font-candidates.ts             Lists the font families the picker offers for the interface and for code: bundled, system and generic.
 lib/font-preferences.ts            Sanitizes UI and monospace font family and weight preferences, parsing a family list into entries and into safe CSS font-family values.
 lib/font-probe.ts                  Detects which candidate fonts a browser has by comparing text widths on a canvas, and lists the picker's options from that.
-lib/plugin-package-settings.ts     Reads and normalizes the configured plugin package list from user and project settings files, supporting omp-frond's pi-compatible storage.
 lib/python-formatter.ts            Formats Python source by piping it through an installed ruff or black formatter, caching which formatters are available.
 lib/settings-catalogue.ts          Places omp settings that carry no SDK UI metadata on frond's settings pages, and lists the ones it leaves out and why.
 lib/settings-editor-client.ts      Reads, saves and clears the settings a dedicated editor owns through the settings route, globally or in a project's config.
@@ -38,7 +37,6 @@ components/SearchableSelect.tsx     React dropdown component that filters a list
 components/SettingsScopeToggle.tsx  Switches a settings page between the global config and the current project's own, and names the directory each one writes to.
 hooks/useFontPreferences.ts         React hook and store that persist UI and mono font family and weight choices to localStorage and sync them to CSS variables.
 lib/frontmatter.ts                  Parses YAML frontmatter from Markdown documents and formats its values and titles for display.
-lib/global-settings-file.ts         Updates legacy plugin settings in JSON files under a lock.
 lib/i18n/messages/en.ts             Defines the English locale package for omp-frond, supplying UI message strings keyed by identifier for the interface's translation lookup.
 lib/python-format-shared.ts         Client-safe rules of the Python eval formatter: which formatters exist and how the per-browser setting is stored.
 lib/settings-api.ts                 Defines the TypeScript types for the settings and MCP server configuration API, shared by the web client and server.

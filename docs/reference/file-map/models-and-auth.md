@@ -19,7 +19,7 @@ lib/model-role-edits.ts                 Pure logic of the composer's preset widg
 lib/model-roles.ts                      Omp's model roles, read/written for the browser; the role candidate pool.
 lib/model-scope.ts                      EnabledModels resolution shared by UI and startup.
 lib/model-thinking-config.ts            Maps the `thinking` block of a models.yml model, as omp's schema names it, to the model editor's Thinking state and back.
-lib/omp-runtime.ts                      Shared Settings + AuthStorage + ModelRegistry. (also: settings-panels)
+lib/omp-runtime.ts                      Builds the process-wide Settings, AuthStorage and ModelRegistry, and opens per-chat auth storage for a project's own account policies. (also: settings-panels)
 lib/omp-settings.ts                     omp 18.2 replaced the path-keyed `settings.get("a.b")` / `settings-schema` surface with a registry of typed `Setting` handles (`config/registry`). (also: settings-panels)
 lib/omp-theme.ts                        Builds the web UI's theme palettes by mapping resolved terminal theme colors to CSS variables, with contrast-adjusted text and session accents. (also: sidebar)
 lib/ordered-list.ts                     Orders items by a saved id list, moves one entry within it, and adds or removes a member: the pure part of the role and provider order editors.
