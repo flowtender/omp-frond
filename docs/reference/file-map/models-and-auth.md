@@ -7,6 +7,7 @@ components/CompactionLimitsPane.tsx     Settings › Model roles › Compaction 
 components/ModelsConfig.tsx             Modal for providers/auth (opened from sidebar bottom).
 components/ProviderLogin.tsx            Runs a provider's browser login over `/api/auth/login/[provider]` and renders the step it is waiting on.
 hooks/useNextChatRoles.ts               A shared store, kept in localStorage, for the roles and active role the next new chat starts with.
+hooks/useUsageDisplay.ts                Per-browser settings for how subscription usage is drawn and where it and context usage appear.
 lib/compaction-limits.ts                Lists and writes omp's per-model compaction limits (`compaction.modelThresholds`), one entry at a time, in the global or a project's config.
 lib/cycle-order-settings.ts             Moves one role within omp's `cycleOrder`, writing the global config or a project's own `.omp/config.yml`.
 lib/enabled-models-presentation.ts      Orders each provider's enabled-model switch rows like the omp model browser and tags recent models and role assignments.

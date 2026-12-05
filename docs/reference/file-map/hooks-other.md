@@ -3,6 +3,7 @@
 Files that no reference doc names, grouped by directory and filename prefix. Back to the [file map](../file-map.md).
 
 ```
+hooks/createLocalSettingsStore.ts  Shared localStorage store behind those per-browser settings.
 hooks/useApplyOffer.ts             Holds the chat a saved edit was made for, fixed when the edit is saved, so a later chat switch cannot redirect the offer to apply it.
 hooks/useChatScrollMode.ts         Stores the chat scroll mode preference, either "follow" or "anchor", persisted in localStorage and shared with React components.
 hooks/useDisplaySettings.ts        A shared client-side store that fetches omp's render-affecting display settings and exposes them to React components.

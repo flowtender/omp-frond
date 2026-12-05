@@ -21,7 +21,6 @@ No reference doc names these files, but most of the files they import or that im
 ```
 app/api/workers/[id]/restart/route.ts  POST Restarts a launcher-managed worker by ID, first refusing with a 409 when it has running sessions or a warm prompt cache unless forced.
 components/CacheGlyph.tsx              Database drum used for prompt-cache status and token counts.
-hooks/createLocalSettingsStore.ts      Shared localStorage store behind those per-browser settings.
 lib/i18n/format.ts                     Formats interpolated i18n messages and locale-aware relative and short timestamps for the app's UI strings.
 worker/api/model-presets/route.ts      GET/POST/PUT/DELETE Omp's modelPresets (saved in the global config).
 ```
