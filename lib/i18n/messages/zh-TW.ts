@@ -999,6 +999,8 @@ export const zhTWLocale: LocalePlugin = {
     "trust.kind.mcp": "MCP",
     "trust.kind.template": "提示詞範本路徑",
     "trust.kind.accountPolicies": "提供者帳號原則",
+    "trust.kind.lsp": "語言伺服器",
+    "trust.kind.dap": "除錯配接器",
     "trust.trustProject": "信任專案",
     "trust.trusting": "正在信任...",
     "trust.cancel": "取消",

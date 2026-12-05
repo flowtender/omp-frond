@@ -92,8 +92,9 @@ export interface ProjectExecutableResource {
   /**
    * `template`: `systemPromptTemplates` in a project settings file names a path outside the checkout and the agent folder.
    * `accountPolicies`: a project settings file sets `auth.accountPolicies` or `task.agentAccountPools`, which select the provider account a chat or subagent uses.
+   * `lsp`, `dap`: a `lsp.*` or `dap.*` file in the working directory or its `.omp` folder configures a language server or debug adapter whose command omp starts on first use.
    */
-  kind: "tool" | "extension" | "hook" | "mcp" | "template" | "accountPolicies";
+  kind: "tool" | "extension" | "hook" | "mcp" | "template" | "accountPolicies" | "lsp" | "dap";
   /** Path to the source relative to this checkout's root. */
   path: string;
 }

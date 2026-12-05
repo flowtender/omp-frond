@@ -1217,6 +1217,8 @@ export const enLocale: LocalePlugin = {
     "trust.kind.mcp": "MCP",
     "trust.kind.template": "Prompt template path",
     "trust.kind.accountPolicies": "Provider account policy",
+    "trust.kind.lsp": "Language server",
+    "trust.kind.dap": "Debug adapter",
     "trust.trustProject": "Trust project",
     "trust.trusting": "Trusting...",
     "trust.cancel": "Cancel",

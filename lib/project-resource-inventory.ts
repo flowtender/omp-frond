@@ -94,6 +94,13 @@ export function listProjectExecutableResources(cwd: string, checkoutRoot: string
     return hasPolicies || hasPools;
   }
 
+  /** omp reads an LSP file as `{ servers }` or as the bare server map (minus `idleTimeoutMs`), a DAP file as `{ adapters }` or the bare adapter map; either defines or overrides a server whose command omp then starts. */
+  function namesServers(data: Record<string, unknown>, kind: "lsp" | "dap"): boolean {
+    const wrapper = kind === "lsp" ? data.servers : data.adapters;
+    const entries = wrapper !== null && typeof wrapper === "object" && !Array.isArray(wrapper) ? wrapper : data;
+    return Object.keys(entries).some((key) => key !== "idleTimeoutMs" || entries !== data);
+  }
+
   function config(
     path: string,
     kind: ProjectExecutableResource["kind"],
@@ -143,6 +150,18 @@ export function listProjectExecutableResources(cwd: string, checkoutRoot: string
       const path = join(dir, base, "settings.json");
       config(path, "extension", ["extensions"]);
       config(path, "hook", ["hooks"]);
+    }
+    // omp reads `lsp.*` and `dap.*` only at the session's working directory and its `.omp` folder; a configured server or adapter `command` runs on the first lsp or debug call.
+    if (dir === cwd) {
+      for (const base of ["", ".omp"]) {
+        for (const name of ["lsp", "dap"] as const) {
+          for (const prefix of ["", "."]) {
+            for (const [ext, yaml] of [["json", false], ["yaml", true], ["yml", true]] as const) {
+              config(join(dir, base, `${prefix}${name}.${ext}`), name, [], yaml, (data) => namesServers(data, name));
+            }
+          }
+        }
+      }
     }
     for (const file of MCP_FILES) config(join(dir, file), "mcp", ["mcpServers", "servers"]);
     config(join(dir, ".gemini", "settings.json"), "mcp", ["mcpServers"]);

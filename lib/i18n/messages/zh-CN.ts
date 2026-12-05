@@ -1217,6 +1217,8 @@ export const zhCNLocale: LocalePlugin = {
     "trust.kind.mcp": "MCP",
     "trust.kind.template": "提示词模板路径",
     "trust.kind.accountPolicies": "提供商账号策略",
+    "trust.kind.lsp": "语言服务器",
+    "trust.kind.dap": "调试适配器",
     "trust.trustProject": "信任项目",
     "trust.trusting": "正在信任...",
     "trust.cancel": "取消",
