@@ -275,7 +275,7 @@ function SettingControl({ field, busy, onSave, onClear }: { field: SettingsField
   return <TextSetting field={field} busy={busy} onSave={onSave} onClear={onClear} />;
 }
 
-function SettingRow({ field, busy, error, onSave, onClear, usingGlobal, onUseGlobal, focused, projectScope, projectUntrusted }: {
+function SettingRow({ field, busy, error, onSave, onClear, usingGlobal, onUseGlobal, focused, projectScope }: {
   field: SettingsField;
   busy: boolean;
   error?: string;
@@ -291,16 +291,13 @@ function SettingRow({ field, busy, error, onSave, onClear, usingGlobal, onUseGlo
   focused?: boolean;
   /** Editing a project: a global-only field is shown but cannot be changed. */
   projectScope: boolean;
-  /** The edited project is not trusted: a field whose project value needs trust cannot be changed. */
-  projectUntrusted?: boolean;
 }) {
   const { t } = useI18n();
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (focused) row.current?.scrollIntoView({ block: "center" });
   }, [focused]);
-  const trustLocked = projectScope && field.requiresProjectTrust === true && projectUntrusted === true;
-  const locked = field.readOnly === true || (projectScope && field.globalOnly === true) || trustLocked;
+  const locked = field.readOnly === true || (projectScope && field.globalOnly === true);
   const wide = field.type === "keyvalue" || field.type === "json";
   return (
     <div ref={row} className={styles.settingRow} data-overridden={onUseGlobal !== undefined} data-focused={focused || undefined} data-wide={wide || undefined}>
@@ -311,7 +308,6 @@ function SettingRow({ field, busy, error, onSave, onClear, usingGlobal, onUseGlo
         {field.envSource && <div className={styles.settingNote}>{t(field.readOnly ? "settingsHidden.envReadOnly" : "settingsHidden.envFallback", { name: field.envSource })}</div>}
         {error && <div className={styles.error}>{error}</div>}
         {projectScope && field.merges && <div className={styles.settingNote}>{t("settingsHidden.projectNote.merges")}</div>}
-        {projectScope && field.requiresProjectTrust && <div className={styles.settingNote}>{t(trustLocked ? "settingsHidden.trustNeeded" : "settingsHidden.projectNote.trust")}</div>}
       </div>
       <div className={styles.settingControl}>
         {usingGlobal && !field.globalOnly && <span className={styles.globalBadge}>using global</span>}
@@ -566,7 +562,7 @@ export function SettingsConfig({ cwd, sessionId, chatName, runtimeId, openingId,
       const groupFields = fields.filter((field) => (field.group ?? "General") === group);
       if (!groupFields.length) return null;
       const first = groupFields[0];
-      return <section className={styles.group} key={group}><h3 className={styles.groupTitle}>{first.groupKey ? t(first.groupKey) : group}</h3>{first.groupDescriptionKey && <p className={styles.groupDescription}>{t(first.groupDescriptionKey)}</p>}{groupFields.map((field) => <SettingRow key={field.path} field={field} busy={saving.has(field.path)} error={saveErrors[field.path]} onSave={(value) => saveSetting(field, value)} onClear={field.clearable && field.configured && !field.readOnly && scopedRoot === null ? () => void clearSetting(field) : undefined} projectScope={scopedRoot !== null} projectUntrusted={projectTrust?.trusted === false} usingGlobal={scopedRoot !== null && !field.projectOverride} onUseGlobal={scopedRoot && field.projectOverride ? () => void restoreGlobalSetting(field) : undefined} focused={field.path === focusedSetting} />)}</section>;
+      return <section className={styles.group} key={group}><h3 className={styles.groupTitle}>{first.groupKey ? t(first.groupKey) : group}</h3>{first.groupDescriptionKey && <p className={styles.groupDescription}>{t(first.groupDescriptionKey)}</p>}{groupFields.map((field) => <SettingRow key={field.path} field={field} busy={saving.has(field.path)} error={saveErrors[field.path]} onSave={(value) => saveSetting(field, value)} onClear={field.clearable && field.configured && !field.readOnly && scopedRoot === null ? () => void clearSetting(field) : undefined} projectScope={scopedRoot !== null} usingGlobal={scopedRoot !== null && !field.projectOverride} onUseGlobal={scopedRoot && field.projectOverride ? () => void restoreGlobalSetting(field) : undefined} focused={field.path === focusedSetting} />)}</section>;
     });
   };
 

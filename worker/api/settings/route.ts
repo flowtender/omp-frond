@@ -25,7 +25,7 @@ import {
   unsetSetting,
   type SettingPath,
 } from "@/lib/omp-settings";
-import { getOmpRuntime, getSettingsForCwd, reloadProjectSettings } from "@/lib/omp-runtime";
+import { applyGlobalAccountPolicies, getOmpRuntime, getSettingsForCwd, reloadProjectSettings } from "@/lib/omp-runtime";
 import { requireAllowedCwd } from "@/lib/file-access";
 import { getAvailableWebThemes, getWebThemeConfig } from "@/lib/omp-theme";
 import { removeProjectSettings, writeProjectSetting } from "@/lib/project-settings-file";
@@ -45,6 +45,9 @@ import type {
 // Without `?project=`, GET and PATCH use the persisted global layer. With a
 // project root, GET returns what a session there sees and marks what the
 // project's own config sets; PATCH and DELETE write that project's `.omp/config.yml`.
+
+/** The global settings the live `AuthStorage` takes its account policy from (`applyGlobalAccountPolicies`). */
+const AUTH_POLICY_PATHS: Record<string, true> = { "auth.accountPolicies": true, "retry.usageReservePct": true };
 
 async function validateCwd(cwd: string | null | undefined): Promise<string | undefined> {
   return cwd ? requireAllowedCwd(cwd) : undefined;
@@ -178,7 +181,6 @@ function structuredFlags(path: SettingPath): Partial<SettingsField> {
   return {
     ...(isCredential(path) ? { writeOnly: true } : {}),
     ...(structured.merges ? { merges: true } : {}),
-    ...(structured.requiresProjectTrust ? { requiresProjectTrust: true } : {}),
   };
 }
 
@@ -322,6 +324,7 @@ export async function PATCH(req: Request) {
     }
     setSetting(settings, path, value);
     await settings.flush();
+    if (Object.hasOwn(AUTH_POLICY_PATHS, path)) await applyGlobalAccountPolicies();
     return Response.json({ success: true, value: isCredential(path) ? null : globalValue(settings.getGlobalSettings(), path) });
   } catch (error) {
     return errorResponse(error);
@@ -346,6 +349,7 @@ export async function DELETE(req: Request) {
       const { settings } = await getOmpRuntime();
       for (const path of paths) unsetSetting(settings, path);
       await settings.flush();
+      if (paths.some((path) => Object.hasOwn(AUTH_POLICY_PATHS, path))) await applyGlobalAccountPolicies();
     }
     return Response.json({ success: true });
   } catch (error) {

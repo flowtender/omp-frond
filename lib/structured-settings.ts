@@ -22,8 +22,6 @@ export interface StructuredSetting {
   type: "keyvalue" | "json";
   /** Layers combine entry by entry, so a project editor starts from the project's own entries, not the merged ones. */
   merges?: true;
-  /** A project value only applies to a trusted project (`lib/project-resource-inventory.ts` lists it). */
-  requiresProjectTrust?: true;
   /** Key-value rows pick their value from these. */
   choices?: readonly string[];
   /** Returns the value to save; throws a message that says why omp would reject or ignore it. Never echoes a secret. */
@@ -157,7 +155,7 @@ export const STRUCTURED_SETTINGS: Record<string, StructuredSetting> = {
   "images.urls.credentials": { type: "json", validate: checkImageCredentials },
   "bashInterceptor.patterns": { type: "json", merges: true, validate: checkInterceptorRules },
   modelTags: { type: "json", merges: true, validate: checkModelTags },
-  "auth.accountPolicies": { type: "json", requiresProjectTrust: true, validate: checkAccountPolicies },
+  "auth.accountPolicies": { type: "json", validate: checkAccountPolicies },
 };
 
 /** How `path` is edited, or `undefined` when it is not one of the structured settings. */

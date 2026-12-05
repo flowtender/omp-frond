@@ -60,8 +60,6 @@ export interface SettingsField {
   writeOnly?: boolean;
   /** Layers add up entry by entry: in a project the field shows only the project's own entries. */
   merges?: boolean;
-  /** A project value counts as a resource that needs trust; an untrusted project's value is ignored. */
-  requiresProjectTrust?: boolean;
 }
 
 export interface SettingsTab {

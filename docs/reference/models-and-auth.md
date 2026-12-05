@@ -11,6 +11,8 @@ would open a second SQLite handle on `~/.omp/agent/agent.db` and split
 
 `createRuntime()` refreshes the registry with `online-if-uncached`, or `offline` when `PI_OFFLINE` has a non-empty value. After credentials or `models.yml` change, the write routes call `refreshOmpRuntime()` (`refresh("offline")`) and `invalidateModelsCache()`. Live sessions keep the shared registry, so the routes refresh it in place. `invalidateOmpRuntime()` replaces the runtime; reserve it for changes the registry cannot reload, such as plugin changes.
 
+`discoverAuthStorage()` reads `auth.accountPolicies` and `retry.usageReservePct` from the global config once, when the runtime is created. The settings route calls `applyGlobalAccountPolicies()` after a global write or clear of either, which re-applies the global values to the live storage with `authStorage.setAccountPolicies()`, so chats that are open pick them up without a worker restart. A project's `auth.accountPolicies` is not applied, and the setting is global-only in the editor and the route.
+
 `GET /api/models` reads the registry without creating an agent session. Session creation passes that same registry into the SDK; the SDK processes provider registrations queued during extension loading before its session model resolution (`src/sdk.ts`). The listing therefore does not run `session_start` to discover providers.
 
 ## Model roles are the model selector
