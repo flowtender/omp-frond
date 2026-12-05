@@ -536,6 +536,72 @@ export interface MarketplacesResponse {
   marketplace?: MarketplaceInfo;
 }
 
+/** Where a catalog entry's files come from: a path in the marketplace, or a remote source. */
+export type MarketplacePluginSource =
+  | string
+  | { source: "github"; repo: string; ref?: string; sha?: string }
+  | { source: "url"; url: string; ref?: string; sha?: string }
+  | { source: "git-subdir"; url: string; path: string; ref?: string; sha?: string }
+  | { source: "npm"; package: string; version?: string; registry?: string };
+
+/** A plugin a marketplace catalog lists. */
+export interface MarketplacePluginInfo {
+  name: string;
+  source: MarketplacePluginSource;
+  description?: string;
+  version?: string;
+  author?: { name: string; email?: string };
+  homepage?: string;
+  repository?: string;
+  license?: string;
+  keywords?: string[];
+  category?: string;
+  tags?: string[];
+}
+
+/** An installed marketplace plugin's version beside the version its catalog publishes now. */
+export interface MarketplacePluginVersionInfo {
+  /** `name@marketplace`. */
+  pluginId: string;
+  scope: "user" | "project";
+  from: string;
+  /** Undefined for a remote source whose catalog entry declares no version. */
+  to?: string;
+  /** The catalog or the plugin's manifest declares a version; false when `to` is the "0.0.0" fallback. */
+  declared: boolean;
+}
+
+/** A `MarketplacePluginVersionInfo` row whose catalog version is an upgrade. */
+export interface MarketplacePluginUpdateInfo {
+  pluginId: string;
+  scope: "user" | "project";
+  from: string;
+  to: string;
+}
+
+export interface MarketplacePluginsResponse {
+  plugins: MarketplacePluginInfo[];
+  versions: MarketplacePluginVersionInfo[];
+  updates: MarketplacePluginUpdateInfo[];
+}
+
+/** What an upgrade of one installed plugin would reinstall in one scope. */
+export interface MarketplaceUpgradePreview {
+  scope: "user" | "project";
+  from?: string;
+  to?: string;
+  change?: "upgrade" | "reinstall" | "downgrade";
+}
+
+/** The answer to `preview-install`: the SDK found nothing that would refuse the install. */
+export interface MarketplaceInstallPreviewResponse {
+  valid: true;
+}
+
+export interface MarketplaceUpgradePreviewResponse {
+  upgrades: MarketplaceUpgradePreview[];
+}
+
 // --- omp-frond fork additions (not part of pi upstream) -----------------------
 
 /** A discovery complaint surfaced next to the resources it affected. */
