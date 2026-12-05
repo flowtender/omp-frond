@@ -2840,7 +2840,51 @@
   resize: vertical;
 }
 
-.config-setting-textarea:focus {
+.config-setting-textarea:focus,
+.config-setting-input:focus {
   border-color: var(--accent);
   outline: none;
+}
+
+.config-setting-input {
+  min-width: 0;
+  padding: 5px 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+/* A per-model limit: the model name, its limit, and the actions; wraps on a narrow pane. */
+.compaction-limit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.compaction-limit-row > .config-setting-input {
+  flex: 0 1 150px;
+}
+
+.config-setting-hint + .config-setting-hint {
+  margin-top: 6px;
+}
+
+.compaction-limit-row > .compaction-limit-key-input {
+  flex: 1 1 220px;
+}
+
+.compaction-limit-key {
+  flex: 1 1 220px;
+  min-width: 0;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }

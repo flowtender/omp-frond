@@ -654,6 +654,24 @@ export interface ModelRoleSettingsResponse {
   candidates: Record<string, ModelRoleCandidate[]>;
 }
 
+/**
+ * One `compaction.modelThresholds` entry: where omp compacts a model's context. `key` is an exact
+ * `provider/model-id` or a `…*` prefix; `entry` is the stored value (a token count, `"f<tokens>"` or `"<n>%"`).
+ */
+export interface CompactionLimit {
+  key: string;
+  entry: number | string | null;
+  /** `entry` as omp's model hub shows it (`90k`, `f400k`, `80%`); empty for a `null` entry. */
+  text: string;
+  /** The config layer holding the entry. */
+  layer: ModelRoleScope;
+}
+
+/** The limits a scope shows: the global layer's, or for a project those two layers merged, the project's entry winning a shared key. */
+export interface CompactionLimitsResponse {
+  limits: CompactionLimit[];
+}
+
 /** The config layer that owns a model preset: omp reads the highest one whole, never merging same-name entries. */
 export type ModelPresetSource = "global" | "project" | "overlay" | "runtime";
 

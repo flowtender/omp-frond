@@ -5,7 +5,7 @@
 // single place that turns a path into a handle. Importing `all-settings`
 // registers every domain, exactly as omp's own settings panel does.
 import { orderedSettings } from "@oh-my-pi/pi-coding-agent/config/all-settings";
-import { type AnySetting, lookup } from "@oh-my-pi/pi-coding-agent/config/registry";
+import { type AnySetting, lookup, type Setting } from "@oh-my-pi/pi-coding-agent/config/registry";
 import { cfgSkills, type SkillsSettings } from "@oh-my-pi/pi-coding-agent/extensibility/settings";
 import type { Settings } from "@oh-my-pi/pi-coding-agent";
 import { isRecord } from "@oh-my-pi/pi-utils";
@@ -43,6 +43,14 @@ export function setSetting(settings: Settings, path: SettingPath, value: unknown
 /** Removes `path` from the global config layer, so lower layers or the default apply. */
 export function unsetSetting(settings: Settings, path: SettingPath): void {
   requireSetting(path).unset(settings);
+}
+
+/**
+ * Persists one entry of record setting `path` to the global config, leaving its other entries as they are;
+ * `undefined` removes the entry. Throws the SDK's validation message when the entry does not fit.
+ */
+export function setSettingEntry(settings: Settings, path: SettingPath, key: string, value: unknown): void {
+  (requireSetting(path) as Setting<Record<string, unknown>>).setEntry(settings, key, value);
 }
 
 export function isSettingConfigured(settings: Settings, path: SettingPath): boolean {

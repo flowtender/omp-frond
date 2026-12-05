@@ -249,7 +249,7 @@ export const ASSIGNED_ELSEWHERE: Record<string, string> = {
   "task.agentServiceTierOverrides": "Agents panel",
   "task.agentCompactionThresholdOverrides": "Agents panel",
   "task.agentAccountPools": "Agents panel",
-  "compaction.modelThresholds": "per-model compaction limits editor",
+  "compaction.modelThresholds": "Compaction limits editor in the Model roles panel",
   cycleOrder: "role order control in the Model roles panel",
   disabledProviders: "provider switch in the Models panel",
   modelProviderOrder: "provider order control in the Models panel",
