@@ -563,6 +563,22 @@ export interface InstalledPluginsResponse {
   plugins: InstalledPluginInfo[];
 }
 
+/** A marketplace registered with omp, as the SDK's marketplace registry stores it. */
+export interface MarketplaceInfo {
+  name: string;
+  sourceType: "github" | "git" | "url" | "local";
+  sourceUri: string;
+  catalogPath: string;
+  addedAt: string;
+  updatedAt: string;
+}
+
+export interface MarketplacesResponse {
+  marketplaces: MarketplaceInfo[];
+  /** The marketplace an `add` registered. */
+  marketplace?: MarketplaceInfo;
+}
+
 // --- omp-frond fork additions (not part of pi upstream) -----------------------
 
 /** A discovery complaint surfaced next to the resources it affected. */

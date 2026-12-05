@@ -28,6 +28,18 @@ async function readProjectDisabled(cwd: string): Promise<ReadonlySet<string>> {
   }
 }
 
+/** The SDK's marketplace manager over the user registries; a project registry path adds the project scope. */
+export function createMarketplaceManager(projectInstalledRegistryPath?: string): MarketplaceManager {
+  return new MarketplaceManager({
+    marketplacesRegistryPath: getMarketplacesRegistryPath(),
+    installedRegistryPath: getInstalledPluginsRegistryPath(),
+    projectInstalledRegistryPath,
+    marketplacesCacheDir: getMarketplacesCacheDir(),
+    pluginsCacheDir: getPluginsCacheDir(),
+    clearPluginRootsCache: clearPluginRootsAndCaches,
+  });
+}
+
 export async function readInstalledPlugins(
   cwd: string,
   { projectTrusted }: { projectTrusted: boolean },
@@ -35,14 +47,7 @@ export async function readInstalledPlugins(
   // The SDK cannot exclude the project layer: `getEnabledPlugins` always reads `<cwd>/.omp/plugin-overrides.json`
   // and walks up from cwd for a project root. An untrusted project gets the agent directory as cwd, which has no anchor.
   const scopedCwd = projectTrusted ? cwd : getAgentDir();
-  const marketplace = new MarketplaceManager({
-    marketplacesRegistryPath: getMarketplacesRegistryPath(),
-    installedRegistryPath: getInstalledPluginsRegistryPath(),
-    projectInstalledRegistryPath: projectTrusted ? await resolveOrDefaultProjectRegistryPath(cwd) : undefined,
-    marketplacesCacheDir: getMarketplacesCacheDir(),
-    pluginsCacheDir: getPluginsCacheDir(),
-    clearPluginRootsCache: clearPluginRootsAndCaches,
-  });
+  const marketplace = createMarketplaceManager(projectTrusted ? await resolveOrDefaultProjectRegistryPath(cwd) : undefined);
   // Listing from the agent directory keeps project overrides out of `enabled`, which is then the lock's own value.
   const [npmPlugins, marketplacePlugins, enabledPlugins, projectDisabled] = await Promise.all([
     new PluginManager(getAgentDir()).list(),
