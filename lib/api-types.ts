@@ -91,7 +91,7 @@ export type ProjectTrustChoice = "trust-chat" | "distrust-chat" | "always-trust"
 export interface ProjectExecutableResource {
   /**
    * `template`: `systemPromptTemplates` in a project settings file names a path outside the checkout and the agent folder.
-   * `accountPolicies`: a project settings file sets `auth.accountPolicies`, which selects the provider account a chat uses.
+   * `accountPolicies`: a project settings file sets `auth.accountPolicies` or `task.agentAccountPools`, which select the provider account a chat or subagent uses.
    */
   kind: "tool" | "extension" | "hook" | "mcp" | "template" | "accountPolicies";
   /** Path to the source relative to this checkout's root. */
