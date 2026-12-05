@@ -3107,11 +3107,11 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
   color: var(--bg);
 }
 
-/* The new-conversation skills checklist (NewChatSkills): a one-line toggle above
-   the composer, aligned with the context row, and a scrolling panel under it. */
+/* The new-conversation skills checklist (NewChatSkills): a one-line toggle under
+   the composer's status bar, and a panel under it with one list per scope. */
 .new-chat-skills {
   min-width: 0;
-  margin: 0 0 6px;
+  margin: 6px 0 0;
   font-size: 12px;
 }
 
@@ -3161,6 +3161,14 @@ button.token-flow-handoff-icon:not(.token-flow-fold-toggle) { padding: 0; font: 
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg-panel);
+}
+
+.new-chat-skills-group {
+  margin: 6px 4px 2px;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
 }
 
 .new-chat-skills-hint {

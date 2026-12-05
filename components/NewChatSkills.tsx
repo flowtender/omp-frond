@@ -1,17 +1,21 @@
 "use client";
 
-/** Lists the skills a new conversation would load in a folder as a collapsible checklist, and stores the ones switched off for it. */
+/** Lists the skills a new conversation would load in a folder as a collapsible checklist grouped by scope, and stores the ones switched off for it. */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { setNextChatDisabledSkills, useNextChatDisabledSkills } from "@/hooks/useNextChatSkills";
 import type { SkillsResponse } from "@/lib/api-types";
 import { onSkillsChanged } from "@/lib/skills-changed";
+import { sourceLabel } from "./SkillsConfig";
 
 interface ListedSkill {
   name: string;
   description: string;
+  project: boolean;
 }
+
+const SCOPES = ["global", "project"] as const;
 
 export function NewChatSkills({ cwd }: { cwd: string }) {
   const { t } = useI18n();
@@ -27,7 +31,7 @@ export function NewChatSkills({ cwd }: { cwd: string }) {
         const hidden = new Set(data.disabledSkills ?? []);
         setSkills((data.skills ?? [])
           .filter((skill) => !hidden.has(skill.name))
-          .map(({ name, description }) => ({ name, description }))
+          .map((skill) => ({ name: skill.name, description: skill.description, project: sourceLabel(skill) === "project" }))
           .sort((a, b) => a.name.localeCompare(b.name)));
       })
       .catch(() => {});
@@ -47,7 +51,14 @@ export function NewChatSkills({ cwd }: { cwd: string }) {
 
   const off = useMemo(() => new Set(disabled), [disabled]);
   if (skills.length === 0) return null;
-  const offCount = skills.filter((skill) => off.has(skill.name)).length;
+  // Skills from configured paths and plugins load in every folder, so they count as global.
+  const groups = SCOPES
+    .map((scope) => {
+      const listed = skills.filter((skill) => skill.project === (scope === "project"));
+      return { scope, skills: listed, on: listed.filter((skill) => !off.has(skill.name)).length };
+    })
+    .filter((group) => group.skills.length > 0);
+  const anyOff = groups.some((group) => group.on < group.skills.length);
 
   const toggle = (name: string) => {
     setNextChatDisabledSkills(off.has(name) ? disabled.filter((entry) => entry !== name) : [...disabled, name]);
@@ -65,26 +76,31 @@ export function NewChatSkills({ cwd }: { cwd: string }) {
           <path d="M9 6l6 6-6 6" />
         </svg>
         <span className="new-chat-skills-title">{t("chat.newChatSkills")}</span>
-        <span className={offCount > 0 ? "new-chat-skills-summary is-off" : "new-chat-skills-summary"}>
-          {offCount > 0
-            ? t("chat.newChatSkillsSomeOff", { off: offCount, count: skills.length })
-            : t("chat.newChatSkillsAllOn", { count: skills.length })}
+        <span className={anyOff ? "new-chat-skills-summary is-off" : "new-chat-skills-summary"}>
+          {groups
+            .map((group) => t("chat.newChatSkillsGroup", { on: group.on, count: group.skills.length, scope: t(`skills.scope.${group.scope}`) }))
+            .join(", ")}
         </span>
       </button>
       {open && (
         <div className="new-chat-skills-panel">
           <p className="new-chat-skills-hint">{t("chat.newChatSkillsHint")}</p>
-          <ul className="new-chat-skills-list">
-            {skills.map((skill) => (
-              <li key={skill.name}>
-                <label className="new-chat-skills-row" title={skill.description}>
-                  <input type="checkbox" checked={!off.has(skill.name)} onChange={() => toggle(skill.name)} />
-                  <span className="new-chat-skills-name">{skill.name}</span>
-                  <span className="new-chat-skills-description">{skill.description}</span>
-                </label>
-              </li>
-            ))}
-          </ul>
+          {groups.map((group) => (
+            <section key={group.scope}>
+              <h3 className="new-chat-skills-group">{t(`skills.scope.${group.scope}`)}</h3>
+              <ul className="new-chat-skills-list">
+                {group.skills.map((skill) => (
+                  <li key={skill.name}>
+                    <label className="new-chat-skills-row" title={skill.description}>
+                      <input type="checkbox" checked={!off.has(skill.name)} onChange={() => toggle(skill.name)} />
+                      <span className="new-chat-skills-name">{skill.name}</span>
+                      <span className="new-chat-skills-description">{skill.description}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
         </div>
       )}
     </div>

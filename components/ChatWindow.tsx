@@ -1449,13 +1449,6 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
             </div>
           </div>
         )}
-        {isEmptyNew && newSessionCwd && (
-          <div style={{ paddingLeft: 16, paddingRight: isMobile ? 16 : 52 }}>
-            <div className="new-session-hero-inner" style={{ maxWidth: "var(--chat-content-max-width, 820px)" }}>
-              <NewChatSkills cwd={newSessionCwd} />
-            </div>
-          </div>
-        )}
         <div style={{ padding: `0 ${CHAT_COLUMN_PADDING}px` }}>
           <div style={{ maxWidth: 820, margin: "0 auto" }}>
             <GoalBar goal={goalStatus} t={t} />
@@ -1476,6 +1469,13 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
           onCommand={handleSend}
           commandsDisabled={sessionBusy}
         />
+        {isEmptyNew && newSessionCwd && (
+          <div style={{ paddingLeft: 16, paddingRight: isMobile ? 16 : 52 }}>
+            <div className="new-session-hero-inner" style={{ maxWidth: "var(--chat-content-max-width, 820px)" }}>
+              <NewChatSkills cwd={newSessionCwd} />
+            </div>
+          </div>
+        )}
       </div>
       {isEmptyNew && <div className="min-h-0 flex-1" />}
     </div>
