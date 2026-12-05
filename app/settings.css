@@ -344,7 +344,6 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  min-height: 0;
   gap: 16px;
 }
 
@@ -353,12 +352,23 @@
   flex: 1;
   flex-direction: column;
   gap: 8px;
-  min-height: 0;
   padding-top: 10px;
+}
+
+/* Size containment gives the available-models list no intrinsic height, so the
+   section's automatic minimum is its header, filter and the list's own minimum
+   instead of every row. A tall detail then scrolls in `.config-detail` and
+   never squeezes a section's header over the next one. */
+.enabled-models-section:not(.is-other-kinds) > .enabled-models-list {
+  contain: size;
 }
 
 .enabled-models-section.is-other-kinds {
   flex: 0 1 auto;
+}
+
+.enabled-models-section.is-other-kinds > .enabled-models-list {
+  max-height: 20rem;
 }
 
 .models-auth-detail > :not(.enabled-models-section),

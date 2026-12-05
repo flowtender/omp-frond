@@ -2164,7 +2164,7 @@ export function ModelsConfig({ onClose, embedded = false, onModelsChanged, enabl
 
           {/* Right: detail */}
           <ConfigDetail>
-            <ConfigDetailStack className={selection?.type === "oauth" || selection?.type === "apikey" ? "is-full-height" : "is-fill"}>
+            <ConfigDetailStack className="is-fill">
               {loading ? null : detailContent ?? (
                 <ConfigEmptyState>{t("i18n.selectProviderModel")}</ConfigEmptyState>
               )}
