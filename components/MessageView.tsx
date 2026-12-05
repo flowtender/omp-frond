@@ -181,6 +181,7 @@ function OversizedText({ children, className }: { children: string; className?: 
   if (!showRaw) {
     return (
       <button
+        className="transcript-chrome"
         onClick={() => setShowRaw(true)}
         style={{
           display: "block",
@@ -613,6 +614,7 @@ function UserMessageView({ message, live, cwd, onOpenFile, entryId, onFork, fork
             transition: "opacity 0.12s",
           }}>
             <button
+              className="transcript-chrome"
               onClick={copyContent}
                title={t("i18n.copyMessage")}
               style={{
@@ -881,6 +883,7 @@ function AssistantMessageView({
         {writtenFiles && writtenFiles.length > 0 && <TurnWrittenFiles files={writtenFiles} onOpenFile={onOpenFile} />}
         {textContent && !isStreaming && (
           <button
+            className="transcript-chrome"
             onClick={copyContent}
              title={t("i18n.copyMessage")}
             style={{
@@ -956,6 +959,7 @@ function AssistantMessageView({
       {flow}
       {/* Model label */}
       {!flow && (!transcriptPart || (transcriptPart.metadata && tokenDisplay !== "flow")) && <div
+        className="transcript-chrome"
         style={{
           fontSize: 11,
           color: "var(--text-dim)",
@@ -1043,6 +1047,7 @@ function AssistantMessageView({
           {t(unansweredTruncation ? "chat.truncatedWithoutAnswer" : "chat.truncatedByOutputLimit")}
           {unansweredTruncation && onCompact && (
             <button
+              className="transcript-chrome"
               type="button"
               onClick={onCompact}
               disabled={isCompacting}
@@ -2941,6 +2946,7 @@ function CustomMessageView({ message, cwd, onOpenFile }: { message: CustomMessag
             >
               {text || detailsText ? (
                 <button
+                  className="transcript-chrome"
                   onClick={copyContent}
                   style={{
                     padding: "3px 7px",
@@ -2956,6 +2962,7 @@ function CustomMessageView({ message, cwd, onOpenFile }: { message: CustomMessag
               ) : null}
               {hasDetails && (
                 <button
+                  className="transcript-chrome"
                   onClick={() => setDetailsExpanded((v) => !v)}
                   style={{
                     marginLeft: "auto",
@@ -3458,9 +3465,10 @@ function BashExecutionView({ message, sessionId }: { message: BashExecutionMessa
       <TranscriptBlock>
       <ToolCallBlock block={block} result={result} />
       {message.truncated && fullOutputUrl && (
-        <div style={{ padding: "4px 10px", fontSize: 11, marginTop: -1 }}>
+        <div className="transcript-chrome" style={{ padding: "4px 10px", fontSize: 11, marginTop: -1 }}>
           {showFullButton && (
             <button
+              className="transcript-chrome"
               onClick={loadFullOutput}
               disabled={loadingFull}
               style={{ background: "none", border: "none", color: "var(--accent)", cursor: loadingFull ? "default" : "pointer", fontSize: 11, padding: 0, textDecoration: "underline" }}

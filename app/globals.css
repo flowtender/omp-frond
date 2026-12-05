@@ -954,6 +954,19 @@ pre, code {
 /* A message-level footer, under the last card of a message with no reply text, floats the same way. */
 .transcript-flow-layout .transcript-message:has(> .transcript-reply-footer) { position: relative; }
 .transcript-flow-layout .transcript-message > .transcript-reply-footer { position: absolute; top: 100%; left: 0; right: 0; margin-top: 2px; z-index: 1; }
+/* Widgets around the messages stay out of a selection, so copying across messages copies only their text. */
+.transcript-chrome,
+.transcript-user-footer,
+.transcript-reply-footer,
+.token-flow,
+.token-flow-handoff,
+.transcript-fold-toggle,
+.tool-raw-toggle,
+.markdown-code-header,
+.markdown-code-block .linenumber {
+  -webkit-user-select: none;
+  user-select: none;
+}
 /* Sized to its text like a prompt bubble, and anchored left. */
 .chat-reply-card {
   width: fit-content;
