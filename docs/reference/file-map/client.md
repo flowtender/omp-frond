@@ -24,6 +24,7 @@ lib/scroll-follow.ts            Glides a scroll container toward where a streami
 lib/session-composer.ts         Builds the model, thinking level, and shimmer snapshot that a session composer shows, either restored from saved entries or read live from a running session. (also: models-and-auth)
 lib/session-notifications.ts    Decides whether a finished run or a blocking extension request raises a browser notification, and what it says.
 lib/session-slash-command.ts    Tells which of omp's `/session` forms the browser answers itself: the stats panel, the delete confirmation, or none (omp's text handler runs).
+lib/settings-navigation.ts      Persists each settings section's last-chosen item in browser storage, keyed per project, so the settings page reopens where the user left off.
 lib/sidebar-prefs.ts            Per-browser sidebar preferences: the active tab (sessions or files), the user's explicit project group expand/collapse choices, the archive view's folded projects, whether the pinned section is collapsed, whether the fi… (also: sidebar)
 lib/slash-arguments.ts          Reads the slash command typed in the composer and says what its arguments look like: the hint, subcommands still possible, and the subcommand already chosen.
 lib/slash-command-streaming.ts  Names of the built-in slash commands the composer runs at once while a response streams.

@@ -108,6 +108,10 @@ interface Props {
   onConfirmSessionDelete?: (sessionId: string, proceed: () => void) => boolean;
   /** Opens a section of the omp config browser from a composer shortcut. */
   onOpenSettings?: (section: OmpSettingsShortcut) => void;
+  /** Opens the branch navigator for `/tree`; false when the chat has no branches. */
+  onOpenBranchNavigator?: () => boolean;
+  /** Starts a new chat in the active project for `/new`; false when there is none. */
+  onStartNewChat?: () => boolean;
   onContextUsageChange?: (usage: { percent: number | null; contextWindow: number; tokens: number | null } | null) => void;
   /** Subscription usage of the account behind the current model; null hides it and keeps cost visible. */
   onProviderUsageChange?: (usage: ProviderUsageSummary | null) => void;
@@ -217,7 +221,7 @@ function getUserInputText(message: AgentMessage): string | null {
   return text.length > 0 ? text : null;
 }
 
-export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHandled, initialScrollPosition, onScrollPositionChange, sessionRunning, newSessionCwd, newSessionDraftKey, newSessionContextBar, initialNewSessionChoices, onNewSessionChoicesChange, onAgentEnd, onToolEnd, onAttentionNeeded, onSessionCreated, onSessionForked, modelsRefreshKey, chatInputRef, onBranchDataChange, onSystemPromptChange, onSystemToolsChange, onSystemInfoLoaderChange, onSessionStatsChange, onSessionStatsPanelOpen, onConfirmSessionDelete, onOpenSettings, onContextUsageChange, onProviderUsageChange, onOpenFile, onFilesUploaded, onAskInNewChat, quoteSelectionEnabled = false, initialPrompt, onInitialPromptConsumed, onSubagentsChange, onBackgroundJobsChange, onTodoPhasesChange, soundEnabled = true, onSoundToggle, playDoneSound = () => {}, unlockAudio, holdAudio }: Props) {
+export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHandled, initialScrollPosition, onScrollPositionChange, sessionRunning, newSessionCwd, newSessionDraftKey, newSessionContextBar, initialNewSessionChoices, onNewSessionChoicesChange, onAgentEnd, onToolEnd, onAttentionNeeded, onSessionCreated, onSessionForked, modelsRefreshKey, chatInputRef, onBranchDataChange, onSystemPromptChange, onSystemToolsChange, onSystemInfoLoaderChange, onSessionStatsChange, onSessionStatsPanelOpen, onConfirmSessionDelete, onOpenSettings, onOpenBranchNavigator, onStartNewChat, onContextUsageChange, onProviderUsageChange, onOpenFile, onFilesUploaded, onAskInNewChat, quoteSelectionEnabled = false, initialPrompt, onInitialPromptConsumed, onSubagentsChange, onBackgroundJobsChange, onTodoPhasesChange, soundEnabled = true, onSoundToggle, playDoneSound = () => {}, unlockAudio, holdAudio }: Props) {
   const { t } = useI18n();
   const isMobile = useIsMobile();
   const animationDuration = useEffectiveChatAnimationDuration();
@@ -287,7 +291,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
     openingId,
     session, sessionRunning, newSessionCwd, newSessionDraftKey, initialNewSessionChoices, onNewSessionChoicesChange, onAgentEnd: wrappedOnAgentEnd, onToolEnd, onAttentionNeeded, onSessionCreated, onSessionForked,
     modelsRefreshKey, chatInputRef, onBranchDataChange, onSystemPromptChange, onSystemToolsChange, onSystemInfoLoaderChange, onSessionStatsPanelOpen, onConfirmSessionDelete,
-    onOpenSettings, onToolsReport: setToolsReport, translate: t,
+    onOpenSettings, onOpenBranchNavigator, onStartNewChat, onToolsReport: setToolsReport, translate: t,
     deferInitialScroll: Boolean(pendingScrollRestore),
     confirmPromptCacheLoss: cacheLoss.confirm,
     modelPresets,

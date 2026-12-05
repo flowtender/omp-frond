@@ -338,21 +338,32 @@ function appendSlashCommand(
  * Builtins the browser runs itself. `/fork` and `/goal` have no shared SDK
  * handler: `/goal` is a mode command omp implements as a TUI-only handler, so it
  * never reaches ACP discovery, and omp-frond drives the same GoalRuntime itself
- * (lib/goal-mode.ts). `/copy` is TUI-only too. Advertised with their
- * canonical registry metadata, ahead of discovery, so the browser's description
- * wins a name collision.
+ * (lib/goal-mode.ts). `/copy` is TUI-only too. The rest open the frond panel that
+ * does the job of omp's TUI screen, or start, delete or queue as omp does.
+ * Advertised with their canonical registry metadata, ahead of discovery, so the
+ * browser's description wins a name collision.
  */
-export const BROWSER_NATIVE_SLASH_COMMANDS = ["fork", "goal", "copy"] as const;
+export const BROWSER_NATIVE_SLASH_COMMANDS = [
+  "fork", "goal", "copy", "settings", "setup", "login", "logout", "extensions", "agents", "tree", "new", "delete", "queue",
+] as const;
 
 /**
- * Registry metadata that does not describe the browser handler. omp 18.10 gave
- * /fork pane/window/tab subcommands that open the fork in a terminal
- * multiplexer; the browser fork ignores them, so it keeps its own description.
- * The same goes for the TUI's copy picker.
+ * Registry metadata that does not describe the browser handler; such a command
+ * drops the registry's argument hint and subcommands. omp 18.10 gave /fork
+ * pane/window/tab subcommands that open the fork in a terminal multiplexer; the
+ * browser fork ignores them. The same goes for the TUI's copy picker, and for
+ * the arguments of the commands that open a settings section.
  */
 const BROWSER_NATIVE_DESCRIPTIONS: Partial<Record<(typeof BROWSER_NATIVE_SLASH_COMMANDS)[number], string>> = {
   fork: "Create a new fork from a previous message",
   copy: "Copy the last assistant message",
+  settings: "Open settings",
+  setup: "Open Settings › Models (/providers opens Settings › Model roles)",
+  login: "Sign in to a provider in Settings › Models",
+  logout: "Sign out of a provider in Settings › Models",
+  extensions: "Open Settings › Plugins",
+  agents: "Open Settings › Agents",
+  tree: "Open the branch navigator",
 };
 
 /**
@@ -384,8 +395,8 @@ export async function getAvailableSlashCommands(session: AgentSessionLike): Prom
     const builtin = BUILTIN_SLASH_COMMAND_DEFS.find((def) => def.name === name);
     if (!builtin) continue;
     const browserDescription = BROWSER_NATIVE_DESCRIPTIONS[name];
-    const hint = builtin.inlineHint;
-    // A browser-specific description means the registry's subcommands don't apply.
+    // A browser-specific description means the registry's hint and subcommands don't apply.
+    const hint = browserDescription ? undefined : builtin.inlineHint;
     const subcommands = browserDescription ? undefined : builtin.subcommands;
     appendSlashCommand(commands, seenNames, {
       name: builtin.name,

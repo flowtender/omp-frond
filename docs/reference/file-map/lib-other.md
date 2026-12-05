@@ -39,7 +39,6 @@ lib/quoted-selection.ts            Builds a Markdown block quote from selected t
 lib/read-tool-display.ts           Builds a preview of a read tool's output, extracting URL envelope metadata or markdown and row-prefix formatting for display.
 lib/regular-file.ts                Reads the text of a regular file without blocking on FIFOs or devices, enforcing an optional size limit for synchronous server reads.
 lib/scroll-watch.ts                Detects two scroll faults from a stream of container samples: the offset falling while follow is on, and follow staying off at the bottom.
-lib/settings-navigation.ts         Persists each settings section's last-chosen item in browser storage, keyed per project, so the settings page reopens where the user left off.
 lib/shell-pipeline.ts              Starts a new line, indented two spaces, after each `;` and before each `&&`, `||` and `|` that joins commands in a shell line.
 lib/shell-words.ts                 Splits one pasted shell command into words, the way a POSIX shell would before running it, without expanding anything.
 lib/skill-frontmatter.ts           Toggles the disable-model-invocation key in a skill file's YAML frontmatter, editing only that line so other formatting stays intact.

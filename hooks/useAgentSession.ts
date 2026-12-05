@@ -54,7 +54,7 @@ import { useChatRoleViews } from "./useChatRoleViews";
 import { getNextChatRoles, setNextChatRoles, useNextChatRoles } from "./useNextChatRoles";
 import { getNextChatDisabledSkills, useNextChatDisabledSkills } from "./useNextChatSkills";
 import { bareMcpOpensSettings, isMcpReconnectCommand, isMcpSettingsCommand } from "@/lib/mcp-command";
-import type { OmpSettingsShortcut } from "@/lib/settings-navigation";
+import { slashSettingsSection, type OmpSettingsShortcut } from "@/lib/settings-navigation";
 import type { RunHint } from "@/lib/session-run-hint";
 import { runHintAction } from "@/lib/session-run-hint";
 import { useChatScrollMode } from "@/hooks/useChatScrollMode";
@@ -186,7 +186,7 @@ export interface CompactResultInfo {
 
 export type BuiltinSlashCommandResult =
   | { handled: false }
-  | { handled: true; message?: string; error?: string; prompt?: string; action?: "openSessionStats" | "confirmSessionDelete" | "openSettings" | "openModelWidget" };
+  | { handled: true; message?: string; error?: string; prompt?: string; followUp?: string; action?: "openSessionStats" | "confirmSessionDelete" | "openSettings" | "openModelWidget" | "openBranchNavigator" | "startNewChat" };
 
 /** A run ended; `aborted` when it was stopped rather than finished. */
 export interface AgentEndInfo {
@@ -224,6 +224,10 @@ export interface UseAgentSessionOptions {
   modelPresets?: ModelPresetView[];
   /** Opens a section of the omp config browser from a composer shortcut. */
   onOpenSettings?: (section: OmpSettingsShortcut) => void;
+  /** Opens the branch navigator; false when the chat has no branches to show. */
+  onOpenBranchNavigator?: () => boolean;
+  /** Starts a new chat in the active project; false when there is no project to start it in. */
+  onStartNewChat?: () => boolean;
   chatInputRef?: React.RefObject<ChatInputHandle | null>;
   onBranchDataChange?: (tree: SessionTreeNode[], activeLeafId: string | null, onLeafChange: (leafId: string | null) => void, locked: boolean) => void;
   onSystemPromptChange?: (prompt: string | null) => void;
@@ -434,7 +438,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const {
     session, newSessionCwd, newSessionDraftKey, onAgentEnd, onToolEnd, onAttentionNeeded, onSessionCreated, onSessionForked,
     modelsRefreshKey, onBranchDataChange, onSystemPromptChange, onSystemToolsChange, onSystemInfoLoaderChange,
-    onSessionStatsPanelOpen, onConfirmSessionDelete, onOpenSettings, onToolsReport, translate,
+    onSessionStatsPanelOpen, onConfirmSessionDelete, onOpenSettings, onOpenBranchNavigator, onStartNewChat, onToolsReport, translate,
   } = opts;
   const deferInitialScroll = opts.deferInitialScroll ?? false;
   const sessionRunning = opts.sessionRunning === true;
@@ -2892,8 +2896,36 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         return { handled: true, error: message };
       }
     }
+    // Commands omp answers with a TUI screen open the frond panel that does the same job, without a session; arguments are ignored.
+    const settingsSection = slashSettingsSection(commandName);
+    if (settingsSection && onOpenSettings) {
+      onOpenSettings(settingsSection);
+      return { handled: true, action: "openSettings" };
+    }
+    if (commandName === "tree") {
+      if (onOpenBranchNavigator?.()) return { handled: true, action: "openBranchNavigator" };
+      const message = "This chat has no branches to navigate";
+      addNotice({ type: "error", message });
+      return { handled: true, error: message };
+    }
+    if (commandName === "new") {
+      if (onStartNewChat?.()) return { handled: true, action: "startNewChat" };
+      const message = "Open a project to start a new chat";
+      addNotice({ type: "error", message });
+      return { handled: true, error: message };
+    }
+    // omp's /queue holds the message until the agent yields: a follow-up while a run streams, a plain send otherwise.
+    if (commandName === "queue") {
+      if (!args) {
+        const message = "Usage: /queue <message>";
+        addNotice({ type: "error", message });
+        return { handled: true, error: message };
+      }
+      return agentRunningRef.current ? { handled: true, followUp: args } : { handled: true, prompt: args };
+    }
     // omp deletes the session and starts a new one in the same runtime; the sidebar row asks first, as its own Delete does.
-    if (commandName === "session" && sessionSlashAction(args) === "delete") {
+    // `/delete` is omp's `/session delete`.
+    if (commandName === "delete" || (commandName === "session" && sessionSlashAction(args) === "delete")) {
       const sessionId = sessionIdRef.current;
       const deleteSession = (id: string) => {
         sendAgentCommand<{ output?: string[] }>(id, { type: "execute_slash_command", message: "/session delete" }, runtimeIdRef)
@@ -3064,7 +3096,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     } catch (e) {
       return complete({ handled: true, error: e instanceof Error ? e.message : String(e) });
     }
-  }, [addNotice, appendCommandOutput, ensureNewSession, handleFork, isCompacting, loadModels, loadSession, loadSlashCommands, loadTools, onConfirmSessionDelete, onOpenSettings, onSessionStatsPanelOpen, onToolsReport, opts.chatInputRef, promoteNewSession, refuseNotImplementedSlashCommand, resolveCommandSession, runHandoff, sendAskingCacheLoss, slashCommandsForMcp, translate]);
+  }, [addNotice, appendCommandOutput, ensureNewSession, handleFork, isCompacting, loadModels, loadSession, loadSlashCommands, loadTools, onConfirmSessionDelete, onOpenBranchNavigator, onOpenSettings, onSessionStatsPanelOpen, onStartNewChat, onToolsReport, opts.chatInputRef, promoteNewSession, refuseNotImplementedSlashCommand, resolveCommandSession, runHandoff, sendAskingCacheLoss, slashCommandsForMcp, translate]);
 
   // Queued (undelivered) messages live in the queue panel only; the chat gets
   // the real user message when pi delivers it (user message_end event). An

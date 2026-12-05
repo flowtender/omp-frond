@@ -5,6 +5,7 @@ import ts from "typescript";
 import { isBlockingExtensionUiRequest } from "../lib/browser-notifications.ts";
 import { closeCustomView, pushCustomView, retainCustomViews } from "../lib/custom-view-stack.ts";
 import { compactCommand, parseCompactSlashCommand } from "../lib/compact-modes.ts";
+import { slashSettingsSection } from "../lib/settings-navigation.ts";
 import { mergeSubagentSnapshots } from "../lib/subagent-snapshots.ts";
 import { normalizeToolCalls } from "../lib/normalize.ts";
 import { streamReducer } from "../lib/streaming-message.ts";
@@ -132,6 +133,7 @@ function harness({ sessionId = "a", runtimeId = "runtime:r1", overrides = {} } =
     mergeSubagentSnapshots,
     compactCommand,
     parseCompactSlashCommand,
+    slashSettingsSection,
     isCompacting: false,
     ensureNewSession: async () => null,
     promoteNewSession: () => effects.push(["promote"]),
