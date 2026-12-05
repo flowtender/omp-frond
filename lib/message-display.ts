@@ -1,6 +1,6 @@
 /** Provides the display helpers for assistant messages in the chat transcript, covering thinking previews and pieces, block filtering, answer splitting, and error or truncation notices. */
 
-import type { AgentMessage, AssistantContentBlock, AssistantMessage, ThinkingContent, ToolCallContent } from "./types";
+import type { AgentMessage, AssistantContentBlock, AssistantMessage, ThinkingContent, ToolCallContent, UserMessage } from "./types";
 
 export interface DisplayOptions {
   isStreaming?: boolean;
@@ -197,20 +197,20 @@ export function splitReactionEmoji(text: string, isStreaming = false): { emoji?:
   return space ? { emoji: first, body: rest.slice(space[0].length) } : { body: text };
 }
 
-/**
- * Whether the assistant message at `index` is the reply omp's reaction lands on: the first
- * assistant message after a user prompt with text. A later message of the same turn (after
- * tool calls) keeps its opening emoji in the prose, as in omp.
- */
+function hasReactionText(content: AssistantMessage["content"] | UserMessage["content"]): boolean {
+  return typeof content === "string"
+    ? /\S/.test(content)
+    : content.some((block) => block.type === "text" && /\S/.test(block.text));
+}
+
+/** Only the first assistant message with text after a text prompt can carry a reaction. */
 export function replyReacts(messages: readonly AgentMessage[], index: number): boolean {
+  const reply = messages[index];
+  if (reply.role !== "assistant" || !hasReactionText(reply.content)) return false;
   for (let i = index - 1; i >= 0; i--) {
     const message = messages[i];
-    if (message.role === "assistant") return false;
-    if (message.role === "user") {
-      return typeof message.content === "string"
-        ? message.content.trim() !== ""
-        : message.content.some((block) => block.type === "text" && block.text.trim() !== "");
-    }
+    if (message.role === "assistant" && hasReactionText(message.content)) return false;
+    if (message.role === "user") return hasReactionText(message.content);
   }
   return false;
 }
