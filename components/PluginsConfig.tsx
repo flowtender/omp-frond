@@ -11,6 +11,7 @@ import type {
   PluginsResponse,
   PluginStandaloneExtensionInfo,
   PluginExtensionSettings,
+  PluginUpgradeResult,
   ProjectTrustStatus,
 } from "@/lib/api-types";
 import { useI18n } from "@/hooks/useI18n";
@@ -50,20 +51,23 @@ import {
 import { itemsToSwitch, projectTrustReloadKey } from "./settings-ui-helpers";
 import { ExtensionSourcePane } from "./ExtensionSourcePane";
 
-type PluginStatus = "loaded" | "disabled";
-type PluginAction = "install" | "remove" | "update" | "disable" | "enable";
+type PluginStatus = "loaded" | "disabled" | "shadowed" | "disabledByProject";
+type PluginAction = "install" | "uninstall" | "upgrade" | "disable" | "enable";
 type Translate = ReturnType<typeof useI18n>["t"];
 
 const REGISTRATION_KINDS = ["hooks", "commands", "tools", "shortcuts", "flags"] as const;
 
 const PLUGIN_SOURCE_EXAMPLES = ["@scope/omp-plugin", "github:user/repo", "pkg[feature]"];
 
+/** Where omp installs npm and git plugins: the user's plugin tree. */
+const NPM_INSTALL_LOCATION = "~/.omp/plugins";
+
 function normalizePluginSourceInput(value: string): string {
   const match = value.trim().match(/^\$?\s*omp\s+plugin\s+(?:add|install)\s+(\S+)\s*$/);
   return match?.[1] ?? value;
 }
 
-/** The name omp switches, removes and updates a plugin by. */
+/** The name omp switches, uninstalls and upgrades a plugin by. */
 function pluginSource(plugin: InstalledPluginInfo): string {
   return plugin.kind === "npm" ? plugin.name : plugin.id;
 }
@@ -78,8 +82,13 @@ function pluginEnabled(plugin: InstalledPluginInfo): boolean {
   return plugin.kind === "npm" ? plugin.globalEnabled : plugin.entryEnabled;
 }
 
-function pluginStatus(plugin: InstalledPluginInfo): PluginStatus {
-  return plugin.effective ? "loaded" : "disabled";
+/** The effective state, and for a plugin that is not loaded, the first layer that keeps it out. */
+export function pluginStatus(plugin: InstalledPluginInfo): PluginStatus {
+  if (plugin.effective) return "loaded";
+  if (!pluginEnabled(plugin)) return "disabled";
+  if (plugin.kind === "npm" && plugin.projectDisabled) return "disabledByProject";
+  if (plugin.kind === "marketplace" && plugin.shadowedBy) return "shadowed";
+  return "disabled";
 }
 
 function packageKey(plugin: InstalledPluginInfo): string {
@@ -114,15 +123,20 @@ function statusLabel(status: PluginStatus, t: Translate): string {
   return t(`plugins.status.${status}`);
 }
 
-function versionSummary(plugin: InstalledPluginInfo, t: Translate): string {
-  return plugin.version ? t("i18n.installedVersion", { version: plugin.version }) : t("i18n.unknown");
+/** The plugin's kind and the scope it lives in. */
+function kindLabel(plugin: InstalledPluginInfo, t: Translate): string {
+  if (plugin.kind === "npm") return t("plugins.kind.npm");
+  return t(plugin.scope === "project" ? "plugins.kind.marketplaceProject" : "plugins.kind.marketplaceUser");
 }
 
-/** Where omp installs a package of this scope. */
-function installLocation(scope: PluginScope, cwd: string): string {
-  return scope === "project"
-    ? `${shortenPath(cwd)}/.omp/plugins`
-    : "~/.omp/plugins";
+/** What a sidebar row adds to the plugin's name: why it is not loaded when the cause is not its own switch (the narrow sidebar has no room for the kind too), else its kind. */
+function sidebarHint(plugin: InstalledPluginInfo, t: Translate): string {
+  const status = pluginStatus(plugin);
+  return status === "shadowed" || status === "disabledByProject" ? statusLabel(status, t) : kindLabel(plugin, t);
+}
+
+function versionSummary(plugin: InstalledPluginInfo, t: Translate): string {
+  return plugin.version ? t("i18n.installedVersion", { version: plugin.version }) : t("i18n.unknown");
 }
 
 function findInstalledPackage(plugins: InstalledPluginInfo[], source: string): InstalledPluginInfo | undefined {
@@ -138,24 +152,16 @@ function statusColor(status: PluginStatus): string {
 }
 
 function AddPluginPanel({
-  cwd,
   source,
-  scope,
-  projectResourcesLoaded,
   busy,
   actionError,
   onSourceChange,
-  onScopeChange,
   onInstall,
 }: {
-  cwd: string;
   source: string;
-  scope: PluginScope;
-  projectResourcesLoaded: boolean;
   busy: boolean;
   actionError: string | null;
   onSourceChange: (value: string) => void;
-  onScopeChange: (scope: PluginScope) => void;
   onInstall: () => void;
 }) {
   const { t } = useI18n();
@@ -179,16 +185,14 @@ function AddPluginPanel({
       }]}
       target={
         <ConfigSaveTarget
-          value={scope}
+          value="global"
           label={t("config.saveTo")}
-          options={[
-            { value: "global", label: scopeLabel("global", t) },
-            { value: "project", label: scopeLabel("project", t), disabled: !projectResourcesLoaded },
-          ]}
-          path={installLocation(scope, cwd)}
-          disabledReason={t("trust.projectScopeUnavailable")}
-          onChange={onScopeChange}
-        />
+          options={[{ value: "global", label: scopeLabel("global", t) }]}
+          path={NPM_INSTALL_LOCATION}
+          onChange={() => undefined}
+        >
+          <div style={{ fontSize: 11, color: "var(--text-dim)" }}>{t("plugins.installUserOnly")}</div>
+        </ConfigSaveTarget>
       }
       inputLabel={t("config.source")}
       inputId="plugin-source"
@@ -245,20 +249,7 @@ function PackageDetail({
       <div className="config-detail-heading">
         <ConfigDetailHeader className="is-top-aligned">
           <ConfigDetailHeaderInfo>
-            <ConfigScopeTag scope={pluginScope(pkg)}>{scopeLabel(pluginScope(pkg), t)}</ConfigScopeTag>
-            {!enabled && (
-              <span
-                style={{
-                  fontSize: 10,
-                  padding: "1px 5px",
-                  borderRadius: 3,
-                  background: "rgba(120,120,120,0.12)",
-                  color: "var(--text-dim)",
-                }}
-              >
-                {t("i18n.disabled")}
-              </span>
-            )}
+            <ConfigScopeTag scope={pluginScope(pkg)}>{kindLabel(pkg, t)}</ConfigScopeTag>
             <span
               style={{
                 fontFamily: "var(--font-mono)",
@@ -277,10 +268,10 @@ function PackageDetail({
             {pkg.kind === "npm" && (
               <ConfigButton
                 size="small"
-                onClick={() => onAction("update", pkg)}
+                onClick={() => onAction("upgrade", pkg)}
                 disabled={busy || reloadBusy}
               >
-                 {busyKey === `update:${key}` ? t("i18n.updating") : t("i18n.update")}
+                {busyKey === `upgrade:${key}` ? t("plugins.upgrading") : t("plugins.upgrade")}
               </ConfigButton>
             )}
             <ConfigButton
@@ -295,10 +286,10 @@ function PackageDetail({
               <ConfigButton
                 variant="danger"
                 size="small"
-                onClick={() => onAction("remove", pkg)}
+                onClick={() => onAction("uninstall", pkg)}
                 disabled={busy || reloadBusy}
               >
-                 {busyKey === `remove:${key}` ? t("i18n.removing") : t("i18n.remove")}
+                {busyKey === `uninstall:${key}` ? t("plugins.uninstalling") : t("plugins.uninstall")}
               </ConfigButton>
             )}
             <ConfigSwitch
@@ -331,6 +322,12 @@ function PackageDetail({
           {installedPath ? shortenPath(installedPath) : t("i18n.notFound")}
         </ConfigDetailGridRow>
       </ConfigDetailGrid>
+      {status === "disabledByProject" && (
+        <div style={{ fontSize: 11, color: "var(--text-dim)" }}>{t("plugins.projectOverrideNote")}</div>
+      )}
+      {status === "shadowed" && (
+        <div style={{ fontSize: 11, color: "var(--text-dim)" }}>{t("plugins.shadowedNote")}</div>
+      )}
 
       {actionMessage && (
         <div style={{ fontSize: 12, color: "#16a34a" }}>
@@ -510,7 +507,7 @@ export function PluginsConfig({
   const [selected, setSelected] = useState<string | null>(() => getLastSettingsSelection("plugins", cwd));
   const [addMode, setAddMode] = useState(false);
   const [installSource, setInstallSource] = useState("");
-  const [installScope, setInstallScope] = useState<PluginScope>("global");
+  // npm and git plugins install for the user only, so the install form has no scope to choose.
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
@@ -588,21 +585,25 @@ export function PluginsConfig({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, source: pluginSource(pkg), scope: pluginScope(pkg), cwd }),
       });
-      const next = (await res.json()) as PluginsResponse & { error?: string };
+      const next = (await res.json()) as PluginsResponse & { upgrade?: PluginUpgradeResult; error?: string };
       if (!res.ok || next.error) throw new Error(next.error ?? `HTTP ${res.status}`);
       setData(next);
-      if (action === "remove") {
+      if (action === "uninstall") {
         const nextKey = firstResourceKey(next);
         setSelected(nextKey);
         if (nextKey === null) setAddMode(true);
         setActionMessage(t("i18n.packageRemoved"));
+      } else if (action === "upgrade" && next.upgrade) {
+        setActionMessage(next.upgrade.changed
+          ? t("plugins.upgraded", { from: next.upgrade.from, to: next.upgrade.to })
+          : t("plugins.upToDate", { version: next.upgrade.to }));
       } else {
-        const messages: Record<Exclude<PluginAction, "remove">, string> = {
+        const messages = {
           install: t("i18n.packageInstalled"),
-          update: t("i18n.packageUpdated"),
+          upgrade: t("i18n.packageUpdated"),
           disable: t("i18n.packageDisabled"),
           enable: t("i18n.packageEnabled"),
-        };
+        } satisfies Record<Exclude<PluginAction, "uninstall">, string>;
         setActionMessage(messages[action]);
       }
     } catch (err) {
@@ -720,8 +721,7 @@ export function PluginsConfig({
     const source = normalizePluginSourceInput(installSource).trim();
     if (!source) return;
     setInstallSource(source);
-    const key = `${installScope}\0${source}`;
-    setBusyKey(`install:${key}`);
+    setBusyKey(`install:${source}`);
     setActionError(null);
     setActionMessage(null);
     setGroupStatus(null);
@@ -729,13 +729,13 @@ export function PluginsConfig({
       const res = await fetch("/api/plugins", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "install", source, scope: installScope, cwd }),
+        body: JSON.stringify({ action: "install", source, cwd }),
       });
       const next = (await res.json()) as PluginsResponse & { error?: string };
       if (!res.ok || next.error) throw new Error(next.error ?? `HTTP ${res.status}`);
       setData(next);
       const installed = findInstalledPackage(next.plugins, source);
-      setSelected(installed ? packageKey(installed) : key);
+      setSelected(installed ? packageKey(installed) : firstResourceKey(next));
       setAddMode(false);
       setInstallSource("");
       setActionMessage(t("i18n.packageInstalled"));
@@ -744,7 +744,7 @@ export function PluginsConfig({
     } finally {
       setBusyKey(null);
     }
-  }, [cwd, installScope, installSource, t]);
+  }, [cwd, installSource, t]);
 
   const sessionReload = useSessionReload({ sessionId, runtimeId, openingId, onRuntimeIdentity, onReloaded });
   const reloadSession = useCallback(async () => {
@@ -831,6 +831,9 @@ export function PluginsConfig({
                               <ConfigSidebarText className={`is-grow${pkg.effective ? "" : " is-muted"}`}>
                                 {pluginSource(pkg)}
                               </ConfigSidebarText>
+                              <ConfigSidebarText className="is-muted">
+                                {sidebarHint(pkg, t)}
+                              </ConfigSidebarText>
                             </ConfigSidebarItem>
                           );
                         })}
@@ -881,14 +884,10 @@ export function PluginsConfig({
             <ConfigDetailStack className="is-fill">
               {addMode ? (
               <AddPluginPanel
-                cwd={cwd}
                 source={installSource}
-                scope={installScope}
-                projectResourcesLoaded={projectResourcesLoaded}
                 busy={addBusy}
                 actionError={actionError}
                 onSourceChange={setInstallSource}
-                onScopeChange={setInstallScope}
                 onInstall={installPlugin}
               />
             ) : loading ? null : selectedPackage ? (
