@@ -20,6 +20,8 @@ lib/session-file-references-core.ts  Decides whether a session's entries authori
 lib/skill-updates.ts                 Checks installed skills against GitHub and skills.sh for newer versions, and builds the CLI arguments that install them.
 lib/worker-workspace.ts              Resolves and validates the OMP_FROND_WORKER_WORKSPACE environment variable into a canonical directory and checks whether paths fall inside it.
 lib/worktree.ts                      Project/worktree resolution and git worktree operations.
+worker/api.ts                        Maps every /api route path to its handler module and dispatches incoming HTTP requests by method and dynamic segments.
+worker/api/agents/route.ts           GET/PUT Per-agent settings: the agents omp discovers with their task.* settings, listed for a scope and written one agent's entry at a time. (also: settings-panels)
 worker/api/file-index/route.ts       GET Serves a cached, allow-listed listing of a directory's files for the @ file-picker, fuzzy-matching queries against the full set.
 worker/main.ts                       Starts a token-authenticated Bun HTTP server for the frond SDK worker, guarding its agent home with a lockfile.
 ```

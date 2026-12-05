@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ModelsConfig } from "./ModelsConfig";
 import { ModelRolesConfig } from "./ModelRolesConfig";
+import { AgentsConfig } from "./AgentsConfig";
 import { NewModelsBadge, useEnabledModels } from "./EnabledModelsSection";
 import { SkillsConfig } from "./SkillsConfig";
 import { PluginsConfig } from "./PluginsConfig";
@@ -46,7 +47,7 @@ import type {
 } from "@/lib/settings-api";
 import styles from "./SettingsConfig.module.css";
 
-type SettingsSection = "ui" | "optimizations" | "models" | "roles" | "themes" | "skills" | "plugins" | "mcp" | "prompts" | "access" | `settings:${string}`;
+type SettingsSection = "ui" | "optimizations" | "models" | "roles" | "agents" | "themes" | "skills" | "plugins" | "mcp" | "prompts" | "access" | `settings:${string}`;
 
 interface SettingsConfigProps {
   cwd?: string | null;
@@ -74,6 +75,7 @@ const CORE_SECTIONS: Array<{ id: SettingsSection; label: string; icon: string; r
   { id: "optimizations", label: "settings.optimizations", icon: "optimizations", translated: true },
   { id: "models", label: "Models", icon: "model" },
   { id: "roles", label: "roles.title", icon: "roles", translated: true },
+  { id: "agents", label: "agents.title", icon: "agents", requiresCwd: true, translated: true },
   { id: "themes", label: "Themes", icon: "theme" },
   { id: "skills", label: "Skills", icon: "skill", requiresCwd: true },
   { id: "plugins", label: "Plugins", icon: "plugin", requiresCwd: true },
@@ -87,6 +89,7 @@ const ICON_PATHS: Record<string, React.ReactNode> = {
   optimizations: <><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></>,
   model: <><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9zM9 1v3m6-3v3M9 20v3m6-3v3M1 9h3m16 0h3M1 15h3m16 0h3"/></>,
   roles: <><path d="M4 16a8 8 0 0 1 16 0M2.5 16h19v2.5h-19zM12 8v8M9 9.5V16m6-6.5V16"/></>,
+  agents: <><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2A5 5 0 0 1 21 19"/></>,
   theme: <><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z"/></>,
   skill: <><path d="m12 3 8 4-8 4-8-4 8-4Z"/><path d="m4 12 8 4 8-4M4 17l8 4 8-4"/></>,
   plugin: <PlugGlyph />,
@@ -666,6 +669,7 @@ export function SettingsConfig({ cwd, sessionId, chatName, runtimeId, openingId,
             : section === "ui" ? <ToolIconProvider cwd={cwd} sessionId={sessionId} openingId={openingId}><UiSettings quoteSelectionEnabled={quoteSelectionEnabled} onQuoteSelectionChange={onQuoteSelectionChange} tools={tools} /></ToolIconProvider>
             : section === "models" ? <ModelsConfig embedded onClose={close} onModelsChanged={onModelsChanged} enabledModels={enabledModels} />
             : section === "roles" ? <ModelRolesConfig cwd={cwd ?? null} scope={scopedRoot ? "project" : "global"} onScopeChange={setScope} session={runtimeId ?? sessionId} openingId={openingId} onClose={close} onRolesChanged={rolesChanged} />
+            : section === "agents" ? (cwd ? <AgentsConfig cwd={cwd} key={cwd} trust={projectTrust} onClose={close} /> : null)
             : section === "themes" ? renderThemeSection()
             : section === "mcp" ? <McpSettings cwd={cwd} sessionId={sessionId} chatName={chatName} runtimeId={runtimeId} openingId={openingId} onRuntimeIdentity={onRuntimeIdentity} trust={projectTrust} onRequestProjectTrust={onRequestProjectTrust} />
             : section === "optimizations" ? <OptimizationsSettings />

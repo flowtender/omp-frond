@@ -213,8 +213,9 @@ export const NOT_EXPOSED: Record<string, string> = {
 };
 
 /**
- * Settings a dedicated editor reads and writes through `GET /api/settings?editor=<id>` and the settings route's
- * PATCH and DELETE, keyed by editor. The editor supplies its own labels; the route validates as for any setting.
+ * Settings a dedicated editor owns, keyed by editor. The editor supplies its own labels. The Skills editor reads and
+ * writes its settings through `GET /api/settings?editor=<id>` and the settings route's PATCH and DELETE, which validate
+ * as for any setting; the Agents editor edits one agent's entry at a time through `/api/agents`.
  */
 export const EDITOR_SETTINGS: Record<string, readonly string[]> = {
   skills: [
@@ -229,6 +230,17 @@ export const EDITOR_SETTINGS: Record<string, readonly string[]> = {
     "skills.manualSkills",
     "skills.includeSkills",
   ],
+  agents: [
+    "task.disabledAgents",
+    "task.agentModelOverrides",
+    "task.agentPrewalk",
+    "task.agentPrewalkAuto",
+    "task.agentAdvisor",
+    "task.agentSoftRequestBudget",
+    "task.agentServiceTierOverrides",
+    "task.agentCompactionThresholdOverrides",
+    "task.agentAccountPools",
+  ],
 };
 
 const editorSettings = new Set(Object.values(EDITOR_SETTINGS).flat());
@@ -240,15 +252,6 @@ export function isEditorSetting(id: string): boolean {
 
 /** Settings with a structured value that another panel edits with its own controls, keyed to that panel. */
 export const ASSIGNED_ELSEWHERE: Record<string, string> = {
-  "task.disabledAgents": "Agents panel",
-  "task.agentModelOverrides": "Agents panel",
-  "task.agentPrewalk": "Agents panel",
-  "task.agentPrewalkAuto": "Agents panel",
-  "task.agentAdvisor": "Agents panel",
-  "task.agentSoftRequestBudget": "Agents panel",
-  "task.agentServiceTierOverrides": "Agents panel",
-  "task.agentCompactionThresholdOverrides": "Agents panel",
-  "task.agentAccountPools": "Agents panel",
   "compaction.modelThresholds": "Compaction limits editor in the Model roles panel",
   cycleOrder: "role order control in the Model roles panel",
   disabledProviders: "provider switch in the Models panel",

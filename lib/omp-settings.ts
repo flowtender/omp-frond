@@ -53,6 +53,14 @@ export function setSettingEntry(settings: Settings, path: SettingPath, key: stri
   (requireSetting(path) as Setting<Record<string, unknown>>).setEntry(settings, key, value);
 }
 
+/**
+ * Adds (`member`) or removes `item` in list setting `path` of the global config, leaving its other items as they are.
+ * Throws the SDK's validation message when the resulting list does not fit.
+ */
+export function setSettingMember(settings: Settings, path: SettingPath, item: string, member: boolean): void {
+  (requireSetting(path) as Setting<string[]>).setMember(settings, item, { member });
+}
+
 export function isSettingConfigured(settings: Settings, path: SettingPath): boolean {
   return lookup(path)?.isConfigured(settings) ?? false;
 }

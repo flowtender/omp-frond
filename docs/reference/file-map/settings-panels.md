@@ -3,11 +3,14 @@
 Files that the reference doc [settings-panels.md](../settings-panels.md) names. Back to the [file map](../file-map.md).
 
 ```
+components/AgentDetail.tsx         Settings › Agents detail: one agent's enabled switch, model, prewalk, advisor, request budget, service tier, compaction limit and account pool.
+components/AgentsConfig.tsx        Settings › Agents: lists the agents omp discovers and edits each one's task.* settings, one entry at a time, globally or in the project's config.
 components/SettingsUi.tsx          A set of React components that build the shell, sidebar, detail pane, and scope controls for a settings dialog or embedded configuration panel.
 components/SkillSourcesPanel.tsx   Edits omp's skills.* discovery settings (master switch, source folders, ignore, allow and load-on-demand lists) globally or per project.
 components/SkillsConfig.tsx        Modal for loaded/search/installable skills, and the skill sources that decide which skills load.
 components/StructuredSettings.tsx  Edits a structured omp setting inside a settings row: key-value rows for a record, or JSON text for a list or nested record; the user saves explicitly.
 components/settings-ui-helpers.ts  Filters the rows a group switch would change and builds the reload key for project trust state.
+lib/agent-settings.ts              Lists the agents omp discovers with their per-agent task.* settings, and writes one agent's entry at a time in the global or a project's config.
 lib/display-path.ts                Display-only path shortening for the settings panels.
 lib/flow-rails.ts                  Derives the rail each token-flow wire row leaves and arrives on from the order of the transcript's rows. (also: transcript)
 lib/font-candidates.ts             Lists the font families the picker offers for the interface and for code: bundled, system and generic.
@@ -31,6 +34,7 @@ No reference doc names these files, but most of the files they import or that im
 ```
 components/FontListEditor.tsx       Edits one font priority list: chips that reorder and remove, and a combobox that adds a bundled, probed or typed family.
 components/FontSettings.tsx         Renders the interface and monospace font priority lists, each with a weight slider and reset button, for the Fonts & layout settings section.
+components/SearchableSelect.tsx     React dropdown component that filters a list of options by search text, supports keyboard navigation, and places its popup above or below the trigger.
 components/SettingsScopeToggle.tsx  Switches a settings page between the global config and the current project's own, and names the directory each one writes to.
 hooks/useFontPreferences.ts         React hook and store that persist UI and mono font family and weight choices to localStorage and sync them to CSS variables.
 lib/frontmatter.ts                  Parses YAML frontmatter from Markdown documents and formats its values and titles for display.

@@ -20,7 +20,7 @@ lib/model-roles.ts                      Omp's model roles, read/written for the 
 lib/model-scope.ts                      EnabledModels resolution shared by UI and startup.
 lib/model-thinking-config.ts            Maps the `thinking` block of a models.yml model, as omp's schema names it, to the model editor's Thinking state and back.
 lib/omp-runtime.ts                      Shared Settings + AuthStorage + ModelRegistry.
-lib/omp-settings.ts                     omp 18.2 replaced the path-keyed `settings.get("a.b")` / `settings-schema` surface with a registry of typed `Setting` handles (`config/registry`).
+lib/omp-settings.ts                     omp 18.2 replaced the path-keyed `settings.get("a.b")` / `settings-schema` surface with a registry of typed `Setting` handles (`config/registry`). (also: settings-panels)
 lib/omp-theme.ts                        Builds the web UI's theme palettes by mapping resolved terminal theme colors to CSS variables, with contrast-adjusted text and session accents. (also: sidebar)
 lib/ordered-list.ts                     Orders items by a saved id list, moves one entry within it, and adds or removes a member: the pure part of the role and provider order editors.
 lib/provider-listing-runtime.ts         Builds the provider listing inputs by merging model catalog, OAuth logins, and stored credentials into one flat list.
@@ -44,7 +44,6 @@ components/EnabledModelsSection.tsx          Per-model enabledModels switches + 
 components/ModelContextWindow.tsx            A numeric text input for overriding a model's context window in the Models panel draft, showing the currently resolved window as its placeholder.
 components/ModelRoleEditor.tsx               The preset widget's popup body: each role's current and pending model and reasoning level, the presets that fill them, and Reset and Apply.
 components/MoveButtons.tsx                   Up and down buttons for one row of an ordered list, plus the Alt+Arrow shortcut and the focus that follows a moved row.
-components/SearchableSelect.tsx              React dropdown component that filters a list of options by search text, supports keyboard navigation, and places its popup above or below the trigger.
 components/ThinkingGlyph.tsx                 Draws a thinking level as a progressively filled circle in omp's colour for that level.
 components/enabled-models-helpers.ts         Pure helper functions that filter enabled-model rows and derive bulk and per-provider toggle state for the models settings UI.
 components/models-config-helpers.ts          Form-state helpers for the models config panel: model cost draft parsing, compat flag updates, header row serialization, and tracking of provider and model renames so enabled-model references can follow them on save.
