@@ -219,7 +219,7 @@ test("modelTags round-trips and names the field that omp would ignore", async ()
 
 test("auth.accountPolicies round-trips and answers with omp's own message for each way a policy is invalid", async () => {
   const shown = await field("auth.accountPolicies");
-  assert.deepEqual([shown.type, shown.value, shown.globalOnly, shown.requiresProjectTrust, shown.merges], ["json", [], true, undefined, undefined]);
+  assert.deepEqual([shown.type, shown.value, shown.globalOnly, shown.requiresProjectTrust, shown.merges], ["json", [], undefined, undefined, undefined]);
 
   const policies = [
     { provider: "anthropic", account: { email: "work@example.com" }, priority: 10, reservePct: 20, reclaimAbovePct: 40 },
@@ -299,19 +299,32 @@ test("a global retry.usageReservePct that the stored account policies reject is 
   }
 });
 
-test("a project-scope write of auth.accountPolicies is refused, writes nothing and leaves the live policy alone", async () => {
+test("a project writes its own auth.accountPolicies: the field shows it, the global list stays, the live shared policy is untouched, and the project then needs trust", async () => {
   const project = await newProject("policies-project");
   const { authStorage } = await getOmpRuntime();
   const applied = [];
   const original = authStorage.setAccountPolicies;
   authStorage.setAccountPolicies = (config) => { applied.push(config); return original.call(authStorage, config); };
   try {
-    const message = await refused({ path: "auth.accountPolicies", value: [{ provider: "anthropic", account: { email: "work@example.com" } }], project });
-    assert.match(message, /can only be saved globally/);
-    assert.equal(applied.length, 0);
+    const global = [{ provider: "anthropic", account: { email: "home@example.com" } }];
+    const own = [{ provider: "anthropic", account: { email: "work@example.com" }, priority: 4 }];
+    assert.equal((await patch({ path: "auth.accountPolicies", value: global })).status, 200);
+    applied.length = 0;
     assert.equal((await getProjectTrustStatus(project, agentDir)).requiresTrust, false);
-    assert.equal((await field("auth.accountPolicies", project)).globalOnly, true);
+
+    assert.equal((await patch({ path: "auth.accountPolicies", value: own, project })).status, 200);
+    assert.deepEqual((await readProjectConfig(project)).auth.accountPolicies, own);
+    assert.deepEqual((await readGlobalConfig()).auth.accountPolicies, global);
+    const shown = await field("auth.accountPolicies", project);
+    assert.deepEqual([shown.value, shown.projectOverride, shown.globalOnly], [own, true, undefined]);
+    assert.equal(applied.length, 0);
+    assert.equal((await getProjectTrustStatus(project, agentDir)).requiresTrust, true);
+
+    assert.equal((await remove(`project=${encodeURIComponent(project)}&path=auth.accountPolicies`)).status, 200);
+    const cleared = await field("auth.accountPolicies", project);
+    assert.deepEqual([cleared.value, cleared.projectOverride], [global, false]);
   } finally {
     authStorage.setAccountPolicies = original;
+    await remove("path=auth.accountPolicies");
   }
 });

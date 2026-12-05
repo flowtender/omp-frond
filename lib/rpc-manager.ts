@@ -52,7 +52,7 @@ import { resolveSessionSystemPrompts } from "./session-system-prompt";
 import { readDefaultModelRole } from "./model-roles";
 import { appendChatModelRoles, applyChatModelRoles, chatLocalSettings, overlayChatModelRoles, parseActiveRoleInput, parseChatModelRolesInput, readChatModelRoles, resetChatModelRoles, type ChatModelRoles } from "./chat-model-roles";
 import { appendChatDisabledSkills, applyChatDisabledSkills, parseChatDisabledSkillsInput, readChatDisabledSkills } from "./chat-disabled-skills";
-import { getOmpRuntime, getSettingsForCwd } from "./omp-runtime";
+import { closeSessionAuth, followSessionSettings, getOmpRuntime, getSettingsForCwd, openSessionAuth, projectSetsAccountPolicies, type SessionAuth } from "./omp-runtime";
 import { isMcpReconnectCommand } from "./mcp-command";
 import { isStreamingBuiltinSlashCommand } from "./slash-command-streaming";
 import { SLASH_DISPOSITIONS, findRefusedSlashCommand } from "./slash-dispositions";
@@ -457,6 +457,8 @@ type AgentSessionWrapperOptions = {
   mcpManager?: McpManagerLike;
   /** The options object `createAgentSession` was given; the SDK reads `appendSystemPrompt` from it on every prompt rebuild. */
   systemPromptInputs?: Pick<CreateAgentSessionOptions, "appendSystemPrompt">;
+  /** The storage and registry this chat opened for its project's own account policies; the wrapper closes them once the session is disposed. */
+  sessionAuth?: SessionAuth;
 };
 
 export class AgentSessionWrapper {
@@ -529,6 +531,7 @@ export class AgentSessionWrapper {
   readonly projectTrusted: boolean;
   private readonly mcpManager?: McpManagerLike;
   private readonly systemPromptInputs?: Pick<CreateAgentSessionOptions, "appendSystemPrompt">;
+  private readonly sessionAuth?: SessionAuth;
   private readonly promptBase: PromptBaseTracker;
   private projectPolicyLeases = 0;
   private extensionsBound = false;
@@ -575,6 +578,7 @@ export class AgentSessionWrapper {
     this.projectTrusted = asOptions.projectTrusted ?? false;
     this.mcpManager = asOptions.mcpManager;
     this.systemPromptInputs = asOptions.systemPromptInputs;
+    this.sessionAuth = asOptions.sessionAuth;
     this.promptBase = new PromptBaseTracker(this.inner, () => this.cwd);
     this.subagents = new RpcSubagentRegistry(eventBus as EventBus, (frame) => {
       const event = frame as unknown as AgentEvent;
@@ -2201,7 +2205,11 @@ export class AgentSessionWrapper {
 
     const finishDispose = () => {
       try {
-        void this.inner.dispose?.();
+        // The session's own storage closes once the session has released everything it used it for.
+        const sessionAuth = this.sessionAuth;
+        void Promise.resolve(this.inner.dispose?.()).finally(() => {
+          if (sessionAuth) closeSessionAuth(sessionAuth);
+        });
       } finally {
         try {
           // Runtime fallback can move this wrapper away from its startup ID.
@@ -3418,6 +3426,7 @@ export async function startRpcSession(
     locks.set(sessionId, waiting);
     return waiting;
   }
+  let unownedAuth: SessionAuth | undefined;
   const starting = (async () => {
     const existing = getRpcSession(sessionId);
     if (existing?.isAlive()) {
@@ -3495,7 +3504,10 @@ export async function startRpcSession(
       // way the CLI resolves them against its own (lib/session-system-prompt.ts).
       const systemPrompts = await resolveSessionSystemPrompts(sessionCwd);
 
-      const { modelRegistry } = runtime;
+      // A trusted project's own account policy needs its own storage and registry; every other chat shares the runtime's.
+      const sessionAuth = projectTrusted && projectSetsAccountPolicies(settings) ? await openSessionAuth(agentDir, settings) : undefined;
+      unownedAuth = sessionAuth;
+      const modelRegistry = sessionAuth?.modelRegistry ?? runtime.modelRegistry;
       const scope = await resolveVisibleModels(modelRegistry, getSetting<string[]>(settings, "enabledModels"), settings);
       const defaultRole = readDefaultModelRole(settings);
       const hasExistingMessages = sessionManager.buildSessionContext().messages.length > 0;
@@ -3525,6 +3537,7 @@ export async function startRpcSession(
       // CLI renders it with instead of overwriting the whole system prompt.
       applyResolvedSystemPromptInputs(sessionOptions, undefined, systemPrompts.appendPrompt);
       const { session: inner, eventBus, setToolUIContext, mcpManager } = await createAgentSession(sessionOptions);
+      if (sessionAuth) followSessionSettings(sessionAuth, inner);
       // Appended after the SDK has recorded the initial model: an earlier entry would make it treat the new chat as a restored one.
       if (!sessionFile && options.modelRoles) appendChatModelRoles(sessionManager, options.modelRoles);
       if (!sessionFile && options.disabledSkills) appendChatDisabledSkills(sessionManager, options.disabledSkills);
@@ -3549,7 +3562,8 @@ export async function startRpcSession(
 
       const session = inner as unknown as AgentSessionLike;
 
-      const wrapper = new AgentSessionWrapper(session, { eventBus, projectTrusted, mcpManager, systemPromptInputs: sessionOptions });
+      const wrapper = new AgentSessionWrapper(session, { eventBus, projectTrusted, mcpManager, systemPromptInputs: sessionOptions, sessionAuth });
+      unownedAuth = undefined;
       wrapper.bindToolUiContext(
         setToolUIContext as unknown as (uiContext: ExtensionUiContextLike, hasUI: boolean) => void,
       );
@@ -3574,6 +3588,8 @@ export async function startRpcSession(
     }
   })().finally(() => {
     locks.delete(sessionId);
+    // A start that failed before its wrapper took the session auth over closes it here.
+    if (unownedAuth) closeSessionAuth(unownedAuth);
   });
 
   locks.set(sessionId, starting);

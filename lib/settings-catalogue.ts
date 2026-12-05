@@ -6,7 +6,7 @@ import type { SettingTab } from "@oh-my-pi/pi-coding-agent/config/settings-defs"
 export type CataloguePage = SettingTab | "advanced";
 
 /** Why a setting is written at global scope only: picks the warning shown at its field. */
-export type GlobalOnlyKind = "credential" | "path" | "endpoint" | "credentialStore" | "accountSelection" | "privacy" | "unattended";
+export type GlobalOnlyKind = "credential" | "path" | "endpoint" | "credentialStore" | "privacy" | "unattended";
 
 interface CatalogueGroup {
   page: CataloguePage;
@@ -193,7 +193,6 @@ export const GLOBAL_ONLY: Record<string, GlobalOnlyKind> = {
   "searxng.basicPassword": "credential",
   "auth.encrypt": "credentialStore",
   "images.urls.credentials": "credential",
-  "auth.accountPolicies": "accountSelection",
   "dev.autoqaConsent": "privacy",
   "gc.autoCompress": "unattended",
 };

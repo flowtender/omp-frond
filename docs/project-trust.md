@@ -63,10 +63,11 @@ The `auth.accountPolicies` and `task.agentAccountPools` settings are the other
 ones. A project's list or map selects which stored provider account, and so which
 credentials, a chat or subagent in that project uses, so omp-frond treats a
 non-empty value as a resource that requires trust. An untrusted opening does not
-see the value, so it uses the global one. Settings › Providers › Account
-Policies saves at global scope only and is read-only in a project, because the
-process-wide auth storage does not apply a project's list yet; a project's
-`task.agentAccountPools` is written only by hand in the project file. See
+see the value, so it uses the global one; a trusted opening whose project sets
+its own list gets an auth storage that follows it. Settings › Providers › Account
+Policies saves at project scope too, and a project's list applies to chats opened
+after it is saved. A project's `task.agentAccountPools` is written only by hand
+in the project file. See
 [ADR 0003](adr/0003-gate-project-code-before-agent-start.md).
 
 A project with none of the resources above never sees a prompt:

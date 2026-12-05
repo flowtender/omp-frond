@@ -23,3 +23,7 @@ The gate also covers one project setting that is data, not code. `systemPromptTe
 ## amendment, 2026-12-04
 
 The gate also covers a project's `auth.accountPolicies` and `task.agentAccountPools` values. omp reads those from the project settings layer and uses them to select which stored provider account, and so which credentials, a chat or a subagent runs under; a repository must not choose that on its own. omp-frond lists a non-empty list or pool map in `.omp/settings.json` or `.omp/config.yml` as a project resource (kind `accountPolicies`, `lib/project-resource-inventory.ts`). A project with one then needs a trust decision, and restricted mode drops the project settings layer, so an untrusted opening uses the global values. The Settings page saves `auth.accountPolicies` at global scope only, because the process-wide auth storage does not apply a project's list yet.
+
+## amendment, 2026-12-05
+
+The last sentence of the 2026-12-04 amendment no longer holds. A trusted project's `auth.accountPolicies` now applies: a chat whose project sets its own list opens with its own `AuthStorage` and `ModelRegistry` (`openSessionAuth()` in `lib/omp-runtime.ts`), and every other chat keeps the process-wide storage that follows the global list. An untrusted opening keeps the process-wide storage because it never sees the project layer. Settings › Providers › Account Policies saves at project scope too.
