@@ -11,7 +11,7 @@ hooks/useIsMobile.ts            Responsive breakpoint hook.
 hooks/useKeyboardShortcuts.ts   Provides global keyboard shortcuts for stopping the agent on Esc, creating sessions with Ctrl+Alt+N, and focusing the composer on typing. (also: sidebar)
 hooks/useScreenWakeLock.ts      React hook that keeps the screen on while `active` is true and the page is visible, re-requesting the lock after the browser drops it.
 hooks/useViewportHeight.ts      React hook that syncs the app height to the visual viewport so the composer stays above an open mobile keyboard.
-lib/chat-lazy-load.ts           Computes chat scroll position, render-window sizes, and paging limits for lazily loaded conversation history.
+lib/chat-lazy-load.ts           Computes chat scroll position, render-window sizes, and paging limits for lazily loaded conversation history. (also: transcript)
 lib/composer-controls-fit.ts    Decides how far the composer's controls row shortens for the width it has.
 lib/delimited-table.ts          Client-safe parsing and layout for the file viewer's table of a `.csv` / `.tsv` file (components/DelimitedTable.tsx).
 lib/extension-dialog-chime.ts   Decides when an extension dialog appearing on screen plays the attention chime.

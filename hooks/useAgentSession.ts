@@ -32,7 +32,7 @@ import { rememberSessionContinuation, clearSessionContinuation } from "@/lib/wor
 import { getDraft, holdStoredDraft, restoreDraftSubmission } from "@/lib/draft-store";
 import { carryMessageKeys, messageRenderKeys } from "@/lib/message-keys";
 import { userMessageKey } from "@/lib/prompt-recovery";
-import { isScrollAtTail, shouldShowScrollToLatest } from "@/lib/chat-lazy-load";
+import { getLiveFollowAttached, isScrollAtTail, shouldShowScrollToLatest } from "@/lib/chat-lazy-load";
 import { createScrollFollower } from "@/lib/scroll-follow";
 import { useScrollDebug } from "./useScrollDebug";
 import { isNestedToolExecutionEvent } from "@/lib/tool-execution-events";
@@ -615,6 +615,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const [goalStatus, setGoalStatus] = useState<GoalStatusInfo | null>(null);
   const executeBashRef = useRef<(command: string, excludeFromContext: boolean) => Promise<void> | undefined>(undefined);
   const userScrollIntentUntilRef = useRef(0);
+  const lastScrollTopRef = useRef(0);
   const touchMomentumRef = useRef(false);
   const touchMomentumTimerRef = useRef<number | null>(null);
   // Whether content growth keeps the log pinned to its tail: set by the initial
@@ -3305,17 +3306,22 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     const watched = scrollContainerRef.current;
     if (!watched) return;
     const { scrollTop, clientHeight, scrollHeight } = watched;
+    const previousScrollTop = lastScrollTopRef.current;
+    lastScrollTopRef.current = scrollTop;
     setShowScrollToBottom(shouldShowScrollToLatest(scrollTop, clientHeight, scrollHeight));
+    // The tail glide's own writes are not the user scrolling, even inside the intent window a wheel event opened.
+    if (tailFollower.claimScroll(scrollTop)) return;
     // Momentum after a touch is still the user scrolling, however long it outlasts the intent window.
     if (touchMomentumRef.current) {
       userScrollIntentUntilRef.current = Date.now() + USER_SCROLL_INTENT_MS;
       armTouchMomentumIdle();
     }
     if (Date.now() > userScrollIntentUntilRef.current) return;
-    const atTail = isScrollAtTail(scrollTop, clientHeight, scrollHeight, 1);
-    stickToTailRef.current = atTail;
-    setAutoFollow(atTail);
-  }, [armTouchMomentumIdle, setAutoFollow]);
+    // Only scrolling up leaves the tail; scrolling down toward it keeps follow, and near the bottom resumes it.
+    const attached = getLiveFollowAttached(completionScrollAllowedRef.current, previousScrollTop, scrollTop, clientHeight, scrollHeight);
+    stickToTailRef.current = attached;
+    setAutoFollow(attached);
+  }, [armTouchMomentumIdle, setAutoFollow, tailFollower]);
 
   const displayedSessionIdRef = useRef(session?.id);
   useEffect(() => {

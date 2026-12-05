@@ -70,6 +70,8 @@ export interface ScrollFollower {
   follow(container: HTMLElement): void;
   /** Stop gliding and leave the container where it is. */
   cancel(): void;
+  /** Whether a scroll event at `scrollTop` came from this follower's latest write; each write is claimed once, and cancel() drops it. */
+  claimScroll(scrollTop: number): boolean;
   /**
    * The next follow() lands on the target at once, then the glide resumes. Meant for a session's first open,
    * where content settling after the first scroll must not glide; the request lapses after the first paint.
@@ -86,6 +88,7 @@ export function createScrollFollower({ onStop }: ScrollFollowerOptions = {}): Sc
   let snapNext = false;
   let snapExpiry = 0;
   let held: Element | null = null;
+  let unclaimed: number | null = null;
 
   const tick = (now: number) => {
     frame = 0;
@@ -102,6 +105,7 @@ export function createScrollFollower({ onStop }: ScrollFollowerOptions = {}): Sc
     const settled = Math.abs(target - state.position) < SETTLE_DISTANCE && Math.abs(state.velocity) < SETTLE_SPEED;
     container.scrollTop = settled ? target : state.position;
     lastWritten = container.scrollTop;
+    unclaimed = lastWritten;
     if (settled) {
       state = { position: lastWritten, velocity: 0 };
       if (stop) {
@@ -122,6 +126,7 @@ export function createScrollFollower({ onStop }: ScrollFollowerOptions = {}): Sc
         this.cancel();
         const { top, stop } = followTarget(next, held);
         next.scrollTop = top;
+        unclaimed = next.scrollTop;
         if (stop) {
           held = stop;
           onStop?.();
@@ -141,6 +146,12 @@ export function createScrollFollower({ onStop }: ScrollFollowerOptions = {}): Sc
     cancel() {
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
+      unclaimed = null;
+    },
+    claimScroll(scrollTop) {
+      if (unclaimed === null || Math.abs(scrollTop - unclaimed) > EXTERNAL_SCROLL_TOLERANCE) return false;
+      unclaimed = null;
+      return true;
     },
     snapNextFollow() {
       snapNext = true;
