@@ -945,7 +945,6 @@ pre, code {
   left: 0;
   width: max-content;
   margin-top: 2px;
-  z-index: 1;
 }
 .transcript-flow-layout .chat-reply-card:not(:last-child) { margin-bottom: calc(var(--reply-footer-height, 0px) + 2px); }
 /* The prompt's action row floats under its bubble as well, so the wire to the model starts at the bubble's own edge. */
@@ -953,7 +952,9 @@ pre, code {
 .transcript-flow-layout .transcript-user-footer { position: absolute; top: 100%; right: 0; }
 /* A message-level footer, under the last card of a message with no reply text, floats the same way. */
 .transcript-flow-layout .transcript-message:has(> .transcript-reply-footer) { position: relative; }
-.transcript-flow-layout .transcript-message > .transcript-reply-footer { position: absolute; top: 100%; left: 0; right: 0; margin-top: 2px; z-index: 1; }
+.transcript-flow-layout .transcript-message > .transcript-reply-footer { position: absolute; top: 100%; left: 0; right: 0; margin-top: 2px; }
+/* A floating footer paints over the next row's wire, which would otherwise take its clicks and taps. */
+.transcript-flow-layout :is(.chat-reply-card, .transcript-message) > :is(.transcript-reply-footer, .transcript-user-footer) { z-index: 1; }
 /* Widgets around the messages stay out of a selection, so copying across messages copies only their text. */
 .transcript-chrome,
 .transcript-user-footer,
