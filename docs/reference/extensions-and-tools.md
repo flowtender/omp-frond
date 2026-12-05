@@ -130,12 +130,16 @@ implements `formDialog` and `components/FormDialog.tsx` draws the form.
 - A `<booldeck>` ships as `FormDialogForm.cards` (name, question, `title` index, blocks, and the
   `yes`/`no` labels the SDK resolved; pictures become `media` blocks like the form's own).
   `components/BooldeckCards.tsx` shows the cards one at a time under the form's other text, with
-  progress ("3 of 8"), Back, and yes/no/skip as buttons, arrow keys (← no, → yes, ↑ skip, ↓ back)
-  or a swipe (right yes, left no, up skip; the card moves by `transform`/`opacity` only). The
-  answer rides `FormDialogState.cards` (verdict by card name, skipped cards absent), and
+  progress ("3 of 8"), Back, and no/"Skip (no answer)"/yes as buttons, arrow keys (← no, → yes,
+  ↑ skip, ↓ back) or a swipe (right yes, left no, up skip; the card moves by
+  `transform`/`opacity` only). The answer buttons share one neutral look (`.booldeck-answer`);
+  the accent marks only hover, keyboard focus and the side a revisited card was answered with.
+  The answer rides `FormDialogState.cards` (verdict by card name, skipped cards absent), and
   `formDataFromState` submits `true`/`false` per named card. Going back keeps the earlier answer
-  until the card is answered or skipped again. The ask tool itself rejects decks mixed with other
-  controls, unnamed cards and duplicate names before the form opens.
+  until the card is answered or skipped again. `FormDialog` holds the deck's position and
+  disables Submit (and Ctrl/⌘+Enter) until the last card has been answered or skipped; the
+  `ask.timeout` deadline still submits a partial deck. The ask tool itself rejects decks mixed
+  with other controls, unnamed cards and duplicate names before the form opens.
 - `ask.timeout` is the user's setting; unset, the form is not timed. When set, the
   browser submits its live values at the deadline (`timedOut`); the server's timer
   runs `FORM_TIMEOUT_GRACE_MS` later and submits the form's defaults if no browser

@@ -851,6 +851,7 @@ export const enLocale: LocalePlugin = {
     "chat.formOther": "Other",
     "chat.formCardProgress": "{current} of {total}",
     "chat.formCardSkip": "Skip",
+    "chat.formCardSkipButton": "Skip (no answer)",
     "chat.formCardBack": "Back",
     "chat.formCardsDone": "All cards answered. Submit to send your answers.",
     "chat.formCardsHint": "Swipe right or left, or use the arrow keys; swipe up or press ↑ to skip.",

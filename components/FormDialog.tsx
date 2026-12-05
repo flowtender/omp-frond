@@ -142,6 +142,9 @@ export function FormDialog({
   const [choices, setChoices] = useState(() => initialChoices(fields));
   const [texts, setTexts] = useState(() => initialTexts(fields));
   const [cardAnswers, setCardAnswers] = useState<Record<string, boolean>>({});
+  const [cardIndex, setCardIndex] = useState(0);
+  // A deck is answered card by card; Submit waits until the last card has been answered or skipped.
+  const deckUnfinished = cardIndex < request.form.cards.length;
   // Like omp's TUI form: a broken answer is flagged once the user has left the field, and Submit sends it anyway.
   const [left, setLeft] = useState<ReadonlySet<string>>(() => new Set());
   const [textWarnings, setTextWarnings] = useState<Record<string, string>>({});
@@ -204,6 +207,7 @@ export function FormDialog({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (deckUnfinished) return;
     onRespond({ value: JSON.stringify(toState(false)) });
   };
 
@@ -400,6 +404,8 @@ export function FormDialog({
             <BooldeckCards
               cards={request.form.cards}
               answers={cardAnswers}
+              index={cardIndex}
+              onIndexChange={setCardIndex}
               onAnswer={(name, verdict) => setCardAnswers((current) => {
                 const next = { ...current };
                 if (verdict === undefined) delete next[name];
@@ -421,7 +427,8 @@ export function FormDialog({
             <button type="button" onClick={() => onRespond({ cancelled: true })} style={buttonStyle}>{t("chat.cancel")}</button>
             <button
               type="submit"
-              style={{ ...buttonStyle, border: "1px solid var(--accent)", background: "var(--accent)", color: "#fff", fontWeight: 650 }}
+              disabled={deckUnfinished}
+              style={{ ...buttonStyle, border: "1px solid var(--accent)", background: "var(--accent)", color: "#fff", fontWeight: 650, ...(deckUnfinished ? { opacity: 0.5, cursor: "not-allowed" } : {}) }}
             >
               {t("chat.submit")}
             </button>

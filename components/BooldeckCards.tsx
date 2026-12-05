@@ -12,15 +12,15 @@ type Verdict = boolean | undefined;
 const SWIPE_DISTANCE = 80;
 const LEAVE_MS = 180;
 
-const buttonStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  padding: "9px 12px",
+const backButtonStyle: CSSProperties = {
+  flex: "none",
+  padding: "3px 8px",
   border: "1px solid var(--border)",
   borderRadius: 6,
   background: "var(--bg)",
   color: "var(--text-muted)",
   cursor: "pointer",
+  fontSize: 11,
   fontWeight: 600,
 };
 
@@ -36,16 +36,20 @@ export function BooldeckCards({
   cards,
   answers,
   onAnswer,
+  index,
+  onIndexChange,
   renderBlock,
 }: {
   cards: FormCard[];
   answers: Readonly<Record<string, boolean>>;
   /** `undefined` clears the card's answer (skip). */
   onAnswer: (name: string, verdict: Verdict) => void;
+  /** The card on show; `cards.length` once the deck is through. */
+  index: number;
+  onIndexChange: (index: number) => void;
   renderBlock: (block: FormBlock, large: boolean) => ReactNode;
 }) {
   const { t } = useI18n();
-  const [index, setIndex] = useState(0);
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const [leaving, setLeaving] = useState<{ x: number; y: number } | null>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -64,13 +68,13 @@ export function BooldeckCards({
     setLeaving({ x: verdict === undefined ? 0 : verdict ? 1 : -1, y: verdict === undefined ? -1 : 0 });
     timer.current = window.setTimeout(() => {
       onAnswer(card.name, verdict);
-      setIndex((current) => current + 1);
+      onIndexChange(index + 1);
       setLeaving(null);
     }, LEAVE_MS);
   };
 
   const back = () => {
-    if (index > 0 && !leaving) setIndex(index - 1);
+    if (index > 0 && !leaving) onIndexChange(index - 1);
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -105,7 +109,7 @@ export function BooldeckCards({
 
   const progress = (
     <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, color: "var(--text-dim)" }}>
-      <button type="button" onClick={back} disabled={index === 0 || leaving !== null} style={{ ...buttonStyle, flex: "none", padding: "3px 8px", fontSize: 11, opacity: index === 0 ? 0.4 : 1 }}>
+      <button type="button" onClick={back} disabled={index === 0 || leaving !== null} style={{ ...backButtonStyle, opacity: index === 0 ? 0.4 : 1 }}>
         {t("chat.formCardBack")}
       </button>
       <span aria-live="polite">{t("chat.formCardProgress", { current: Math.min(index + 1, cards.length), total: cards.length })}</span>
@@ -174,9 +178,9 @@ export function BooldeckCards({
         </div>
       </div>
       <div style={{ display: "flex", gap: 8 }}>
-        <button type="button" onClick={() => answer(false)} style={buttonStyle}>{card.no}</button>
-        <button type="button" onClick={() => answer(undefined)} style={buttonStyle}>{t("chat.formCardSkip")}</button>
-        <button type="button" onClick={() => answer(true)} style={{ ...buttonStyle, border: "1px solid var(--accent)", color: "var(--accent)" }}>{card.yes}</button>
+        <button type="button" className={`booldeck-answer${current === false ? " is-chosen" : ""}`} onClick={() => answer(false)}>{card.no}</button>
+        <button type="button" className="booldeck-answer" onClick={() => answer(undefined)}>{t("chat.formCardSkipButton")}</button>
+        <button type="button" className={`booldeck-answer${current === true ? " is-chosen" : ""}`} onClick={() => answer(true)}>{card.yes}</button>
       </div>
       <div style={{ fontSize: 11, color: "var(--text-dim)" }}>{t("chat.formCardsHint")}</div>
     </div>

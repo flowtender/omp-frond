@@ -851,6 +851,7 @@ export const zhCNLocale: LocalePlugin = {
     "chat.formOther": "其他",
     "chat.formCardProgress": "第 {current} 张，共 {total} 张",
     "chat.formCardSkip": "跳过",
+    "chat.formCardSkipButton": "跳过（不作答）",
     "chat.formCardBack": "上一张",
     "chat.formCardsDone": "所有卡片都已回答。提交即可发送答案。",
     "chat.formCardsHint": "向右或向左滑动，或使用方向键；向上滑动或按 ↑ 跳过。",
