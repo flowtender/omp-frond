@@ -11,12 +11,14 @@
 //   volatile-ref     a current doc cites a line number or an issue number
 //   missing-header   a source file under app/, worker/, bin/, lib/, components/ or hooks/ opens with code instead of a header comment
 //   stale-file-map   docs/reference/file-map.md or a page under docs/reference/file-map/ differs from what `bun run docs:map` generates
+//   stale-sdk-parity docs/sdk-parity.md differs from what `bun run docs:parity` generates
 //
 // "Current docs" are AGENTS.md, architecture.md, CONTEXT.md and docs/reference/.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { posix } from "node:path";
 import { buildFileMap, stalePages } from "./generate-file-map.mjs";
+import { SDK_PARITY_DOC, buildSdkParity, isSdkParityStale } from "./generate-sdk-parity.mjs";
 
 const IGNORED_PREFIXES = [".claude/", ".gitnexus/", ".omp/", "public/", "node_modules/", "src-tauri/"];
 const CURRENT_DOC = /^(?:AGENTS\.md|architecture\.md|CONTEXT\.md|docs\/reference\/.+\.md)$/;
@@ -218,6 +220,7 @@ function main() {
   if (missing.length === 0) {
     for (const file of stalePages(pages)) problems.push({ file, line: 1, rule: "stale-file-map", message: "run bun run docs:map" });
   }
+  if (isSdkParityStale(buildSdkParity())) problems.push({ file: SDK_PARITY_DOC, line: 1, rule: "stale-sdk-parity", message: "run bun run docs:parity" });
   for (const { file, line, rule, message } of problems) console.error(`${file}:${line}  ${rule}  ${message}`);
   console.log(problems.length === 0 ? `docs ok (${Object.keys(docs).length} files)` : `${problems.length} documentation problem(s)`);
   process.exitCode = problems.length === 0 ? 0 : 1;

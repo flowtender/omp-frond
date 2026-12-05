@@ -57,6 +57,7 @@
     "test": "bun test --parallel",
     "docs:check": "bun scripts/check-docs.mjs",
     "docs:map": "bun scripts/generate-file-map.mjs",
+    "docs:parity": "bun scripts/generate-sdk-parity.mjs",
     "desktop:build": "bun scripts/stage-desktop.mjs && bun scripts/build-desktop.mjs",
     "desktop:dev": "tauri dev",
     "desktop:fetch-bun": "bun scripts/fetch-bun.mjs",
