@@ -24,6 +24,7 @@ import { parseModelString, splitUpstreamRouting } from "@oh-my-pi/pi-coding-agen
 import { getOmpRuntime, getSettingsForCwd } from "./omp-runtime";
 import {
   PROMPT_CACHE_WARM_CODE,
+  holdPromptCacheForRequest,
   promptCacheViewAt,
   type PromptCacheChange,
   type PromptCacheInfo,
@@ -165,13 +166,19 @@ export interface PromptCacheStatusSource {
   getPromptCacheStatus?(nowMs?: number, nextTokens?: number): PromptCacheStatus | undefined;
 }
 
-/** What a live session's own warmer reports; null without a warmer or a cached reply. */
+/**
+ * What a live session's own warmer reports; null without a warmer or a cached reply.
+ * `requestSentAt` is when the request still awaiting its reply left, if one is.
+ */
 export function livePromptCacheReport(
   session: PromptCacheStatusSource,
   nextTokens?: number,
+  requestSentAt?: number,
 ): PromptCacheReport | null {
   const status = session.getPromptCacheStatus?.(Date.now(), nextTokens);
-  return status ? { live: true, info: toPromptCacheInfo(status) } : null;
+  if (!status) return null;
+  const info = toPromptCacheInfo(status);
+  return { live: true, info: requestSentAt === undefined ? info : holdPromptCacheForRequest(info, requestSentAt) };
 }
 
 /**

@@ -15,7 +15,7 @@ lib/chat-model-roles.ts                Snapshots a chat's model roles into its s
 lib/compact-modes.ts                   omp's one-off compaction modes (`session/compact-modes.ts` in the SDK), kept here because the browser cannot bundle the SDK.
 lib/message-signatures.ts              Strips provider signature fields from message content blocks so browser-facing copies omit model-context signatures.
 lib/normalize.ts                       NormalizeToolCalls() — field name mismatch between file format and our types.
-lib/rpc-manager.ts                     AgentSessionWrapper + registry + startRpcSession. (also: mcp, prompt-files, client, prompt-cache, session-dock, extensions-and-tools, models-and-auth, subagents, transcript)
+lib/rpc-manager.ts                     AgentSessionWrapper + registry + startRpcSession. (also: mcp, prompt-cache, prompt-files, client, session-dock, extensions-and-tools, models-and-auth, subagents, transcript)
 lib/session-family.ts                  Wraps each session in a family row for the sidebar, sorted by latest activity.
 lib/session-forget.ts                  Cleans up after a deleted session file: re-attaches the forks that named it as parent and drops its sidebar pin, archive entry and unsent draft.
 lib/session-fork-name.ts               Builds the display name for a forked session copy, pairing a shortened source title with a random hex suffix so the copy can be told apart in the sidebar tree.

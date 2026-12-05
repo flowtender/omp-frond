@@ -196,7 +196,7 @@ const RUNNING_STATE_EVENT_TYPES = new Set([
 ]);
 
 // A reply or a warmer refresh moves the session's prompt-cache report.
-const PROMPT_CACHE_EVENT_TYPES = new Set(["message_end", "cache_warming_start", "cache_warming_end"]);
+const PROMPT_CACHE_EVENT_TYPES = new Set(["turn_start", "message_end", "cache_warming_start", "cache_warming_end"]);
 
 const IDLE_RESET_EVENT_TYPES = new Set([
   "agent_end",
@@ -485,6 +485,8 @@ export class AgentSessionWrapper {
   private lastRunAborted = false;
   // The last settled run ended on a model error; the next run clears it.
   private lastRunErrored = false;
+  // When the model request still awaiting its reply left (`turn_start`); the cache marker holds the entry that request read.
+  requestSentAt: number | undefined;
   // The most recently admitted prompt's text and admission time. The web client
   // has several accidental double-submit windows (composer remount during the
   // new-session transition, a second tab, a re-tap while ambiguous-send recovery
@@ -857,6 +859,8 @@ export class AgentSessionWrapper {
       // `agent_pause`; `toWireEvent` folds it back into the per-loop `agent_end`
       // with `isTerminal: false` that `omp --mode rpc` sends and this host reads.
       let event = toWireEvent(sessionEvent) as unknown as AgentEvent;
+      if (event.type === "turn_start") this.requestSentAt = Date.now();
+      else if (event.type === "agent_end" || (event.type === "message_end" && (event.message as { role?: string } | undefined)?.role === "assistant")) this.requestSentAt = undefined;
       if (event.type === "agent_start") {
         this.agentRunNeedsCompletion = true;
         this.lastRunAborted = false;
@@ -1705,7 +1709,7 @@ export class AgentSessionWrapper {
           contextUsage: contextUsage
             ? { percent: contextUsage.percent, contextWindow: contextUsage.contextWindow, tokens: contextUsage.tokens }
             : null,
-          promptCache: livePromptCacheReport(this.inner, contextUsage?.tokens),
+          promptCache: livePromptCacheReport(this.inner, contextUsage?.tokens, this.requestSentAt),
           systemPrompt: this.exactSystemPrompt?.() || stateSystemPrompt || this.inner.systemPrompt || "",
           thinkingLevel: this.inner.agent.state?.thinkingLevel ?? "off",
           configuredThinkingLevel: queueSource.configuredThinkingLevel?.() ?? "off",
@@ -3327,7 +3331,7 @@ export function getLivePromptCaches(): Record<string, PromptCacheReport> {
   const livePromptCaches: Record<string, PromptCacheReport> = {};
   for (const session of getRegistry().values()) {
     if (!session.isAlive()) continue;
-    const promptCache = livePromptCacheReport(session.inner, 0);
+    const promptCache = livePromptCacheReport(session.inner, 0, session.requestSentAt);
     if (promptCache) livePromptCaches[session.sessionId] = promptCache;
   }
   return livePromptCaches;

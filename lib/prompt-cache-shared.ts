@@ -42,6 +42,20 @@ export function promptCacheViewAt(info: PromptCacheInfo, nowMs: number): PromptC
   return { state: "warm", inferred: info.inferred, expiresAt, remaining };
 }
 
+/**
+ * `info` while a request sent at `sentAt` is still waiting for its reply. omp publishes the entry that
+ * request writes only once the reply arrives, so an entry that lapsed in the meantime would read as expired
+ * although the request read it before it lapsed and restarted its lifetime at `sentAt`. A request sent after
+ * the lapse, or to a cache already cold for another reason, changes nothing.
+ */
+export function holdPromptCacheForRequest(info: PromptCacheInfo, sentAt: number): PromptCacheInfo {
+  if (info.ttlMs === undefined || info.touchedAt >= sentAt || sentAt >= info.touchedAt + info.ttlMs) return info;
+  if (info.state === "cold" && info.reason?.kind !== "expired") return info;
+  const held = { ...info, state: "warm" as const, touchedAt: sentAt };
+  delete held.reason;
+  return held;
+}
+
 /** Indicator settings (Settings → UI settings → Appearance). */
 export type PromptCacheIndicatorSource = "off" | "live" | "inferred";
 export type PromptCacheIndicatorStyle = "terminal" | "gradient";
