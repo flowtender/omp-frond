@@ -290,7 +290,7 @@ export const zhCNLocale: LocalePlugin = {
     "config.examples": "示例",
     "config.name": "名称",
     "config.saveTo": "保存到",
-    "agents.reloadRequired": "重新加载当前会话后生效。",
+    "agents.reloadRequired": "重新加载会话后技能变更生效；扩展和工具的变更需要新建对话。",
     "agents.modelsLoading": "正在加载模型...",
     "codemode.calls": "工具调用",
     "codemode.callCount": "{count} 次调用",

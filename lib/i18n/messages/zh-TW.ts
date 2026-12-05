@@ -276,7 +276,7 @@ export const zhTWLocale: LocalePlugin = {
     "config.examples": "範例",
     "config.name": "名稱",
     "config.saveTo": "儲存至",
-    "agents.reloadRequired": "重新載入目前工作階段後生效。",
+    "agents.reloadRequired": "重新載入工作階段後技能變更生效；擴充功能和工具的變更需要新開對話。",
     "agents.modelsLoading": "正在載入模型...",
     "codemode.calls": "工具呼叫",
     "codemode.callCount": "{count} 次呼叫",
