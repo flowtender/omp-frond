@@ -76,19 +76,13 @@ export async function reloadProjectSettings(cwd: string): Promise<void> {
   if (settings.getCwd() === cwd) await settings.reloadForCwd(cwd);
 }
 
-/** Drop the cached runtime so the next request rebuilds it (config/auth edits). */
-export function invalidateOmpRuntime(): void {
-  globalThis.__ompRuntimePromise = undefined;
-}
-
 /**
  * After `models.yml` or credentials changed: reload the shared registry in place, then every per-session one.
  *
- * Live sessions hold the shared registry, so replacing the runtime (as
- * `invalidateOmpRuntime` does) would leave them resolving keys from the old
- * config until they close. The shared `AuthStorage` updates in place on writes;
- * a per-session storage has its own connection to the credential store, so it
- * re-reads the stored credentials here.
+ * Live sessions hold the shared registry, so replacing the runtime would leave
+ * them resolving keys from the old config until they close. The shared
+ * `AuthStorage` updates in place on writes; a per-session storage has its own
+ * connection to the credential store, so it re-reads the stored credentials here.
  */
 export async function refreshOmpRuntime(): Promise<void> {
   const { modelRegistry } = await getOmpRuntime();
@@ -190,7 +184,7 @@ export function closeSessionAuth(auth: SessionAuth): void {
 }
 
 async function refreshAtStartup(modelRegistry: ModelRegistry): Promise<void> {
-  // PI_OFFLINE is the fork's test/airgap switch (plugin-updates and the export
-  // route already honor it): never reach a discovery endpoint under it.
+  // PI_OFFLINE is the fork's test/airgap switch (the export route already
+  // honors it): never reach a discovery endpoint under it.
   await modelRegistry.refresh(process.env.PI_OFFLINE ? "offline" : "online-if-uncached");
 }

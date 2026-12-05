@@ -117,7 +117,7 @@ Run `bun run docs:check` after editing markdown or adding, renaming or deleting 
 - **Session registry on `globalThis`** (`__ompSessions`): a module-level `Map` does not survive Next.js hot reload. See [sessions](docs/reference/sessions.md).
 - **Fork** never calls `AgentSession.fork()`; it copies through a separate `SessionManager`. See [sessions](docs/reference/sessions.md).
 - **`SessionManager.open()`, `forkFrom()`, `continueRecent()`, `setSessionName()`, `newSession()` and `flush()` are async.** Await them.
-- **Credentials or `models.yml` change:** call `refreshOmpRuntime()` and `invalidateModelsCache()`. `invalidateOmpRuntime()` strands live sessions on the old registry; plugin changes call `clearPluginCaches(cwd)` (`lib/omp-plugins.ts`) instead. See [models and auth](docs/reference/models-and-auth.md).
+- **Credentials or `models.yml` change:** call `refreshOmpRuntime()` and `invalidateModelsCache()`; they refresh the shared registry in place, so live sessions keep working. Plugin changes call `clearPluginCaches(cwd)` (`lib/omp-plugins.ts`). See [models and auth](docs/reference/models-and-auth.md).
 - **`enabledModels` patterns** are never compared as strings; `lib/model-scope.ts` resolves them through the SDK. See [models and auth](docs/reference/models-and-auth.md).
 - **Extensions** bind through omp's `initializeExtensions()`; do not reimplement its action set. See [sessions](docs/reference/sessions.md).
 - **The `ask` tool** ships a parsed form shape to the browser, never raw HTML. See [extensions and tools](docs/reference/extensions-and-tools.md).

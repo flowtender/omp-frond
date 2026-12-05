@@ -456,21 +456,6 @@ export interface PluginStandaloneExtensionInfo extends PluginResourceInfo {
   registrations: PluginExtensionRegistrations;
 }
 
-export type PluginUpdateState =
-  | "update-available"
-  | "up-to-date"
-  | "unsupported"
-  | "error";
-
-export interface PluginUpdateResult {
-  source: string;
-  scope: PluginScope;
-  displayName: string;
-  type: "npm" | "git";
-  state: PluginUpdateState;
-  message?: string;
-}
-
 /** Where omp's `disabledExtensions` is read and written for the project: the layer it comes from and that layer's config file. */
 export interface PluginExtensionSettings {
   layer: "global" | "project";

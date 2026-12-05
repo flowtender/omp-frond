@@ -24,3 +24,7 @@ omp-frond removes `PORT`, `NODE_ENV`, `NEXT_*` and `OMP_FROND_PASSWORD` from the
 - A variable the operator exports in the launch shell and wants projects to see under one of the removed names does not reach them.
 - Third-party extensions start their own subprocesses from the worker's environment; this policy is not a sandbox.
 - The worker's control token reaches the worker as a file (`OMP_FROND_WORKER_TOKEN_FILE`), never as an environment variable, because omp's native shell would pass an environment variable to every agent command. The local launcher writes the file to a private temporary directory and removes it once the worker reports ready; an external worker's operator supplies the file, for example as a Docker secret.
+
+## Notes
+
+- 2026-12-04: omp-frond no longer spawns `lib/plugin-updates.ts` or checks plugins for updates; the module is deleted, so the list of spawned processes and the sentence about plugin update checks no longer apply.

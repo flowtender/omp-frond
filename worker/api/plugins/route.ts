@@ -1,6 +1,6 @@
 /** Serves the omp plugin inventory and standalone extensions, and switches, installs, uninstalls and upgrades plugins. */
 
-import { existsSync, readdirSync, realpathSync, statSync, type Dirent } from "fs";
+import { readdirSync, realpathSync, statSync, type Dirent } from "fs";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import { getAgentDir } from "@oh-my-pi/pi-utils";
 import { PluginManager } from "@oh-my-pi/pi-coding-agent/extensibility/plugins";
@@ -10,7 +10,7 @@ import { hasJsonContentType, isApiRequestAllowed } from "@/lib/request-security"
 import { getProjectTrustStatus } from "@/lib/project-trust";
 import { canonicalExtensionPath, describeExtension, listExtensionFiles, readExtensionSource } from "@/lib/extension-source";
 import { clearPluginCaches, readInstalledPlugins, setPluginEnabled } from "@/lib/omp-plugins";
-import { projectConfigDirs, projectSettingsCandidates } from "@/lib/plugin-package-settings";
+import { projectConfigDirs, projectPluginsTrusted } from "@/lib/project-plugin-trust";
 import {
   createProjectExtensionOverride,
   extensionDisabledId,
@@ -21,7 +21,6 @@ import {
 import type {
   PluginScope,
   PluginStandaloneExtensionInfo,
-  ProjectTrustStatus,
   PluginsResponse,
   PluginUpgradeResult,
 } from "@/lib/api-types";
@@ -32,21 +31,6 @@ type PluginAction = "install" | "uninstall" | "upgrade" | "disable" | "enable" |
 const PACKAGE_ACTIONS: Partial<Record<PluginAction, true>> = { install: true, uninstall: true, upgrade: true };
 
 const EXTENSION_FILE = /\.(ts|js)$/;
-
-/**
- * Whether this request may read and change the project scope's plugins.
- *
- * omp-frond's session trust gate looks at code-bearing folders (`.omp/tools`,
- * `.mcp.json`, …) and lets a folder that only ships a `settings.json` through.
- * A folder that configures plugins needs an explicit decision first: switching
- * a plugin in a folder the user never trusted would make the panel a remote
- * editor of project configuration.
- */
-function projectPluginsTrusted(cwd: string, status: ProjectTrustStatus): boolean {
-  if (!status.trusted) return false;
-  if (status.decision === true) return true;
-  return !projectSettingsCandidates(cwd).some((candidate) => existsSync(candidate));
-}
 
 const UNTRUSTED_PROJECT_ERROR = "Project resources must be trusted before modifying project plugins";
 const NOT_INSTALLED_ERROR = "Plugin is not installed";
