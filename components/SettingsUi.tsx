@@ -776,7 +776,8 @@ export function ConfigSwitch({
   );
 }
 
-export function ConfigListAction({ active = false, children, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean; ref?: Ref<HTMLButtonElement> }) {
+/** A full-width action under a list; `icon` (SVG paths) replaces the default plus sign. */
+export function ConfigListAction({ active = false, icon, children, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean; icon?: ReactNode; ref?: Ref<HTMLButtonElement> }) {
   return (
     <div className="config-list-action">
       <button
@@ -786,7 +787,7 @@ export function ConfigListAction({ active = false, children, className, ...props
         className={["config-list-action-button", className].filter(Boolean).join(" ")}
       >
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M12 5v14M5 12h14" />
+          {icon ?? <path d="M12 5v14M5 12h14" />}
         </svg>
         {children}
       </button>

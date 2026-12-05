@@ -18,7 +18,7 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [Server-side access and process behavior](file-map/server.md), 19 files named, 28 by imports: Password access, file access, git child processes, worktrees and HTTP proxying.
 - [Session dock](file-map/session-dock.md), 11 files named, 2 by imports: SessionDock shows the todo list, subagents and background jobs of the selected session over the chat column.
 - [Sessions, transcripts and live events](file-map/sessions.md), 27 files named, 9 by imports: Behavior of the session lifecycle, forking and branching, transcript reading, the event stream, polling and compaction.
-- [Settings panels](file-map/settings-panels.md), 13 files named, 10 by imports
+- [Settings panels](file-map/settings-panels.md), 17 files named, 11 by imports
 - [Session sidebar](file-map/sidebar.md), 17 files named, 10 by imports
 - [Subagents and background jobs](file-map/subagents.md), 5 files: omp's task tool runs subagents.
 - [Transcript rendering](file-map/transcript.md), 53 files named, 30 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
@@ -37,7 +37,7 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [lib: file-*](file-map/lib-file.md), 3 files
 - [lib: model-*](file-map/lib-model.md), 4 files
 - [lib: omp-*](file-map/lib-omp.md), 3 files
-- [lib: other](file-map/lib-other.md), 52 files
+- [lib: other](file-map/lib-other.md), 50 files
 - [lib: project-*](file-map/lib-project.md), 3 files
 - [lib: session-*](file-map/lib-session.md), 6 files
 - [lib: terminal-*](file-map/lib-terminal.md), 3 files

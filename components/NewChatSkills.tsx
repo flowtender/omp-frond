@@ -2,10 +2,11 @@
 
 /** Lists the skills a new conversation would load in a folder as a collapsible checklist, and stores the ones switched off for it. */
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { setNextChatDisabledSkills, useNextChatDisabledSkills } from "@/hooks/useNextChatSkills";
 import type { SkillsResponse } from "@/lib/api-types";
+import { onSkillsChanged } from "@/lib/skills-changed";
 
 interface ListedSkill {
   name: string;
@@ -18,10 +19,8 @@ export function NewChatSkills({ cwd }: { cwd: string }) {
   const [skills, setSkills] = useState<ListedSkill[]>([]);
   const [open, setOpen] = useState(false);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setSkills([]);
-    fetch(`/api/skills?cwd=${encodeURIComponent(cwd)}`, { signal: controller.signal })
+  const load = useCallback((signal: AbortSignal) => {
+    fetch(`/api/skills?cwd=${encodeURIComponent(cwd)}`, { signal })
       .then((res) => res.ok ? res.json() as Promise<Partial<SkillsResponse>> : Promise.reject(new Error(String(res.status))))
       .then((data) => {
         // Skills a config layer already hides are not offered: they would read as on.
@@ -32,8 +31,19 @@ export function NewChatSkills({ cwd }: { cwd: string }) {
           .sort((a, b) => a.name.localeCompare(b.name)));
       })
       .catch(() => {});
-    return () => controller.abort();
   }, [cwd]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setSkills([]);
+    load(controller.signal);
+    // Changing which skill sources load (Settings › Skills) changes this list while the page stays open.
+    const stopListening = onSkillsChanged(() => load(controller.signal));
+    return () => {
+      stopListening();
+      controller.abort();
+    };
+  }, [load]);
 
   const off = useMemo(() => new Set(disabled), [disabled]);
   if (skills.length === 0) return null;

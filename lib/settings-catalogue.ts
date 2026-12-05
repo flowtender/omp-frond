@@ -206,18 +206,34 @@ export const NOT_EXPOSED: Record<string, string> = {
   "memories.enabled": "no reader: legacy flag migrated to `memory.backend`",
 };
 
+/**
+ * Settings a dedicated editor reads and writes through `GET /api/settings?editor=<id>` and the settings route's
+ * PATCH and DELETE, keyed by editor. The editor supplies its own labels; the route validates as for any setting.
+ */
+export const EDITOR_SETTINGS: Record<string, readonly string[]> = {
+  skills: [
+    "skills.enabled",
+    "skills.enableClaudeProject",
+    "skills.enablePiUser",
+    "skills.enablePiProject",
+    "skills.enableAgentsUser",
+    "skills.enableAgentsProject",
+    "skills.customDirectories",
+    "skills.ignoredSkills",
+    "skills.manualSkills",
+    "skills.includeSkills",
+  ],
+};
+
+const editorSettings = new Set(Object.values(EDITOR_SETTINGS).flat());
+
+/** Whether a dedicated editor owns `id` and the settings route serves it through `?editor=`. */
+export function isEditorSetting(id: string): boolean {
+  return editorSettings.has(id);
+}
+
 /** Settings with a structured value that another editor owns or will own, keyed to that editor. */
 export const ASSIGNED_ELSEWHERE: Record<string, string> = {
-  "skills.enabled": "Skill sources section of the Skills panel",
-  "skills.enableClaudeProject": "Skill sources section of the Skills panel",
-  "skills.enablePiUser": "Skill sources section of the Skills panel",
-  "skills.enablePiProject": "Skill sources section of the Skills panel",
-  "skills.enableAgentsUser": "Skill sources section of the Skills panel",
-  "skills.enableAgentsProject": "Skill sources section of the Skills panel",
-  "skills.customDirectories": "Skill sources section of the Skills panel",
-  "skills.ignoredSkills": "Skill sources section of the Skills panel",
-  "skills.manualSkills": "Skill sources section of the Skills panel",
-  "skills.includeSkills": "Skill sources section of the Skills panel",
   "edit.modelVariants": "key-value record editor",
   "images.urls.options": "key-value record editor",
   "images.urls.credentials": "key-value record editor",

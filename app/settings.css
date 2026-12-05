@@ -2770,3 +2770,77 @@
   font-weight: 400;
   line-height: 1.4;
 }
+
+/* A labelled setting in a detail pane: the label and what it does on the left, its control on the right (below on a narrow pane). */
+.config-setting-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-width: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.config-setting-text {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.config-setting-label {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.config-setting-hint {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.config-setting-hint.is-warning {
+  color: #d97706;
+}
+
+.config-setting-error {
+  margin-top: 4px;
+  color: #ef4444;
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.config-setting-control {
+  display: flex;
+  flex: 0 1 320px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.config-setting-textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 6px 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.config-setting-textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}

@@ -17,7 +17,6 @@ lib/debug-noop.ts                  Replaces the debug package in browser bundles
 lib/debug-request-log.ts           TEMPORARY: writes each Anthropic request body to the directory in OMP_FROND_REQUEST_LOG, so cache prefixes can be diffed across a preset switch.
 lib/default-cwd.ts                 Builds the daily scratch folder path, ~/omp-cwd-<YYYYMMDD>, that the "Use default directory" option opens.
 lib/format-tokens.ts               Compact token count for status chips: 1234 → "1k", 2_500_000 → "2.5M".
-lib/frontmatter.ts                 Parses YAML frontmatter from Markdown documents and formats its values and titles for display.
 lib/goal-mode.ts                   Manages the /goal command for omp-frond, restoring goal mode state and driving continuation turns through GoalRuntime.
 lib/i18n/messages/zh-CN.ts         Defines the Simplified Chinese locale plugin for omp-frond, mapping every interface string key to its zh-CN translation.
 lib/i18n/messages/zh-TW.ts         Traditional Chinese (zh-TW) locale definition for omp-frond's UI, mapping message keys to translated strings for settings, auth, skills, plugins, and agents.
@@ -39,7 +38,6 @@ lib/quoted-selection.ts            Builds a Markdown block quote from selected t
 lib/read-tool-display.ts           Builds a preview of a read tool's output, extracting URL envelope metadata or markdown and row-prefix formatting for display.
 lib/regular-file.ts                Reads the text of a regular file without blocking on FIFOs or devices, enforcing an optional size limit for synchronous server reads.
 lib/scroll-watch.ts                Detects two scroll faults from a stream of container samples: the offset falling while follow is on, and follow staying off at the bottom.
-lib/settings-api.ts                Defines the TypeScript types for the settings and MCP server configuration API, shared by the web client and server.
 lib/settings-navigation.ts         Persists each settings section's last-chosen item in browser storage, keyed per project, so the settings page reopens where the user left off.
 lib/shell-pipeline.ts              Starts a new line, indented two spaces, after each `;` and before each `&&`, `||` and `|` that joins commands in a shell line.
 lib/shell-words.ts                 Splits one pasted shell command into words, the way a POSIX shell would before running it, without expanding anything.

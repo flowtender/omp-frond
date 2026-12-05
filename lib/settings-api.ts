@@ -90,6 +90,14 @@ export interface SettingsResponse {
   theme: WebThemeConfig;
 }
 
+/** What a dedicated editor needs of one setting: its value and state, without the text a settings page shows. */
+export type SettingsEditorField = Pick<SettingsField, "path" | "type" | "value" | "defaultValue" | "configured" | "projectOverride" | "envSource" | "readOnly">;
+
+/** Response of `GET /api/settings?editor=<id>`. */
+export interface SettingsEditorResponse {
+  fields: SettingsEditorField[];
+}
+
 export type McpTransport = "stdio" | "http" | "sse";
 
 export interface McpServerConfig {

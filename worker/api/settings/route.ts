@@ -1,4 +1,4 @@
-/** Omp settings (?project=), including settings frond places itself | DELETE a project's own values, or clear global ones. */
+/** Omp settings (?project=, ?editor=), including frond-placed ones | DELETE a project's own values, or clear global ones. */
 
 import type { Settings } from "@oh-my-pi/pi-coding-agent";
 import {
@@ -30,8 +30,9 @@ import { requireAllowedCwd } from "@/lib/file-access";
 import { getAvailableWebThemes, getWebThemeConfig } from "@/lib/omp-theme";
 import { removeProjectSettings, writeProjectSetting } from "@/lib/project-settings-file";
 import { enLocale } from "@/lib/i18n/messages/en";
-import { CATALOGUE_GROUPS, catalogueEntry, catalogueIds, catalogueKeys, type CatalogueEntry } from "@/lib/settings-catalogue";
+import { CATALOGUE_GROUPS, EDITOR_SETTINGS, catalogueEntry, catalogueIds, catalogueKeys, isEditorSetting, type CatalogueEntry } from "@/lib/settings-catalogue";
 import type {
+  SettingsEditorResponse,
   SettingsField,
   SettingsFieldType,
   SettingsOption,
@@ -68,7 +69,7 @@ function optionsFor(path: SettingPath, runtimeThemes: string[]): SettingsOption[
 function fieldTypeFor(path: SettingPath): SettingsFieldType | null {
   const schemaType = getType(path);
   const ui = getUi(path);
-  if (!ui && !catalogueEntry(path)) return null;
+  if (!ui && !catalogueEntry(path) && !isEditorSetting(path)) return null;
   if (schemaType === "boolean") return "boolean";
   if (schemaType === "enum") return "select";
   if (schemaType === "string") return isCredential(path) ? "secret" : ui?.options ? "select" : "text";
@@ -194,7 +195,19 @@ function catalogueField(path: SettingPath, entry: CatalogueEntry, state: FieldSt
 }
 
 function isExposed(path: string): boolean {
-  return findSetting(path) !== undefined && (hasUi(path) || catalogueEntry(path) !== undefined);
+  return findSetting(path) !== undefined && (hasUi(path) || catalogueEntry(path) !== undefined || isEditorSetting(path));
+}
+
+/** `?editor=<id>`: the value and state of the settings a dedicated editor owns. */
+function editorResponse(editor: string, settings: Settings, globalLayer: Record<string, unknown> | null, projectLayer: Record<string, unknown> | null): SettingsEditorResponse | null {
+  if (!Object.hasOwn(EDITOR_SETTINGS, editor)) return null;
+  return {
+    fields: EDITOR_SETTINGS[editor].map((path) => ({
+      path,
+      type: fieldTypeFor(path)!,
+      ...fieldState(path, settings, globalLayer, projectLayer),
+    })),
+  };
 }
 
 export async function GET(req: Request) {
@@ -204,6 +217,11 @@ export async function GET(req: Request) {
     const settings = await getSettingsForCwd(project);
     const projectLayer = project ? settings.getProjectSettings() : null;
     const globalLayer = project ? null : settings.getGlobalSettings();
+    const editor = params.get("editor");
+    if (editor) {
+      const response = editorResponse(editor, settings, globalLayer, projectLayer);
+      return response ? Response.json(response) : Response.json({ error: "Unknown editor" }, { status: 400 });
+    }
     const [availableThemes, theme] = await Promise.all([
       getAvailableWebThemes(),
       getWebThemeConfig(settings),
