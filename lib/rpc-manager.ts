@@ -3481,7 +3481,8 @@ export async function startRpcSession(
       const scopedSettings = projectTrusted || !policy.requiresTrust
         ? await getSettingsForCwd(sessionCwd)
         : userSettings;
-      const baseSettings = projectTrusted ? scopedSettings : scopedSettings.overlay({ "mcp.enableProjectConfig": false });
+      // A restricted chat gets no `debug` tool: omp starts a project's `dap.*` adapter command on its first call, and the SDK has no trust input for it.
+      const baseSettings = projectTrusted ? scopedSettings : scopedSettings.overlay({ "mcp.enableProjectConfig": false, "debug.enabled": false });
       const chatModelRoles = sessionFile ? readChatModelRoles(sessionManager.getBranch()) : options.modelRoles;
       const settings = overlayChatModelRoles(baseSettings, chatModelRoles);
       const chatDisabledSkills = sessionFile ? readChatDisabledSkills(sessionManager.getBranch()) : options.disabledSkills;
@@ -3503,6 +3504,8 @@ export async function startRpcSession(
           discoverCustomToolPaths([], agentDir, agentDir),
         ]);
         untrusted = {
+          // No `lsp` tool, and no diagnostics or format on edit: omp starts a project's `lsp.*` server command on first use or on a write of a file type it handles.
+          enableLsp: false,
           disableExtensionDiscovery: true,
           extensionRoots: () => ({ explicit: [], configured: [], configuredLevel: "user", mode: "explicit-only" }),
           preloadedExtensionPaths: extensionPaths.filter(userOwned),

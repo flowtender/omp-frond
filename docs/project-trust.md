@@ -28,7 +28,7 @@ the project or choose the provider account a chat uses:
 | MCP servers | `mcp.json`, `.mcp.json`, `.omp/.mcp.json`, `.omp/mcp.json`, `.pi/mcp.json`, `.claude/.mcp.json`, `.claude/mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.windsurf/mcp_config.json`, and MCP entries in `.gemini/settings.json` |
 | Prompt template paths | a `systemPromptTemplates` entry in `.omp/settings.json` or `.omp/config.yml` that is not inside the checkout or the agent folder. `~` expands to the home folder and links are followed. A path with `..`, one that does not exist, and a value that is not a string count as outside |
 | Account policies and pools | an `auth.accountPolicies` list with at least one entry, or a `task.agentAccountPools` map with at least one agent, under `auth:` / `task:` or as the dotted key, in `.omp/settings.json` or `.omp/config.yml`. An empty list or map, a value of another type and other `auth` or `task` settings do not count |
-| Language servers and debug adapters | a non-empty `lsp.json`, `.lsp.json`, `lsp.yaml`, `.lsp.yaml`, `lsp.yml` or `.lsp.yml`, and the `dap.*` equivalents, in the chat's working directory or its `.omp` folder. omp reads these only there, not in `.claude` or in a parent folder. Each names a `command` that omp starts the first time the model calls the `lsp` or `debug` tool or writes a file a configured server handles. The SDK has no trust input for either, and restricted mode does not turn the tools off |
+| Language servers and debug adapters | a non-empty `lsp.json`, `.lsp.json`, `lsp.yaml`, `.lsp.yaml`, `lsp.yml` or `.lsp.yml`, and the `dap.*` equivalents, in the chat's working directory or its `.omp` folder. omp reads these only there, not in `.claude` or in a parent folder. Each names a `command` that omp starts the first time the model calls the `lsp` or `debug` tool or writes a file a configured server handles. The SDK has no trust input for either, so restricted mode turns both tools off instead |
 
 The inventory also checks extension entries in `.omp/config.yml` and
 `.omp/config.yaml`, and extensions and hooks in `settings.json` under `.omp`,
@@ -98,6 +98,11 @@ In restricted mode, omp-frond skips project executable discovery and hands
 - `preloadedCustomToolPaths` — user-level tools, excluding project tools
 - `mcp.enableProjectConfig: false` — the SDK does not load MCP servers from
   project manifests
+- `enableLsp: false` — the chat has no `lsp` tool, and no write or edit starts a
+  language server for diagnostics or formatting. Subagents inherit it
+- `debug.enabled: false`, overlaid on the settings for this chat only — the
+  chat has no `debug` tool. The global and project settings files are not
+  written
 
 User-level extensions and tools in `~/.omp/agent` keep working throughout, so an
 untrusted project is a *narrowed* session, not a crippled one.

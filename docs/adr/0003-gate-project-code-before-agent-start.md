@@ -27,3 +27,7 @@ The gate also covers a project's `auth.accountPolicies` and `task.agentAccountPo
 ## amendment, 2026-12-05
 
 The last sentence of the 2026-12-04 amendment no longer holds. A trusted project's `auth.accountPolicies` now applies: a chat whose project sets its own list opens with its own `AuthStorage` and `ModelRegistry` (`openSessionAuth()` in `lib/omp-runtime.ts`), and every other chat keeps the process-wide storage that follows the global list. An untrusted opening keeps the process-wide storage because it never sees the project layer. Settings › Providers › Account Policies saves at project scope too.
+
+## amendment, 2026-12-05 (language servers and debug adapters)
+
+The gate also covers a project's `lsp.*` and `dap.*` files. omp reads them at the chat's working directory and its `.omp` folder with no trust input, and starts their `command` on the first `lsp` or `debug` call or on a write or edit of a file type a configured server handles; omp-frond lists a non-empty file as a project resource (kinds `lsp` and `dap`, `lib/project-resource-inventory.ts`). The SDK offers no way to ignore those files, so restricted mode removes the tools that start them: `startRpcSession()` passes `enableLsp: false`, which removes the `lsp` tool and the diagnostics and format steps of write and edit, and overlays `debug.enabled: false` on that chat's settings, which removes the `debug` tool. Subagents of the chat inherit `enableLsp`. A trusted chat keeps both tools.
