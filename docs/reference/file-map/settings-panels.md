@@ -8,7 +8,6 @@ components/AgentsConfig.tsx        Settings › Agents: lists the agents omp dis
 components/MarketplacesPanel.tsx   Lists, adds, refreshes and removes omp marketplaces, and browses one marketplace's catalog to install, upgrade and uninstall its plugins.
 components/SettingsUi.tsx          A set of React components that build the shell, sidebar, detail pane, and scope controls for a settings dialog or embedded configuration panel.
 components/SkillSourcesPanel.tsx   Edits omp's skills.* discovery settings (master switch, source folders, ignore, allow and load-on-demand lists) globally or per project.
-components/SkillsConfig.tsx        Modal for loaded/search/installable skills, and the skill sources that decide which skills load.
 components/StructuredSettings.tsx  Edits a structured omp setting inside a settings row: key-value rows for a record, or JSON text for a list or nested record; the user saves explicitly.
 components/marketplace-helpers.ts  Searches a marketplace catalog and matches its plugins with the installed marketplace plugins and the available updates.
 components/settings-ui-helpers.ts  Filters the rows a group switch would change and builds the reload key for project trust state.
@@ -38,7 +37,6 @@ components/FontSettings.tsx         Renders the interface and monospace font pri
 components/SearchableSelect.tsx     React dropdown component that filters a list of options by search text, supports keyboard navigation, and places its popup above or below the trigger.
 components/SettingsScopeToggle.tsx  Switches a settings page between the global config and the current project's own, and names the directory each one writes to.
 hooks/useFontPreferences.ts         React hook and store that persist UI and mono font family and weight choices to localStorage and sync them to CSS variables.
-lib/frontmatter.ts                  Parses YAML frontmatter from Markdown documents and formats its values and titles for display.
 lib/i18n/messages/en.ts             Defines the English locale package for omp-frond, supplying UI message strings keyed by identifier for the interface's translation lookup.
 lib/python-format-shared.ts         Client-safe rules of the Python eval formatter: which formatters exist and how the per-browser setting is stored.
 lib/settings-api.ts                 Defines the TypeScript types for the settings and MCP server configuration API, shared by the web client and server.

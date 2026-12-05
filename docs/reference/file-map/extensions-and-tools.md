@@ -8,8 +8,9 @@ components/BooldeckCards.tsx                      The ask form's `<booldeck>`: y
 components/ExtensionStatusBar.tsx                 React component and helpers that render extension status items as a shelf of text spans and clickable slash-command buttons, alongside any extension widgets.
 components/ExtensionWidgets.tsx                   A React client component that renders extension widget triggers and an expandable panel, flagging widgets whose lines recently changed.
 components/FormDialog.tsx                         The ask tool's HTML form, drawn natively (ui.formDialog) and docked in the composer's place so the conversation stays readable.
-components/NewChatSkills.tsx                      Lists the skills a new conversation would load in a folder as a collapsible checklist, and stores the ones switched off for it. (also: settings-panels)
+components/NewChatSkills.tsx                      Lists the skills a new conversation would load in a folder as a collapsible checklist grouped by scope, and stores the ones switched off for it. (also: settings-panels)
 components/PluginsConfig.tsx                      Lists the installed omp plugins and standalone extensions, installs npm plugins, and opens the marketplaces pane. (also: settings-panels)
+components/SkillsConfig.tsx                       Modal for loaded/search/installable skills, and the skill sources that decide which skills load. (also: settings-panels)
 components/ToolBlockIcon.tsx                      Picks a tool's icon kind and color from its name, or its custom icon from the chat's index, and renders the glyph as a themed mask.
 components/ToolDefinitionsPanel.tsx               Renders a two-pane React panel that lists the active tools sent to the model and shows the selected tool's description, parameters, and guidelines.
 components/ToolIconProvider.tsx                   Supplies the chat's custom tool-icon index to every tool icon beneath it.
@@ -49,7 +50,9 @@ components/AnsiText.tsx             A React component that converts ANSI escape 
 components/ExtensionMoreHint.tsx    Shows "+N more" beside an extension dialog or custom view when N others are open behind it, and nothing when none are.
 lib/ansi.ts                         Parses ANSI escape sequences into styled text segments and normalizes terminal-rendered panel lines for React display.
 lib/form-dialog.ts                  Ask form: SDK parse -> browser shape, browser state -> form data, picture loading.
+lib/frontmatter.ts                  Parses YAML frontmatter from Markdown documents and formats its values and titles for display.
 lib/project-identity.ts             Builds a normalized, comparison-only key for project paths, case-folded on Windows so equal projects group together.
+lib/settings-navigation.ts          Persists each settings section's last-chosen item in browser storage, keyed per project, so the settings page reopens where the user left off.
 worker/api/ask/answers/route.ts     POST Reads an ask call's form and result details into the questions and answers the transcript card shows.
 worker/api/plugins/source/route.ts  GET Serves read-only source text for one file of a standalone plugin extension, restricted to that extension's listed files.
 worker/api/tool-icons/route.ts      GET Lists the custom tool icons that apply to a chat's folder and live session, as URLs the browser can cache.
