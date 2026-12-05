@@ -942,7 +942,8 @@ pre, code {
 .transcript-flow-layout .chat-reply-card > .transcript-reply-footer {
   position: absolute;
   top: 100%;
-  right: 0;
+  left: 0;
+  width: max-content;
   margin-top: 2px;
   z-index: 1;
 }
@@ -953,11 +954,15 @@ pre, code {
 /* A message-level footer, under the last card of a message with no reply text, floats the same way. */
 .transcript-flow-layout .transcript-message:has(> .transcript-reply-footer) { position: relative; }
 .transcript-flow-layout .transcript-message > .transcript-reply-footer { position: absolute; top: 100%; left: 0; right: 0; margin-top: 2px; z-index: 1; }
+/* Sized to its text like a prompt bubble, and anchored left. */
 .chat-reply-card {
+  width: fit-content;
+  max-width: 100%;
   border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
   border-radius: 7px;
   padding: 8px 10px;
 }
+.chat-reply-card:has(> .chat-reply-reaction) { padding-top: 14px; }
 .chat-reply-card, .chat-thinking-card, .transcript-user-bubble, .chat-tool-card {
   position: relative;
 }
@@ -965,7 +970,7 @@ pre, code {
 .chat-reply-reaction {
   position: absolute;
   top: -12px;
-  right: 12px;
+  left: 12px;
   padding: 0 5px;
   border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
   border-radius: 999px;

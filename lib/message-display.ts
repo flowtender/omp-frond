@@ -1,6 +1,6 @@
 /** Provides the display helpers for assistant messages in the chat transcript, covering thinking previews and pieces, block filtering, answer splitting, and error or truncation notices. */
 
-import type { AgentMessage, AssistantContentBlock, AssistantMessage, ThinkingContent, ToolCallContent, UserMessage } from "./types";
+import type { AgentMessage, AssistantContentBlock, AssistantMessage, ThinkingContent, ToolCallContent } from "./types";
 
 export interface DisplayOptions {
   isStreaming?: boolean;
@@ -195,22 +195,4 @@ export function splitReactionEmoji(text: string, isStreaming = false): { emoji?:
   if (rest === "") return isStreaming ? { emoji: first, body: "" } : { body: text };
   const space = rest.match(/^[ \t]*\r?\n|^[ \t]+/);
   return space ? { emoji: first, body: rest.slice(space[0].length) } : { body: text };
-}
-
-function hasReactionText(content: AssistantMessage["content"] | UserMessage["content"]): boolean {
-  return typeof content === "string"
-    ? /\S/.test(content)
-    : content.some((block) => block.type === "text" && /\S/.test(block.text));
-}
-
-/** Only the first assistant message with text after a text prompt can carry a reaction. */
-export function replyReacts(messages: readonly AgentMessage[], index: number): boolean {
-  const reply = messages[index];
-  if (reply.role !== "assistant" || !hasReactionText(reply.content)) return false;
-  for (let i = index - 1; i >= 0; i--) {
-    const message = messages[i];
-    if (message.role === "assistant" && hasReactionText(message.content)) return false;
-    if (message.role === "user") return hasReactionText(message.content);
-  }
-  return false;
 }
