@@ -287,6 +287,18 @@ test("a global write or clear of auth.accountPolicies or retry.usageReservePct r
   }
 });
 
+test("a global retry.usageReservePct that the stored account policies reject is refused before it is saved", async () => {
+  const policies = [{ provider: "anthropic", account: { email: "home@example.com" }, reclaimAbovePct: 15 }];
+  assert.equal((await patch({ path: "auth.accountPolicies", value: policies })).status, 200);
+  try {
+    assert.equal((await patch({ path: "retry.usageReservePct", value: 10 })).status, 200);
+    assert.match(await refused({ path: "retry.usageReservePct", value: 20 }), /reclaimAbovePct must be a finite number above the account's reserve \(20%\)/);
+    assert.equal((await readGlobalConfig()).retry?.usageReservePct, 10);
+  } finally {
+    await remove("path=auth.accountPolicies&path=retry.usageReservePct");
+  }
+});
+
 test("a project-scope write of auth.accountPolicies is refused, writes nothing and leaves the live policy alone", async () => {
   const project = await newProject("policies-project");
   const { authStorage } = await getOmpRuntime();

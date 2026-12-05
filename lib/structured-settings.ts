@@ -140,12 +140,17 @@ function checkModelTags(value: unknown): unknown {
   return tags;
 }
 
-/** omp's loader (shape), its policy set (field ranges) and, per provider, its check against stored logins (one account per selector). */
+/** omp's loader (shape) and policy set (field ranges, reclaim above the reserve); throws omp's message when it rejects them. */
+export async function loadAccountPolicies(accountPolicies: unknown, usageReservePct: unknown) {
+  const config = await loadAuthAccountPolicyConfig({ accountPolicies, usageReservePct });
+  return { config, policies: new AccountPolicies(config.accountPolicies, config.defaultReservePct) };
+}
+
+/** `loadAccountPolicies`, then omp's per-provider check against stored logins (one account per selector). */
 async function checkAccountPolicies(value: unknown, context: StructuredContext): Promise<unknown> {
-  const { accountPolicies, defaultReservePct } = await loadAuthAccountPolicyConfig({ accountPolicies: value, usageReservePct: context.usageReservePct });
-  const policies = new AccountPolicies(accountPolicies, defaultReservePct);
-  for (const provider of new Set(accountPolicies.map((policy) => policy.provider))) policies.validateFor(provider, context.storedCredentials(provider));
-  return accountPolicies;
+  const { config, policies } = await loadAccountPolicies(value, context.usageReservePct);
+  for (const provider of new Set(config.accountPolicies.map((policy) => policy.provider))) policies.validateFor(provider, context.storedCredentials(provider));
+  return config.accountPolicies;
 }
 
 /** The settings edited as key-value rows or JSON, keyed by setting path. */

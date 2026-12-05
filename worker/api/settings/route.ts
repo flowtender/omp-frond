@@ -31,7 +31,7 @@ import { getAvailableWebThemes, getWebThemeConfig } from "@/lib/omp-theme";
 import { removeProjectSettings, writeProjectSetting } from "@/lib/project-settings-file";
 import { enLocale } from "@/lib/i18n/messages/en";
 import { CATALOGUE_GROUPS, EDITOR_SETTINGS, catalogueEntry, catalogueIds, catalogueKeys, isEditorSetting, type CatalogueEntry } from "@/lib/settings-catalogue";
-import { structuredSetting, type StructuredSetting } from "@/lib/structured-settings";
+import { loadAccountPolicies, structuredSetting, type StructuredSetting } from "@/lib/structured-settings";
 import type {
   SettingsEditorResponse,
   SettingsField,
@@ -48,6 +48,12 @@ import type {
 
 /** The global settings the live `AuthStorage` takes its account policy from (`applyGlobalAccountPolicies`). */
 const AUTH_POLICY_PATHS: Record<string, true> = { "auth.accountPolicies": true, "retry.usageReservePct": true };
+
+/** Refuses a global `retry.usageReservePct` (`undefined`: back to its default) that omp would reject with the global account policies, before it is saved. */
+async function checkReserveAgainstPolicies(settings: Settings, usageReservePct: unknown): Promise<void> {
+  const accountPolicies = getLayerValue(settings.getGlobalSettings(), "auth.accountPolicies");
+  if (accountPolicies !== undefined) await loadAccountPolicies(accountPolicies, usageReservePct ?? getDefault("retry.usageReservePct"));
+}
 
 async function validateCwd(cwd: string | null | undefined): Promise<string | undefined> {
   return cwd ? requireAllowedCwd(cwd) : undefined;
@@ -322,6 +328,7 @@ export async function PATCH(req: Request) {
       const saved = structured?.merges ? value : getSetting(await getSettingsForCwd(project), path);
       return Response.json({ success: true, value: isCredential(path) ? null : serializableValue(saved) });
     }
+    if (path === "retry.usageReservePct") await checkReserveAgainstPolicies(settings, value);
     setSetting(settings, path, value);
     await settings.flush();
     if (Object.hasOwn(AUTH_POLICY_PATHS, path)) await applyGlobalAccountPolicies();
@@ -347,6 +354,7 @@ export async function DELETE(req: Request) {
       await reloadProjectSettings(project);
     } else {
       const { settings } = await getOmpRuntime();
+      if (paths.includes("retry.usageReservePct") && !paths.includes("auth.accountPolicies")) await checkReserveAgainstPolicies(settings, undefined);
       for (const path of paths) unsetSetting(settings, path);
       await settings.flush();
       if (paths.some((path) => Object.hasOwn(AUTH_POLICY_PATHS, path))) await applyGlobalAccountPolicies();
