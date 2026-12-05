@@ -6,6 +6,7 @@ Files that the reference doc [settings-panels.md](../settings-panels.md) names. 
 components/SettingsUi.tsx          A set of React components that build the shell, sidebar, detail pane, and scope controls for a settings dialog or embedded configuration panel.
 components/SkillSourcesPanel.tsx   Edits omp's skills.* discovery settings (master switch, source folders, ignore, allow and load-on-demand lists) globally or per project.
 components/SkillsConfig.tsx        Modal for loaded/search/installable skills, and the skill sources that decide which skills load.
+components/StructuredSettings.tsx  Edits a structured omp setting inside a settings row: key-value rows for a record, or JSON text for a list or nested record; the user saves explicitly.
 components/settings-ui-helpers.ts  Filters the rows a group switch would change and builds the reload key for project trust state.
 lib/display-path.ts                Display-only path shortening for the settings panels.
 lib/flow-rails.ts                  Derives the rail each token-flow wire row leaves and arrives on from the order of the transcript's rows. (also: transcript)
@@ -18,6 +19,7 @@ lib/settings-catalogue.ts          Places omp settings that carry no SDK UI meta
 lib/settings-editor-client.ts      Reads, saves and clears the settings a dedicated editor owns through the settings route, globally or in a project's config.
 lib/skills-changed.ts              Tells mounted skill lists in this browser tab that the skill discovery settings changed, so they load the list again.
 lib/skills-service.ts              Loads the skills an omp session sees for a working directory, with install info, warnings, and per-skill model-invocation flags for the skills panel.
+lib/structured-settings.ts         Checks the structured settings the page edits as key-value rows or JSON, with omp's own validation where it has one and otherwise the shape omp's readers accept.
 worker/api/format/python/route.ts  GET/POST Serves the Python formatter API, reporting installed ruff and black versions and formatting posted eval-cell source for display.
 worker/api/settings/route.ts       GET/PATCH/DELETE Omp settings (?project=, ?editor=), including frond-placed ones | DELETE a project's own values, or clear global ones. (also: extensions-and-tools)
 ```

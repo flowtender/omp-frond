@@ -3,7 +3,10 @@
 /** Which config a settings page edits: the global one, or the current project's own `.omp/config.yml`. */
 export type SettingsScope = "global" | "project";
 
-export type SettingsValue = boolean | string | number | string[] | Record<string, number> | null;
+/** What a settings file can hold: the structured settings carry nested values. */
+export type JsonValue = boolean | string | number | null | JsonValue[] | { [key: string]: JsonValue };
+
+export type SettingsValue = JsonValue;
 
 export interface SettingsOption {
   value: string;
@@ -19,7 +22,9 @@ export type SettingsFieldType =
   | "multiselect"
   | "list"
   | "number"
-  | "providerLimits";
+  | "providerLimits"
+  | "keyvalue"
+  | "json";
 
 export interface SettingsField {
   path: string;
@@ -51,6 +56,12 @@ export interface SettingsField {
   hostDefault?: boolean;
   /** The global value can be removed so the default applies again. */
   clearable?: boolean;
+  /** A structured field whose value GET never returns and PATCH never echoes: saving replaces it. */
+  writeOnly?: boolean;
+  /** Layers add up entry by entry: in a project the field shows only the project's own entries. */
+  merges?: boolean;
+  /** A project value counts as a resource that needs trust; an untrusted project's value is ignored. */
+  requiresProjectTrust?: boolean;
 }
 
 export interface SettingsTab {

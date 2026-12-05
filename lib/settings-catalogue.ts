@@ -144,6 +144,11 @@ export const CATALOGUE_GROUPS: Record<string, CatalogueGroup> = {
     ],
   },
   credentialStore: { page: "providers", ids: ["auth.broker.url", "auth.broker.token", "auth.encrypt"] },
+  accountPolicies: { page: "providers", ids: ["auth.accountPolicies"] },
+  modelTags: { page: "model", ids: ["modelTags"] },
+  imageUrlDestinations: { page: "model", ids: ["images.urls.options", "images.urls.credentials"] },
+  editModelVariants: { page: "files", ids: ["edit.modelVariants"] },
+  bashInterceptorRules: { page: "shell", ids: ["bashInterceptor.patterns"] },
   judgment: { page: "advanced", ids: ["judgment.attemptTimeoutMs"] },
   auxiliaryModels: { page: "advanced", ids: ["models.noJudge", "models.noSpotlight", "models.offline"] },
   spotlight: {
@@ -187,6 +192,7 @@ export const GLOBAL_ONLY: Record<string, GlobalOnlyKind> = {
   "searxng.basicUsername": "credential",
   "searxng.basicPassword": "credential",
   "auth.encrypt": "credentialStore",
+  "images.urls.credentials": "credential",
   "dev.autoqaConsent": "privacy",
   "gc.autoCompress": "unattended",
 };
@@ -232,14 +238,8 @@ export function isEditorSetting(id: string): boolean {
   return editorSettings.has(id);
 }
 
-/** Settings with a structured value that another editor owns or will own, keyed to that editor. */
+/** Settings with a structured value that another panel edits with its own controls, keyed to that panel. */
 export const ASSIGNED_ELSEWHERE: Record<string, string> = {
-  "edit.modelVariants": "key-value record editor",
-  "images.urls.options": "key-value record editor",
-  "images.urls.credentials": "key-value record editor",
-  "auth.accountPolicies": "account policy editor",
-  "bashInterceptor.patterns": "rule-list editor",
-  modelTags: "key-value record editor",
   "task.disabledAgents": "Agents panel",
   "task.agentModelOverrides": "Agents panel",
   "task.agentPrewalk": "Agents panel",

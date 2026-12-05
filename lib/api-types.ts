@@ -89,8 +89,11 @@ export interface ProjectTrustStatus {
 export type ProjectTrustChoice = "trust-chat" | "distrust-chat" | "always-trust" | "always-distrust";
 
 export interface ProjectExecutableResource {
-  /** `template`: `systemPromptTemplates` in a project settings file names a path outside the checkout and the agent folder. */
-  kind: "tool" | "extension" | "hook" | "mcp" | "template";
+  /**
+   * `template`: `systemPromptTemplates` in a project settings file names a path outside the checkout and the agent folder.
+   * `accountPolicies`: a project settings file sets `auth.accountPolicies`, which selects the provider account a chat uses.
+   */
+  kind: "tool" | "extension" | "hook" | "mcp" | "template" | "accountPolicies";
   /** Path to the source relative to this checkout's root. */
   path: string;
 }

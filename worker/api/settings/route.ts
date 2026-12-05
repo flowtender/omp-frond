@@ -31,6 +31,7 @@ import { getAvailableWebThemes, getWebThemeConfig } from "@/lib/omp-theme";
 import { removeProjectSettings, writeProjectSetting } from "@/lib/project-settings-file";
 import { enLocale } from "@/lib/i18n/messages/en";
 import { CATALOGUE_GROUPS, EDITOR_SETTINGS, catalogueEntry, catalogueIds, catalogueKeys, isEditorSetting, type CatalogueEntry } from "@/lib/settings-catalogue";
+import { structuredSetting, type StructuredSetting } from "@/lib/structured-settings";
 import type {
   SettingsEditorResponse,
   SettingsField,
@@ -56,6 +57,8 @@ function errorResponse(error: unknown, status = 400) {
 
 function optionsFor(path: SettingPath, runtimeThemes: string[]): SettingsOption[] | undefined {
   const ui = getUi(path);
+  const choices = structuredSetting(path)?.choices;
+  if (choices) return choices.map((value) => ({ value, label: value }));
   if (ui?.options === "runtime") {
     return path === "theme.dark" || path === "theme.light"
       ? runtimeThemes.map((value) => ({ value, label: value }))
@@ -70,6 +73,8 @@ function fieldTypeFor(path: SettingPath): SettingsFieldType | null {
   const schemaType = getType(path);
   const ui = getUi(path);
   if (!ui && !catalogueEntry(path) && !isEditorSetting(path)) return null;
+  const structured = structuredSetting(path);
+  if (structured) return structured.type;
   if (schemaType === "boolean") return "boolean";
   if (schemaType === "enum") return "select";
   if (schemaType === "string") return isCredential(path) ? "secret" : ui?.options ? "select" : "text";
@@ -81,15 +86,7 @@ function fieldTypeFor(path: SettingPath): SettingsFieldType | null {
 }
 
 function serializableValue(value: unknown): SettingsValue {
-  if (value === undefined) return null;
-  if (
-    value === null
-    || typeof value === "boolean"
-    || typeof value === "string"
-    || typeof value === "number"
-    || Array.isArray(value)
-  ) return value as SettingsValue;
-  return value as Record<string, number>;
+  return value === undefined ? null : value as SettingsValue;
 }
 
 function validateSettingValue(path: SettingPath, value: unknown): SettingsValue {
@@ -151,16 +148,37 @@ function refuseEnvOverride(settings: Settings, path: SettingPath): void {
 
 type FieldState = Pick<SettingsField, "value" | "defaultValue" | "configured" | "projectOverride" | "envSource" | "readOnly">;
 
+/** What a merged setting's project field holds when the project sets nothing: no entries, not the global ones. */
+function noEntries(path: SettingPath): SettingsValue {
+  return getType(path) === "array" ? [] : {};
+}
+
 /** The value and state `path` shows on a page; an environment variable in effect replaces the stored value. */
 function fieldState(path: SettingPath, settings: Settings, globalLayer: Record<string, unknown> | null, projectLayer: Record<string, unknown> | null): FieldState {
   const secret = isCredential(path);
   const env = getEnvOverride(settings, path);
+  // A project's entries add to the global ones; showing the merged value would copy the global entries into the project on save.
+  const ownEntries = projectLayer !== null && structuredSetting(path)?.merges === true;
   return {
-    value: secret ? null : globalLayer && !env ? globalValue(globalLayer, path) : serializableValue(getSetting(settings, path)),
+    value: secret
+      ? null
+      : ownEntries ? serializableValue(getLayerValue(projectLayer, path) ?? noEntries(path))
+      : globalLayer && !env ? globalValue(globalLayer, path) : serializableValue(getSetting(settings, path)),
     defaultValue: secret ? null : serializableValue(getDefault(path)),
     configured: env?.outranksConfig ? true : globalLayer && !secret ? getLayerValue(globalLayer, path) !== undefined : isSettingConfigured(settings, path),
     ...(projectLayer ? { projectOverride: isSetInProjectLayer(projectLayer, path) } : {}),
     ...(env ? { envSource: env.name, readOnly: env.outranksConfig } : {}),
+  };
+}
+
+/** The flags a structured field carries so the page treats it as it must. */
+function structuredFlags(path: SettingPath): Partial<SettingsField> {
+  const structured: StructuredSetting | undefined = structuredSetting(path);
+  if (!structured) return {};
+  return {
+    ...(isCredential(path) ? { writeOnly: true } : {}),
+    ...(structured.merges ? { merges: true } : {}),
+    ...(structured.requiresProjectTrust ? { requiresProjectTrust: true } : {}),
   };
 }
 
@@ -190,6 +208,7 @@ function catalogueField(path: SettingPath, entry: CatalogueEntry, state: FieldSt
     groupDescriptionKey,
     ...(entry.globalOnly ? { globalOnly: true, warningKey: `settingsHidden.warning.${entry.globalOnly}` } : {}),
     ...(hasHostDefault(path) ? { hostDefault: true } : {}),
+    ...structuredFlags(path),
     clearable: true,
   };
 }
@@ -274,25 +293,33 @@ export async function PATCH(req: Request) {
       return Response.json({ error: "Unknown setting" }, { status: 400 });
     }
     const path = body.path as SettingPath;
-    const value = validateSettingValue(path, body.value);
+    const project = await validateCwd(body.project);
+    // A project's config is a file in the repository: no credential, path or endpoint goes there.
+    if (project && isCredential(path)) throw new Error("Credentials can only be saved globally");
+    if (project && catalogueEntry(path)?.globalOnly) throw new Error("This setting can only be saved globally");
+    const runtime = await getOmpRuntime();
+    const settings = project ? await getSettingsForCwd(project) : runtime.settings;
+    const structured = structuredSetting(path);
+    const value = structured
+      ? await structured.validate(body.value, {
+        usageReservePct: getSetting(settings, "retry.usageReservePct"),
+        storedCredentials: (provider) => runtime.authStorage.credentials.list(provider).filter((stored) => stored.disabledCause === null).map((stored) => stored.credential),
+      }) as SettingsValue
+      : validateSettingValue(path, body.value);
     if (
       (path === "theme.dark" || path === "theme.light")
       && (typeof value !== "string" || !(await getAvailableWebThemes()).some(({ name }) => name === value))
     ) {
       throw new Error("Unknown omp theme");
     }
-    const project = await validateCwd(body.project);
+    refuseEnvOverride(settings, path);
     if (project) {
-      // A project's config is a file in the repository: no credential, path or endpoint goes there.
-      if (isCredential(path)) throw new Error("Credentials can only be saved globally");
-      if (catalogueEntry(path)?.globalOnly) throw new Error("This setting can only be saved globally");
-      refuseEnvOverride(await getSettingsForCwd(project), path);
       await writeProjectSetting(project, getSegments(path), normalizeWritableValue(path, value));
       await reloadProjectSettings(project);
-      return Response.json({ success: true, value: serializableValue(getSetting(await getSettingsForCwd(project), path)) });
+      // A merged setting answers with the project's own entries, as GET shows them.
+      const saved = structured?.merges ? value : getSetting(await getSettingsForCwd(project), path);
+      return Response.json({ success: true, value: isCredential(path) ? null : serializableValue(saved) });
     }
-    const { settings } = await getOmpRuntime();
-    refuseEnvOverride(settings, path);
     setSetting(settings, path, value);
     await settings.flush();
     return Response.json({ success: true, value: isCredential(path) ? null : globalValue(settings.getGlobalSettings(), path) });

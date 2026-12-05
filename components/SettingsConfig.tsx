@@ -15,6 +15,7 @@ import { ToolIconProvider } from "./ToolIconProvider";
 import type { ToolEntry } from "@/lib/omp-types";
 import { OptimizationsSettings } from "./OptimizationsSettings";
 import { SearchableSelect } from "./SearchableSelect";
+import { JsonSetting, KeyValueSetting } from "./StructuredSettings";
 import { PlugGlyph } from "./PlugGlyph";
 import { refreshOmpTheme, useTheme } from "@/hooks/useTheme";
 import { isDisplaySettingPath, refreshDisplaySettings } from "@/hooks/useDisplaySettings";
@@ -257,7 +258,7 @@ function MultiSelectSetting({ field, busy, onSave }: { field: SettingsField; bus
   );
 }
 
-function SettingControl({ field, busy, onSave, onClear }: { field: SettingsField; busy: boolean; onSave: (value: SettingsValue) => void; onClear?: () => void }) {
+function SettingControl({ field, busy, onSave, onClear }: { field: SettingsField; busy: boolean; onSave: (value: SettingsValue) => void | Promise<boolean>; onClear?: () => void }) {
   if (field.type === "boolean") return <button type="button" className={styles.switch} data-on={field.value === true} disabled={busy} aria-pressed={field.value === true} onClick={() => onSave(field.value !== true)} />;
   if (field.type === "select") {
     return <SearchableSelect value={String(field.value ?? "")} disabled={busy} ariaLabel={field.label} options={(field.options ?? []).map((option) => ({ value: option.value, label: option.label, description: option.description }))} onChange={(value) => onSave(typeof field.value === "number" || typeof field.defaultValue === "number" ? Number(value) : value)} />;
@@ -266,14 +267,17 @@ function SettingControl({ field, busy, onSave, onClear }: { field: SettingsField
   if (field.type === "list") return <ListSetting field={field} busy={busy} onSave={onSave} />;
   if (field.type === "number") return <NumberSetting field={field} busy={busy} onSave={onSave} onClear={onClear} />;
   if (field.type === "providerLimits") return <ProviderLimitsSetting field={field} busy={busy} onSave={onSave} />;
+  if (field.type === "keyvalue") return <KeyValueSetting field={field} busy={busy} onSave={onSave} />;
+  if (field.type === "json") return <JsonSetting field={field} busy={busy} onSave={onSave} />;
   return <TextSetting field={field} busy={busy} onSave={onSave} onClear={onClear} />;
 }
 
-function SettingRow({ field, busy, error, onSave, onClear, usingGlobal, onUseGlobal, focused, projectScope }: {
+function SettingRow({ field, busy, error, onSave, onClear, usingGlobal, onUseGlobal, focused, projectScope, projectUntrusted }: {
   field: SettingsField;
   busy: boolean;
   error?: string;
-  onSave: (value: SettingsValue) => void;
+  /** A save that reports whether it succeeded lets a write-only field forget what the user typed. */
+  onSave: (value: SettingsValue) => void | Promise<boolean>;
   /** Given for a global field whose saved value can be removed, so the default applies again. */
   onClear?: () => void;
   /** Shown while editing a project: the project's config does not set this field, so the global value applies. */
@@ -284,21 +288,27 @@ function SettingRow({ field, busy, error, onSave, onClear, usingGlobal, onUseGlo
   focused?: boolean;
   /** Editing a project: a global-only field is shown but cannot be changed. */
   projectScope: boolean;
+  /** The edited project is not trusted: a field whose project value needs trust cannot be changed. */
+  projectUntrusted?: boolean;
 }) {
   const { t } = useI18n();
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (focused) row.current?.scrollIntoView({ block: "center" });
   }, [focused]);
-  const locked = field.readOnly === true || (projectScope && field.globalOnly === true);
+  const trustLocked = projectScope && field.requiresProjectTrust === true && projectUntrusted === true;
+  const locked = field.readOnly === true || (projectScope && field.globalOnly === true) || trustLocked;
+  const wide = field.type === "keyvalue" || field.type === "json";
   return (
-    <div ref={row} className={styles.settingRow} data-overridden={onUseGlobal !== undefined} data-focused={focused || undefined}>
+    <div ref={row} className={styles.settingRow} data-overridden={onUseGlobal !== undefined} data-focused={focused || undefined} data-wide={wide || undefined}>
       <div>
         <div className={styles.settingLabel}>{field.labelKey ? t(field.labelKey) : field.label}</div>
         <div className={styles.settingDescription}>{field.descriptionKey ? t(field.descriptionKey) : field.description}</div>
         {field.warningKey && <div className={styles.settingWarning}>{t(field.warningKey)}</div>}
         {field.envSource && <div className={styles.settingNote}>{t(field.readOnly ? "settingsHidden.envReadOnly" : "settingsHidden.envFallback", { name: field.envSource })}</div>}
         {error && <div className={styles.error}>{error}</div>}
+        {projectScope && field.merges && <div className={styles.settingNote}>{t("settingsHidden.projectNote.merges")}</div>}
+        {projectScope && field.requiresProjectTrust && <div className={styles.settingNote}>{t(trustLocked ? "settingsHidden.trustNeeded" : "settingsHidden.projectNote.trust")}</div>}
       </div>
       <div className={styles.settingControl}>
         {usingGlobal && !field.globalOnly && <span className={styles.globalBadge}>using global</span>}
@@ -419,11 +429,11 @@ export function SettingsConfig({ cwd, sessionId, chatName, runtimeId, openingId,
     const project = scopedRoot;
     try {
       const result = await sendSettingsRequest("/api/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: field.path, value, ...(project ? { project } : {}) }) });
-      const update = (current: SettingsResponse | null) => current ? { ...current, fields: current.fields.map((item) => item.path === field.path ? { ...item, value: field.type === "secret" ? null : result.value ?? value, configured: true, ...(project ? { projectOverride: true } : {}) } : item) } : current;
+      const update = (current: SettingsResponse | null) => current ? { ...current, fields: current.fields.map((item) => item.path === field.path ? { ...item, value: field.type === "secret" || field.writeOnly ? null : result.value ?? value, configured: true, ...(project ? { projectOverride: true } : {}) } : item) } : current;
       if (project) {
         setProjectSettings(update);
         setNeedsReload(true);
-        return;
+        return true;
       }
       setSettings(update);
       if (field.path === "theme.dark" || field.path === "theme.light") {
@@ -436,8 +446,10 @@ export function SettingsConfig({ cwd, sessionId, chatName, runtimeId, openingId,
       } else {
         setNeedsReload(true);
       }
+      return true;
     } catch (error) {
       setSaveErrors((current) => ({ ...current, [field.path]: errorText(error) }));
+      return false;
     } finally {
       markSaving(field.path, false);
     }
@@ -551,7 +563,7 @@ export function SettingsConfig({ cwd, sessionId, chatName, runtimeId, openingId,
       const groupFields = fields.filter((field) => (field.group ?? "General") === group);
       if (!groupFields.length) return null;
       const first = groupFields[0];
-      return <section className={styles.group} key={group}><h3 className={styles.groupTitle}>{first.groupKey ? t(first.groupKey) : group}</h3>{first.groupDescriptionKey && <p className={styles.groupDescription}>{t(first.groupDescriptionKey)}</p>}{groupFields.map((field) => <SettingRow key={field.path} field={field} busy={saving.has(field.path)} error={saveErrors[field.path]} onSave={(value) => void saveSetting(field, value)} onClear={field.clearable && field.configured && !field.readOnly && scopedRoot === null ? () => void clearSetting(field) : undefined} projectScope={scopedRoot !== null} usingGlobal={scopedRoot !== null && !field.projectOverride} onUseGlobal={scopedRoot && field.projectOverride ? () => void restoreGlobalSetting(field) : undefined} focused={field.path === focusedSetting} />)}</section>;
+      return <section className={styles.group} key={group}><h3 className={styles.groupTitle}>{first.groupKey ? t(first.groupKey) : group}</h3>{first.groupDescriptionKey && <p className={styles.groupDescription}>{t(first.groupDescriptionKey)}</p>}{groupFields.map((field) => <SettingRow key={field.path} field={field} busy={saving.has(field.path)} error={saveErrors[field.path]} onSave={(value) => saveSetting(field, value)} onClear={field.clearable && field.configured && !field.readOnly && scopedRoot === null ? () => void clearSetting(field) : undefined} projectScope={scopedRoot !== null} projectUntrusted={projectTrust?.trusted === false} usingGlobal={scopedRoot !== null && !field.projectOverride} onUseGlobal={scopedRoot && field.projectOverride ? () => void restoreGlobalSetting(field) : undefined} focused={field.path === focusedSetting} />)}</section>;
     });
   };
 
