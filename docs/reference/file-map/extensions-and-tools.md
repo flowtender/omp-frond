@@ -52,7 +52,6 @@ lib/ansi.ts                         Parses ANSI escape sequences into styled tex
 lib/form-dialog.ts                  Ask form: SDK parse -> browser shape, browser state -> form data, picture loading.
 lib/frontmatter.ts                  Parses YAML frontmatter from Markdown documents and formats its values and titles for display.
 lib/project-identity.ts             Builds a normalized, comparison-only key for project paths, case-folded on Windows so equal projects group together.
-lib/settings-navigation.ts          Persists each settings section's last-chosen item in browser storage, keyed per project, so the settings page reopens where the user left off.
 worker/api/ask/answers/route.ts     POST Reads an ask call's form and result details into the questions and answers the transcript card shows.
 worker/api/plugins/source/route.ts  GET Serves read-only source text for one file of a standalone plugin extension, restricted to that extension's listed files.
 worker/api/tool-icons/route.ts      GET Lists the custom tool icons that apply to a chat's folder and live session, as URLs the browser can cache.
