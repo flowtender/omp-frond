@@ -47,13 +47,15 @@ export function useSubagentTranscript({ sessionId, runtimeId, onRuntimeIdentity,
   const [store] = useState(createStreamingStore);
   const [transcript, setTranscript] = useState(EMPTY_TRANSCRIPT);
   const [liveTools, setLiveTools] = useState(NO_LIVE_TOOLS);
+  // Only the first transcript counts as loading: a later read (the run ended) replaces rows already on screen.
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** The subagent's own omp session id, which its row heights are stored under. */
+  const [subagentSessionId, setSubagentSessionId] = useState<string | null>(null);
 
   useEffect(() => {
     let disposed = false;
     let stream: EventSource | null = null;
-    setLoading(true);
     setError(null);
 
     /** A finished subagent, or one whose stream the server refused, is read once from its session file. */
@@ -70,6 +72,8 @@ export function useSubagentTranscript({ sessionId, runtimeId, onRuntimeIdentity,
         store.dispatch({ type: "end" });
         setLiveTools(NO_LIVE_TOOLS);
         setTranscript((previous) => readTranscript(previous, result.entries));
+        // The file's header entry carries the session id.
+        setSubagentSessionId(result.entries.find((entry) => entry.type === "session")?.id ?? null);
       } catch (failure) {
         if (!disposed) setError(failure instanceof Error ? failure.message : String(failure));
       } finally {
@@ -83,6 +87,7 @@ export function useSubagentTranscript({ sessionId, runtimeId, onRuntimeIdentity,
           store.dispatch({ type: event.isStreaming === true ? "start" : "end" });
           setLiveTools(NO_LIVE_TOOLS);
           setTranscript((previous) => readTranscript(previous, event.entries as TranscriptEntry[]));
+          setSubagentSessionId(event.subagentSessionId as string);
           setLoading(false);
           break;
         case "agent_start":
@@ -137,5 +142,5 @@ export function useSubagentTranscript({ sessionId, runtimeId, onRuntimeIdentity,
   const { messages, entryIds, aliases, epoch } = transcript;
   const messageKeys = useMemo(() => messageRenderKeys(entryIds, messages.length, aliases, epoch), [entryIds, messages.length, aliases, epoch]);
   const toolResults = useMemo(() => transcriptToolResults(liveTools, messages), [liveTools, messages]);
-  return { messages, entryIds, messageKeys, keyEpoch: epoch, toolResults, store, loading, error };
+  return { messages, entryIds, messageKeys, keyEpoch: epoch, toolResults, store, loading, error, subagentSessionId };
 }

@@ -19,9 +19,13 @@ const { act, createElement } = await jiti.import("react");
 const { createRoot } = await jiti.import("react-dom/client");
 const { ProcessDetailsGroup } = await jiti.import("./ProcessDetailsGroup.tsx");
 const { TranscriptViewportRow } = await jiti.import("./TranscriptViewportRow.tsx");
-const cache = await jiti.import("@/lib/row-height-cache");
+const { TranscriptRowHeightsProvider, createTranscriptRowHeights } = await jiti.import("@/hooks/useTranscriptRowHeights");
 const { useSettling } = await jiti.import("@/hooks/useSettling");
 const { setExpansionPreference } = await jiti.import("@/lib/expansion-preference");
+
+const rowHeights = createTranscriptRowHeights();
+const cache = rowHeights.cache;
+const inTranscript = (row) => createElement(TranscriptRowHeightsProvider, { value: rowHeights }, row);
 
 const realNow = performance.now.bind(performance);
 let clock = 0;
@@ -57,7 +61,7 @@ function mountFold(host, cacheKey) {
   const fold = () => createElement(ProcessDetailsGroup, {
     messageCount: 2, toolCallCount: 1, failureCount: 0, renderDetails: () => createElement("p", null, "details"), t: (key) => key,
   });
-  act(() => root.render(createElement(TranscriptViewportRow, { cacheKey, render: fold })));
+  act(() => root.render(inTranscript(createElement(TranscriptViewportRow, { cacheKey, render: fold }))));
   const row = host.querySelector(".transcript-viewport-row");
   const content = row.querySelector(".transcript-viewport-content");
   const report = (height) => act(() => deliver([{ target: content, contentRect: { width: 800, height } }]));
@@ -136,7 +140,7 @@ test("content mounts near the viewport and stays until its row is far outside it
     };
     try {
       const root = createRoot(host);
-      act(() => root.render(createElement(TranscriptViewportRow, { cacheKey: "far-row", render: () => createElement("p", null, "details") })));
+      act(() => root.render(inTranscript(createElement(TranscriptViewportRow, { cacheKey: "far-row", render: () => createElement("p", null, "details") }))));
       const row = host.querySelector(".transcript-viewport-row");
       const [mountObserver, keepObserver] = [...observers].sort((a, b) => parseInt(a.rootMargin) - parseInt(b.rootMargin));
       const report = (observer, isIntersecting) => act(() => observer.callback([{ target: row, isIntersecting }]));
@@ -167,7 +171,7 @@ test("content holding selected text stays mounted outside the viewport until the
     };
     try {
       const root = createRoot(host);
-      act(() => root.render(createElement(TranscriptViewportRow, { cacheKey: "selected-row", render: () => createElement("p", null, "details") })));
+      act(() => root.render(inTranscript(createElement(TranscriptViewportRow, { cacheKey: "selected-row", render: () => createElement("p", null, "details") }))));
       const row = host.querySelector(".transcript-viewport-row");
       const [mountObserver, keepObserver] = [...observers].sort((a, b) => parseInt(a.rootMargin) - parseInt(b.rootMargin));
       const report = (observer, isIntersecting) => act(() => observer.callback([{ target: row, isIntersecting }]));
@@ -203,7 +207,7 @@ test("a card that announced it is settling keeps its row mounted outside the vie
         return createElement("p", { ref }, "card");
       };
       const root = createRoot(host);
-      const show = () => act(() => root.render(createElement(TranscriptViewportRow, { cacheKey: "settling-row", render: () => createElement(Card) })));
+      const show = () => act(() => root.render(inTranscript(createElement(TranscriptViewportRow, { cacheKey: "settling-row", render: () => createElement(Card) }))));
       show();
       const row = host.querySelector(".transcript-viewport-row");
       const [mountObserver, keepObserver] = [...observers].sort((a, b) => parseInt(a.rootMargin) - parseInt(b.rootMargin));

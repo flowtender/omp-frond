@@ -19,6 +19,7 @@ const { FlowWidthContext } = await jiti.import("@/hooks/useFlowWidth");
 const { buildChatTranscript } = await jiti.import("@/lib/chat-transcript");
 const { setExpansionPreference } = await jiti.import("@/lib/expansion-preference");
 const { createStreamingStore } = await jiti.import("@/lib/streaming-message");
+const { TranscriptRowHeightsProvider, createTranscriptRowHeights } = await jiti.import("@/hooks/useTranscriptRowHeights");
 
 const user = { role: "user", content: "inspect the project", timestamp: 1000 };
 const reply = (text, extra = {}) => ({ role: "assistant", provider: "test", model: "test", stopReason: "stop", content: [{ type: "text", text }], ...extra });
@@ -44,9 +45,10 @@ function withTranscriptDom(run, { processPreference = "automatic", onlyPinnedRow
   host.setAttribute("data-chat-transcript-scroll", "");
   document.body.append(host);
   const root = createRoot(host);
+  const rowHeights = createTranscriptRowHeights();
   try {
     setExpansionPreference("process", processPreference);
-    return run({ host, render(element) { act(() => root.render(createElement(I18nProvider, null, element))); } });
+    return run({ host, render(element) { act(() => root.render(createElement(I18nProvider, null, createElement(TranscriptRowHeightsProvider, { value: rowHeights }, element)))); } });
   } finally {
     act(() => root.unmount());
     window.happyDOM.abort();

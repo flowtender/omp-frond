@@ -44,7 +44,6 @@ lib/shell-words.ts                 Splits one pasted shell command into words, t
 lib/skill-frontmatter.ts           Toggles the disable-model-invocation key in a skill file's YAML frontmatter, editing only that line so other formatting stays intact.
 lib/slider-value.ts                Computes slider values from thumb drags and keys, snapped to the step and clamped to the range, for ConfigSlider.
 lib/source-scan.ts                 Finds the line breaks of JavaScript, JSON and Python source that fall outside strings, comments and template literals, and splits live source there for highlighting and formatting.
-lib/stream-block-times.ts          When each block of a streaming reply first appeared.
 lib/syntax-lines.ts                Tokenizes source text with Prism into one token list per line, and compares token lists by content so unchanged lines can skip rendering.
 lib/tab-session.ts                 Per-tab "open session" memory.
 lib/todo-display.ts                Builds the title of a todo tool card from its call input: the new list's phases, or the task an update names.

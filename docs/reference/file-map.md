@@ -16,12 +16,12 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [Prompt cache](file-map/prompt-cache.md), 9 files named, 4 by imports: Frond displays omp's estimate of whether the next request can reuse the provider's prompt cache.
 - [Prompt files](file-map/prompt-files.md), 19 files named, 3 by imports: These behaviors belong to the prompt file editor.
 - [Server-side access and process behavior](file-map/server.md), 20 files named, 28 by imports: Password access, file access, git child processes, worktrees and HTTP proxying.
-- [Session dock](file-map/session-dock.md), 11 files named, 2 by imports: SessionDock shows the todo list, subagents and background jobs of the selected session over the chat column.
+- [Session dock](file-map/session-dock.md), 11 files named, 5 by imports: SessionDock shows the todo list, subagents and background jobs of the selected session over the chat column.
 - [Sessions, transcripts and live events](file-map/sessions.md), 28 files named, 8 by imports: Behavior of the session lifecycle, forking and branching, transcript reading, the event stream, polling and compaction.
 - [Settings panels](file-map/settings-panels.md), 22 files named, 10 by imports
 - [Session sidebar](file-map/sidebar.md), 17 files named, 10 by imports
 - [Subagents and background jobs](file-map/subagents.md), 8 files: omp's task tool runs subagents.
-- [Transcript rendering](file-map/transcript.md), 53 files named, 30 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
+- [Transcript rendering](file-map/transcript.md), 56 files named, 29 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
 
 ## Areas no reference doc covers
 
@@ -29,15 +29,14 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [app/api: other](file-map/app-api-other.md), 4 files
 - [bin: other](file-map/bin-other.md), 4 files
 - [components: Model*](file-map/components-model.md), 3 files
-- [components: other](file-map/components-other.md), 28 files
+- [components: other](file-map/components-other.md), 27 files
 - [components: Provider*](file-map/components-provider.md), 3 files
-- [hooks: other](file-map/hooks-other.md), 22 files
-- [hooks: useSession*](file-map/hooks-usesession.md), 3 files
+- [hooks: other](file-map/hooks-other.md), 23 files
 - [lib: eval-*](file-map/lib-eval.md), 3 files
 - [lib: extension-*](file-map/lib-extension.md), 3 files
 - [lib: file-*](file-map/lib-file.md), 3 files
 - [lib: model-*](file-map/lib-model.md), 4 files
-- [lib: other](file-map/lib-other.md), 48 files
+- [lib: other](file-map/lib-other.md), 47 files
 - [lib: project-*](file-map/lib-project.md), 3 files
 - [lib: session-*](file-map/lib-session.md), 6 files
 - [lib: terminal-*](file-map/lib-terminal.md), 3 files

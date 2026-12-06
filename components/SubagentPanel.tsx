@@ -2,19 +2,28 @@
 
 /** Renders the detail view for a single subagent, showing its live transcript, status, and progress metrics with a back-navigation control. */
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { BackgroundJob, SubagentSnapshot } from "@/lib/types";
+import { ChatAnimationsContext, useEffectiveChatAnimationDuration } from "@/hooks/useChatAnimations";
+import { useDisplaySettings } from "@/hooks/useDisplaySettings";
 import { useI18n } from "@/hooks/useI18n";
-import { usePacedStreamingMessage } from "@/hooks/useStreamingSelector";
+import { useSessionEventNoticeSettings } from "@/hooks/useSessionEventNotices";
+import { selectIsStreaming, useStreamingSelector } from "@/hooks/useStreamingSelector";
 import { useSubagentTranscript } from "@/hooks/useSubagentTranscript";
 import { useTokenDisplay } from "@/hooks/useTokenDisplay";
+import { TranscriptRowHeightsProvider, useOwnTranscriptRowHeights } from "@/hooks/useTranscriptRowHeights";
 import { FlowWidthContext, useObservedFlowWidth } from "@/hooks/useFlowWidth";
 import type { RuntimeSessionBinding } from "@/lib/agent-client";
+import { captureScrollDistance, getNextWindowCount, restoreScrollTop, TAIL_RENDER_WINDOW } from "@/lib/chat-lazy-load";
+import { buildChatTranscript } from "@/lib/chat-transcript";
 import { dockSourceProps } from "@/lib/dock-flight";
 import { ExpansionScopeProvider } from "@/lib/expansion-preference";
-import type { StreamingStore } from "@/lib/streaming-message";
+import { displayOptionsFor } from "@/lib/message-display";
 import { SUBAGENT_EXPANSION_KINDS, useSubagentExpansion, useToggleSubagentExpansion, type SubagentExpansionKind } from "@/lib/subagent-expansion";
-import { MessageView } from "./MessageView";
+import type { TranscriptNoticeVisibility } from "@/lib/transcript-notices";
+import { StreamingTranscript } from "./StreamingTranscript";
+
+const NO_MODEL_NAMES: Record<string, string> = {};
 
 export function isSubagentActive(subagent: SubagentSnapshot): boolean {
   return subagent.status === "pending" || subagent.status === "running";
@@ -115,23 +124,55 @@ function SubagentDetail({
 }) {
   const { t } = useI18n();
   const active = isSubagentActive(subagent);
-  const { messages, messageKeys, toolResults, store, loading: loadingTranscript, error: transcriptError } = useSubagentTranscript({
+  const { messages, entryIds, messageKeys, keyEpoch, toolResults, store, loading: loadingTranscript, error: transcriptError, subagentSessionId } = useSubagentTranscript({
     sessionId, runtimeId, onRuntimeIdentity, subagentId: subagent.id, active,
   });
   const transcriptRef = useRef<HTMLDivElement>(null);
+  const rowHeights = useOwnTranscriptRowHeights();
   const tokenDisplay = useTokenDisplay();
+  const showTokenFlow = tokenDisplay === "flow" && !loadingTranscript;
+  const flowWidth = useObservedFlowWidth(transcriptRef, showTokenFlow);
   const { scope: expansionScope } = useSubagentExpansion();
-  const flowWidth = useObservedFlowWidth(transcriptRef, tokenDisplay === "flow");
-  const followTailRef = useRef(true);
+  const animationDuration = useEffectiveChatAnimationDuration();
+  const { hideThinkingBlock, cacheMissMarker } = useDisplaySettings();
+  const sessionEventNotices = useSessionEventNoticeSettings();
+  const noticeVisibility = useMemo<TranscriptNoticeVisibility>(
+    () => ({ cache_miss: cacheMissMarker, ...sessionEventNotices }),
+    [cacheMissMarker, sessionEventNotices],
+  );
+  const displayOptions = useMemo(() => displayOptionsFor(hideThinkingBlock), [hideThinkingBlock]);
+  const transcript = useMemo(() => buildChatTranscript(messages, displayOptions, noticeVisibility), [messages, displayOptions, noticeVisibility]);
+  const isStreaming = useStreamingSelector(store, selectIsStreaming);
+
+  // The view follows the newest message until the reader scrolls up; the render window then grows over every row.
+  const [following, setFollowing] = useState(true);
+  const followingRef = useRef(true);
+  const scrollDistanceRef = useRef<number | null>(null);
+  const [visibleCount, setVisibleCount] = useState(TAIL_RENDER_WINDOW);
+  const windowCount = getNextWindowCount(visibleCount, transcript.rows.length, following);
+  useEffect(() => {
+    setVisibleCount((current) => getNextWindowCount(current, transcript.rows.length, following));
+  }, [transcript.rows.length, following]);
+  // The rows a grown window adds above the view leave it where the reader was.
+  useLayoutEffect(() => {
+    const element = transcriptRef.current;
+    if (scrollDistanceRef.current === null || !element) return;
+    element.scrollTop = restoreScrollTop(element.scrollHeight, scrollDistanceRef.current);
+    scrollDistanceRef.current = null;
+  }, [windowCount]);
   const followTail = useCallback(() => {
-    const transcript = transcriptRef.current;
-    if (followTailRef.current && transcript) transcript.scrollTop = transcript.scrollHeight;
+    const element = transcriptRef.current;
+    if (followingRef.current && element) element.scrollTop = element.scrollHeight;
   }, []);
 
   useEffect(() => {
     const frame = requestAnimationFrame(followTail);
     return () => cancelAnimationFrame(frame);
   }, [messages.length, followTail]);
+
+  useEffect(() => {
+    if (subagentSessionId) rowHeights.cache.bindRowHeights(subagentSessionId, transcriptRef.current);
+  }, [subagentSessionId, rowHeights]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -178,29 +219,33 @@ function SubagentDetail({
 
       <div
         ref={transcriptRef}
-        className={tokenDisplay === "flow" ? "transcript-flow-layout" : undefined}
+        data-chat-transcript-scroll=""
+        className={showTokenFlow ? "transcript-flow-layout" : undefined}
         onScroll={(event) => {
           const element = event.currentTarget;
-          followTailRef.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+          const atTail = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+          if (atTail === followingRef.current) return;
+          followingRef.current = atTail;
+          if (!atTail && transcript.rows.length > windowCount) scrollDistanceRef.current = captureScrollDistance(element.scrollHeight, element.scrollTop);
+          setFollowing(atTail);
         }}
         style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "10px 12px 16px" }}
       >
+        <ChatAnimationsContext value={animationDuration}>
         <FlowWidthContext value={flowWidth}>
         {messages.length > 0 ? (
           <ExpansionScopeProvider value={expansionScope}>
-            {messages.map((message, index) => (
-              <MessageView
-                key={messageKeys[index]}
-                message={message}
-                toolResults={toolResults}
-                cwd={cwd}
-                showTimestamp
-                prevTimestamp={messages[index - 1]?.timestamp}
-                tokenDisplay={tokenDisplay}
+            <TranscriptRowHeightsProvider value={rowHeights}>
+              <StreamingTranscript
+                store={store} onCommit={followTail} autoFollowPaused={!following} waitingForModel={false} model={null}
+                displayOptions={displayOptions} keyEpoch={keyEpoch}
+                transcript={transcript} messages={messages} entryIds={entryIds} messageKeys={messageKeys}
+                toolResultsMap={toolResults} modelNames={NO_MODEL_NAMES} messageCwd={cwd} sessionId={subagentSessionId ?? undefined}
+                tokenDisplay={tokenDisplay} showTokenFlow={showTokenFlow} noticeVisibility={noticeVisibility} hideCost={false}
+                loading={loadingTranscript} restoringScroll={false} sessionBusy={active} isStreaming={isStreaming} isCompacting={false}
+                visibleCount={windowCount} hasEarlierMessages={false} earlierTurnCount={0} noStickyPrompt
               />
-            ))}
-            <SubagentStreamingTail store={store} onUpdate={followTail} toolResults={toolResults} cwd={cwd}
-              prevTimestamp={messages.at(-1)?.timestamp} tokenDisplay={tokenDisplay} />
+            </TranscriptRowHeightsProvider>
           </ExpansionScopeProvider>
         ) : (
           <div style={{ padding: "24px 8px", color: "var(--text-muted)", fontSize: 10.5, lineHeight: 1.6, textAlign: "center" }}>
@@ -217,19 +262,11 @@ function SubagentDetail({
           </div>
         )}
         </FlowWidthContext>
+        </ChatAnimationsContext>
       </div>
       <SubagentExpansionToggles />
     </div>
   );
-}
-
-/** The subagent's reply still streaming, after its committed messages; `onUpdate` runs once each visible update is in the DOM. */
-function SubagentStreamingTail({ store, onUpdate, ...view }: { store: StreamingStore; onUpdate: () => void }
-  & Pick<ComponentProps<typeof MessageView>, "toolResults" | "cwd" | "prevTimestamp" | "tokenDisplay">) {
-  const message = usePacedStreamingMessage(store);
-  useLayoutEffect(onUpdate, [message, onUpdate]);
-  if (!message?.content.length) return null;
-  return <MessageView message={message} isStreaming showTimestamp {...view} />;
 }
 
 function SubagentRow({ subagent, selected, onSelect, onHover }: { subagent: SubagentSnapshot; selected: boolean; onSelect: () => void; onHover?: (row: HTMLElement | null) => void }) {
