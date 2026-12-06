@@ -7,6 +7,7 @@ components/CompactControl.tsx          Renders the composer's compact button, wh
 components/SessionSidebar.tsx          Session tree + FileExplorer. (also: sidebar)
 hooks/useAgentSession.ts               Messages + streaming + SSE + fork/navigate/reconciliation logic. (also: transcript, client, composer-draft-sync, extensions-and-tools, mcp, session-dock, subagents)
 hooks/useSessionInfo.ts                Reads omp's own session stats and `/session` details for the open chat while the Session panel shows.
+hooks/useSubagentTranscript.ts         Follows one subagent's transcript: a running subagent through its event stream, with the reply in progress in a streaming store and its running tools as live results; a finished one through a single transcript read. (also: subagents)
 lib/agent-event-stream.ts              Opens a server-sent events stream for one agent session, applying backpressure, coalescing tool updates and reply deltas, and closing when the session shuts down.
 lib/agent-event-wire.ts                Filters and reshapes agent session events into the slimmer payloads the Frond browser client receives; server-only, since it imports the SDK.
 lib/blob-images.ts                     Maps images that omp stored in its content-addressed blob directory to `/api/blobs/<hash>` URLs and reads them back with a sniffed MIME type.
@@ -42,7 +43,6 @@ lib/agent-event-connection.ts                Manages a single EventSource to an 
 lib/model-presets.ts                         Omp's model presets: list, create, edit, delete, activate into a scope.
 lib/session-liveness.ts                      Maintains per-session liveness leases and a global provider registry that keeps browser-selected sessions from being idle-evicted.
 lib/slash-display.ts                         Display-only restoration for the exact envelope emitted by pi's `_expandSkillCommand`.
-lib/tool-execution-events.ts                 Recognizes `tool_execution_*` events of calls that another tool made; imported by browser code, so it must not import the SDK.
 worker/api/agent/new/route.ts                POST Starts a new agent session in a working directory and sends its first message.
 worker/api/sessions/[id]/auto-name/route.ts  POST Handles the POST request that auto-generates and saves a title for a session by starting its RPC runtime, holding a project policy lease while the title is written.
 worker/api/sessions/[id]/fork/route.ts       POST Serves POST requests that fork a session's current branch into a new session file for the sidebar's Fork action.

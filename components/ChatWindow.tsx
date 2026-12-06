@@ -5,7 +5,7 @@
 import { registerAbortHandler } from "@/hooks/useKeyboardShortcuts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { AgentMessage, BackgroundJob, BashExecutionMessage, BlockingExtensionUiRequest, ExtensionUiRequest, SessionInfo, SessionTreeNode, SubagentSnapshot, TodoPhase, ToolResultMessage } from "@/lib/types";
+import type { AgentMessage, BackgroundJob, BashExecutionMessage, BlockingExtensionUiRequest, ExtensionUiRequest, SessionInfo, SessionTreeNode, SubagentSnapshot, TodoPhase } from "@/lib/types";
 import { normalizeCustomPanelLines } from "@/lib/ansi";
 import { splitNoticeText } from "@/lib/notice-text";
 import { EXTENSION_DIALOG_BASE_WIDTH, fitExtensionDialogWidth } from "@/lib/extension-dialog-fit";
@@ -20,7 +20,8 @@ import { useFindHighlights } from "@/hooks/useFindHighlights";
 import { blockOf, jumpAnchor, pulseBlock } from "@/lib/find-highlights";
 import { TranscriptFind } from "./TranscriptFind";
 import { FindHitRail } from "./FindHitRail";
-import { attachDeferredTaskResults, undeliveredJobs } from "@/lib/task-tool-display";
+import { undeliveredJobs } from "@/lib/task-tool-display";
+import { transcriptToolResults } from "@/lib/live-tool-results";
 import { buildQuotedSelection } from "@/lib/quoted-selection";
 import { dropMentionText, splitDroppedItems, uploadFiles, type DroppedItem } from "@/lib/file-upload-client";
 import { MessageView } from "./MessageView";
@@ -963,16 +964,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   // (the streaming message lives in streamingStore), so memoized MessageViews
   // skip re-rendering on every message_update event. An inline `new Map()`
   // here used to defeat MessageView's memo() on each streamed chunk.
-  const toolResultsMap = useMemo(() => {
-    const map = new Map(activeToolResults);
-    for (const msg of messages) {
-      if (msg.role === "toolResult") {
-        map.set((msg as ToolResultMessage).toolCallId, msg as ToolResultMessage);
-      }
-    }
-    attachDeferredTaskResults(map, messages);
-    return map;
-  }, [activeToolResults, messages]);
+  const toolResultsMap = useMemo(() => transcriptToolResults(activeToolResults, messages), [activeToolResults, messages]);
   const inputHistory = useMemo(() => {
     const seen = new Set<string>();
     const history: string[] = [];

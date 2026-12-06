@@ -48,8 +48,6 @@ lib/stream-block-times.ts          When each block of a streaming reply first ap
 lib/syntax-lines.ts                Tokenizes source text with Prism into one token list per line, and compares token lists by content so unchanged lines can skip rendering.
 lib/tab-session.ts                 Per-tab "open session" memory.
 lib/todo-display.ts                Builds the title of a todo tool card from its call input: the new list's phases, or the task an update names.
-lib/tool-execution-progress.ts     Extracts the latest non-empty text line from a tool's partial result, normalized and truncated to 500 characters, for displaying live execution progress.
-lib/tool-finish-order.ts           Orders runs of tool calls by when each tool finished, keeping a call that is still running last, in call order.
 lib/types.ts                       Shared TypeScript types.
 lib/wire-spark.ts                  Samples a wire path into points and builds the translate and opacity keyframes that carry a spark's beads along it.
 lib/worker-control.ts              Connects to the local worker launcher over HTTP to list and restart the workers it supervises, bypassing proxies so the bearer token stays local.

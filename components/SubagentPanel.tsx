@@ -2,29 +2,19 @@
 
 /** Renders the detail view for a single subagent, showing its live transcript, status, and progress metrics with a back-navigation control. */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { AgentMessage, BackgroundJob, SubagentSnapshot, ToolResultMessage } from "@/lib/types";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import type { BackgroundJob, SubagentSnapshot } from "@/lib/types";
 import { useI18n } from "@/hooks/useI18n";
+import { usePacedStreamingMessage } from "@/hooks/useStreamingSelector";
+import { useSubagentTranscript } from "@/hooks/useSubagentTranscript";
 import { useTokenDisplay } from "@/hooks/useTokenDisplay";
 import { FlowWidthContext, useObservedFlowWidth } from "@/hooks/useFlowWidth";
-import { normalizeToolCalls } from "@/lib/normalize";
-import { sendAgentCommand, type RuntimeSessionBinding } from "@/lib/agent-client";
+import type { RuntimeSessionBinding } from "@/lib/agent-client";
 import { dockSourceProps } from "@/lib/dock-flight";
 import { ExpansionScopeProvider } from "@/lib/expansion-preference";
+import type { StreamingStore } from "@/lib/streaming-message";
 import { SUBAGENT_EXPANSION_KINDS, useSubagentExpansion, useToggleSubagentExpansion, type SubagentExpansionKind } from "@/lib/subagent-expansion";
 import { MessageView } from "./MessageView";
-
-type SubagentTranscriptEntry = {
-  id: string;
-  message: AgentMessage;
-};
-
-type SubagentTranscriptResult = {
-  fromByte: number;
-  nextByte: number;
-  reset: boolean;
-  entries: Array<{ id?: string; type?: string; message?: AgentMessage }>;
-};
 
 export function isSubagentActive(subagent: SubagentSnapshot): boolean {
   return subagent.status === "pending" || subagent.status === "running";
@@ -125,71 +115,23 @@ function SubagentDetail({
 }) {
   const { t } = useI18n();
   const active = isSubagentActive(subagent);
-  const [entries, setEntries] = useState<SubagentTranscriptEntry[]>([]);
-  const [loadingTranscript, setLoadingTranscript] = useState(true);
-  const [transcriptError, setTranscriptError] = useState<string | null>(null);
+  const { messages, messageKeys, toolResults, store, loading: loadingTranscript, error: transcriptError } = useSubagentTranscript({
+    sessionId, runtimeId, onRuntimeIdentity, subagentId: subagent.id, active,
+  });
   const transcriptRef = useRef<HTMLDivElement>(null);
   const tokenDisplay = useTokenDisplay();
   const { scope: expansionScope } = useSubagentExpansion();
   const flowWidth = useObservedFlowWidth(transcriptRef, tokenDisplay === "flow");
   const followTailRef = useRef(true);
+  const followTail = useCallback(() => {
+    const transcript = transcriptRef.current;
+    if (followTailRef.current && transcript) transcript.scrollTop = transcript.scrollHeight;
+  }, []);
 
   useEffect(() => {
-    let disposed = false;
-    let inFlight = false;
-    let nextByte = 0;
-    setEntries([]);
-    setLoadingTranscript(true);
-    setTranscriptError(null);
-    followTailRef.current = true;
-
-    const loadTranscript = async () => {
-      if (inFlight || disposed) return;
-      inFlight = true;
-      try {
-        const result = await sendAgentCommand<SubagentTranscriptResult>(sessionId, {
-          type: "get_subagent_messages",
-          subagentId: subagent.id,
-          fromByte: nextByte,
-        }, { current: runtimeId ?? null, onIdentity: (identity, request) => {
-          if (disposed) return false;
-          return onRuntimeIdentity?.(identity, request);
-        } });
-        if (disposed) return;
-        const chunk = result.entries.flatMap((entry, index) =>
-          entry.type === "message" && entry.message
-            ? [{
-                id: entry.id ?? `${result.fromByte}:${index}`,
-                message: normalizeToolCalls(entry.message),
-              }]
-            : []);
-        setEntries((current) => result.reset || result.fromByte === 0 ? chunk : [...current, ...chunk]);
-        nextByte = result.nextByte;
-        setTranscriptError(null);
-      } catch (error) {
-        if (!disposed) setTranscriptError(error instanceof Error ? error.message : String(error));
-      } finally {
-        if (!disposed) setLoadingTranscript(false);
-        inFlight = false;
-      }
-    };
-
-    void loadTranscript();
-    const interval = active ? setInterval(() => void loadTranscript(), 1000) : undefined;
-    return () => {
-      disposed = true;
-      clearInterval(interval);
-    };
-  }, [active, sessionId, runtimeId, onRuntimeIdentity, subagent.id]);
-
-  useEffect(() => {
-    if (!followTailRef.current) return;
-    const frame = requestAnimationFrame(() => {
-      const transcript = transcriptRef.current;
-      if (transcript) transcript.scrollTop = transcript.scrollHeight;
-    });
+    const frame = requestAnimationFrame(followTail);
     return () => cancelAnimationFrame(frame);
-  }, [entries.length]);
+  }, [messages.length, followTail]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -198,14 +140,6 @@ function SubagentDetail({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onBack]);
-
-  const toolResults = useMemo(() => {
-    const resultMap = new Map<string, ToolResultMessage>();
-    for (const entry of entries) {
-      if (entry.message.role === "toolResult") resultMap.set(entry.message.toolCallId, entry.message);
-    }
-    return resultMap;
-  }, [entries]);
 
   const color = statusColor(subagent);
   const progress = subagent.progress;
@@ -252,19 +186,21 @@ function SubagentDetail({
         style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "10px 12px 16px" }}
       >
         <FlowWidthContext value={flowWidth}>
-        {entries.length > 0 ? (
+        {messages.length > 0 ? (
           <ExpansionScopeProvider value={expansionScope}>
-            {entries.map((entry, index) => (
+            {messages.map((message, index) => (
               <MessageView
-                key={entry.id}
-                message={entry.message}
+                key={messageKeys[index]}
+                message={message}
                 toolResults={toolResults}
                 cwd={cwd}
                 showTimestamp
-                prevTimestamp={entries[index - 1]?.message.timestamp}
+                prevTimestamp={messages[index - 1]?.timestamp}
                 tokenDisplay={tokenDisplay}
               />
             ))}
+            <SubagentStreamingTail store={store} onUpdate={followTail} toolResults={toolResults} cwd={cwd}
+              prevTimestamp={messages.at(-1)?.timestamp} tokenDisplay={tokenDisplay} />
           </ExpansionScopeProvider>
         ) : (
           <div style={{ padding: "24px 8px", color: "var(--text-muted)", fontSize: 10.5, lineHeight: 1.6, textAlign: "center" }}>
@@ -285,6 +221,15 @@ function SubagentDetail({
       <SubagentExpansionToggles />
     </div>
   );
+}
+
+/** The subagent's reply still streaming, after its committed messages; `onUpdate` runs once each visible update is in the DOM. */
+function SubagentStreamingTail({ store, onUpdate, ...view }: { store: StreamingStore; onUpdate: () => void }
+  & Pick<ComponentProps<typeof MessageView>, "toolResults" | "cwd" | "prevTimestamp" | "tokenDisplay">) {
+  const message = usePacedStreamingMessage(store);
+  useLayoutEffect(onUpdate, [message, onUpdate]);
+  if (!message?.content.length) return null;
+  return <MessageView message={message} isStreaming showTimestamp {...view} />;
 }
 
 function SubagentRow({ subagent, selected, onSelect, onHover }: { subagent: SubagentSnapshot; selected: boolean; onSelect: () => void; onHover?: (row: HTMLElement | null) => void }) {
@@ -374,7 +319,7 @@ export function SubagentPanel({ sessionId, runtimeId, onRuntimeIdentity, cwd, su
       }}
     >
       {selected ? (
-        <SubagentDetail sessionId={sessionId} runtimeId={runtimeId} onRuntimeIdentity={onRuntimeIdentity} cwd={cwd} subagent={selected} onBack={() => setSelectedId(null)} />
+        <SubagentDetail key={selected.id} sessionId={sessionId} runtimeId={runtimeId} onRuntimeIdentity={onRuntimeIdentity} cwd={cwd} subagent={selected} onBack={() => setSelectedId(null)} />
       ) : (
         <>
           <button

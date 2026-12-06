@@ -10,10 +10,3 @@ test("renders live and completed subagent groups beside the chat", () => {
   assert.match(source, /const finished = subagents\.filter\(\(subagent\) => !isSubagentActive\(subagent\)\)/);
   assert.match(source, /t\("subagents\.history"\)/);
 });
-
-test("loads a selected subagent transcript after it finishes", () => {
-  assert.match(source, /type: "get_subagent_messages"/);
-  assert.match(source, /subagentId: subagent\.id/);
-  assert.match(source, /active \? setInterval/);
-  assert.match(source, /subagents\.transcriptUnavailable/);
-});

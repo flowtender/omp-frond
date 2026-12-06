@@ -17,10 +17,10 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [Prompt files](file-map/prompt-files.md), 19 files named, 3 by imports: These behaviors belong to the prompt file editor.
 - [Server-side access and process behavior](file-map/server.md), 20 files named, 28 by imports: Password access, file access, git child processes, worktrees and HTTP proxying.
 - [Session dock](file-map/session-dock.md), 11 files named, 2 by imports: SessionDock shows the todo list, subagents and background jobs of the selected session over the chat column.
-- [Sessions, transcripts and live events](file-map/sessions.md), 27 files named, 9 by imports: Behavior of the session lifecycle, forking and branching, transcript reading, the event stream, polling and compaction.
+- [Sessions, transcripts and live events](file-map/sessions.md), 28 files named, 8 by imports: Behavior of the session lifecycle, forking and branching, transcript reading, the event stream, polling and compaction.
 - [Settings panels](file-map/settings-panels.md), 22 files named, 10 by imports
 - [Session sidebar](file-map/sidebar.md), 17 files named, 10 by imports
-- [Subagents and background jobs](file-map/subagents.md), 7 files: omp's task tool runs subagents.
+- [Subagents and background jobs](file-map/subagents.md), 8 files: omp's task tool runs subagents.
 - [Transcript rendering](file-map/transcript.md), 53 files named, 30 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
 
 ## Areas no reference doc covers
@@ -37,10 +37,11 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [lib: extension-*](file-map/lib-extension.md), 3 files
 - [lib: file-*](file-map/lib-file.md), 3 files
 - [lib: model-*](file-map/lib-model.md), 4 files
-- [lib: other](file-map/lib-other.md), 50 files
+- [lib: other](file-map/lib-other.md), 48 files
 - [lib: project-*](file-map/lib-project.md), 3 files
 - [lib: session-*](file-map/lib-session.md), 6 files
 - [lib: terminal-*](file-map/lib-terminal.md), 3 files
+- [lib: tool-*](file-map/lib-tool.md), 3 files
 - [worker/api: other](file-map/worker-api-other.md), 8 files
 - [worker/api/sessions](file-map/worker-api-sessions.md), 4 files
 - [worker/api/skills](file-map/worker-api-skills.md), 4 files
