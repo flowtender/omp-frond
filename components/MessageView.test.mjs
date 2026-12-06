@@ -302,6 +302,19 @@ test("a streamed write waits for the rest of a split JSON escape but preserves l
   assert.match(render(`${prefix}\\\\`), /before \\/);
 });
 
+test("a write to out:// draws as a reply card with its Markdown, and a failed one as a write card", () => {
+  const message = {
+    role: "assistant",
+    content: [{ type: "toolCall", toolCallId: "reply", toolName: "write", input: { path: "out://", content: "**halfway** there" } }],
+  };
+  const reply = renderMessage(message);
+  assert.match(reply, /chat-reply-card/);
+  assert.match(reply, /<strong>halfway<\/strong> there/);
+
+  const failed = renderMessage(message, { toolResults: new Map([["reply", { role: "toolResult", toolCallId: "reply", toolName: "write", content: [{ type: "text", text: "out:// is off" }], isError: true }]]) });
+  assert.doesNotMatch(failed, /chat-reply-card/);
+});
+
 test("an expanded shell call still shows its paced argument prefix", (t) => {
   const block = { type: "toolCall", toolCallId: "paced-bash", toolName: "bash", input: {}, rawInput: '{"command":"printf ' };
   setToolCallExpanded(block.toolCallId, true);

@@ -1,6 +1,6 @@
 /** Builds the chat transcript rows for an agent conversation by partitioning messages into visible items and folding runs of tool calls, model requests, and results between user-facing text. */
 
-import { isHiddenAssistantBlock, isHiddenCustomMessage, type DisplayOptions } from "./message-display";
+import { asDisplayedBlock, isHiddenAssistantBlock, isHiddenCustomMessage, type DisplayOptions } from "./message-display";
 import { visibleTranscriptNotices, type TranscriptNoticeVisibility } from "./transcript-notices";
 import type { AgentMessage, AgentUsage } from "./types";
 
@@ -37,6 +37,10 @@ export function buildChatTranscript(messages: readonly AgentMessage[], options: 
   }
   const calls = new Map<string, { index: number; blockIndex: number }>();
   const results = new Set<string>();
+  // An `out://` reply is drawn as text and its result ("Shown to the user.") not at all; a failed one stays a call.
+  const failed = new Set<string>();
+  for (const message of messages) if (message.role === "toolResult" && message.isError) failed.add(message.toolCallId);
+  const replies = new Set<string>();
   let lastUserIndex = -1;
   for (let index = 0; index < messages.length; index++) {
     const message = messages[index];
@@ -47,6 +51,7 @@ export function buildChatTranscript(messages: readonly AgentMessage[], options: 
         lastUserIndex = index;
         break;
       case "toolResult":
+        if (replies.has(message.toolCallId)) break;
         lastOutput = undefined;
         if (calls.has(message.toolCallId)) results.add(message.toolCallId);
         items.push({ kind: "result", index, call: calls.get(message.toolCallId) });
@@ -65,7 +70,9 @@ export function buildChatTranscript(messages: readonly AgentMessage[], options: 
         items.push({ kind: "model", index });
         let part: AssistantTranscriptPart | undefined;
         for (let blockIndex = 0; blockIndex < message.content.length; blockIndex++) {
-          const block = message.content[blockIndex];
+          const recorded = message.content[blockIndex];
+          const block = recorded.type === "toolCall" ? asDisplayedBlock(recorded, { isError: failed.has(recorded.toolCallId) }) : recorded;
+          if (recorded.type === "toolCall" && block !== recorded) replies.add(recorded.toolCallId);
           if (isHiddenAssistantBlock(block, options) || (block.type === "text" && !block.text.trim())) continue;
           const kind = block.type === "toolCall" ? "call" : block.type === "thinking" ? "thinking" : "chat";
           if (block.type === "toolCall") calls.set(block.toolCallId, { index, blockIndex });

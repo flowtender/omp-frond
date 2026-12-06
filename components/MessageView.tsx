@@ -43,7 +43,7 @@ import {
   THINKING_PADDING_X, THINKING_PADDING_Y, TOOL_HEADER_FONT_SIZE, TOOL_HEADER_PADDING_X, TOOL_HEADER_PADDING_Y, USER_BUBBLE_LINE_HEIGHT,
   USER_BUBBLE_MAX_HEIGHT, USER_BUBBLE_PADDING_X, USER_BUBBLE_PADDING_Y, USER_BUBBLE_WIDTH_RATIO, USER_IMAGE_MAX_SIZE,
 } from "@/lib/transcript-metrics";
-import { displayOptionsFor, getAssistantErrorMessage, getThinkingPreview, hasAssistantAnswer, isAssistantTruncated, isHiddenAssistantBlock, splitReactionEmoji, splitThinkingPieces, THINKING_PIECE_CHARS } from "@/lib/message-display";
+import { asDisplayedBlock, displayOptionsFor, getAssistantErrorMessage, getThinkingPreview, hasAssistantAnswer, isAssistantTruncated, isHiddenAssistantBlock, splitReactionEmoji, splitThinkingPieces, THINKING_PIECE_CHARS } from "@/lib/message-display";
 import { useDisplaySettings } from "@/hooks/useDisplaySettings";
 import { formatTurnDuration } from "@/lib/turn-duration";
 import { diffGapLabel, parseUnifiedPatch, type SplitDiffCell, type SplitDiffFile, type SplitDiffGap } from "@/lib/patch";
@@ -794,11 +794,13 @@ function AssistantMessageView({
   const blockItems = useMemo(() => {
     const items = [];
     for (let originalIndex = start; originalIndex < end; originalIndex++) {
-      const block = message.content[originalIndex];
+      const recorded = message.content[originalIndex];
+      // An `out://` reply draws as the text it shows the user.
+      const block = recorded.type === "toolCall" ? asDisplayedBlock(recorded, toolResults?.get(recorded.toolCallId)) : recorded;
       if (!isHiddenAssistantBlock(block, displayOptionsFor(hideThinkingBlock, isStreaming))) items.push({ block, originalIndex });
     }
     return items;
-  }, [message.content, start, end, isStreaming, hideThinkingBlock]);
+  }, [message.content, start, end, isStreaming, hideThinkingBlock, toolResults]);
   const blocks = useMemo(() => blockItems.map(({ block }) => block), [blockItems]);
   const showStatus = !transcriptPart || transcriptPart.kind === "status";
   const providerError = showStatus ? getAssistantErrorMessage(message, { isStreaming }) : null;

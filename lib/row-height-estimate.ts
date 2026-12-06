@@ -13,6 +13,7 @@ import {
   USER_BUBBLE_PADDING_X, USER_BUBBLE_PADDING_Y, USER_BUBBLE_WIDTH_RATIO, USER_IMAGE_MAX_SIZE,
 } from "./transcript-metrics";
 import type { AgentMessage, ToolCallContent, ToolResultMessage } from "./types";
+import { asDisplayedBlock } from "./message-display";
 
 /** The box a run of prose is drawn in: how much of the column it takes, and the border and padding around the text. */
 export interface ProseBox {
@@ -194,7 +195,8 @@ export function estimateItemBlocks(message: AgentMessage, item: ChatTranscriptIt
   if (item.kind === "result" && item.call) return [];
   const blocks: EstimateBlock[] = [];
   if (message.role === "assistant" && item.kind === "assistant") {
-    const content = message.content.slice(item.part.start, item.part.end);
+    const content = message.content.slice(item.part.start, item.part.end).map((block) => (
+      block.type === "toolCall" ? asDisplayedBlock(block, results?.get(block.toolCallId)) : block));
     if (item.part.metadata && !tokenFlow) blocks.push({ kind: "spacer", height: MODEL_LABEL_HEIGHT });
     const calls = content.filter((block) => block.type === "toolCall");
     if (tokenFlow && calls.length) blocks.push({ kind: "icons", count: calls.length });
