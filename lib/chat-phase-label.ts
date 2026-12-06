@@ -30,11 +30,43 @@ export function phaseLabel(phase: AgentPhase, t: Translate, isCompacting?: boole
   return null;
 }
 
-/** The status line to show under the transcript, or null when there is nothing to say: no run, output already streaming, or no phase and no compaction. */
+/** Tools with a verb of their own for the status line; any other tool reads as "Running tool". */
+const TOOL_GERUNDS: Record<string, string> = {
+  read: "chat.toolGerund.read",
+  edit: "chat.toolGerund.edit",
+  write: "chat.toolGerund.write",
+  grep: "chat.toolGerund.search",
+  find: "chat.toolGerund.search",
+  glob: "chat.toolGerund.search",
+  ast_grep: "chat.toolGerund.search",
+  ast_edit: "chat.toolGerund.edit",
+  bash: "chat.runningCommand",
+  eval: "chat.toolGerund.eval",
+  todo: "chat.toolGerund.todo",
+  ask: "chat.toolGerund.ask",
+  wait: "chat.toolGerund.wait",
+  debug: "chat.toolGerund.debug",
+  task: "chat.toolGerund.task",
+  web_search: "chat.toolGerund.search",
+  lsp: "chat.toolGerund.lsp",
+};
+
+/** One label per queued tool, duplicates dropped, so the status line cycles through what the batch still has to do. */
+export function queuedToolLabels(tools: readonly { name: string }[], t: Translate): string[] {
+  return [...new Set(tools.map((tool) => t(TOOL_GERUNDS[tool.name] ?? "chat.runningTool")))];
+}
+
+/**
+ * The status lines to show under the transcript, cycled when there are several, or null when there is nothing to say:
+ * no run, output already streaming, or no phase and no compaction. A reply that so far holds only reasoning reads as thinking.
+ */
 export function phaseStatus(
-  state: { agentRunning: boolean; hasStreamingContent: boolean; agentPhase: AgentPhase; isCompacting: boolean },
+  state: { agentRunning: boolean; hasStreamingContent: boolean; streamingOnlyThinking: boolean; agentPhase: AgentPhase; isCompacting: boolean },
   t: Translate,
-): string | null {
-  if (!state.agentRunning || state.hasStreamingContent) return null;
-  return phaseLabel(state.agentPhase, t, state.isCompacting);
+): string[] | null {
+  if (!state.agentRunning) return null;
+  if (state.hasStreamingContent) return state.streamingOnlyThinking ? [t("chat.thinking")] : null;
+  if (state.agentPhase?.kind === "queued_tools" && !state.isCompacting) return queuedToolLabels(state.agentPhase.tools, t);
+  const label = phaseLabel(state.agentPhase, t, state.isCompacting);
+  return label === null ? null : [label];
 }

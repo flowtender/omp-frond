@@ -7,6 +7,7 @@ import { closeCustomView, pushCustomView, retainCustomViews } from "../lib/custo
 import { compactCommand, parseCompactSlashCommand } from "../lib/compact-modes.ts";
 import { mergeSubagentSnapshots } from "../lib/subagent-snapshots.ts";
 import { normalizeToolCalls } from "../lib/normalize.ts";
+import { isNestedToolExecutionEvent } from "../lib/tool-execution-events.ts";
 import { streamReducer } from "../lib/streaming-message.ts";
 import { toClientAgentEvent } from "../lib/agent-event-wire.ts";
 import { userMessageKey } from "../lib/prompt-recovery.ts";
@@ -86,6 +87,8 @@ function harness({ sessionId = "a", runtimeId = "runtime:r1", overrides = {} } =
     retainCustomViews,
     pushCustomView,
     normalizeToolCalls,
+    isNestedToolExecutionEvent,
+    onToolEnd: () => {},
     TRANSCRIPT_NOTICES_KEY,
     withTranscriptNotices,
     userMessageKey,
@@ -116,6 +119,7 @@ function harness({ sessionId = "a", runtimeId = "runtime:r1", overrides = {} } =
     eventStreamGraceTimerRef: { current: null },
     handleAgentEventRef: { current: null },
     agentRunningRef: { current: false },
+    toolBatchRef: { current: new Map() },
     sdkAgentActiveRef: { current: false },
     rpcPromptPendingRef: { current: false },
     notifiedPromptRunIdRef: { current: -1 },
@@ -925,6 +929,20 @@ test("the next model turn waits through delivered input and clears when its repl
   stream.frame({ type: "message_start", message: reply });
   assert.equal(h.state.AgentPhase, null);
   assert.deepEqual(h.state.stream.streamingMessage, reply);
+});
+
+test("a tool queued behind a finished one keeps the batch out of waiting for the model", async () => {
+  const h = harness();
+  const stream = await openRuntime(h);
+  stream.frame({ type: "agent_start" });
+  const call = (id, name) => ({ type: "toolCall", id, name, arguments: {} });
+  stream.frame({ type: "message_end", message: { role: "assistant", provider: "test", model: "test", stopReason: "toolUse", content: [call("r", "read"), call("e", "edit")] } });
+  stream.frame({ type: "tool_execution_start", toolCallId: "r", toolName: "read" });
+  stream.frame({ type: "tool_execution_end", toolCallId: "r", toolName: "read", result: { content: [] } });
+  assert.deepEqual(h.state.AgentPhase, { kind: "queued_tools", tools: [{ id: "e", name: "edit" }] });
+  stream.frame({ type: "tool_execution_start", toolCallId: "e", toolName: "edit" });
+  stream.frame({ type: "tool_execution_end", toolCallId: "e", toolName: "edit", result: { content: [] } });
+  assert.deepEqual(h.state.AgentPhase, { kind: "waiting_model" });
 });
 
 test("a reply's live cache-miss marker comes beside it and stays on the appended message", async () => {

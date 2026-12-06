@@ -26,6 +26,7 @@ import { dropMentionText, splitDroppedItems, uploadFiles, type DroppedItem } fro
 import { MessageView } from "./MessageView";
 import { StreamingTranscript } from "./StreamingTranscript";
 import { ComposerWire } from "./TokenFlow";
+import { CyclingStatus } from "./CyclingStatus";
 import { MarkdownBody } from "./MarkdownBody";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import { ExtensionStatusBar } from "./ExtensionStatusBar";
@@ -49,7 +50,7 @@ import { useShowCostWithUsage } from "@/hooks/useShowCostWithUsage";
 import { useTokenDisplay } from "@/hooks/useTokenDisplay";
 import { FlowWidthContext, useObservedFlowWidth } from "@/hooks/useFlowWidth";
 import type { ProviderUsageSummary } from "@/lib/provider-usage-types";
-import { selectHasStreamingContent, selectIsStreaming, useStreamingSelector } from "@/hooks/useStreamingSelector";
+import { selectHasStreamingContent, selectIsStreaming, selectStreamingOnlyThinking, useStreamingSelector } from "@/hooks/useStreamingSelector";
 import { useDragDrop } from "@/hooks/useDragDrop";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useScrollbarVisibility } from "@/hooks/useScrollbarVisibility";
@@ -298,6 +299,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   // re-render StreamingTranscript alone.
   const isStreaming = useStreamingSelector(streamingStore, selectIsStreaming);
   const hasStreamingContent = useStreamingSelector(streamingStore, selectHasStreamingContent);
+  const streamingOnlyThinking = useStreamingSelector(streamingStore, selectStreamingOnlyThinking);
   const sessionBusy = agentRunning || bashRunning;
   // omp's render-affecting settings (hideThinkingBlock, display.cacheMissMarker).
   // Synced here once for the whole transcript; MessageView reads the shared store directly.
@@ -991,7 +993,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   const showTokenFlow = tokenDisplay === "flow" && !loading && !error && !isEmptyNew;
   const waitingForModel = showTokenFlow && agentRunning && agentPhase?.kind === "waiting_model"
     && !isCompacting && !retryInfo && !extensionDialog;
-  const phaseText = phaseStatus({ agentRunning, hasStreamingContent, agentPhase, isCompacting }, t);
+  const phaseText = phaseStatus({ agentRunning, hasStreamingContent, streamingOnlyThinking, agentPhase, isCompacting }, t);
   const flowWidth = useObservedFlowWidth(messageContentRef, showTokenFlow);
   // A finished conversation ends in the user handoff, and its wire runs on to the composer through the spacer after the transcript.
   const composerWire = showTokenFlow && endsAtComposer(transcript.rows) && !(sessionBusy || isStreaming);
@@ -1290,7 +1292,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
             {(phaseText !== null || (bashRunning && !pendingBash) || !composerWire) && (
               <div className="py-2 text-[13px] text-text-muted">
                 {phaseText === null && !(bashRunning && !pendingBash) ? "\u00a0" : <>
-                  {phaseText !== null && <div className="break-words">{phaseText}</div>}
+                  {phaseText !== null && <CyclingStatus labels={phaseText} />}
                   {bashRunning && !pendingBash && <div>{t("chat.runningCommand")}</div>}
                 </>}
               </div>

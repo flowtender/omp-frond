@@ -29,6 +29,8 @@ export function useStreamingSelector<T>(store: StreamingStore, select: (state: S
 
 export const selectIsStreaming = (state: StreamingState) => state.isStreaming;
 export const selectHasStreamingContent = (state: StreamingState) => Boolean(state.streamingMessage?.content.length);
+export const selectStreamingOnlyThinking = (state: StreamingState) =>
+  Boolean(state.streamingMessage?.content.length) && state.streamingMessage!.content.every((block) => block.type === "thinking");
 
 const REVEAL_MS = 90;
 const MIN_PAINT_INTERVAL_MS = 30;

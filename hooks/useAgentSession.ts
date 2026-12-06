@@ -15,6 +15,7 @@ import type {
   SessionTreeNode,
   SubagentSnapshot,
   TodoPhase,
+  ToolCallContent,
   ToolResultMessage,
   UserMessage,
 } from "@/lib/types";
@@ -175,6 +176,8 @@ export type AgentPhase =
   | { kind: "waiting_model" }
   | { kind: "running_command" }
   | { kind: "running_tools"; tools: { id: string; name: string; progress?: string }[] }
+  /** Calls of the current batch waiting for earlier ones to finish, with none running. */
+  | { kind: "queued_tools"; tools: { id: string; name: string }[] }
   | null;
 
 export interface CompactResultInfo {
@@ -595,6 +598,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   }, [isNew, newSessionModel, thinkingLevel, onNewSessionChoicesChange]);
 
   const agentRunningRef = useRef(false);
+  /** Tool calls of the latest assistant message that have not ended, by id, with their tool names. */
+  const toolBatchRef = useRef(new Map<string, string>());
   const sdkAgentActiveRef = useRef(false);
   const rpcPromptPendingRef = useRef(false);
   const notifiedPromptRunIdRef = useRef(-1);
@@ -1944,6 +1949,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         agentRunningRef.current = true;
         setAgentRunning(true);
         setAgentPhase({ kind: "waiting_model" });
+        toolBatchRef.current.clear();
         // A retry's wait is over once its run starts, as pi's TUI shows it: the
         // successful auto_retry_end comes only with the retry's first complete
         // reply, which can stream for minutes.
@@ -2025,6 +2031,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         });
         break;
       case "turn_start":
+        toolBatchRef.current.clear();
         if (agentRunningRef.current) setAgentPhase({ kind: "waiting_model" });
         break;
       case "message_start":
@@ -2085,6 +2092,11 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           // An assistant reply's cache-miss marker comes beside it (lib/cache-miss-markers.ts).
           const appended = withTranscriptNotices(normalizeToolCalls(completed), event[TRANSCRIPT_NOTICES_KEY] as TranscriptNotice[] | undefined);
           setMessages((prev) => [...prev, appended]);
+          if (appended.role === "assistant") {
+            toolBatchRef.current = new Map(appended.content
+              .filter((block): block is ToolCallContent => block.type === "toolCall")
+              .map((block) => [block.toolCallId, block.toolName]));
+          }
           if (completed.role === "toolResult") {
             setActiveToolResults((prev) => {
               if (!prev.has(completed.toolCallId)) return prev;
@@ -2172,6 +2184,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         if (isNestedToolExecutionEvent(event)) break;
         if (typeof event.toolName === "string") onToolEnd?.(event.toolName);
         const id = event.toolCallId as string;
+        toolBatchRef.current.delete(id);
+        const queued = [...toolBatchRef.current].map(([queuedId, name]) => ({ id: queuedId, name }));
         const endedAt = Date.now();
         const result = event.result as Partial<ToolResultMessage> | undefined;
         setActiveToolResults((prev) => {
@@ -2191,7 +2205,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         setAgentPhase((prev) => {
           if (prev?.kind !== "running_tools") return prev;
           const tools = prev.tools.filter((t) => t.id !== id);
-          if (tools.length === 0) return { kind: "waiting_model" };
+          if (tools.length === 0) return queued.length > 0 ? { kind: "queued_tools", tools: queued } : { kind: "waiting_model" };
           return { kind: "running_tools", tools };
         });
         break;
