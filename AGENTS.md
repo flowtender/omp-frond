@@ -120,6 +120,7 @@ Run `bun run docs:check` after editing markdown or adding, renaming or deleting 
 - **Credentials or `models.yml` change:** call `refreshOmpRuntime()` and `invalidateModelsCache()`. `invalidateOmpRuntime()` strands live sessions on the old registry; use it only for plugin changes. See [models and auth](docs/reference/models-and-auth.md).
 - **`enabledModels` patterns** are never compared as strings; `lib/model-scope.ts` resolves them through the SDK. See [models and auth](docs/reference/models-and-auth.md).
 - **Extensions** bind through omp's `initializeExtensions()`; do not reimplement its action set. See [sessions](docs/reference/sessions.md).
+- **Root agent ids:** every chat registers as `rootAgentId(sessionId)`, never omp's `MAIN_AGENT_ID`, or subagents' IRC reaches the newest chat. See [subagents](docs/reference/subagents.md#agent-ids-and-irc).
 - **The `ask` tool** ships a parsed form shape to the browser, never raw HTML. See [extensions and tools](docs/reference/extensions-and-tools.md).
 - **`proxy.ts` and `app/`** must not import the omp SDK, and `bin/web-auth-store.js` stays CommonJS with `bin/web-auth-store.d.ts` in step. See [server](docs/reference/server.md).
 - **API-key endpoints** never return the raw key.

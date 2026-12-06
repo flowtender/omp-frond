@@ -71,6 +71,7 @@ import { markModelsSeen } from "./seen-models";
 import { modelRef } from "./enabled-models-runtime";
 import type { AgentSessionLike, ExtensionUiContextLike, McpManagerLike, ModelLike, ToolInfo } from "./omp-types";
 import { GoalModeController } from "./goal-mode";
+import { installRootRoutingIrcBus, rootAgentId } from "./root-irc-bus";
 import { formDataFromState, loadFormMedia, parseFormDialogState, prepareFormDialog, type FormDialogAnswer, type FormMediaSource } from "./form-dialog";
 import type {
   BackgroundJob,
@@ -3519,6 +3520,8 @@ export async function startRpcSession(
         });
       const sessionOptions: CreateAgentSessionOptions = {
         cwd: sessionCwd,
+        // omp would register every root as its one main agent, so subagents' IRC would reach the newest chat.
+        agentId: rootAgentId(sessionManager.getSessionId()),
         agentDir,
         settings,
         sessionManager,
@@ -3535,6 +3538,7 @@ export async function startRpcSession(
       // omp's own applier, so a prompt file goes through the same templates the
       // CLI renders it with instead of overwriting the whole system prompt.
       applyResolvedSystemPromptInputs(sessionOptions, undefined, systemPrompts.appendPrompt);
+      installRootRoutingIrcBus();
       const { session: inner, eventBus, setToolUIContext, mcpManager } = await createAgentSession(sessionOptions);
       // Appended after the SDK has recorded the initial model: an earlier entry would make it treat the new chat as a restored one.
       if (!sessionFile && options.modelRoles) appendChatModelRoles(sessionManager, options.modelRoles);

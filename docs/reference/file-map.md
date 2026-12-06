@@ -20,7 +20,7 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [Sessions, transcripts and live events](file-map/sessions.md), 27 files named, 9 by imports: Behavior of the session lifecycle, forking and branching, transcript reading, the event stream, polling and compaction.
 - [Settings panels](file-map/settings-panels.md), 22 files named, 12 by imports
 - [Session sidebar](file-map/sidebar.md), 17 files named, 10 by imports
-- [Subagents and background jobs](file-map/subagents.md), 5 files: omp's task tool runs subagents.
+- [Subagents and background jobs](file-map/subagents.md), 6 files: omp's task tool runs subagents.
 - [Transcript rendering](file-map/transcript.md), 53 files named, 30 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
 
 ## Areas no reference doc covers
