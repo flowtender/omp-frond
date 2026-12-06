@@ -29,7 +29,7 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [app/api: other](file-map/app-api-other.md), 4 files
 - [bin: other](file-map/bin-other.md), 4 files
 - [components: Model*](file-map/components-model.md), 3 files
-- [components: other](file-map/components-other.md), 28 files
+- [components: other](file-map/components-other.md), 29 files
 - [components: Provider*](file-map/components-provider.md), 3 files
 - [hooks: other](file-map/hooks-other.md), 22 files
 - [hooks: useSession*](file-map/hooks-usesession.md), 3 files

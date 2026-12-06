@@ -6,6 +6,7 @@ Files that no reference doc names, grouped by directory and filename prefix. Bac
 components/BranchNavigator.tsx         In-session branch switcher.
 components/CardWaves.tsx               Renders translucent bands of the session colour that slide back and forth across a chat card.
 components/ConfigSlider.tsx            React slider whose value changes only by dragging its thumb or pressing keys on it, never by the wheel, a track tap or a page scroll.
+components/CyclingStatus.tsx           Shows one status label, or rotates through several every second with a cross-fade, at a constant height.
 components/DirectoryPicker.tsx         A React modal dialog that lets users browse server directories, navigate up or into folders, and create or select a directory.
 components/ExtensionSourcePane.tsx     Read-only source viewer for a standalone extension's files, with a file picker, syntax-highlight and Prettier formatting toggles.
 components/FrontmatterCard.tsx         React component that renders a markdown file's frontmatter as a card, showing title, tags, and key-value rows with links for URLs.
