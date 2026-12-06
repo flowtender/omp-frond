@@ -4,13 +4,9 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { ROW_SETTLED_EVENT, ROW_SETTLING_EVENT } from "@/hooks/useSettling";
 import { useStickyPromptCollapsed } from "@/hooks/useStickyPrompt";
 import { useStuckRow } from "@/hooks/useStuckRow";
-import {
-  getRowEstimate, getRowEstimatesGeneration, getRowHeight, getRowHeightsGeneration, getRowSettleAge, layoutAccepts, readFontSize, reportRowHeight,
-  reportRowHeightAfterInteraction, reportRowHeightSettled, requestRowHeightSettle, subscribeRowEstimates,
-  subscribeRowHeights,
-} from "@/lib/row-height-cache";
+import { useTranscriptRowHeights } from "@/hooks/useTranscriptRowHeights";
+import { readFontSize, type RowHeightCache } from "@/lib/row-height-cache";
 import { trackRowSelection } from "@/lib/row-selection";
-import { finishWarmRow, getWarmingRow, subscribeRowWarmup } from "@/lib/row-warmup";
 import { StickyPromptToggle } from "./StickyPromptToggle";
 
 const ROW_OVERSCAN_PX = 700;
@@ -51,12 +47,12 @@ function observeRow(root: Element, row: Element, observer: RowObserver) {
 // several (a fold swallowing the rows before a steering message) can start at their combined height.
 // Heights measured while the column is between layouts are not stored; the cache settles on the new layout instead.
 // Once the reader has clicked inside the row, its height changes are theirs (a fold opening), not deferred content settling.
-type MeasuredContent = { key: string; mountedAt: number; interacted: boolean; endHold?: () => void };
+type MeasuredContent = { cache: RowHeightCache; key: string; mountedAt: number; interacted: boolean; endHold?: () => void };
 const measuredContent = new WeakMap<Element, MeasuredContent>();
 
 function reportContentHeight(measured: MeasuredContent, height: number, age: number) {
-  if (measured.interacted) reportRowHeightAfterInteraction(measured.key, height);
-  else reportRowHeight(measured.key, height, age);
+  if (measured.interacted) measured.cache.reportRowHeightAfterInteraction(measured.key, height);
+  else measured.cache.reportRowHeight(measured.key, height, age);
 }
 
 const heightObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((entries) => {
@@ -65,22 +61,22 @@ const heightObserver = typeof ResizeObserver === "undefined" ? null : new Resize
   for (const { target, contentRect } of entries) {
     const measured = measuredContent.get(target);
     if (!measured) continue;
-    if (layoutAccepts({ width: Math.round(contentRect.width), fontSize })) reportContentHeight(measured, contentRect.height, now - measured.mountedAt);
-    else requestRowHeightSettle();
+    if (measured.cache.layoutAccepts({ width: Math.round(contentRect.width), fontSize })) reportContentHeight(measured, contentRect.height, now - measured.mountedAt);
+    else measured.cache.requestRowHeightSettle();
   }
 });
 
 /** Stores the height a row's content has settled at, unless the column is between layouts. */
-function storeSettledHeight(content: Element, key: string) {
+function storeSettledHeight(cache: RowHeightCache, content: Element, key: string) {
   const { width, height } = content.getBoundingClientRect();
-  if (layoutAccepts({ width: Math.round(width), fontSize: readFontSize() })) reportRowHeightSettled(key, height);
+  if (cache.layoutAccepts({ width: Math.round(width), fontSize: readFontSize() })) cache.reportRowHeightSettled(key, height);
 }
 
-function startingHeight(cacheKey: string, absorbedKeys?: readonly string[]) {
-  const own = getRowHeight(cacheKey);
+function startingHeight(cache: RowHeightCache, cacheKey: string, absorbedKeys?: readonly string[]) {
+  const own = cache.getRowHeight(cacheKey);
   if (own !== undefined) return own;
-  const absorbed = absorbedKeys?.reduce((sum, key) => sum + (getRowHeight(key) ?? 0), 0);
-  return absorbed || getRowEstimate(cacheKey) || ESTIMATED_ROW_HEIGHT;
+  const absorbed = absorbedKeys?.reduce((sum, key) => sum + (cache.getRowHeight(key) ?? 0), 0);
+  return absorbed || cache.getRowEstimate(cacheKey) || ESTIMATED_ROW_HEIGHT;
 }
 
 /**
@@ -103,9 +99,10 @@ export function TranscriptViewportRow({ pinned, sticky, cacheKey, absorbedKeys, 
   const collapsed = useStickyPromptCollapsed();
   const contentRef = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
-  const generation = useSyncExternalStore(subscribeRowHeights, getRowHeightsGeneration, () => 0);
-  useSyncExternalStore(subscribeRowEstimates, getRowEstimatesGeneration, () => 0);
-  const warming = useSyncExternalStore(subscribeRowWarmup, () => getWarmingRow() === cacheKey, () => false);
+  const { cache, warmup } = useTranscriptRowHeights();
+  const generation = useSyncExternalStore(cache.subscribeRowHeights, cache.getRowHeightsGeneration, () => 0);
+  useSyncExternalStore(cache.subscribeRowEstimates, cache.getRowEstimatesGeneration, () => 0);
+  const warming = useSyncExternalStore(warmup.subscribeRowWarmup, () => warmup.getWarmingRow() === cacheKey, () => false);
   const [focused, setFocused] = useState(false);
   const [unfoldedByReader, setUnfoldedByReader] = useState(false);
   // Text the reader has selected in this row stays mounted, or scrolling away would drop it from the selection.
@@ -178,7 +175,7 @@ export function TranscriptViewportRow({ pinned, sticky, cacheKey, absorbedKeys, 
       for (const card of pendingCards.current) if (!(card as Element).isConnected) pendingCards.current.delete(card);
       if (pendingCards.current.size > 0) return;
       // Before the state change below can unmount the content.
-      if (contentRef.current) storeSettledHeight(contentRef.current, heightKeyRef.current);
+      if (contentRef.current) storeSettledHeight(cache, contentRef.current, heightKeyRef.current);
       setSettling(false);
     };
     row.addEventListener(ROW_SETTLING_EVENT, onSettling);
@@ -187,7 +184,7 @@ export function TranscriptViewportRow({ pinned, sticky, cacheKey, absorbedKeys, 
       row.removeEventListener(ROW_SETTLING_EVENT, onSettling);
       row.removeEventListener(ROW_SETTLED_EVENT, onSettled);
     };
-  }, []);
+  }, [cache]);
 
   // A row being warmed is done once its content has settled: its height is stored and the next row may mount.
   useEffect(() => {
@@ -195,26 +192,26 @@ export function TranscriptViewportRow({ pinned, sticky, cacheKey, absorbedKeys, 
     let second = 0;
     const first = requestAnimationFrame(() => {
       second = requestAnimationFrame(() => {
-        if (contentRef.current) storeSettledHeight(contentRef.current, heightKeyRef.current);
-        finishWarmRow(cacheKey);
+        if (contentRef.current) storeSettledHeight(cache, contentRef.current, heightKeyRef.current);
+        warmup.finishWarmRow(cacheKey);
       });
     });
     return () => {
       cancelAnimationFrame(first);
       cancelAnimationFrame(second);
     };
-  }, [warming, settling, mounted, cacheKey]);
+  }, [warming, settling, mounted, cacheKey, cache, warmup]);
 
   useLayoutEffect(() => {
     const row = ref.current;
     const content = contentRef.current;
     if (!row || !content || !heightObserver) return;
-    const measured: MeasuredContent = { key: heightKey, mountedAt: performance.now(), interacted: unfoldedByReader };
+    const measured: MeasuredContent = { cache, key: heightKey, mountedAt: performance.now(), interacted: unfoldedByReader };
     measuredContent.set(content, measured);
     // Content that finished late last time keeps the height it finished at until it has had that long to finish again.
     // The held height belongs to the state the row settled in, so a fold that mounts collapsed is never held to its expanded height.
-    const settleAge = getRowSettleAge(heightKey);
-    const held = getRowHeight(heightKey);
+    const settleAge = cache.getRowSettleAge(heightKey);
+    const held = cache.getRowHeight(heightKey);
     let release: ReturnType<typeof setTimeout> | undefined;
     if (settleAge > 0 && held !== undefined && !content.querySelector('[data-transcript-fold="collapsed"]')) {
       row.style.minHeight = `${held}px`;
@@ -236,7 +233,7 @@ export function TranscriptViewportRow({ pinned, sticky, cacheKey, absorbedKeys, 
       heightObserver.unobserve(content);
       measuredContent.delete(content);
     };
-  }, [heightKey, mounted, unfoldedByReader]);
+  }, [heightKey, mounted, unfoldedByReader, cache]);
 
   // A new layout replaced the heights in memory; rows already on screen measure again into it.
   useLayoutEffect(() => {
@@ -246,7 +243,7 @@ export function TranscriptViewportRow({ pinned, sticky, cacheKey, absorbedKeys, 
   }, [generation, heightKey]);
 
   // The placeholder takes the latest measured height whenever the row's content is about to unmount.
-  const placeholderHeight = startingHeight(heightKey, absorbedKeys);
+  const placeholderHeight = startingHeight(cache, heightKey, absorbedKeys);
   const warmingHeight = useRef<number | null>(null);
   warmingHeight.current = warmingOnly ? warmingHeight.current ?? placeholderHeight : null;
   const shown = mounted && !warmingOnly;

@@ -5,7 +5,7 @@
 import { registerAbortHandler } from "@/hooks/useKeyboardShortcuts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { AgentMessage, BackgroundJob, BashExecutionMessage, BlockingExtensionUiRequest, ExtensionUiRequest, SessionInfo, SessionTreeNode, SubagentSnapshot, TodoPhase, ToolResultMessage } from "@/lib/types";
+import type { AgentMessage, BackgroundJob, BashExecutionMessage, BlockingExtensionUiRequest, ExtensionUiRequest, SessionInfo, SessionTreeNode, SubagentSnapshot, TodoPhase } from "@/lib/types";
 import { normalizeCustomPanelLines } from "@/lib/ansi";
 import { splitNoticeText } from "@/lib/notice-text";
 import { EXTENSION_DIALOG_BASE_WIDTH, fitExtensionDialogWidth } from "@/lib/extension-dialog-fit";
@@ -20,7 +20,8 @@ import { useFindHighlights } from "@/hooks/useFindHighlights";
 import { blockOf, jumpAnchor, pulseBlock } from "@/lib/find-highlights";
 import { TranscriptFind } from "./TranscriptFind";
 import { FindHitRail } from "./FindHitRail";
-import { attachDeferredTaskResults, undeliveredJobs } from "@/lib/task-tool-display";
+import { undeliveredJobs } from "@/lib/task-tool-display";
+import { transcriptToolResults } from "@/lib/live-tool-results";
 import { buildQuotedSelection } from "@/lib/quoted-selection";
 import { dropMentionText, splitDroppedItems, uploadFiles, type DroppedItem } from "@/lib/file-upload-client";
 import { MessageView } from "./MessageView";
@@ -61,7 +62,7 @@ import { NewChatSkills } from "./NewChatSkills";
 import type { AppUpdateResponse } from "@/lib/api-types";
 import type { OmpSettingsShortcut } from "@/lib/settings-navigation";
 import { findChatScrollAnchor, type ChatScrollPosition } from "@/lib/chat-scroll-position";
-import { bindRowHeights, rowHeightsReady } from "@/lib/row-height-cache";
+import { TranscriptRowHeightsProvider, useOwnTranscriptRowHeights } from "@/hooks/useTranscriptRowHeights";
 import { holdScrollTarget } from "@/lib/hold-scroll-target";
 import {
   CHAT_SCROLL_TAIL_TOLERANCE,
@@ -691,9 +692,10 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   }, [entryIds, pendingScrollRestore, restoreAnchorReady, scrollToBottom, scrollToMessage, activeSearchTarget, visibleCount]);
 
   // Binds before the search effect below so a jump waits for this conversation's stored row heights.
+  const rowHeights = useOwnTranscriptRowHeights();
   useEffect(() => {
-    if (!loading) bindRowHeights(session?.id, scrollContainerRef.current);
-  }, [loading, session?.id, scrollContainerRef]);
+    if (!loading) rowHeights.cache.bindRowHeights(session?.id, scrollContainerRef.current);
+  }, [loading, session?.id, scrollContainerRef, rowHeights]);
 
   useEffect(() => {
     const target = activeSearchTarget;
@@ -719,7 +721,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
           loadingOlderRef.current = false;
         }
       }
-      if (found) await rowHeightsReady();
+      if (found) await rowHeights.cache.rowHeightsReady();
       if (controller.signal.aborted) return;
       if (found) {
         prevScrollDistanceRef.current = null;
@@ -735,7 +737,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
       // A jump still waiting for its row must not outlive the search that asked for it.
       setPendingSearchScroll(null);
     };
-  }, [activeSearchTarget, loading, sessionBusy, loadOlderPage, handleSearchTargetHandled, scrollContainerRef]);
+  }, [activeSearchTarget, loading, sessionBusy, loadOlderPage, handleSearchTargetHandled, scrollContainerRef, rowHeights]);
 
   useFindHighlights({ containerRef: scrollContainerRef, hits: find.hits, current: find.activeHit, occurrence: find.activeOccurrence, query: find.query });
 
@@ -965,16 +967,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   // (the streaming message lives in streamingStore), so memoized MessageViews
   // skip re-rendering on every message_update event. An inline `new Map()`
   // here used to defeat MessageView's memo() on each streamed chunk.
-  const toolResultsMap = useMemo(() => {
-    const map = new Map(activeToolResults);
-    for (const msg of messages) {
-      if (msg.role === "toolResult") {
-        map.set((msg as ToolResultMessage).toolCallId, msg as ToolResultMessage);
-      }
-    }
-    attachDeferredTaskResults(map, messages);
-    return map;
-  }, [activeToolResults, messages]);
+  const toolResultsMap = useMemo(() => transcriptToolResults(activeToolResults, messages), [activeToolResults, messages]);
   const inputHistory = useMemo(() => {
     const seen = new Set<string>();
     const history: string[] = [];
@@ -1268,6 +1261,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
             )}
             <div ref={messageContentRef} data-transcript-content="" className={showTokenFlow ? "transcript-flow-layout" : undefined} onPointerUp={captureQuotedSelection} style={{ width: "100%", minWidth: 0, maxWidth: "var(--chat-content-max-width, 820px)", margin: "0 auto" }}>
             <FlowWidthContext value={flowWidth}>
+            <TranscriptRowHeightsProvider value={rowHeights}>
             <StreamingTranscript
               store={streamingStore} onCommit={updatePromptAnchor} displayOptions={displayOptions}
               autoFollowPaused={autoFollowPaused}
@@ -1287,6 +1281,7 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
               visibleCount={windowCount} hasEarlierMessages={hasEarlierMessages} earlierTurnCount={earlierTurnCount}
               earlierSentinelRef={setSentinel}
             />
+            </TranscriptRowHeightsProvider>
 
             {/* At least one line tall, so the cards above do not move when a status appears or clears; the composer wire takes its place while idle. */}
             {(phaseText !== null || (bashRunning && !pendingBash) || !composerWire) && (

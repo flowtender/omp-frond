@@ -13,7 +13,6 @@ components/FrontmatterCard.tsx         React component that renders a markdown f
 components/GoalBar.tsx                 Shows the session's goal above the composer: its objective, running or paused state, and tokens left or used.
 components/NewSessionContextBar.tsx    The bar in the new-session page header where a fresh composer picks its project, worktree and worker, each pick restarting the composer in that folder.
 components/OmpWordmark.tsx             A React component rendering the omp wordmark, an inline SVG pi-shaped mark with a gradient beside a bold label.
-components/OptimizationsSettings.tsx   Renders the optimizations settings panel: the switch for saving measured transcript row heights in this browser, with the space they use and a button to clear them.
 components/PiWebTitle.tsx              A clickable sidebar brand that scrambles "omp" into the app and oh-my-pi SDK versions, then back, for the Pi web UI's sidebar.
 components/PlugGlyph.tsx               Renders an SVG plug icon path for React components needing a power or connection glyph.
 components/PromptCacheLossDialog.tsx   Asks before a model/thinking/reload change discards a warm prompt cache.

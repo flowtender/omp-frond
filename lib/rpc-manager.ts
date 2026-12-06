@@ -33,7 +33,9 @@ import { toWireEvent } from "@oh-my-pi/pi-coding-agent/session/loop-end-wire";
 import { readPlanFile } from "@oh-my-pi/pi-coding-agent/plan-mode/plan-files";
 import {
   readRpcSubagentTranscript,
+  resolveOwnedLiveSubagent,
   RpcSubagentRegistry,
+  type RpcOwnedSubagent,
 } from "@oh-my-pi/pi-coding-agent/modes/rpc/rpc-subagents";
 import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
 import { KeybindingsManager } from "@oh-my-pi/pi-coding-agent/config/keybindings/keybindings";
@@ -708,6 +710,11 @@ export class AgentSessionWrapper {
       if (leftActive) return left.index - right.index || left.id.localeCompare(right.id);
       return right.lastUpdate - left.lastUpdate || left.id.localeCompare(right.id);
     });
+  }
+
+  /** This chat's subagent with that id while it runs, with its live session; undefined once it finished or for another chat's agent. */
+  liveSubagent(subagentId: string): RpcOwnedSubagent | undefined {
+    return resolveOwnedLiveSubagent(this.subagents, subagentId);
   }
 
   get sessionId(): string {

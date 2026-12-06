@@ -10,6 +10,11 @@ export type ExpansionScope = Partial<Record<ExpansionKind, ExpansionMode>>;
 const ExpansionScopeContext = createContext<ExpansionScope | null>(null);
 export const ExpansionScopeProvider = ExpansionScopeContext.Provider;
 
+/** The modes that replace the browser-wide preferences where the caller renders, or null outside any scope. */
+export function useExpansionScope(): ExpansionScope | null {
+  return useContext(ExpansionScopeContext);
+}
+
 const defaults: Record<ExpansionKind, ExpansionMode> = {
   thinking: "collapsed",
   tools: "collapsed",

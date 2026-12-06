@@ -37,6 +37,7 @@ import { getLiveFollowAttached, isScrollAtTail, shouldShowScrollToLatest } from 
 import { createScrollFollower } from "@/lib/scroll-follow";
 import { useScrollDebug } from "./useScrollDebug";
 import { isNestedToolExecutionEvent } from "@/lib/tool-execution-events";
+import { applyToolExecutionEvent, withoutLiveToolResult } from "@/lib/live-tool-results";
 import { getToolExecutionProgress } from "@/lib/tool-execution-progress";
 import { CODEMODE_TOOL_NAME, getCodemodeProgress } from "@/lib/codemode-view";
 import {
@@ -2097,14 +2098,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
               .filter((block): block is ToolCallContent => block.type === "toolCall")
               .map((block) => [block.toolCallId, block.toolName]));
           }
-          if (completed.role === "toolResult") {
-            setActiveToolResults((prev) => {
-              if (!prev.has(completed.toolCallId)) return prev;
-              const next = new Map(prev);
-              next.delete(completed.toolCallId);
-              return next;
-            });
-          }
+          if (completed.role === "toolResult") setActiveToolResults((prev) => withoutLiveToolResult(prev, completed.toolCallId));
         }
         if (completed?.role === "assistant") {
           dispatch({ type: "end" });
@@ -2121,12 +2115,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         if (isNestedToolExecutionEvent(event)) break;
         const id = event.toolCallId as string;
         const name = event.toolName as string;
-        const startedAt = typeof event.executionStartedAt === "number" ? event.executionStartedAt : Date.now();
         const pendingShellToolName = typeof event.pendingShellToolName === "string" ? event.pendingShellToolName : undefined;
-        setActiveToolResults((prev) => {
-          if (prev.has(id)) return prev;
-          return new Map(prev).set(id, { role: "toolResult", toolCallId: id, toolName: name, content: [], liveTiming: { startedAt }, pendingShellToolName });
-        });
+        setActiveToolResults((prev) => applyToolExecutionEvent(prev, event));
         setAgentPhase((prev) => {
           const tools = prev?.kind === "running_tools" ? [...prev.tools] : [];
           if (!tools.some((t) => t.id === id)) tools.push({ id, name: pendingShellToolName ?? name });
@@ -2139,29 +2129,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         const id = event.toolCallId as string;
         const name = event.toolName as string;
         const pendingShellToolName = typeof event.pendingShellToolName === "string" ? event.pendingShellToolName : undefined;
-        const partialResult = event.partialResult as Partial<ToolResultMessage> | undefined;
-        const content = name === "bash" || name === CODEMODE_TOOL_NAME ? partialResult?.content : undefined;
-        // Live output for shells; for codemode, the calls its script has made so far.
-        const startedAt = event.executionStartedAt;
-        if (Array.isArray(content) || typeof startedAt === "number") {
-          setActiveToolResults((prev) => {
-            const existing = prev.get(id);
-            const liveTiming = existing?.liveTiming ?? (typeof startedAt === "number" ? { startedAt } : undefined);
-            if (liveTiming?.endedAt !== undefined || (!Array.isArray(content) && existing)) return prev;
-            const next = new Map(prev);
-            next.set(id, {
-              role: "toolResult",
-              toolCallId: id,
-              toolName: name,
-              content: Array.isArray(content) ? content : [],
-              isError: Array.isArray(content) ? partialResult?.isError : undefined,
-              details: Array.isArray(content) ? partialResult?.details : undefined,
-              liveTiming,
-              pendingShellToolName: pendingShellToolName ?? existing?.pendingShellToolName,
-            });
-            return next;
-          });
-        }
+        setActiveToolResults((prev) => applyToolExecutionEvent(prev, event));
         const progress = name === CODEMODE_TOOL_NAME
           ? getCodemodeProgress(event.partialResult)
           : getToolExecutionProgress(event.partialResult);
@@ -2186,22 +2154,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         const id = event.toolCallId as string;
         toolBatchRef.current.delete(id);
         const queued = [...toolBatchRef.current].map(([queuedId, name]) => ({ id: queuedId, name }));
-        const endedAt = Date.now();
-        const result = event.result as Partial<ToolResultMessage> | undefined;
-        setActiveToolResults((prev) => {
-          const existing = prev.get(id);
-          if (!existing) return prev;
-          const next = new Map(prev);
-          next.set(id, {
-            ...existing,
-            content: result?.content ?? existing.content,
-            details: result?.details ?? existing.details,
-            isError: event.isError === true,
-            durationMs: result?.durationMs,
-            liveTiming: existing.liveTiming && { ...existing.liveTiming, endedAt },
-          });
-          return next;
-        });
+        setActiveToolResults((prev) => applyToolExecutionEvent(prev, event));
         setAgentPhase((prev) => {
           if (prev?.kind !== "running_tools") return prev;
           const tools = prev.tools.filter((t) => t.id !== id);

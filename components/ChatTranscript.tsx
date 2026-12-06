@@ -17,9 +17,9 @@ import { extractTurnWrittenFiles, type WrittenFile } from "@/lib/turn-written-fi
 import type { AgentMessage, AssistantContentBlock, AssistantMessage, ToolCallContent, ToolResultMessage, UserMessage } from "@/lib/types";
 import { encodeRowSpans, type RowSpan } from "@/lib/find-rail";
 import { estimateItemBlocks, foldEstimateBlocks, type EstimateBlock } from "@/lib/row-height-estimate";
-import { estimateMissingRows, getRowHeightsGeneration, subscribeRowHeights } from "@/lib/row-height-cache";
+import { useTranscriptRowHeights } from "@/hooks/useTranscriptRowHeights";
+import { useExpansionScope } from "@/lib/expansion-preference";
 import { rowExpansionState, rowHeightKey, useRowExpansionVersion } from "@/lib/row-expansion";
-import { setWarmCandidates } from "@/lib/row-warmup";
 import { formatUsage, handoffTimeOf, MessageView, TranscriptToolResult } from "./MessageView";
 import { ProcessDetailsGroup } from "./ProcessDetailsGroup";
 import { TokenFlowHandoff } from "./TokenFlow";
@@ -65,6 +65,8 @@ interface Props {
   hasEarlierMessages: boolean;
   earlierTurnCount: number;
   earlierSentinelRef?: Ref<HTMLDivElement>;
+  /** Keeps the latest prompt in the flow even where the reader floats it in the main chat. */
+  noStickyPrompt?: boolean;
 }
 
 export function ChatTranscript({
@@ -72,16 +74,18 @@ export function ChatTranscript({
   tokenDisplay, showTokenFlow, noticeVisibility, hideCost, loading, restoringScroll, sessionBusy, isStreaming,
   streamingIndex, latestPromptRef, searchEntryId, searchBlock, restoreEntryId, editEntryId, forkingEntryId,
   onFork, onEditContent, onCancelEdit, onOpenFile, onCompact, isCompacting, compactError,
-  visibleCount, hasEarlierMessages, earlierTurnCount, earlierSentinelRef,
+  visibleCount, hasEarlierMessages, earlierTurnCount, earlierSentinelRef, noStickyPrompt,
 }: Props) {
   const { t } = useI18n();
-  const stickyPrompt = useStickyPrompt();
+  const stickyPrompt = useStickyPrompt() && !noStickyPrompt;
   const combineInput = useCombineTokenInput();
   const snapshotLines = useSnapshotLinesProvider(messages, streamingIndex ?? messages.length);
   const { rows, results, lastUserIndex: lastUserIdx, foldedRequests } = transcript;
   const edges = flowEdges(rows, messages, streamingIndex);
   // Row heights are stored per expansion state, so a change of any card's or preference's state re-reads them.
   const expansionVersion = useRowExpansionVersion();
+  const expansionScope = useExpansionScope();
+  const { cache: rowHeights, warmup } = useTranscriptRowHeights();
 
   // A search or restore target stays inside the render window until its jump lands.
   const isTargetEntry = (id: string | undefined) => Boolean(id && (id === searchEntryId || id === restoreEntryId));
@@ -96,7 +100,7 @@ export function ChatTranscript({
     const calls = item.kind === "assistant" && item.part.kind === "call"
       ? (messages[item.index] as AssistantMessage).content.slice(item.part.start, item.part.end).filter((block): block is ToolCallContent => block.type === "toolCall")
       : [];
-    return rowHeightKey(itemKey(item), rowExpansionState(calls));
+    return rowHeightKey(itemKey(item), rowExpansionState(calls, expansionScope));
   };
   const matches = (item: ChatTranscriptItem, id: string | undefined, block?: AssistantContentBlock | null) => {
     if (!id || entryIds[item.index] !== id || item.kind === "model" || item.kind === "user-handoff") return false;
@@ -240,7 +244,7 @@ export function ChatTranscript({
     durationOnFold = finished;
     rendered.push({
       key: `fold-${row.after ? itemKey(row.after) : itemKey(row.items[0])}`,
-      heightKey: rowHeightKey(`fold-${row.after ? itemKey(row.after) : itemKey(row.items[0])}`, rowExpansionState([])),
+      heightKey: rowHeightKey(`fold-${row.after ? itemKey(row.after) : itemKey(row.items[0])}`, rowExpansionState([], expansionScope)),
       spans: encodeRowSpans(row.items.flatMap(spansOf)),
       pinned: reveal,
       target: reveal,
@@ -292,13 +296,13 @@ export function ChatTranscript({
   const liveCount = rendered.reduce((count, row) => count + Number(row.live), 0);
   const { startIndex } = getVisibleRenderWindow(rendered.length - liveCount, visibleCount, rendered.findIndex((row) => row.target));
   // Reloads when a layout change replaces the measured heights, since the estimates belong to the layout too.
-  const heightsGeneration = useSyncExternalStore(subscribeRowHeights, getRowHeightsGeneration, () => 0);
+  const heightsGeneration = useSyncExternalStore(rowHeights.subscribeRowHeights, rowHeights.getRowHeightsGeneration, () => 0);
   useEffect(() => {
     const visible = rendered.slice(startIndex);
-    void estimateMissingRows(visible.map(({ heightKey, absorbedKeys, blocks }) => ({ key: heightKey, absorbedKeys, blocks })));
-    setWarmCandidates(visible.map(({ heightKey }) => heightKey));
+    void rowHeights.estimateMissingRows(visible.map(({ heightKey, absorbedKeys, blocks }) => ({ key: heightKey, absorbedKeys, blocks })));
+    warmup.setWarmCandidates(visible.map(({ heightKey }) => heightKey));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `rendered` is rebuilt every render; its length, window start and the expansion states say when rows came, went or changed
-  }, [rendered.length, startIndex, heightsGeneration, expansionVersion]);
+  }, [rendered.length, startIndex, heightsGeneration, expansionVersion, expansionScope, rowHeights, warmup]);
   const hasMore = startIndex > 0 || hasEarlierMessages;
   return (
     <SnapshotLinesContext.Provider value={snapshotLines}>

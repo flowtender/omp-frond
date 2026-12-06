@@ -8,6 +8,7 @@ import { compactCommand, parseCompactSlashCommand } from "../lib/compact-modes.t
 import { mergeSubagentSnapshots } from "../lib/subagent-snapshots.ts";
 import { normalizeToolCalls } from "../lib/normalize.ts";
 import { isNestedToolExecutionEvent } from "../lib/tool-execution-events.ts";
+import { applyToolExecutionEvent, withoutLiveToolResult } from "../lib/live-tool-results.ts";
 import { streamReducer } from "../lib/streaming-message.ts";
 import { toClientAgentEvent } from "../lib/agent-event-wire.ts";
 import { userMessageKey } from "../lib/prompt-recovery.ts";
@@ -88,6 +89,8 @@ function harness({ sessionId = "a", runtimeId = "runtime:r1", overrides = {} } =
     pushCustomView,
     normalizeToolCalls,
     isNestedToolExecutionEvent,
+    applyToolExecutionEvent,
+    withoutLiveToolResult,
     onToolEnd: () => {},
     TRANSCRIPT_NOTICES_KEY,
     withTranscriptNotices,

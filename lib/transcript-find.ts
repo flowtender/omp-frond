@@ -1,6 +1,7 @@
 /** Finds a literal query in a conversation's messages, as the blocks to jump to; the browser and the server's find route share it. */
 
 import type { AgentMessage, ToolCallContent } from "./types";
+import { asDisplayedBlock } from "./message-display";
 
 export const FIND_QUERY_MAX_LENGTH = 200;
 
@@ -80,6 +81,8 @@ export function findInMessages(
 
   // A result is found at the call that made it, where its card is.
   const calls = new Map<string, { at: number; entryId: string; blockIndex: number }>();
+  // An `out://` reply is found as its text; its result is never drawn.
+  const replies = new Set<string>();
   const found: { at: number; entryId: string; blockIndex: number; count: number }[] = [];
   const add = (at: number, entryId: string, blockIndex: number, text: string) => {
     const count = countMatches(text, matcher);
@@ -95,7 +98,9 @@ export function findInMessages(
         if (block.type === "text") add(at, entryId, blockIndex, block.text);
       });
     } else if (message.role === "assistant") {
-      message.content.forEach((block, blockIndex) => {
+      message.content.forEach((recorded, blockIndex) => {
+        const block = asDisplayedBlock(recorded);
+        if (block !== recorded && recorded.type === "toolCall") replies.add(recorded.toolCallId);
         if (block.type === "toolCall") {
           calls.set(block.toolCallId, { at, entryId, blockIndex });
           if (deep) add(at, entryId, blockIndex, toolCallText(block));
@@ -106,7 +111,7 @@ export function findInMessages(
           else add(at, entryId, blockIndex, block.thinking);
         }
       });
-    } else if (deep && message.role === "toolResult") {
+    } else if (deep && message.role === "toolResult" && !replies.has(message.toolCallId)) {
       const details = message.details as { diff?: unknown } | undefined;
       const text = `${contentText(message.content)}\n${typeof details?.diff === "string" ? details.diff : ""}`;
       const call = calls.get(message.toolCallId);

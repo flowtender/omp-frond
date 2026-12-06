@@ -1,6 +1,7 @@
 /** Provides the display helpers for assistant messages in the chat transcript, covering thinking previews and pieces, block filtering, answer splitting, and error or truncation notices. */
 
-import type { AgentMessage, AssistantContentBlock, AssistantMessage, ThinkingContent, ToolCallContent } from "./types";
+import type { AgentMessage, AssistantContentBlock, AssistantMessage, TextContent, ThinkingContent, ToolCallContent } from "./types";
+import { parseStreamingToolArgs } from "./streaming-tool-args";
 
 export interface DisplayOptions {
   isStreaming?: boolean;
@@ -114,6 +115,23 @@ export function getDisplayableAssistantBlocks(
   return (message.content ?? []).filter((block) => !isHiddenAssistantBlock(block, options));
 }
 
+/**
+ * The Markdown of a `write` to `out://`, omp's mid-turn reply channel, read from the arguments while
+ * they still stream; undefined for any other block, and for a reply whose `result` failed, which stays a tool card.
+ */
+export function outReplyText(block: AssistantContentBlock, result?: { isError?: boolean }): string | undefined {
+  if (block.type !== "toolCall" || block.toolName !== "write" || result?.isError) return undefined;
+  const input = block.rawInput === undefined ? block.input : parseStreamingToolArgs(block.rawInput);
+  if (typeof input.path !== "string" || !input.path.startsWith("out://")) return undefined;
+  return typeof input.content === "string" ? input.content : "";
+}
+
+/** `block` as the transcript draws it: an `out://` reply becomes the text block it is shown as. */
+export function asDisplayedBlock(block: AssistantContentBlock, result?: { isError?: boolean }): AssistantContentBlock {
+  const reply = outReplyText(block, result);
+  return reply === undefined ? block : { type: "text", text: reply } satisfies TextContent;
+}
+
 export function getAssistantErrorMessage(
   message: AssistantMessage,
   options: DisplayOptions = {},
@@ -143,7 +161,7 @@ export function hasAssistantAnswer(message: AssistantMessage): boolean {
 }
 
 function isFinalAnswerBlock(block: AssistantContentBlock): boolean {
-  return block.type === "text" || block.type === "image";
+  return block.type === "text" || block.type === "image" || outReplyText(block) !== undefined;
 }
 
 export function splitFinalAssistantBlocks(
@@ -172,9 +190,10 @@ export function countToolCallBlocks(blocks: AssistantContentBlock[]): number {
  * last tool call sits in them and would be hidden.
  */
 export function collapsesProcessDetails(answer: AssistantMessage | null): boolean {
-  return (answer?.content ?? []).some((block) => (
-    block.type === "image" || (block.type === "text" && block.text.trim().length > 0)
-  ));
+  return (answer?.content ?? []).some((block) => {
+    const shown = asDisplayedBlock(block);
+    return shown.type === "image" || (shown.type === "text" && shown.text.trim().length > 0);
+  });
 }
 
 const REACTION_GRAPHEME = /^(?:[#*0-9]\uFE0F?\u20E3|[\p{Extended_Pictographic}\p{Regional_Indicator}][\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u{E0020}-\u{E007F}\uFE0F\u200D\u20E3]*)$/u;
