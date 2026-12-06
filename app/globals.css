@@ -4521,22 +4521,25 @@ html[data-theme="dark"] .chat-input-controls {
   display: none;
 }
 
-/* Step 6: the meter's bar shortens, and stays short at step 7. */
-.chat-context-bar {
+/* Step 6: the meter's bar (and the usage bars stacked on it) shortens, and stays short at step 7. */
+.chat-context-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   width: 58px;
   flex: 0 1 58px;
 }
 
-.chat-input-controls:is([data-shed="6"], [data-shed="7"]) .chat-context-bar {
+.chat-input-controls:is([data-shed="6"], [data-shed="7"]) .chat-context-stack {
   width: 14px;
   flex-basis: 14px;
 }
 
-/* Subscription usage bars (ProviderUsageBars): stacked, as thin as the context bar. */
+/* Subscription usage bars (ProviderUsageBar): as thin as the context bar, filling their column. */
 .provider-usage-bar {
   position: relative;
   display: block;
-  width: 58px;
+  width: 100%;
   height: 3px;
   border-radius: 999px;
   background: var(--bg-subtle);

@@ -83,7 +83,7 @@ import type { SessionStatsInfo, ToolEntry } from "@/lib/omp-types";
 import { formatActiveDuration, formatCompactCount, formatCostShort, usageLevelColor } from "@/lib/session-stats-format";
 import { creditRows, editRejectionsValue, routedModelsValue, sessionBuildRows } from "@/lib/session-info-view";
 import type { ProviderUsageSummary } from "@/lib/provider-usage-types";
-import { ProviderUsageBars, ProviderUsageCompact, providerUsageRows, providerUsageTooltipParts } from "./ProviderUsageStats";
+import { ProviderUsageBars, ProviderUsageCompact, ResetCount, providerUsageRows, providerUsageTooltipParts } from "./ProviderUsageStats";
 import { useUsageDisplaySettings } from "@/hooks/useUsageDisplay";
 import type { FileViewerState } from "@/lib/file-viewer-state";
 
@@ -1832,7 +1832,7 @@ export function AppShell() {
     const tooltip = tooltipParts.join("  |  ");
     const headerUsage = providerUsage && usageDisplay.usagePlacement === "header" ? providerUsage : null;
     const usageReadout = headerUsage && (usageDisplay.usageStyle === "bars"
-      ? <ProviderUsageBars usage={headerUsage} now={now} />
+      ? <><ProviderUsageBars usage={headerUsage} now={now} /><ResetCount usage={headerUsage} /></>
       : <ProviderUsageCompact usage={headerUsage} mobile={mobile} now={now} />);
     const covered = mobile && isNarrowMobile && mobileToolbarMoreOpen;
     const hasMobileValues = Boolean(

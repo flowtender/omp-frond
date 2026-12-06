@@ -19,33 +19,33 @@ const WINDOW_MS: Record<ProviderUsageWindow["id"], number> = { "5h": 5 * 3_600_0
 const WINDOW_COLOR: Record<ProviderUsageWindow["id"], string> = { "5h": "var(--syntax-function)", "7d": "var(--syntax-string)" };
 
 /** The free-reset count, shown after either readout. */
-function ResetCount({ usage }: { usage: ProviderUsageSummary }) {
+export function ResetCount({ usage }: { usage: ProviderUsageSummary }) {
   return usage.resets ? <span style={{ flexShrink: 0, color: "var(--text-dim)" }}>{`↺${usage.resets.bankedCount}`}</span> : null;
 }
 
 /**
- * One thin bar per window, stacked: the fill is the used fraction, in the window's colour until 70% and 90% turn it to
+ * One thin bar for a window: the fill is the used fraction, in the window's colour until 70% and 90% turn it to
  * warning and danger; a text-coloured tick marks how much of the window has elapsed.
  */
-export function ProviderUsageBars({ usage, now, title }: { usage: ProviderUsageSummary; now: number; title?: string }) {
+export function ProviderUsageBar({ window, now }: { window: ProviderUsageWindow; now: number }) {
+  const percent = percentOf(window);
+  const color = percent >= 90 ? "var(--danger)" : percent >= 70 ? "var(--warning)" : WINDOW_COLOR[window.id];
+  const elapsed = window.resetsAt === undefined
+    ? null
+    : Math.min(100, Math.max(0, 100 - ((window.resetsAt - now) / WINDOW_MS[window.id]) * 100));
   return (
-    <span style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }} title={title}>
-      <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        {windowsOf(usage).map((window) => {
-          const percent = percentOf(window);
-          const color = percent >= 90 ? "var(--danger)" : percent >= 70 ? "var(--warning)" : WINDOW_COLOR[window.id];
-          const elapsed = window.resetsAt === undefined
-            ? null
-            : Math.min(100, Math.max(0, 100 - ((window.resetsAt - now) / WINDOW_MS[window.id]) * 100));
-          return (
-            <span key={window.id} className="provider-usage-bar" aria-label={`${window.id} ${percent}%`} role="img">
-              <span className="provider-usage-bar-fill" style={{ width: `${Math.min(100, percent)}%`, background: color }} />
-              {elapsed !== null && <span className="provider-usage-bar-tick" style={{ left: `${elapsed}%` }} />}
-            </span>
-          );
-        })}
-      </span>
-      <ResetCount usage={usage} />
+    <span className="provider-usage-bar" aria-label={`${window.id} ${percent}%`} role="img">
+      <span className="provider-usage-bar-fill" style={{ width: `${Math.min(100, percent)}%`, background: color }} />
+      {elapsed !== null && <span className="provider-usage-bar-tick" style={{ left: `${elapsed}%` }} />}
+    </span>
+  );
+}
+
+/** Bars for every window, 5h above 7d. */
+export function ProviderUsageBars({ usage, now }: { usage: ProviderUsageSummary; now: number }) {
+  return (
+    <span style={{ display: "flex", flexDirection: "column", gap: 2, width: 58, flexShrink: 0 }}>
+      {windowsOf(usage).map((window) => <ProviderUsageBar key={window.id} window={window} now={now} />)}
     </span>
   );
 }

@@ -58,7 +58,7 @@ import { type ModelOption } from "./ModelOptionList";
 import { ModelPresetSwitcher } from "./ModelPresetSwitcher";
 import { PromptCacheIndicator } from "./PromptCacheIndicator";
 import type { PromptCacheReport } from "@/lib/prompt-cache-shared";
-import { ProviderUsageBars, ProviderUsageCompact, providerUsageTooltipParts } from "./ProviderUsageStats";
+import { ProviderUsageBar, ProviderUsageBars, ProviderUsageCompact, providerUsageTooltipParts } from "./ProviderUsageStats";
 import type { ProviderUsageSummary } from "@/lib/provider-usage-types";
 import { useUsageDisplaySettings } from "@/hooks/useUsageDisplay";
 
@@ -2599,10 +2599,15 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
           </div>
 
           <div className="chat-controls-meter">
-            {usageDisplay.contextPlacement === "composer" && <ContextUsageMeter usage={contextUsage} t={t} />}
-            {providerUsage && usageDisplay.usagePlacement === "composer" && (usageDisplay.usageStyle === "bars"
-              ? <ProviderUsageBars usage={providerUsage} now={renderNow} title={providerUsageTooltipParts(providerUsage, t, renderNow).join("  |  ")} />
-              : <ProviderUsageCompact usage={providerUsage} mobile={isMobile} now={renderNow} />)}
+            {usageDisplay.contextPlacement === "composer" && (
+              <ContextUsageMeter usage={contextUsage} t={t} now={renderNow}
+                stackedUsage={usageDisplay.usagePlacement === "composer" && usageDisplay.usageStyle === "bars" ? providerUsage : null} />
+            )}
+            {providerUsage && usageDisplay.usagePlacement === "composer" && (usageDisplay.usageStyle === "text"
+              ? <ProviderUsageCompact usage={providerUsage} mobile={isMobile} now={renderNow} />
+              : usageDisplay.contextPlacement !== "composer" && (
+                <span title={providerUsageTooltipParts(providerUsage, t, renderNow).join("  |  ")}><ProviderUsageBars usage={providerUsage} now={renderNow} /></span>
+              ))}
             <PromptCacheIndicator report={promptCache} />
           </div>
           {/* RIGHT: Stop (streaming), then compact and sound; the last two wait behind "more" when the row is too narrow */}
@@ -2775,12 +2780,17 @@ function getContextPercent(usage: ContextUsage): number | null {
   return null;
 }
 
+/** The context bar, with the subscription usage bars stacked on it (5h above, 7d below) when `stackedUsage` is given. */
 function ContextUsageMeter({
   usage,
   t,
+  now,
+  stackedUsage,
 }: {
   usage?: ContextUsage | null;
   t: (key: string, params?: Record<string, string | number>) => string;
+  now: number;
+  stackedUsage?: ProviderUsageSummary | null;
 }) {
   const contextWindow = usage && Number.isFinite(usage.contextWindow) && usage.contextWindow > 0
     ? usage.contextWindow
@@ -2808,11 +2818,12 @@ function ContextUsageMeter({
     : level === "warning"
       ? t("chat.contextUsageWarning")
       : null;
-  const title = t("chat.contextUsageTitle", {
+  const contextTitle = t("chat.contextUsageTitle", {
     used: usedLabel,
     limit: limitLabel,
     percent: percentLabel,
   });
+  const title = stackedUsage ? [contextTitle, ...providerUsageTooltipParts(stackedUsage, t, now)].join("  |  ") : contextTitle;
 
   return (
     <div
@@ -2838,28 +2849,32 @@ function ContextUsageMeter({
       <span className="chat-context-label" style={{ color: "var(--text-dim)", letterSpacing: 0.2 }}>
         {t("chat.contextUsageLabel")}
       </span>
-      <span
-        className="chat-context-bar"
-        aria-hidden="true"
-        style={{
-          display: "block",
-          height: 4,
-          overflow: "hidden",
-          borderRadius: 999,
-          background: "var(--bg-subtle)",
-          boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent)",
-        }}
-      >
+      <span className="chat-context-stack">
+        {stackedUsage?.fiveHour && <ProviderUsageBar window={stackedUsage.fiveHour} now={now} />}
         <span
+          className="chat-context-bar"
+          aria-hidden="true"
           style={{
             display: "block",
-            width: `${progress}%`,
-            height: "100%",
-            borderRadius: "inherit",
-            background: color,
-            transition: "width 0.2s ease, background 0.2s ease",
+            height: 4,
+            overflow: "hidden",
+            borderRadius: 999,
+            background: "var(--bg-subtle)",
+            boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent)",
           }}
-        />
+        >
+          <span
+            style={{
+              display: "block",
+              width: `${progress}%`,
+              height: "100%",
+              borderRadius: "inherit",
+              background: color,
+              transition: "width 0.2s ease, background 0.2s ease",
+            }}
+          />
+        </span>
+        {stackedUsage?.sevenDay && <ProviderUsageBar window={stackedUsage.sevenDay} now={now} />}
       </span>
       {level !== "normal" && (
         <svg className="chat-context-warning-icon" width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
