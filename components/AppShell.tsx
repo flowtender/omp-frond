@@ -448,6 +448,13 @@ export function AppShell() {
     setMobileToolbarMoreOpen(false);
     setActiveTopPanel("session");
   }, [isMobile]);
+  const openBranchNavigator = useCallback(() => {
+    if (!sessionHasBranches) return false;
+    if (isMobile) setSidebarOpen(false);
+    setMobileToolbarMoreOpen(false);
+    setActiveTopPanel("branches");
+    return true;
+  }, [isMobile, sessionHasBranches]);
   // The sidebar has the delete confirmation: open it where it was hidden, and let a phone's drawer close once the delete starts.
   const confirmSessionDelete = useCallback((sessionId: string, proceed: () => void) => {
     const asked = sidebarControlRef.current?.confirmDelete(sessionId, () => {
@@ -985,6 +992,13 @@ export function AppShell() {
     activeCwd,
     onUncaughtTyping: rightPanelFullWidth ? undefined : () => chatInputRef.current?.focus(),
   });
+
+  // Deferred so the composer clears the typed `/new` first; a fresh chat in the same project would carry it over otherwise.
+  const startNewChat = useCallback(() => {
+    if (!activeCwd) return false;
+    setTimeout(() => handleNewSession(`slash-${Date.now()}`, activeCwd));
+    return true;
+  }, [activeCwd, handleNewSession]);
 
   // Client-built transient SessionInfo (new session / fork) lacks the
   // server-computed projectKey, which the same-project check in
@@ -2687,6 +2701,8 @@ export function AppShell() {
               onSessionStatsPanelOpen={openSessionStatsPanel}
               onConfirmSessionDelete={confirmSessionDelete}
               onOpenSettings={openSettingsSection}
+              onOpenBranchNavigator={openBranchNavigator}
+              onStartNewChat={startNewChat}
               onContextUsageChange={handleContextUsageChange}
               onProviderUsageChange={setProviderUsage}
               onSubagentsChange={setSubagents}

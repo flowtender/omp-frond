@@ -48,6 +48,7 @@ Verified behavior of each area of the code. Each file names the files and symbol
 ## Maintenance
 
 - [OMP SDK upgrades and compatibility checks](upstream-maintenance.md)
+- [SDK parity](sdk-parity.md): which omp slash commands and settings frond runs, replaces, places or refuses, generated from frond's tables
 - [Release ownership and deliberate publication](release.md)
 
 ## Architecture decisions

@@ -1,7 +1,24 @@
 /** Persists each settings section's last-chosen item in browser storage, keyed per project, so the settings page reopens where the user left off. */
 
 type SettingsDetailSection = "skills" | "plugins" | "mcp" | "models";
-export type OmpSettingsShortcut = "models" | "mcp" | "prompts";
+export type OmpSettingsShortcut = "ui" | "models" | "roles" | "agents" | "plugins" | "mcp" | "prompts";
+
+/** omp builtins (names and aliases) that open a TUI screen, mapped to the settings section that does the same job. */
+const SLASH_SETTINGS_SECTIONS: Record<string, OmpSettingsShortcut> = {
+  settings: "ui",
+  setup: "models",
+  providers: "roles",
+  login: "models",
+  logout: "models",
+  extensions: "plugins",
+  status: "plugins",
+  agents: "agents",
+};
+
+/** The settings section slash command `name` opens, or undefined when it opens none. */
+export function slashSettingsSection(name: string): OmpSettingsShortcut | undefined {
+  return Object.hasOwn(SLASH_SETTINGS_SECTIONS, name) ? SLASH_SETTINGS_SECTIONS[name] : undefined;
+}
 
 const STORAGE_KEY = "frond:settings-navigation";
 

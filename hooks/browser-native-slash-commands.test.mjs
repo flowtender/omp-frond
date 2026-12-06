@@ -13,6 +13,7 @@ const { BROWSER_NATIVE_SLASH_COMMANDS } = await jiti.import("../lib/rpc-manager.
 const { SLASH_DISPOSITIONS, findRefusedSlashCommand, slashRefusalMessage } = await jiti.import("../lib/slash-dispositions.ts");
 const { parseCompactSlashCommand } = await jiti.import("../lib/compact-modes.ts");
 const { sessionSlashAction } = await jiti.import("../lib/session-slash-command.ts");
+const { slashSettingsSection } = await jiti.import("../lib/settings-navigation.ts");
 
 const hookSource = (await readFile(new URL("./useAgentSession.ts", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 const hookFile = ts.createSourceFile("useAgentSession.ts", hookSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
@@ -60,8 +61,8 @@ const goalStatus = (overrides = {}) => ({
   ...overrides,
 });
 
-function hook({ sessionId = "session-1", reply = async () => ({}), slashCommands = [], widgetOpens = true, running = false, confirmDelete = () => true } = {}) {
-  const calls = { commands: [], notices: [], output: [], goal: [], forks: 0, restored: [], widgetOpened: 0, statsPanelOpened: 0, deleteAsked: [] };
+function hook({ sessionId = "session-1", reply = async () => ({}), slashCommands = [], widgetOpens = true, running = false, confirmDelete = () => true, hasBranches = true, hasProject = true } = {}) {
+  const calls = { commands: [], notices: [], output: [], goal: [], forks: 0, restored: [], widgetOpened: 0, statsPanelOpened: 0, deleteAsked: [], settings: [], branchNavigator: 0, newChats: 0 };
   const scope = {
     sessionIdRef: { current: sessionId },
     runtimeIdRef: { current: null },
@@ -70,6 +71,10 @@ function hook({ sessionId = "session-1", reply = async () => ({}), slashCommands
     slashCommandsRef: { current: slashCommands },
     opts: { chatInputRef: { current: { openModelWidget: () => { calls.widgetOpened += 1; return widgetOpens; } } } },
     onSessionStatsPanelOpen: () => { calls.statsPanelOpened += 1; },
+    onOpenSettings: (section) => calls.settings.push(section),
+    onOpenBranchNavigator: () => { calls.branchNavigator += 1; return hasBranches; },
+    onStartNewChat: () => { calls.newChats += 1; return hasProject; },
+    slashSettingsSection,
     onConfirmSessionDelete: (id, proceed) => {
       calls.deleteAsked.push({ id, proceed });
       return confirmDelete(id);
@@ -168,6 +173,47 @@ test("bare /model and /models open the composer's model widget instead of a sett
   assert.equal(h.calls.widgetOpened, 2);
   assert.deepEqual(h.calls.commands, []);
   assert.deepEqual(h.calls.notices, []);
+});
+
+test("the commands omp answers with a TUI screen open the settings section that does the same job, with or without arguments", async () => {
+  const h = hook({ sessionId: null });
+  for (const text of ["/settings", "/setup", "/providers", "/login anthropic", "/logout", "/extensions", "/status", "/agents"]) {
+    assert.deepEqual(await h.run(text), { handled: true, action: "openSettings" }, text);
+  }
+  assert.deepEqual(h.calls.settings, ["ui", "models", "roles", "models", "models", "plugins", "plugins", "agents"]);
+  assert.deepEqual(h.calls.commands, []);
+  assert.deepEqual(h.calls.notices, []);
+});
+
+test("/tree opens the branch navigator, and says so when the chat has no branches", async () => {
+  assert.deepEqual(await hook().run("/tree"), { handled: true, action: "openBranchNavigator" });
+  const flat = hook({ hasBranches: false });
+  assert.equal((await flat.run("/tree")).error, "This chat has no branches to navigate");
+  assert.deepEqual(flat.calls.commands, []);
+});
+
+test("/new starts a new chat without a request, and says so when no project is open", async () => {
+  const h = hook();
+  assert.deepEqual(await h.run("/new"), { handled: true, action: "startNewChat" });
+  assert.equal(h.calls.newChats, 1);
+  assert.equal((await hook({ hasProject: false }).run("/new")).error, "Open a project to start a new chat");
+  assert.deepEqual(h.calls.commands, []);
+});
+
+test("/queue sends its message at once when idle, queues it as a follow-up during a run, and needs a message", async () => {
+  assert.deepEqual(await hook().run("/queue check the logs"), { handled: true, prompt: "check the logs" });
+  assert.deepEqual(await hook({ running: true }).run("/queue check the logs"), { handled: true, followUp: "check the logs" });
+  const bare = hook();
+  assert.equal((await bare.run("/queue")).error, "Usage: /queue <message>");
+  assert.deepEqual(bare.calls.commands, []);
+});
+
+test("/delete is /session delete: the sidebar row asks first, then omp's handler runs", async () => {
+  const h = hook();
+  assert.deepEqual(await h.run("/delete"), { handled: true, action: "confirmSessionDelete" });
+  assert.deepEqual(h.calls.commands, []);
+  h.calls.deleteAsked[0].proceed();
+  assert.deepEqual(h.calls.commands.map((command) => command.message), ["/session delete"]);
 });
 
 test("/model with the widget locked says so, and sends nothing", async () => {

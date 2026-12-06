@@ -1122,9 +1122,10 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
         clearInput();
         cleared = true;
       }
-      // A built-in can ask the composer to send a
-      // follow-up prompt once the command succeeded.
+      // A built-in can ask the composer to send a prompt, or queue a follow-up
+      // for after the run, once the command succeeded.
       if (!result.error && result.prompt) onSend(result.prompt);
+      if (!result.error && result.followUp) onFollowUp?.(result.followUp);
       return true;
     } finally {
       if (issued && !cleared && commandDraftKey) suppressIssuedCommandDraft(commandDraftKey, commandDraftText);
@@ -1132,7 +1133,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
       builtinCommandPendingRef.current = false;
       setBuiltinCommandPending(false);
     }
-  }, [attachedImages.length, clearInput, onBuiltinCommand, onSend]);
+  }, [attachedImages.length, clearInput, onBuiltinCommand, onFollowUp, onSend]);
 
   const handleSend = useCallback(async () => {
     const msg = value.trim();
