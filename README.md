@@ -285,6 +285,7 @@ bun run desktop:fetch-bun    # downloads pinned Bun binaries into src-tauri/reso
 bun run desktop:sync-version # aligns src-tauri/ versions with package.json
 bun scripts/stage-desktop.mjs --skip-build  # re-stage without rebuilding next
 bun scripts/build-updater-json.mjs <tag>  # (re)generates latest.json for a release
+bun run tauri icon src-tauri/app-icon.json  # regenerates src-tauri/icons/ from public/icons/omp-icon.svg
 ```
 
 `desktop:build` stages the server payload into `src-tauri/server/` (gitignored):

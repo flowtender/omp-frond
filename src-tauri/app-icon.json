@@ -1,0 +1,6 @@
+{
+  "default": "../public/icons/omp-icon.svg",
+  "bg_color": "#080a13",
+  "android_bg": "app-icon-android-bg.svg",
+  "android_fg": "app-icon-android-fg.svg"
+}

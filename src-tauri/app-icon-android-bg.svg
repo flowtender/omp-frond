@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+  <title>omp-frond — Android adaptive background</title>
+  <defs><radialGradient id="night" cx="65%" cy="35%" r="85%"><stop stop-color="#122829"/><stop offset=".55" stop-color="#151526"/><stop offset="1" stop-color="#080a13"/></radialGradient></defs>
+  <rect width="128" height="128" fill="url(#night)"/>
+</svg>

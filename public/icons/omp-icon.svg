@@ -1,10 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512" role="img" aria-labelledby="title">
+  <title id="title">omp-frond — ivy-wrapped pi</title>
   <defs>
-    <linearGradient id="omp-pi-gradient" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="oklch(0.7 0.24 340)"/>
-      <stop offset="0.5" stop-color="oklch(0.62 0.21 295)"/>
-      <stop offset="1" stop-color="oklch(0.81 0.14 200)"/>
-    </linearGradient>
+    <radialGradient id="night" cx="65%" cy="35%" r="85%"><stop stop-color="#122829"/><stop offset=".55" stop-color="#151526"/><stop offset="1" stop-color="#080a13"/></radialGradient>
+    <linearGradient id="pi" gradientUnits="userSpaceOnUse" x1="30" y1="30" x2="99" y2="97"><stop stop-color="#ff5bc4"/><stop offset=".51" stop-color="#a075ff"/><stop offset="1" stop-color="#55dded"/></linearGradient>
+    <linearGradient id="ivy" x2=".85" y2="1"><stop stop-color="#d1ff9a"/><stop offset=".46" stop-color="#6cf399"/><stop offset="1" stop-color="#46d8ae"/></linearGradient>
+    <filter id="bloom" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.4"/></filter>
+    <path id="leaf" d="M0 0C-1 4-5 3-7 0L-8-4-4-3C-6-7-3-10 0-13C3-10 6-7 4-3L8-4 7 0C5 3 1 4 0 0Z"/>
+    <path id="glyph" fill="url(#pi)" d="M29 30h70.4v14.4H81.8v52.8H67.4V44.4H53v35.2H38.6V44.4H29z"/>
+    <g id="behind" fill="none" stroke="#79efa9" stroke-width="1.9" stroke-linecap="round">
+      <path d="M32 35C29 34 26.5 27.5 29 27.5M36 46.8C42 46.8 45 27.5 50 27.5M60 46.8C67 46.8 70 27.5 76 27.5M91 46.8C96 46.8 89 27.5 94 27.5"/>
+      <path d="M54.7 58C54.7 62 36.9 61 36.9 65M54.7 75C54.7 79 49 79 48 82"/>
+      <path d="M83.5 61C83.5 65 65.7 64 65.7 68M83.5 78C83.5 82 65.7 81 65.7 85M83.5 94C83.5 98 76 98 75 101"/>
+    </g>
+    <g id="front">
+      <g fill="none" stroke="#79efa9" stroke-width="1.9" stroke-linecap="round">
+        <path d="M29 27.5C34 27.5 30 46.8 36 46.8M50 27.5C55 27.5 55 46.8 60 46.8M76 27.5C81 27.5 85 46.8 91 46.8M94 27.5C99 27.5 97 40 97 49C97 55 99 61 98 66"/>
+        <path d="M36 46.8C37 46.8 36.9 49 36.9 51C36.9 55 54.7 54 54.7 58M36.9 65C36.9 69 54.7 71 54.7 75M48 82C46 88 49 91 48 96"/>
+        <path d="M60 46.8C64 46.8 65.7 49 65.7 51C65.7 55 83.5 57 83.5 61M65.7 68C65.7 72 83.5 74 83.5 78M65.7 85C65.7 89 83.5 90 83.5 94M75 101C73 106 76 109 75 113"/>
+      </g>
+      <g fill="url(#ivy)">
+        <use href="#leaf" transform="translate(31.7 35) rotate(-130) scale(.56)"/>
+        <use href="#leaf" transform="translate(59 46.6) rotate(148) scale(.55)"/>
+        <use href="#leaf" transform="translate(82.8 36) rotate(135) scale(.53)"/>
+        <use href="#leaf" transform="translate(40 53.6) rotate(-128) scale(.5)"/>
+        <use href="#leaf" transform="translate(54.3 74) rotate(124) scale(.49)"/>
+        <use href="#leaf" transform="translate(81.3 58.3) rotate(126) scale(.56)"/>
+        <use href="#leaf" transform="translate(68.2 87.2) rotate(-125) scale(.51)"/>
+        <use href="#leaf" transform="translate(97.5 54) rotate(125) scale(.57)"/>
+        <use href="#leaf" transform="translate(98.2 65) rotate(190) scale(.7)"/>
+        <use href="#leaf" transform="translate(47.4 87) rotate(-125) scale(.59)"/>
+        <use href="#leaf" transform="translate(48.1 95) rotate(170) scale(.68)"/>
+        <use href="#leaf" transform="translate(74.4 104) rotate(-130) scale(.57)"/>
+        <use href="#leaf" transform="translate(75.1 112) rotate(169) scale(.69)"/>
+      </g>
+    </g>
   </defs>
-  <path fill="url(#omp-pi-gradient)" d="M10 14h44v9H43v33h-9V23h-9v22h-9V23H10z"/>
+  <rect width="128" height="128" rx="26" fill="url(#night)"/>
+  <g filter="url(#bloom)" opacity=".47"><use href="#behind"/><use href="#glyph"/><use href="#front"/></g>
+  <use href="#behind"/><use href="#glyph"/><use href="#front"/>
 </svg>
