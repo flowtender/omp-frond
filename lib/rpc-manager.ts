@@ -49,7 +49,7 @@ import { invalidateModelsCache } from "./models-cache";
 import { resolveVisibleModels, selectInitialModelScope } from "./model-scope";
 import { cacheSessionPath, invalidateSessionListCache, invalidateSessionPathCache, readLatestSessionEntryId, readSessionHeader } from "./session-reader";
 import { forgetDeletedSessionState, reparentChildrenOf } from "./session-forget";
-import { bindProjectOpening, getChatProjectPolicy, RpcProjectTrustError } from "./project-trust";
+import { bindProjectOpening, getChatProjectPolicy, getProjectTrustStatus, RpcProjectTrustError } from "./project-trust";
 import { hasActiveSessionLivenessProvider } from "./session-liveness";
 import { isNestedToolExecutionEvent } from "./tool-execution-events";
 import { resolveSessionSystemPrompts } from "./session-system-prompt";
@@ -2017,8 +2017,8 @@ export class AgentSessionWrapper {
           }
         }
         if (slash?.name === "wt" || slash?.name === "worktree") {
-          const policy = await getChatProjectPolicy(this.cwd, resolveAgentDir(), undefined);
-          if (!policy.trusted || !this.projectTrusted) {
+          const { decision } = await getProjectTrustStatus(this.cwd, resolveAgentDir());
+          if (decision !== true || !this.projectTrusted) {
             return { handled: true, output: ["Create the worktree in frond and open it separately, or always trust this repository before moving the chat."] };
           }
         }

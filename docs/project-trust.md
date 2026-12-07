@@ -72,7 +72,9 @@ in the project file. See
 [ADR 0003](adr/0003-gate-project-code-before-agent-start.md).
 
 A project with none of the resources above never sees a prompt:
-`requiresTrust` is false. Empty tool directories do not count.
+`requiresTrust` is false. Empty tool directories do not count. Its chats run
+unrestricted, with the `lsp` and `debug` tools, unless **Never trust** covers
+the project.
 
 ## What the gate actually does
 
