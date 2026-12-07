@@ -142,7 +142,7 @@ export async function getChatProjectPolicy(
     opening.expires = Date.now() + OPENING_IDLE_MS;
     return { trusted: opening.trusted, requiresTrust, projectRoot, decided: true };
   }
-  return { trusted: decision ?? !requiresTrust, requiresTrust, projectRoot, decided: decision !== null || !requiresTrust };
+  return { trusted: assessment.trusted, requiresTrust, projectRoot, decided: decision !== null || !requiresTrust };
 }
 
 /** A new chat has no transcript ID until the SDK creates it. Bind its grant to that ID. */
