@@ -139,6 +139,12 @@ export function ModelRoleEditor({
     );
   };
 
+  const describeCurrent = (row: RoleRow, separator: string): string => {
+    const model = `${modelDisplayName(modelOptions, row.current)}${separator}${levelTitle(row.current.level)}`;
+    if (!row.inherited) return model;
+    return row.inherited.role ? t("roles.unsetDefaultsTo", { role: row.inherited.role, model }) : t("roles.unsetDefaultsToModel", { model });
+  };
+
   const applyHint = blocked ? t("modelWidget.blocked") : undefined;
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1 }}>
@@ -169,12 +175,12 @@ export function ModelRoleEditor({
                     <RoleTag tag={row.tag} color={row.color} title={row.name} />
                   </button>
                   <span
-                    style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "2px 3px", minWidth: 0 }}
-                    title={`${modelDisplayName(modelOptions, row.current)} · ${levelTitle(row.current.level)}`}
-                    aria-label={`${row.name}: ${modelDisplayName(modelOptions, row.current)}, ${levelTitle(row.current.level)}`}
+                    style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "2px 3px", minWidth: 0, opacity: row.inherited ? 0.6 : 1 }}
+                    title={describeCurrent(row, " · ")}
+                    aria-label={`${row.name}: ${describeCurrent(row, ", ")}`}
                   >
                     <ModelIcons provider={row.current.provider} modelId={row.current.modelId} />
-                    <span className="role-widget-model">{modelDisplayName(modelOptions, row.current)}</span>
+                    <span className="role-widget-model" style={row.inherited ? { fontStyle: "italic" } : undefined}>{modelDisplayName(modelOptions, row.current)}</span>
                     <span style={{ display: "inline-flex", flexShrink: 0 }}><ThinkingGlyph level={row.current.level} /></span>
                   </span>
                   <span aria-hidden="true" style={{ color: "var(--text-dim)", fontSize: 12, textAlign: "center", visibility: changed ? "visible" : "hidden" }}>→</span>

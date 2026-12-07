@@ -38,6 +38,17 @@ test("the table lists each role once with its tag, and marks the role the chat r
   assert.match(html, /aria-label="default: Primary, Automatically select reasoning effort"/);
 });
 
+test("an unset role shows its fallback's model and names the role it falls back to", () => {
+  const tiny = { ...view("tiny", "small"), resolved: undefined, fallback: { role: "smol", model: { provider: "acme", modelId: "small" }, priorityChain: [] } };
+  const withTiny = [...views, tiny];
+  const ctx = { views: withTiny, rows: buildRoleRows(withTiny), snapshot: null, presets: [], activeRole: "default" };
+  const html = renderToStaticMarkup(React.createElement(I18nProvider, null, React.createElement(ModelRoleEditor, {
+    ctx, pending: NO_PENDING, onPending() {}, modelOptions, modelThinkingLevels: {}, applying: false, onApply() {}, onReset() {},
+  })));
+  assert.match(html, />TINY</);
+  assert.match(html, /aria-label="tiny: Not set — defaults to smol: Small, Automatically select reasoning effort"/);
+});
+
 test("a role nothing is pending for shows a dot, and a pending change shows its arrow and Apply enables", () => {
   const idle = render();
   assert.match(idle, />·</);

@@ -1,6 +1,6 @@
 /** Pure logic of the composer's preset widget: the role table's cells, the pending edits over them, and the command that applies them. */
 
-import type { ModelPresetView, ModelRoleAssignment } from "./api-types";
+import type { ModelPresetView, ModelRoleAssignment, ModelRoleModelRef } from "./api-types";
 
 export const THINKING_CHOICES = ["auto", "off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 export type ThinkingChoice = (typeof THINKING_CHOICES)[number];
@@ -35,6 +35,8 @@ export interface RoleRow {
   /** omp's theme token for the role, e.g. `warning`. */
   color?: string;
   current: RoleCell;
+  /** Set when the role has no selector and runs its fallback; `role` names the role it falls back to, when known. */
+  inherited?: { role?: string };
 }
 
 /** The role's `:level` suffix, or `auto` when its selector carries none. */
@@ -54,10 +56,8 @@ export function sameCell(a: RoleCell | null | undefined, b: RoleCell | null | un
   return a.provider === b.provider && a.modelId === b.modelId && a.level === b.level;
 }
 
-function cellOfView(view: ModelRoleAssignment): RoleCell | null {
-  const resolved = view.resolved;
-  if (!resolved) return null;
-  return { provider: resolved.provider, modelId: resolved.modelId, level: asThinkingChoice(resolved.thinkingLevel) ?? "auto" };
+function cellOfRef(ref: ModelRoleModelRef | undefined): RoleCell | null {
+  return ref ? { provider: ref.provider, modelId: ref.modelId, level: asThinkingChoice(ref.thinkingLevel) ?? "auto" } : null;
 }
 
 function cellOfPreset(preset: ModelPresetView, role: string): RoleCell | null {
@@ -69,17 +69,22 @@ function cellOfPreset(preset: ModelPresetView, role: string): RoleCell | null {
 
 /**
  * The widget's rows: omp's chat roles in omp's order, minus the hidden ones and
- * those with no model to show. `live` is what the chat runs on now, which is the
- * truth for its active role whatever the role's own selector resolves to.
+ * those with no model to show. An unset role shows the model its fallback runs.
+ * `live` is what the chat runs on now, which is the truth for its active role
+ * whatever the role's own selector resolves to.
  */
 export function buildRoleRows(views: readonly ModelRoleAssignment[], live?: { role: string | null; cell: RoleCell | null }): RoleRow[] {
   const rows: RoleRow[] = [];
   for (const view of views) {
     if (view.hidden || view.section !== "chat") continue;
-    const resolved = cellOfView(view);
+    const inherited = !view.selector;
+    const resolved = cellOfRef(inherited ? view.fallback?.model : view.resolved);
     const current = live?.cell && view.role === live.role ? live.cell : resolved;
     if (!current) continue;
-    rows.push({ role: view.role, tag: view.tag ?? view.role.toUpperCase(), name: view.name, ...(view.color ? { color: view.color } : {}), current });
+    rows.push({
+      role: view.role, tag: view.tag ?? view.role.toUpperCase(), name: view.name, ...(view.color ? { color: view.color } : {}), current,
+      ...(inherited ? { inherited: view.fallback?.role ? { role: view.fallback.role } : {} } : {}),
+    });
   }
   return rows;
 }
@@ -120,16 +125,19 @@ function pendingPreset(ctx: Pick<RoleEditContext, "presets">, pending: PendingRo
 
 /**
  * The role's pending cell: `undefined` when nothing is pending for it, `null`
- * when the pending change clears it.
+ * when the pending change clears it. A preset that leaves out a role the chat
+ * does not set changes nothing for it: the role keeps running its fallback.
  */
-export function selectedCell(ctx: Pick<RoleEditContext, "presets">, pending: PendingRoles, role: string): RoleCell | null | undefined {
+export function selectedCell(ctx: Pick<RoleEditContext, "presets" | "rows">, pending: PendingRoles, role: string): RoleCell | null | undefined {
   if (Object.hasOwn(pending.edits, role)) return pending.edits[role];
   const preset = pendingPreset(ctx, pending);
-  return preset ? cellOfPreset(preset, role) : undefined;
+  if (!preset) return undefined;
+  const cell = cellOfPreset(preset, role);
+  return cell === null && ctx.rows.find((row) => row.role === role)?.inherited ? undefined : cell;
 }
 
 /** The selected cell when it differs from what the role runs now, else `undefined`. */
-export function changedCell(ctx: Pick<RoleEditContext, "presets">, pending: PendingRoles, row: RoleRow): RoleCell | null | undefined {
+export function changedCell(ctx: Pick<RoleEditContext, "presets" | "rows">, pending: PendingRoles, row: RoleRow): RoleCell | null | undefined {
   const selected = selectedCell(ctx, pending, row.role);
   return selected === undefined || sameCell(selected, row.current) ? undefined : selected;
 }
@@ -141,8 +149,8 @@ export function choosePreset(pending: PendingRoles, name: string): PendingRoles 
 
 /** Sets a role's pending cell; one equal to what the role would be without the edit leaves no edit. */
 export function editRole(ctx: RoleEditContext, pending: PendingRoles, role: string, cell: RoleCell): PendingRoles {
-  const preset = pendingPreset(ctx, pending);
-  const base = preset ? cellOfPreset(preset, role) : ctx.rows.find((row) => row.role === role)?.current ?? null;
+  const without = selectedCell(ctx, { ...pending, edits: {} }, role);
+  const base = without === undefined ? ctx.rows.find((row) => row.role === role)?.current ?? null : without;
   const edits = { ...pending.edits };
   if (sameCell(cell, base)) delete edits[role];
   else edits[role] = cell;
