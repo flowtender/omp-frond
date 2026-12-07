@@ -58,8 +58,8 @@ import { type ModelOption } from "./ModelOptionList";
 import { ModelPresetSwitcher } from "./ModelPresetSwitcher";
 import { PromptCacheIndicator } from "./PromptCacheIndicator";
 import type { PromptCacheReport } from "@/lib/prompt-cache-shared";
-import { ProviderUsageBar, ProviderUsageBars, ProviderUsageCompact, providerUsageTooltipParts } from "./ProviderUsageStats";
-import type { ProviderUsageSummary } from "@/lib/provider-usage-types";
+import { PinnedProviderUsage, ProviderUsageBar, ProviderUsageBars, ProviderUsageCompact, providerUsageTooltipParts } from "./ProviderUsageStats";
+import type { ProviderUsageOverview, ProviderUsageSummary } from "@/lib/provider-usage-types";
 import { useUsageDisplaySettings } from "@/hooks/useUsageDisplay";
 
 export { filterModelOptions } from "./ModelOptionList";
@@ -129,8 +129,8 @@ interface Props {
   contextUsage?: ContextUsage | null;
   /** The session's prompt-cache status, for the marker beside the context meter. */
   promptCache?: PromptCacheReport | null;
-  /** The account's subscription usage, shown beside the context meter when the usage display settings place it there. */
-  providerUsage?: ProviderUsageSummary | null;
+  /** Subscription usage of the active account and of every other provider: the active one sits beside the context meter and pinned ones after it when the usage display settings place them there, and the model picker shows each provider's. */
+  providerUsage?: ProviderUsageOverview;
   /** Files picked with the attach button, handled like files dropped onto the chat. Without it the button takes images only. */
   onAttachFiles?: (files: File[]) => void;
 }
@@ -697,6 +697,8 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
   const isMobile = useIsMobile();
   const usageDisplay = useUsageDisplaySettings();
   const renderNow = Date.now();
+  const activeUsage = providerUsage?.active ?? null;
+  const pinnedUsage = providerUsage?.others.filter((usage) => usageDisplay.pinnedProviders.includes(usage.provider)) ?? [];
   const enterSendMode = useEnterSendMode();
   const [value, setValue] = useState(() => (draftKey ? getDraft(draftKey)?.value ?? "" : ""));
 
@@ -2594,6 +2596,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                 disabled={isStreaming}
                 busy={modelSwitching === true}
                 onApply={onApplyModelRoles}
+                providerUsage={providerUsage}
                 openRequest={modelWidgetOpenRequest}
               />
             )}
@@ -2602,13 +2605,16 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
           <div className="chat-controls-meter">
             {usageDisplay.contextPlacement === "composer" && (
               <ContextUsageMeter usage={contextUsage} t={t} now={renderNow}
-                stackedUsage={usageDisplay.usagePlacement === "composer" && usageDisplay.usageStyle === "bars" ? providerUsage : null} />
+                stackedUsage={usageDisplay.usagePlacement === "composer" && usageDisplay.usageStyle === "bars" ? activeUsage : null} />
             )}
-            {providerUsage && usageDisplay.usagePlacement === "composer" && (usageDisplay.usageStyle === "text"
-              ? <ProviderUsageCompact usage={providerUsage} mobile={isMobile} now={renderNow} />
+            {activeUsage && usageDisplay.usagePlacement === "composer" && (usageDisplay.usageStyle === "text"
+              ? <ProviderUsageCompact usage={activeUsage} mobile={isMobile} now={renderNow} />
               : usageDisplay.contextPlacement !== "composer" && (
-                <span title={providerUsageTooltipParts(providerUsage, t, renderNow).join("  |  ")}><ProviderUsageBars usage={providerUsage} now={renderNow} /></span>
+                <span title={providerUsageTooltipParts(activeUsage, t, renderNow).join("  |  ")}><ProviderUsageBars usage={activeUsage} now={renderNow} /></span>
               ))}
+            {usageDisplay.usagePlacement === "composer" && pinnedUsage.map((usage) => (
+              <PinnedProviderUsage key={usage.provider} usage={usage} usageStyle={usageDisplay.usageStyle} mobile={isMobile} now={renderNow} t={t} />
+            ))}
             <PromptCacheIndicator report={promptCache} />
           </div>
           {/* RIGHT: Stop (streaming), then compact and sound; the last two wait behind "more" when the row is too narrow */}

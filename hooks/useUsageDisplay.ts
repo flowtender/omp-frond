@@ -1,4 +1,4 @@
-/** Per-browser settings for how subscription usage is drawn and where it and context usage appear. */
+/** Per-browser settings for how subscription usage is drawn, where it and context usage appear, and which other providers stay shown. */
 
 import { createLocalSettingsStore } from "./createLocalSettingsStore";
 
@@ -12,9 +12,11 @@ export interface UsageDisplaySettings {
   usageStyle: UsageStyle;
   usagePlacement: UsagePlacement;
   contextPlacement: UsagePlacement;
+  /** Providers whose usage shows beside the active model's, whichever model is active. */
+  pinnedProviders: string[];
 }
 
-const DEFAULTS: UsageDisplaySettings = { usageStyle: "bars", usagePlacement: "composer", contextPlacement: "composer" };
+const DEFAULTS: UsageDisplaySettings = { usageStyle: "bars", usagePlacement: "composer", contextPlacement: "composer", pinnedProviders: [] };
 
 function pick<T extends string>(options: readonly T[], value: unknown, fallback: T): T {
   return options.includes(value as T) ? value as T : fallback;
@@ -26,6 +28,9 @@ function parse(raw: string | null): UsageDisplaySettings {
     usageStyle: pick(USAGE_STYLES, stored.usageStyle, DEFAULTS.usageStyle),
     usagePlacement: pick(USAGE_PLACEMENTS, stored.usagePlacement, DEFAULTS.usagePlacement),
     contextPlacement: pick(USAGE_PLACEMENTS, stored.contextPlacement, DEFAULTS.contextPlacement),
+    pinnedProviders: Array.isArray(stored.pinnedProviders)
+      ? stored.pinnedProviders.filter((provider): provider is string => typeof provider === "string")
+      : DEFAULTS.pinnedProviders,
   };
 }
 

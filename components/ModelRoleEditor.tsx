@@ -4,6 +4,7 @@
 
 import { Fragment, useState, type ReactNode } from "react";
 import type { ModelPresetView } from "@/lib/api-types";
+import type { ProviderUsageOverview } from "@/lib/provider-usage-types";
 import {
   buildApplication,
   changedCell,
@@ -54,13 +55,15 @@ interface ModelRoleEditorProps {
   modelThinkingLevels: Record<string, string[]>;
   defaultModel?: { provider: string; modelId: string } | null;
   onSetDefaultModel?: (provider: string, modelId: string) => void;
+  /** Subscription usage the model list shows beside each provider. */
+  providerUsage?: ProviderUsageOverview;
   applying: boolean;
   onApply: () => void;
   onReset: () => void;
 }
 
 export function ModelRoleEditor({
-  ctx, pending, onPending, modelOptions, modelThinkingLevels, defaultModel, onSetDefaultModel, applying, onApply, onReset,
+  ctx, pending, onPending, modelOptions, modelThinkingLevels, defaultModel, onSetDefaultModel, providerUsage, applying, onApply, onReset,
 }: ModelRoleEditorProps) {
   const { t } = useI18n();
   const [choosing, setChoosing] = useState<string | null>(null);
@@ -91,6 +94,7 @@ export function ModelRoleEditor({
           value={shown ? { provider: shown.provider, modelId: shown.modelId } : null}
           defaultValue={defaultModel}
           onSetDefault={onSetDefaultModel ? (option) => onSetDefaultModel(option.provider, option.modelId) : undefined}
+          providerUsage={providerUsage}
           onChoose={(option) => {
             const level = clampLevel(shown?.level ?? "auto", levelsOf({ provider: option.provider, modelId: option.modelId }));
             onPending(editRole(ctx, pending, choosing, { provider: option.provider, modelId: option.modelId, level }));

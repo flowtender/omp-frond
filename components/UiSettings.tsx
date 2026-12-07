@@ -23,6 +23,7 @@ import { useChatScrollMode, setChatScrollMode } from "@/hooks/useChatScrollMode"
 import { useStickyPrompt, setStickyPrompt } from "@/hooks/useStickyPrompt";
 import { useShowCostWithUsage, setShowCostWithUsage } from "@/hooks/useShowCostWithUsage";
 import { setUsageDisplaySettings, USAGE_PLACEMENTS, USAGE_STYLES, useUsageDisplaySettings, type UsageDisplaySettings } from "@/hooks/useUsageDisplay";
+import { useProviderUsage } from "@/hooks/useProviderUsage";
 import { setCombineTokenInput, setTokenDisplay, TOKEN_DISPLAY_MODES, useCombineTokenInput, useTokenDisplay } from "@/hooks/useTokenDisplay";
 import { useFilesPlacement, setFilesPlacement } from "@/hooks/useFilesPlacement";
 import { headerLanguageSwitch, headerThemeSwitch } from "@/hooks/useHeaderControls";
@@ -92,7 +93,7 @@ function ExpansionSetting({ kind, label, modes, icon }: { kind: ExpansionKind; l
   return <ExpansionRow name={kind} icon={icon} label={t(label)} modes={modes} value={value} onSelect={(mode) => setExpansionPreference(kind, mode)} />;
 }
 
-function UsageDisplaySetting<K extends keyof UsageDisplaySettings>({ field, options }: { field: K; options: readonly UsageDisplaySettings[K][] }) {
+function UsageDisplaySetting<K extends Exclude<keyof UsageDisplaySettings, "pinnedProviders">>({ field, options }: { field: K; options: readonly UsageDisplaySettings[K][] }) {
   const { t } = useI18n();
   const value = useUsageDisplaySettings()[field];
   return (
@@ -104,6 +105,31 @@ function UsageDisplaySetting<K extends keyof UsageDisplaySettings>({ field, opti
             <input type="radio" name={`usage-display-${field}`} value={option} checked={value === option}
               onChange={() => setUsageDisplaySettings({ [field]: option } as Partial<UsageDisplaySettings>)} className="sr-only" />
             <span className="settings-send-mode-label">{t(`settings.usageDisplay.option.${option}`)}</span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Toggles for every provider that reports a quota, and any already pinned, whose usage stays shown beside the active model's. */
+function PinnedProvidersSetting() {
+  const { t } = useI18n();
+  const { pinnedProviders } = useUsageDisplaySettings();
+  const { others } = useProviderUsage(null, undefined);
+  const providers = [...new Set([...others.map((usage) => usage.provider), ...pinnedProviders])].sort();
+  if (providers.length === 0) return null;
+  return (
+    <div className="settings-chat-option settings-chat-switch-option" role="group" aria-label={t("settings.usageDisplay.pinnedProviders")}>
+      <span>{t("settings.usageDisplay.pinnedProviders")}</span>
+      <div className="settings-send-mode-options">
+        {providers.map((provider) => (
+          <label key={provider} className="settings-send-mode-option">
+            <input type="checkbox" checked={pinnedProviders.includes(provider)} className="sr-only"
+              onChange={(event) => setUsageDisplaySettings({
+                pinnedProviders: event.target.checked ? [...pinnedProviders, provider] : pinnedProviders.filter((pinned) => pinned !== provider),
+              })} />
+            <span className="settings-send-mode-label">{provider}</span>
           </label>
         ))}
       </div>
@@ -563,6 +589,7 @@ export function UiSettings({ quoteSelectionEnabled, onQuoteSelectionChange, tool
           <UsageDisplaySetting field="usageStyle" options={USAGE_STYLES} />
           <UsageDisplaySetting field="usagePlacement" options={USAGE_PLACEMENTS} />
           <UsageDisplaySetting field="contextPlacement" options={USAGE_PLACEMENTS} />
+          <PinnedProvidersSetting />
         </div>
         <p id="settings-chat-scroll-anchor-description" className="settings-general-description">{t("settings.chatScrollAnchorDescription")}</p>
         <p id="settings-sticky-prompt-description" className="settings-general-description">{t("settings.stickyPromptDescription")}</p>

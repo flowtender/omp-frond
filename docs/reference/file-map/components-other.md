@@ -17,6 +17,8 @@ components/PiWebTitle.tsx              A clickable sidebar brand that scrambles 
 components/PlugGlyph.tsx               Renders an SVG plug icon path for React components needing a power or connection glyph.
 components/PromptCacheLossDialog.tsx   Asks before a model/thinking/reload change discards a warm prompt cache.
 components/PromptEditorDialog.tsx      Asks the Prompts editor's two questions, force-saving over a changed file and saving a blank base prompt, as a dialog above Settings.
+components/ProviderIcon.tsx            Maps model provider IDs to brand icons and renders each as an SVG, with an initials badge for unknown providers.
+components/ProviderPreferences.tsx     Settings › Models: reads and writes the provider off switch and order, and draws the switch bar above a provider's detail.
 components/RoleTag.tsx                 Renders a model role's tag in the colour omp's theme gives the role.
 components/SelectorRow.tsx             A menu row component that selects on click and shows a default-marker star or a hover-revealed save-as-default button in its right gutter.
 components/SessionTree.tsx             Virtualizes the sidebar's project groups, pinned sessions, archive link, and rows of the archive and active views.

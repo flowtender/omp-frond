@@ -1,27 +1,27 @@
 "use client";
 
-/** A React hook that polls the server each minute for the subscription usage report of the active model's provider account. */
+/** A React hook that polls the server each minute for the subscription usage of the active model's provider account and of every other provider account. */
 
 import { useEffect, useState } from "react";
-import type { ProviderUsageSummary } from "@/lib/provider-usage-types";
+import { NO_PROVIDER_USAGE, type ProviderUsageOverview } from "@/lib/provider-usage-types";
 
 // The server answers from omp's five-minute report cache, so a minute keeps
 // the countdowns fresh without reaching the provider more often than omp does.
 const POLL_INTERVAL_MS = 60_000;
 
-/** Subscription usage for the account behind `model`, or null when it has none. */
+/** Subscription usage for the account behind `model` and for every other provider; without a model, only the others. */
 export function useProviderUsage(
   model: { provider: string; modelId: string } | null,
   sessionId: string | undefined,
-): ProviderUsageSummary | null {
-  const [usage, setUsage] = useState<ProviderUsageSummary | null>(null);
+): ProviderUsageOverview {
+  const [usage, setUsage] = useState<ProviderUsageOverview>(NO_PROVIDER_USAGE);
   const provider = model?.provider;
   const modelId = model?.modelId;
 
   useEffect(() => {
-    setUsage(null);
-    if (!provider) return;
-    const query = new URLSearchParams({ provider });
+    setUsage(NO_PROVIDER_USAGE);
+    const query = new URLSearchParams();
+    if (provider) query.set("provider", provider);
     if (modelId) query.set("model", modelId);
     if (sessionId) query.set("session", sessionId);
     let controller: AbortController | null = null;
@@ -32,8 +32,7 @@ export function useProviderUsage(
       try {
         const res = await fetch(`/api/provider-usage?${query}`, { signal: controller.signal });
         if (!res.ok) return;
-        const body = await res.json() as { usage: ProviderUsageSummary | null };
-        setUsage(body.usage);
+        setUsage(await res.json() as ProviderUsageOverview);
       } catch {
         // Usage is advisory: keep the last report until the next poll.
       }

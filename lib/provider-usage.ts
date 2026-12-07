@@ -1,10 +1,10 @@
-/** Reduces omp's cached usage reports to the 5h and 7d windows and saved resets for one provider, model and account. */
+/** Reduces omp's cached usage reports to the 5h and 7d windows and saved resets per provider, model and account. */
 
 import type { OAuthAccountIdentity, UsageLimit, UsageReport } from "@oh-my-pi/pi-ai";
 import { limitMatchesActiveAccount, reportMatchesActiveAccount } from "@oh-my-pi/pi-coding-agent/slash-commands/helpers/active-oauth-account";
 import { bankedResetCreditExpiryMs, summarizeUsageResetCredits } from "@oh-my-pi/pi-coding-agent/session/usage-display";
 import { getOmpRuntime } from "./omp-runtime";
-import type { ProviderUsageResets, ProviderUsageSummary, ProviderUsageWindow, ProviderUsageWindowId } from "./provider-usage-types";
+import { NO_PROVIDER_USAGE, type ProviderUsageOverview, type ProviderUsageResets, type ProviderUsageSummary, type ProviderUsageWindow, type ProviderUsageWindowId } from "./provider-usage-types";
 
 export interface ProviderUsageContext {
   provider: string;
@@ -107,16 +107,34 @@ export function summarizeProviderUsage(
   };
 }
 
-/** Usage for the account a session's provider runs on, from omp's cached reports. */
-export async function fetchProviderUsage(
-  provider: string,
+/**
+ * The active provider's usage scoped to its model, and every other provider's
+ * provider-wide usage, each for the account `identityOf` names; others sort by id.
+ */
+export function summarizeProviderUsageOverview(
+  reports: readonly UsageReport[],
+  active: { provider?: string; modelId?: string },
+  identityOf: (provider: string) => OAuthAccountIdentity | undefined,
+  nowMs = Date.now(),
+): ProviderUsageOverview {
+  const summarize = (provider: string, modelId?: string) => summarizeProviderUsage(reports, { provider, modelId, identity: identityOf(provider) }, nowMs);
+  const others = [...new Set(reports.map((report) => report.provider))]
+    .filter((provider) => provider !== active.provider)
+    .sort()
+    .map((provider) => summarize(provider))
+    .filter((summary): summary is ProviderUsageSummary => summary !== null);
+  return { active: active.provider ? summarize(active.provider, active.modelId) : null, others };
+}
+
+/** Usage for every provider account a session would run on, from omp's cached reports. */
+export async function fetchProviderUsageOverview(
+  provider: string | undefined,
   modelId: string | undefined,
   sessionId: string | undefined,
   signal?: AbortSignal,
-): Promise<ProviderUsageSummary | null> {
+): Promise<ProviderUsageOverview> {
   const { authStorage } = await getOmpRuntime();
   const reports = await authStorage.usage.reports({ signal });
-  if (!reports) return null;
-  const identity = authStorage.oauth.identity(provider, sessionId);
-  return summarizeProviderUsage(reports, { provider, modelId, identity });
+  if (!reports) return NO_PROVIDER_USAGE;
+  return summarizeProviderUsageOverview(reports, { provider, modelId }, (candidate) => authStorage.oauth.identity(candidate, sessionId));
 }

@@ -50,7 +50,7 @@ import { useProviderUsage } from "@/hooks/useProviderUsage";
 import { useShowCostWithUsage } from "@/hooks/useShowCostWithUsage";
 import { useTokenDisplay } from "@/hooks/useTokenDisplay";
 import { FlowWidthContext, useObservedFlowWidth } from "@/hooks/useFlowWidth";
-import type { ProviderUsageSummary } from "@/lib/provider-usage-types";
+import { NO_PROVIDER_USAGE, type ProviderUsageOverview } from "@/lib/provider-usage-types";
 import { selectHasStreamingContent, selectIsStreaming, selectStreamingOnlyThinking, useStreamingSelector } from "@/hooks/useStreamingSelector";
 import { useDragDrop } from "@/hooks/useDragDrop";
 import { useIsMobile } from "@/hooks/useIsMobile";
@@ -115,8 +115,8 @@ interface Props {
   /** Starts a new chat in the active project for `/new`; false when there is none. */
   onStartNewChat?: () => boolean;
   onContextUsageChange?: (usage: { percent: number | null; contextWindow: number; tokens: number | null } | null) => void;
-  /** Subscription usage of the account behind the current model; null hides it and keeps cost visible. */
-  onProviderUsageChange?: (usage: ProviderUsageSummary | null) => void;
+  /** Subscription usage of the account behind the current model and of every other provider; no active usage keeps cost visible. */
+  onProviderUsageChange?: (usage: ProviderUsageOverview) => void;
   onOpenFile?: (filePath: string, page?: number) => void;
   /** Files dropped onto the chat were written into the working directory. */
   onFilesUploaded?: () => void;
@@ -900,11 +900,11 @@ export function ChatWindow({ openingId, session, searchTarget, onSearchTargetHan
   // Subscription usage replaces cost in the top bar and the per-request lines, unless the user keeps cost.
   const providerUsage = useProviderUsage(displayModelValue, session?.id);
   const showCostWithUsage = useShowCostWithUsage();
-  const hideCost = providerUsage !== null && !showCostWithUsage;
+  const hideCost = providerUsage.active !== null && !showCostWithUsage;
   useEffect(() => {
     onProviderUsageChange?.(providerUsage);
   }, [providerUsage, onProviderUsageChange]);
-  useEffect(() => () => { onProviderUsageChange?.(null); }, [onProviderUsageChange]);
+  useEffect(() => () => { onProviderUsageChange?.(NO_PROVIDER_USAGE); }, [onProviderUsageChange]);
   useEffect(() => {
     onSubagentsChange?.(subagents);
   }, [onSubagentsChange, subagents]);

@@ -1,9 +1,11 @@
 "use client";
 
-/** Renders provider usage windows and free-reset counts as compact text or stacked bars, tooltip lines, and popover rows. */
+/** Renders provider usage windows and free-reset counts as compact text or stacked bars, pinned-provider readouts, tooltip lines, and popover rows. */
 
+import type { UsageStyle } from "@/hooks/useUsageDisplay";
 import type { ProviderUsageSummary, ProviderUsageWindow } from "@/lib/provider-usage-types";
 import { formatResetCountdown, usageLevelColor } from "@/lib/session-stats-format";
+import { ProviderIcon } from "./ProviderIcon";
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
@@ -50,15 +52,15 @@ export function ProviderUsageBars({ usage, now }: { usage: ProviderUsageSummary;
   );
 }
 
-/** The stats bar's compact readout: `5h 36% 4h · 7d 19% 5d ↺1`. */
-export function ProviderUsageCompact({ usage, mobile, now }: { usage: ProviderUsageSummary; mobile: boolean; now: number }) {
+/** The stats bar's compact readout: `5h 36% 4h · 7d 19% 5d ↺1`; countdowns need `now` and are left out on mobile. */
+export function ProviderUsageCompact({ usage, mobile, now }: { usage: ProviderUsageSummary; mobile: boolean; now?: number }) {
   return (
     <>
       {windowsOf(usage).map((window) => (
         <span key={window.id} style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0, color: usageLevelColor(percentOf(window)) }}>
           <span style={{ color: "var(--text-dim)" }}>{window.id}</span>
           {`${percentOf(window)}%`}
-          {!mobile && window.resetsAt !== undefined && (
+          {!mobile && now !== undefined && window.resetsAt !== undefined && (
             <span style={{ color: "var(--text-dim)" }}>{formatResetCountdown(window.resetsAt - now, true)}</span>
           )}
         </span>
@@ -77,7 +79,26 @@ export function providerUsageTooltipParts(usage: ProviderUsageSummary, t: Transl
   return parts;
 }
 
-/** Rows for the Tokens section of the session popover. */
+/** A pinned provider's readout beside the active model's: its icon, then bars or the compact text. */
+export function PinnedProviderUsage({ usage, usageStyle, mobile, now, t }: {
+  usage: ProviderUsageSummary;
+  usageStyle: UsageStyle;
+  mobile: boolean;
+  now: number;
+  t: Translate;
+}) {
+  return (
+    <span title={[usage.provider, ...providerUsageTooltipParts(usage, t, now)].join("  |  ")}
+      style={{ display: "flex", alignItems: "center", gap: "inherit", flexShrink: 0 }}>
+      <ProviderIcon id={usage.provider} size={12} />
+      {usageStyle === "bars"
+        ? <><ProviderUsageBars usage={usage} now={now} /><ResetCount usage={usage} /></>
+        : <ProviderUsageCompact usage={usage} mobile={mobile} now={now} />}
+    </span>
+  );
+}
+
+/** Rows for a provider's block in the Usage column of the session popover. */
 export function providerUsageRows(usage: ProviderUsageSummary, t: Translate, locale: string, now: number): string[][] {
   const rows = windowsOf(usage).map((window) => [
     window.id,

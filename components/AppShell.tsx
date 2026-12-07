@@ -2,7 +2,7 @@
 
 /** Layout + URL state + tab management. */
 
-import { useState, useCallback, useRef, useEffect, useLayoutEffect } from "react";
+import { Fragment, useState, useCallback, useRef, useEffect, useLayoutEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useGlobalKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { SessionSidebar, type SelectSessionOptions, type SessionSidebarControl } from "./SessionSidebar";
@@ -82,8 +82,8 @@ import type { AgentEndInfo, NewSessionChoices } from "@/hooks/useAgentSession";
 import type { SessionStatsInfo, ToolEntry } from "@/lib/omp-types";
 import { formatActiveDuration, formatCompactCount, formatCostShort, usageLevelColor } from "@/lib/session-stats-format";
 import { creditRows, editRejectionsValue, routedModelsValue, sessionBuildRows } from "@/lib/session-info-view";
-import type { ProviderUsageSummary } from "@/lib/provider-usage-types";
-import { ProviderUsageBars, ProviderUsageCompact, ResetCount, providerUsageRows, providerUsageTooltipParts } from "./ProviderUsageStats";
+import { NO_PROVIDER_USAGE, type ProviderUsageOverview } from "@/lib/provider-usage-types";
+import { PinnedProviderUsage, ProviderUsageBars, ProviderUsageCompact, ResetCount, providerUsageRows, providerUsageTooltipParts } from "./ProviderUsageStats";
 import { useUsageDisplaySettings } from "@/hooks/useUsageDisplay";
 import type { FileViewerState } from "@/lib/file-viewer-state";
 
@@ -394,11 +394,11 @@ export function AppShell() {
   const handleContextUsageChange = useCallback((usage: { percent: number | null; contextWindow: number; tokens: number | null } | null) => {
     setContextUsage(usage);
   }, []);
-  // Subscription usage of the current model's account — populated by ChatWindow; replaces cost when present
-  const [providerUsage, setProviderUsage] = useState<ProviderUsageSummary | null>(null);
+  // Subscription usage of the current model's account and of every other provider — populated by ChatWindow; the active one replaces cost
+  const [providerUsage, setProviderUsage] = useState<ProviderUsageOverview>(NO_PROVIDER_USAGE);
   const showCostWithUsage = useShowCostWithUsage();
   const usageDisplay = useUsageDisplaySettings();
-  const hideCost = providerUsage !== null && !showCostWithUsage;
+  const hideCost = providerUsage.active !== null && !showCostWithUsage;
 
   // Single active panel — only one dropdown open at a time
   const [activeTopPanel, setActiveTopPanel] = useState<"branches" | "system" | "tools" | "mcp" | "session" | "language" | null>(null);
@@ -1842,18 +1842,28 @@ export function AppShell() {
       const percent = contextUsage.percent;
       tooltipParts.push(`context: ${percent !== null ? percent.toFixed(1) + "%" : "unknown"} of ${contextUsage.contextWindow.toLocaleString()} tokens`);
     }
-    if (providerUsage) tooltipParts.push(...providerUsageTooltipParts(providerUsage, translate, now));
+    if (providerUsage.active) tooltipParts.push(...providerUsageTooltipParts(providerUsage.active, translate, now));
     const tooltip = tooltipParts.join("  |  ");
-    const headerUsage = providerUsage && usageDisplay.usagePlacement === "header" ? providerUsage : null;
-    const usageReadout = headerUsage && (usageDisplay.usageStyle === "bars"
-      ? <><ProviderUsageBars usage={headerUsage} now={now} /><ResetCount usage={headerUsage} /></>
-      : <ProviderUsageCompact usage={headerUsage} mobile={mobile} now={now} />);
+    const usageInHeader = usageDisplay.usagePlacement === "header";
+    const headerUsage = usageInHeader ? providerUsage.active : null;
+    const headerPinned = usageInHeader ? providerUsage.others.filter((usage) => usageDisplay.pinnedProviders.includes(usage.provider)) : [];
+    const usageReadout = (
+      <>
+        {headerUsage && (usageDisplay.usageStyle === "bars"
+          ? <><ProviderUsageBars usage={headerUsage} now={now} /><ResetCount usage={headerUsage} /></>
+          : <ProviderUsageCompact usage={headerUsage} mobile={mobile} now={now} />)}
+        {headerPinned.map((usage) => (
+          <PinnedProviderUsage key={usage.provider} usage={usage} usageStyle={usageDisplay.usageStyle} mobile={mobile} now={now} t={translate} />
+        ))}
+      </>
+    );
     const covered = mobile && isNarrowMobile && mobileToolbarMoreOpen;
     const hasMobileValues = Boolean(
       (tokens && (tokens.input > 0 || tokens.output > 0))
       || costText
       || mobileContextText
-      || headerUsage,
+      || headerUsage
+      || headerPinned.length > 0,
     );
 
     return (
@@ -2647,7 +2657,14 @@ export function AppShell() {
                          {section(translate("session.messages"), messageRows)}
                          <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? 16 : 20, minWidth: 0 }}>
                            {section(translate("session.tokens"), [...tokenRows, ...extraTokenRows], "right", true)}
-                           {providerUsage && section(translate("providerUsage.usage"), providerUsageRows(providerUsage, translate, locale, Date.now()))}
+                           {[providerUsage.active, ...providerUsage.others].map((usage) => usage && (
+                             <Fragment key={usage.provider}>
+                               {section(
+                                 usage === providerUsage.active && providerUsage.others.length === 0 ? translate("providerUsage.usage") : translate("providerUsage.usageFor", { provider: usage.provider }),
+                                 providerUsageRows(usage, translate, locale, Date.now()),
+                               )}
+                             </Fragment>
+                           ))}
                            {details && details.promptCache.length > 0 && section(translate("session.promptCacheSection"), details.promptCache.map((row) => [row.label, row.value, row.tone ?? ""]))}
                            {creditRowsOfSession.length > 0 && section(translate("session.creditsSection"), creditRowsOfSession)}
                            {sessionInfoError && !sessionInfo && <div style={{ color: "var(--text-dim)", fontStyle: "italic" }}>{translate("session.detailsFailed", { error: sessionInfoError })}</div>}

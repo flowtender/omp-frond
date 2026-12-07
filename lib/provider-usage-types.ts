@@ -1,5 +1,6 @@
 // Client-safe shape of GET /api/provider-usage: the subscription quota of the
-// account behind the current session's model, as omp's status line shows it.
+// account behind the current session's model, as omp's status line shows it,
+// and of every other provider account that reports one.
 
 export type ProviderUsageWindowId = "5h" | "7d";
 
@@ -31,3 +32,12 @@ export interface ProviderUsageSummary {
   sevenDay?: ProviderUsageWindow;
   resets?: ProviderUsageResets;
 }
+
+export interface ProviderUsageOverview {
+  /** The active model's provider, scoped to that model; null when it reports no quota. */
+  active: ProviderUsageSummary | null;
+  /** Every other provider that reports a quota, provider-wide. */
+  others: ProviderUsageSummary[];
+}
+
+export const NO_PROVIDER_USAGE: ProviderUsageOverview = { active: null, others: [] };

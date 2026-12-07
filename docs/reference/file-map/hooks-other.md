@@ -15,7 +15,7 @@ hooks/useMcpOAuth.ts               Runs an MCP server's OAuth sign-in and sign-o
 hooks/useMobileCloseRequest.ts     React hook that wires the browser's CloseWatcher API so Android Back triggers an open surface's close handler without touching history.
 hooks/useModelPresets.ts           A React hook that loads omp's model presets for a working directory, re-reading them when the model configuration changes.
 hooks/usePopupPlacement.ts         React hook that tracks whether a popup anchored to an element opens above or below it, and how tall it may be.
-hooks/useProviderUsage.ts          A React hook that polls the server each minute for the subscription usage report of the active model's provider account.
+hooks/useProviderUsage.ts          A React hook that polls the server each minute for the subscription usage of the active model's provider account and of every other provider account.
 hooks/usePythonFormat.ts           A React hook module that stores the user's Python formatting preference in local storage, syncs it across browser tabs, and reports which formatters the server has installed.
 hooks/useScrollDebug.ts            Logs scroll faults to the console, with the code that last wrote the scroll offset, when `localStorage["omp-frond:scroll-debug"]` is "1".
 hooks/useScrollbarVisibility.ts    React hook that shows a scrollable element's scrollbar on hover or scroll and hides it after a short delay.

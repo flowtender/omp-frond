@@ -1,10 +1,12 @@
 "use client";
 
-/** A provider-grouped list of models with a filter box and a save-as-default star, for popups that pick a model. */
+/** A provider-grouped list of models with each provider's subscription usage, a filter box and a save-as-default star, for popups that pick a model. */
 
 import { useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import type { ProviderUsageOverview, ProviderUsageSummary } from "@/lib/provider-usage-types";
+import { ProviderUsageCompact } from "./ProviderUsageStats";
 import { SelectorRow } from "./SelectorRow";
 
 export interface ModelOption {
@@ -33,7 +35,7 @@ export function filterModelOptions(options: ModelOption[], query: string): Model
  * /model order (orderSelectorModels()); never re-sort them, or a models.json
  * provider loses the order its file gives.
  */
-export function ModelOptionList({ options, value, onChoose, defaultValue, onSetDefault }: {
+export function ModelOptionList({ options, value, onChoose, defaultValue, onSetDefault, providerUsage }: {
   options: ModelOption[];
   value?: { provider: string; modelId: string } | null;
   onChoose: (option: ModelOption) => void;
@@ -41,18 +43,21 @@ export function ModelOptionList({ options, value, onChoose, defaultValue, onSetD
   defaultValue?: { provider: string; modelId: string } | null;
   /** Shows a star on every row that saves it as the default. */
   onSetDefault?: (option: ModelOption) => void;
+  /** Subscription usage shown beside each provider's heading. */
+  providerUsage?: ProviderUsageOverview;
 }) {
   const { t } = useI18n();
   const isMobile = useIsMobile();
   const [filter, setFilter] = useState("");
   const filteredOptions = filterModelOptions(options, filter);
   const showFilter = options.length > MODEL_FILTER_THRESHOLD;
-  const modelsByProvider: { provider: string; options: ModelOption[] }[] = [];
+  const usages = providerUsage ? [providerUsage.active, ...providerUsage.others] : [];
+  const modelsByProvider: { provider: string; options: ModelOption[]; usage?: ProviderUsageSummary | null }[] = [];
 
   for (const option of filteredOptions) {
     const group = modelsByProvider.find((item) => item.provider === option.provider);
     if (group) group.options.push(option);
-    else modelsByProvider.push({ provider: option.provider, options: [option] });
+    else modelsByProvider.push({ provider: option.provider, options: [option], usage: usages.find((usage) => usage?.provider === option.provider) });
   }
 
   return (
@@ -94,8 +99,13 @@ export function ModelOptionList({ options, value, onChoose, defaultValue, onSetD
         ) : modelsByProvider.map((group, index) => (
           <div key={group.provider}>
             {modelsByProvider.length > 1 && (
-              <div style={{ padding: "6px 12px 4px", borderTop: index > 0 ? "1px solid var(--border)" : "none", color: "var(--text-dim)", fontSize: 10, fontWeight: 600, letterSpacing: 0, textTransform: "uppercase" }}>
-                {group.provider}
+              <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 12px 4px", borderTop: index > 0 ? "1px solid var(--border)" : "none", color: "var(--text-dim)", fontSize: 10 }}>
+                <span style={{ fontWeight: 600, letterSpacing: 0, textTransform: "uppercase" }}>{group.provider}</span>
+                {group.usage && (
+                  <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8, fontVariantNumeric: "tabular-nums" }}>
+                    <ProviderUsageCompact usage={group.usage} mobile />
+                  </span>
+                )}
               </div>
             )}
             {group.options.map((option) => (

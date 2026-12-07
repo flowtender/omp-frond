@@ -4,6 +4,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ModelPresetView, ModelRoleAssignment } from "@/lib/api-types";
+import type { ProviderUsageOverview } from "@/lib/provider-usage-types";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { usePopupPlacement } from "@/hooks/usePopupPlacement";
@@ -34,7 +35,7 @@ const PHONE_EDGE_PX = 8;
  */
 export function ModelPresetSwitcher({
   presets, views, snapshot, activeRole, model, thinkingLevel, effectiveThinkingLevel, modelOptions, modelThinkingLevels,
-  defaultModel, onSetDefaultModel, disabled, busy, onApply, openRequest,
+  defaultModel, onSetDefaultModel, disabled, busy, onApply, openRequest, providerUsage,
 }: {
   presets: ModelPresetView[];
   /** The roles the chat runs on, resolved. */
@@ -58,6 +59,8 @@ export function ModelPresetSwitcher({
   onApply: (application: RoleApplication) => Promise<boolean>;
   /** Opens the popup each time it grows, as the `/model` command asks. */
   openRequest: number;
+  /** Subscription usage the model list shows beside each provider. */
+  providerUsage?: ProviderUsageOverview;
 }) {
   const { t } = useI18n();
   const isMobile = useIsMobile();
@@ -215,6 +218,7 @@ export function ModelPresetSwitcher({
             modelThinkingLevels={modelThinkingLevels}
             defaultModel={defaultModel}
             onSetDefaultModel={onSetDefaultModel}
+            providerUsage={providerUsage}
             applying={applying}
             onApply={() => { void apply(); }}
             onReset={() => setPending(NO_PENDING)}
