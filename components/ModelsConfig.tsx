@@ -116,6 +116,7 @@ interface ProviderEntry {
   baseUrl?: string;
   api?: string;
   apiKey?: string;
+  auth?: "apiKey" | "none" | "oauth";
   headers?: Record<string, string>;
   compat?: Record<string, unknown>;
   models?: ModelEntry[];
@@ -339,13 +340,14 @@ function ProviderDetail({ name, editingName, provider, onChange, onEditingNameCh
   const discoveryRequestIdRef = useRef(0);
   const selectShownRef = useRef<HTMLInputElement>(null);
   const set = <K extends keyof ProviderEntry>(k: K, v: ProviderEntry[K]) => onChange({ ...provider, [k]: v });
+  const noAuthentication = provider.auth === "none";
 
   useEffect(() => {
     discoveryRequestIdRef.current += 1;
     setDiscoveryState({ phase: "idle" });
     setDiscoveryQuery("");
     setSelectedModelIds([]);
-  }, [name, provider.baseUrl, provider.api, provider.apiKey]);
+  }, [name, provider.baseUrl, provider.api, provider.apiKey, provider.auth]);
 
   const handleDiscoverModels = useCallback(async () => {
     if (discoveryState.phase === "loading") return;
@@ -443,10 +445,18 @@ function ProviderDetail({ name, editingName, provider, onChange, onEditingNameCh
           placeholder="https://api.example.com/v1" mono />
       </Field>
 
-      <Field label="API Key">
-        <SecretTextInput value={provider.apiKey ?? ""} onChange={(v) => set("apiKey", v || undefined)}
-          placeholder={t("models.apiKeyPlaceholder")} mono />
+      <Field label={t("models.authentication")}>
+        <Check label={t("models.noAuthentication")} checked={noAuthentication} onChange={(checked) => {
+          if (checked) onChange({ ...provider, auth: "none", apiKey: undefined });
+          else set("auth", undefined);
+        }} />
       </Field>
+      {!noAuthentication && (
+        <Field label="API Key">
+          <SecretTextInput value={provider.apiKey ?? ""} onChange={(v) => set("apiKey", v || undefined)}
+            placeholder={t("models.apiKeyPlaceholder")} mono />
+        </Field>
+      )}
 
       <Field label="API">
         <Select value={provider.api ?? ""} onChange={(v) => set("api", v || undefined)} options={API_OPTIONS} />
