@@ -8,7 +8,7 @@ interface TodoCall {
   task?: string | string[];
   phase?: string;
   items?: string[];
-  list?: { phase?: string }[];
+  list?: unknown;
   ops?: TodoCall[];
 }
 
@@ -21,8 +21,16 @@ function taskCount(count: number, t: Translate): string {
 function opTitle(call: TodoCall, t: Translate): string {
   const verb = call.op ?? "";
   if (verb === "init") {
-    if (!call.list?.length) return taskCount(strings(call.items).length, t);
-    return call.list.map((entry) => entry.phase).filter(Boolean).join(", ");
+    let phases = "";
+    if (Array.isArray(call.list)) {
+      for (const entry of call.list) {
+        const phase: unknown = entry?.phase;
+        if (typeof phase === "string" && phase !== "") {
+          phases = phases ? `${phases}, ${phase}` : phase;
+        }
+      }
+    }
+    return phases || taskCount(strings(call.items).length, t);
   }
   const named = strings(call.task ?? call.items);
   if (verb === "done" && named.length > 0) return named.map((name) => `✓\u00a0${name}`).join(" · ");
