@@ -263,6 +263,10 @@ bun run lint
 bun run test
 ```
 
+`bun run typecheck` generates Next.js route types and checks the project with
+TypeScript 7. ESLint uses the TypeScript 6 compiler API; Next.js also resolves
+that compatibility package for its separate production build check.
+
 For a local production preview, set `OMP_FROND_DIST_DIR=.next-production` in
 `.env.production.local`, then run `bun run build && bun run start`. Stop the
 previous preview before rebuilding, and keep `.next-production/` between
