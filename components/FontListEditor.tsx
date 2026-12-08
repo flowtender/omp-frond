@@ -25,16 +25,16 @@ const GROUP_LABEL_KEYS: Record<FontOptionGroup, string> = {
 
 const NOTE_KEYS = { substituted: "settings.fontNoteSubstituted", missing: "settings.fontNoteMissing" } as const;
 
-type ChipAction = "up" | "down" | "remove";
+type ChipAction = "left" | "right" | "remove";
 
 function chipFamilyCss(kind: FontKind, chip: FontChip): string {
   return `${chip.generic ? chip.name : JSON.stringify(chip.name)}, var(--font-${kind}-default)`;
 }
 
-function ChevronIcon({ direction }: { direction: "up" | "down" }) {
+function ChevronIcon({ direction }: { direction: "left" | "right" }) {
   return (
     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={direction === "up" ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6"} />
+      <path d={direction === "left" ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"} />
     </svg>
   );
 }
@@ -126,10 +126,10 @@ export function FontListEditor({ kind, value, inputId, emptyText, onChange }: {
   };
 
   const onChipKeyDown = (event: KeyboardEvent<HTMLLIElement>, index: number) => {
-    if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+    if (event.altKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
       event.preventDefault();
-      const up = event.key === "ArrowUp";
-      move(index, up ? -1 : 1, up ? "up" : "down");
+      const left = event.key === "ArrowLeft";
+      move(index, left ? -1 : 1, left ? "left" : "right");
     } else if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
       remove(index);
@@ -151,24 +151,24 @@ export function FontListEditor({ kind, value, inputId, emptyText, onChange }: {
               <button
                 type="button"
                 className="settings-font-chip-button"
-                data-action="up"
-                title={t("settings.fontMoveUp", { name: chip.name })}
-                aria-label={t("settings.fontMoveUp", { name: chip.name })}
+                data-action="left"
+                title={t("settings.fontMoveLeft", { name: chip.name })}
+                aria-label={t("settings.fontMoveLeft", { name: chip.name })}
                 disabled={index === 0}
-                onClick={() => move(index, -1, "up")}
+                onClick={() => move(index, -1, "left")}
               >
-                <ChevronIcon direction="up" />
+                <ChevronIcon direction="left" />
               </button>
               <button
                 type="button"
                 className="settings-font-chip-button"
-                data-action="down"
-                title={t("settings.fontMoveDown", { name: chip.name })}
-                aria-label={t("settings.fontMoveDown", { name: chip.name })}
+                data-action="right"
+                title={t("settings.fontMoveRight", { name: chip.name })}
+                aria-label={t("settings.fontMoveRight", { name: chip.name })}
                 disabled={index === chips.length - 1}
-                onClick={() => move(index, 1, "down")}
+                onClick={() => move(index, 1, "right")}
               >
-                <ChevronIcon direction="down" />
+                <ChevronIcon direction="right" />
               </button>
               <button
                 type="button"
