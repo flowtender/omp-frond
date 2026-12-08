@@ -1212,6 +1212,39 @@ html[data-theme="dark"] .chat-content { --session-ink: var(--session-accent-dark
   white-space: nowrap;
 }
 
+.token-flow-prefill-counts > b { color: var(--text); white-space: nowrap; }
+
+.token-flow-prefill-progress { display: flex; align-items: center; gap: 4px; }
+.token-flow-prefill-progress > progress { width: 24px; height: 4px; accent-color: var(--accent); }
+.token-flow-prefill-details { position: absolute; inset: 0; pointer-events: none; }
+.token-flow-prefill-details > :is(summary, dl) { pointer-events: auto; }
+
+.token-flow-rate-input {
+  left: auto;
+  right: calc(43.75% - var(--token-flow-model-column) / 8);
+  transform: translate(50%, -50%);
+  cursor: pointer;
+  list-style: none;
+}
+
+.token-flow-rate-input::-webkit-details-marker { display: none; }
+
+.token-flow-prefill-details > dl {
+  position: absolute;
+  inset: calc(50% + 12px) 0 auto auto;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 3px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  box-shadow: 0 3px 12px #0003;
+}
+
+.token-flow-prefill-details dd { color: var(--text); text-align: end; }
+
 .token-flow-time {
   grid-area: 1 / 5;
   place-self: center end;

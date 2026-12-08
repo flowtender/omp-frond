@@ -44,6 +44,7 @@ lib/message-display.ts                  Provides the display helpers for assista
 lib/message-keys.ts                     Assigns stable React render keys to chat messages so unchanged messages stay mounted when the session file is reread.
 lib/patch.ts                            Parses unified diff text into split-view rows with line numbers, hunk gaps, and file paths, and renders single-column diffs for the UI.
 lib/project-tree.ts                     Projects the session tree into a shallow navigation structure for the client, pruning metadata-only branches and collapsing single-child chains.
+lib/prompt-prefill.ts                   Reads provider-reported prompt progress and final input timing from OpenAI-compatible stream frames.
 lib/row-expansion.ts                    Names the expansion state a transcript row renders in, so its measured height is stored per state, and signals when that state changes.
 lib/row-height-cache.ts                 Remembers the last measured height of each row of one transcript by render key, so a row that unmounts or scrolls away gets its real height back as a placeholder.
 lib/row-height-estimate.ts              Estimates the rendered height of a transcript row from its text and the column width, so a row that was never measured still gets a plausible placeholder.

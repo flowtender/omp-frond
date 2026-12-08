@@ -48,6 +48,7 @@ import {
   type StreamAction,
   type StreamingStore,
 } from "@/lib/streaming-message";
+import type { PromptPrefill } from "@/lib/prompt-prefill";
 import type { ContextUsage, GoalStatusInfo, SessionStatsInfo, SlashCommandInfo, ToolEntry } from "@/lib/omp-types";
 import type { ModelPresetView, ModelRoleAssignment } from "@/lib/api-types";
 import { chatModelRolesOf } from "@/lib/model-preset-client";
@@ -801,11 +802,12 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       opts.chatInputRef?.current?.rekeyDraft?.(identityDraftKeyRef.current, nextId);
     }
     contextRequestRef.current += 1;
+    if (sessionIdRef.current) dispatch({ type: "clear_prefills" });
     identityDraftKeyRef.current = nextId;
     sessionIdRef.current = nextId;
     if (eventSourceRef.current) eventSourceSessionIdRef.current = nextId;
     onSessionForked?.(nextId, runtimeId === null ? null : runtimeIdRef.current ?? undefined);
-  }, [closeEvents, onSessionForked, opts.chatInputRef]);
+  }, [closeEvents, dispatch, onSessionForked, opts.chatInputRef]);
 
   runtimeIdRef.onIdentity = (identity, request) => {
     if (!mountedRef.current || !sessionIdRef.current) return false;
@@ -2039,6 +2041,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         toolBatchRef.current.clear();
         if (agentRunningRef.current) setAgentPhase({ kind: "waiting_model" });
         break;
+      case "prompt_prefill":
+        if (agentRunningRef.current) streamingStore.dispatch({ type: "prompt_prefill", progress: event.progress as PromptPrefill | undefined });
+        break;
       case "message_start":
       case "message_update": {
         // Ignore streaming events arriving after this run already finished
@@ -2105,6 +2110,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           if (completed.role === "toolResult") setActiveToolResults((prev) => withoutLiveToolResult(prev, completed.toolCallId));
         }
         if (completed?.role === "assistant") {
+          if (event.promptPrefill && completed.timestamp !== undefined) {
+            streamingStore.dispatch({ type: "prefill_settled", timestamp: completed.timestamp, prefill: event.promptPrefill as PromptPrefill });
+          }
           dispatch({ type: "end" });
           setAgentPhase(null);
           const sid = sessionIdRef.current;
@@ -2304,7 +2312,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         setQueuedExtensionDialogs(typeof event.queued === "number" ? Math.max(0, event.queued) : 0);
         break;
     }
-  }, [addNotice, applyComposer, cancelEventStreamGrace, dispatch, handleExtensionUiRequest, isNew, loadSession, loadSettledPrompt, notifyPromptStage, onAgentEnd, onToolEnd, followSessionIdentity, followRuntimeState, refreshContextUsage, scheduleEventStreamClose, settleUiStage]);
+  }, [addNotice, applyComposer, cancelEventStreamGrace, dispatch, handleExtensionUiRequest, isNew, loadSession, loadSettledPrompt, notifyPromptStage, onAgentEnd, onToolEnd, followSessionIdentity, followRuntimeState, refreshContextUsage, scheduleEventStreamClose, settleUiStage, streamingStore]);
   handleAgentEventRef.current = handleAgentEvent;
 
   const handleSend = useCallback(async (message: string, images?: AttachedImage[]) => {

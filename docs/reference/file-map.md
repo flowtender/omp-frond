@@ -21,7 +21,7 @@ Most routes are served by the SDK worker and relayed by the web server; a few ar
 - [Settings panels](file-map/settings-panels.md), 22 files named, 10 by imports
 - [Session sidebar](file-map/sidebar.md), 17 files named, 10 by imports
 - [Subagents and background jobs](file-map/subagents.md), 9 files: omp's task tool runs subagents.
-- [Transcript rendering](file-map/transcript.md), 56 files named, 29 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
+- [Transcript rendering](file-map/transcript.md), 57 files named, 29 by imports: This page covers the display projection of a session, from history messages to rows and tool cards.
 
 ## Areas no reference doc covers
 

@@ -3,18 +3,20 @@
 import { useLayoutEffect, useMemo, type ComponentProps } from "react";
 import { TranscriptWaitForScrollContext } from "@/hooks/useChatAnimations";
 import { useI18n } from "@/hooks/useI18n";
-import { usePacedStreamingMessage } from "@/hooks/useStreamingSelector";
+import { usePacedStreamingMessage, useStreamingSelector } from "@/hooks/useStreamingSelector";
 import { buildChatTranscript } from "@/lib/chat-transcript";
 import type { DisplayOptions } from "@/lib/message-display";
 import { messageRenderKeys } from "@/lib/message-keys";
 import { noteStreamedBlocks } from "@/lib/stream-block-times";
-import type { StreamingStore } from "@/lib/streaming-message";
+import type { StreamingState, StreamingStore } from "@/lib/streaming-message";
 import type { AssistantMessage } from "@/lib/types";
 import { ChatTranscript } from "./ChatTranscript";
 
 const NO_ALIASES: ReadonlyMap<string, string> = new Map();
+const selectPromptPrefill = (state: StreamingState) => state.promptPrefill;
+const selectSettledPrefills = (state: StreamingState) => state.settledPrefills;
 
-type TranscriptProps = Omit<ComponentProps<typeof ChatTranscript>, "streamingIndex">;
+type TranscriptProps = Omit<ComponentProps<typeof ChatTranscript>, "streamingIndex" | "promptPrefill" | "settledPrefills">;
 
 /**
  * A chunk re-renders the transcript through here and nowhere above it. The streaming message takes the place the
@@ -35,6 +37,8 @@ export function StreamingTranscript({ store, onCommit, autoFollowPaused, waiting
   const { messages, transcript, entryIds, messageKeys, noticeVisibility, tokenDisplay } = props;
   const { t } = useI18n();
   const message = usePacedStreamingMessage(store);
+  const promptPrefill = useStreamingSelector(store, selectPromptPrefill);
+  const settledPrefills = useStreamingSelector(store, selectSettledPrefills);
   const last = messages.at(-1);
   const waitingMessage = useMemo<AssistantMessage>(() => ({
     role: "assistant",
@@ -62,7 +66,8 @@ export function StreamingTranscript({ store, onCommit, autoFollowPaused, waiting
 
   return (
     <TranscriptWaitForScrollContext value={!autoFollowPaused}>
-      <ChatTranscript {...props} {...live} streamingIndex={liveMessage ? messages.length : undefined} />
+      <ChatTranscript {...props} {...live} streamingIndex={liveMessage ? messages.length : undefined}
+        promptPrefill={promptPrefill} settledPrefills={settledPrefills} />
     </TranscriptWaitForScrollContext>
   );
 }

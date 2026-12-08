@@ -2,6 +2,7 @@
 
 import type { ClientAssistantMessageEvent } from "./agent-event-wire";
 import { normalizeStreamingToolCalls } from "./normalize";
+import type { PromptPrefill } from "./prompt-prefill";
 import type {
   AgentMessage,
   AssistantContentBlock,
@@ -13,6 +14,8 @@ export type { ClientAssistantMessageEvent } from "./agent-event-wire";
 export interface StreamingState {
   isStreaming: boolean;
   streamingMessage: AssistantMessage | null;
+  promptPrefill?: PromptPrefill;
+  settledPrefills?: ReadonlyMap<number, PromptPrefill>;
 }
 
 export type StreamAction =
@@ -20,6 +23,9 @@ export type StreamAction =
   | { type: "resume" }
   | { type: "snapshot"; message: AgentMessage }
   | { type: "delta"; event: ClientAssistantMessageEvent }
+  | { type: "prompt_prefill"; progress?: PromptPrefill }
+  | { type: "prefill_settled"; timestamp: number; prefill: PromptPrefill }
+  | { type: "clear_prefills" }
   | { type: "end" };
 
 export const INITIAL_STREAMING_STATE: StreamingState = {
@@ -40,6 +46,7 @@ function updateContentBlock(
   if (!nextBlock) return state;
   content[contentIndex] = nextBlock;
   return {
+    ...state,
     isStreaming: true,
     streamingMessage: { ...message, content },
   };
@@ -135,19 +142,28 @@ export function streamReducer(
 ): StreamingState {
   switch (action.type) {
     case "start":
-      return { isStreaming: true, streamingMessage: null };
+      return state.settledPrefills
+        ? { isStreaming: true, streamingMessage: null, settledPrefills: state.settledPrefills }
+        : { isStreaming: true, streamingMessage: null };
     case "resume":
       return { ...state, isStreaming: true };
     case "snapshot": {
       const message = normalizeStreamingToolCalls(action.message);
       return message.role === "assistant"
-        ? { isStreaming: true, streamingMessage: message }
+        ? { ...state, isStreaming: true, streamingMessage: message }
         : state;
     }
     case "delta":
       return applyDelta(state, action.event);
+    case "prompt_prefill":
+      return state.promptPrefill === action.progress ? state : { ...state, promptPrefill: action.progress };
+    case "prefill_settled":
+      return { ...state, settledPrefills: new Map(state.settledPrefills).set(action.timestamp, action.prefill) };
+    case "clear_prefills":
+      if (!state.settledPrefills && !state.promptPrefill) return state;
+      return { isStreaming: state.isStreaming, streamingMessage: state.streamingMessage };
     case "end":
-      return INITIAL_STREAMING_STATE;
+      return state.settledPrefills ? { ...INITIAL_STREAMING_STATE, settledPrefills: state.settledPrefills } : INITIAL_STREAMING_STATE;
     default:
       return state;
   }

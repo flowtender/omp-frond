@@ -455,6 +455,43 @@ test("renders one model row while awaiting the first assistant snapshot", () => 
   });
 });
 
+test("token flow displays cache-aware prompt progress and keeps final diagnostics through a history refresh", () => {
+  withTranscriptDom(({ host, render }) => {
+    const store = createStreamingStore();
+    const noticeVisibility = { cache_miss: false, model_usage: false, model_change: false, thinking_level_change: false, service_tier_change: false };
+    const completed = reply("answer", { timestamp: 2000 });
+    const renderChat = (messages, waitingForModel, chatStore = store) => render(createElement(StreamingTranscript, {
+      store: chatStore, onCommit: () => {}, displayOptions: {}, waitingForModel, keyEpoch: 0,
+      autoFollowPaused: false, model: { provider: "test", modelId: "test" },
+      transcript: buildChatTranscript(messages, {}, noticeVisibility), messages, entryIds: [],
+      messageKeys: messages.map((_, index) => `live:0::${index}`),
+      toolResultsMap: new Map(), modelNames: {}, sessionId: "fixture", sessionBusy: false, isStreaming: false,
+      loading: false, restoringScroll: false, isCompacting: false, visibleCount: 100, hasEarlierMessages: false,
+      earlierTurnCount: 0, hideCost: false, tokenDisplay: "flow", showTokenFlow: true, noticeVisibility,
+    }));
+    const inputRate = () => host.querySelector(".token-flow-rate-input")?.textContent;
+    renderChat([], true);
+    assert.equal(inputRate(), undefined);
+    const progress = { total: 26624, cached: 8192, processed: 20480, elapsedMs: 4000, recentTps: 3200 };
+    act(() => store.dispatch({ type: "prompt_prefill", progress }));
+    assert.match(host.textContent, /12,288\/18,432/);
+    assert.match(host.textContent, /66\.7%/);
+    assert.equal(inputRate(), "3,200.0 t/s");
+    assert.match(host.querySelector(".token-flow-prefill-details dl").textContent, /Cache Read8,192.*Estimated time left1\.92 s/);
+    act(() => {
+      store.dispatch({ type: "prefill_settled", timestamp: 2000, prefill: { total: 26624, cached: 8192, processed: 26624, elapsedMs: 5000 } });
+      store.dispatch({ type: "end" });
+      renderChat([completed], false);
+    });
+    assert.equal(inputRate(), "3,686.4 t/s");
+    assert.doesNotMatch(host.querySelector(".token-flow-prefill-details dl").textContent, /Estimated time left/);
+    renderChat([{ ...completed }], false);
+    assert.equal(inputRate(), "3,686.4 t/s");
+    renderChat([completed], false, createStreamingStore());
+    assert.equal(inputRate(), undefined);
+  });
+});
+
 test("keeps the reply's DOM when the streamed message commits", () => {
   withTranscriptDom(({ host, render }) => {
     const store = createStreamingStore();

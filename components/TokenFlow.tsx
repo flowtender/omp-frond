@@ -9,6 +9,7 @@ import { foldWires, handoffWire, modelWire, processWire, RAIL_SHARE, TOOLS_BAND,
 import type { AgentUsage } from "@/lib/types";
 import { isRequestDrawing, markRequestDrawing, subscribeRequestDrawing } from "@/lib/live-request-wires";
 import { createPlayedKeys } from "@/lib/played-keys";
+import { promptPrefillAverage, type PromptPrefill } from "@/lib/prompt-prefill";
 import { ProviderIcon, modelIconProviders } from "./ProviderIcon";
 import { CacheGlyph } from "./CacheGlyph";
 import { SparkOutline } from "./SparkOutline";
@@ -26,7 +27,7 @@ function WireSvg({ width, height, className = "token-flow-wire", children }: { w
 
 type TokenTotals = Pick<AgentUsage, "input" | "output" | "cacheRead" | "cacheWrite" | "reasoningTokens">;
 
-export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, tokensPerSecond, rateHidden, time, live, arrow = false, request }: {
+export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, tokensPerSecond, rateHidden, prefill, time, live, arrow = false, request }: {
   usage?: AgentUsage;
   provider: string;
   model: string;
@@ -35,6 +36,7 @@ export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, 
   tokensPerSecond?: number | null;
   /** The reply's reasoning is summarized or redacted, so a rate would mislead. */
   rateHidden?: boolean;
+  prefill?: PromptPrefill;
   time?: string | null;
   live?: "waiting" | "output";
   /** The wire ends in an arrow into the card that follows. */
@@ -68,7 +70,7 @@ export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, 
       {drawn && phase === "output" && inputDrawn && !outputDrawn && <WireDraw rail="output" onDrawn={() => setOutputDrawn(true)} />}
       {live === "waiting" && inputDrawn && <WireSpark rail="input" />}
       {live === "output" && inputDrawn && <WireSpark rail="output" delay={1} />}
-      <InputCounts usage={usage} />
+      {prefill ? <PrefillCounts prefill={prefill} live={live === "waiting"} /> : <InputCounts usage={usage} />}
       <ModelMark icon={modelIconProviders(provider, model).at(-1)} title={modelName} active={Boolean(live)} />
       <OutputCounts usage={usage} estimatedOutput={estimatedOutput} />
       {rateHidden ? <span className="token-flow-rate" title={t("chat.rateHidden")}>? t/s</span>
@@ -76,6 +78,47 @@ export function TokenFlow({ usage, provider, model, modelName, estimatedOutput, 
       <FlowTime time={time} />
     </div>
   );
+}
+
+function PrefillCounts({ prefill, live }: { prefill: PromptPrefill; live: boolean }) {
+  const { t, locale } = useI18n();
+  const { total, cached, processed, elapsedMs, recentTps } = prefill;
+  const fresh = total - cached;
+  const read = processed - cached;
+  const remaining = total - processed;
+  const percent = fresh > 0 ? (read / fresh).toLocaleString(locale, { style: "percent", maximumFractionDigits: 1 }) : undefined;
+  const average = promptPrefillAverage(prefill);
+  const rate = live && recentTps !== undefined ? recentTps : average;
+  const eta = live && recentTps && remaining > 0 ? remaining / recentTps : undefined;
+  const tokens = (count: number) => count.toLocaleString(locale);
+  const perSecond = (value: number) => `${value.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} t/s`;
+  const seconds = (value: number) => t("chat.prefillSeconds", { value: value.toLocaleString(locale, { maximumFractionDigits: 3 }) });
+  return <>
+    <div className="token-flow-counts token-flow-prefill-counts">
+      <b>{live ? `${tokens(read)}/${tokens(fresh)}` : tokens(fresh)}</b>
+      {live && fresh > 0
+        ? <span className="token-flow-prefill-progress">
+          <progress aria-label={t("models.promptProgress")} value={read} max={fresh} />
+          {percent}
+        </span>
+        : <span>{t("chat.tokenFlowIn")}</span>}
+    </div>
+    <details className="token-flow-prefill-details">
+      <summary className="token-flow-rate token-flow-rate-input" aria-label={t("chat.prefillDetails", { rate: rate === undefined ? "" : perSecond(rate) })}>
+        {rate === undefined ? t("chat.tokenFlowIn") : perSecond(rate)}
+      </summary>
+      <dl>
+        <dt>{t("chat.prefillTotal")}</dt><dd>{tokens(total)}</dd>
+        <dt>{t("chat.prefillRead")}</dt><dd>{tokens(read)}</dd>
+        <dt>{t("session.cacheRead")}</dt><dd>{tokens(cached)}</dd>
+        {live && <><dt>{t("chat.prefillRemaining")}</dt><dd>{tokens(remaining)}</dd></>}
+        {elapsedMs !== undefined && <><dt>{t("chat.prefillElapsed")}</dt><dd>{seconds(elapsedMs / 1000)}</dd></>}
+        {live && recentTps !== undefined && <><dt>{t("chat.prefillRecentRate")}</dt><dd>{perSecond(recentTps)}</dd></>}
+        {average !== undefined && <><dt>{t("chat.prefillAverageRate")}</dt><dd>{perSecond(average)}</dd></>}
+        {eta !== undefined && <><dt>{t("chat.prefillEta")}</dt><dd>{seconds(eta)}</dd></>}
+      </dl>
+    </details>
+  </>;
 }
 
 /**

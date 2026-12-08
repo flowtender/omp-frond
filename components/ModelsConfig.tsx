@@ -49,6 +49,7 @@ import {
   type ModelCostDraft,
   type ModelCostKey,
 } from "./models-config-helpers";
+import { promptProgressRequested } from "@/lib/prompt-prefill";
 import {
   ConfigButton,
   ConfigDetail,
@@ -461,6 +462,19 @@ function ProviderDetail({ name, editingName, provider, onChange, onEditingNameCh
       <Field label="API">
         <Select value={provider.api ?? ""} onChange={(v) => set("api", v || undefined)} options={API_OPTIONS} />
       </Field>
+      {provider.api === "openai-completions" && (
+        <Field label={t("models.promptProgress")}>
+          <Check label={t("models.promptProgressOptIn")} checked={promptProgressRequested(provider.compat?.extraBody)} onChange={(checked) => {
+            const compat = { ...provider.compat };
+            const extraBody = { ...compat.extraBody as Record<string, unknown> | undefined };
+            if (checked) extraBody.return_progress = true;
+            else delete extraBody.return_progress;
+            if (Object.keys(extraBody).length) compat.extraBody = extraBody;
+            else delete compat.extraBody;
+            set("compat", Object.keys(compat).length ? compat : undefined);
+          }} />
+        </Field>
+      )}
 
       <Field label="Headers">
         <HeaderListEditor

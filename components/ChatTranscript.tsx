@@ -9,6 +9,7 @@ import { getVisibleRenderWindow } from "@/lib/chat-lazy-load";
 import type { buildChatTranscript, ChatTranscriptItem } from "@/lib/chat-transcript";
 import { flowEdges } from "@/lib/flow-rails";
 import { isMessageGroupAnchor } from "@/lib/message-display";
+import type { PromptPrefill } from "@/lib/prompt-prefill";
 import { toolCallFailureCount } from "@/lib/tool-call-expansion";
 import { summarizeCacheMisses, visibleTranscriptNotices, type TranscriptNoticeVisibility } from "@/lib/transcript-notices";
 import { asyncResultSourceIds } from "@/lib/task-tool-display";
@@ -48,6 +49,8 @@ interface Props {
   isStreaming: boolean;
   /** Index in `messages` of the reply still streaming, whose rows draw live. */
   streamingIndex?: number;
+  promptPrefill?: PromptPrefill;
+  settledPrefills?: ReadonlyMap<number, PromptPrefill>;
   latestPromptRef?: Ref<HTMLDivElement>;
   searchEntryId?: string;
   searchBlock?: AssistantContentBlock;
@@ -72,7 +75,7 @@ interface Props {
 export function ChatTranscript({
   transcript, messages, entryIds, messageKeys, toolResultsMap, modelNames, messageCwd, sessionId,
   tokenDisplay, showTokenFlow, noticeVisibility, hideCost, loading, restoringScroll, sessionBusy, isStreaming,
-  streamingIndex, latestPromptRef, searchEntryId, searchBlock, restoreEntryId, editEntryId, forkingEntryId,
+  streamingIndex, promptPrefill, settledPrefills, latestPromptRef, searchEntryId, searchBlock, restoreEntryId, editEntryId, forkingEntryId,
   onFork, onEditContent, onCancelEdit, onOpenFile, onCompact, isCompacting, compactError,
   visibleCount, hasEarlierMessages, earlierTurnCount, earlierSentinelRef, noStickyPrompt,
 }: Props) {
@@ -125,7 +128,9 @@ export function ChatTranscript({
       if (!showTokenFlow) return tokenDisplay === "text" && foldedRequests.has(idx) && msg.usage
         ? <div key={key} className="transcript-message text-xs text-text-dim">{formatUsage(msg.usage, true, true, combineInput)}</div>
         : null;
-      return <ModelTokenFlow key={key} message={msg} modelNames={modelNames} streaming={idx === streamingIndex} arrow={edges.arrow.get(item)} />;
+      const streaming = idx === streamingIndex;
+      const prefill = streaming ? promptPrefill : msg.timestamp === undefined ? undefined : settledPrefills?.get(msg.timestamp);
+      return <ModelTokenFlow key={key} message={msg} modelNames={modelNames} streaming={streaming} prefill={prefill} arrow={edges.arrow.get(item)} />;
     }
     if (item.kind === "user-handoff" && msg.role === "assistant") {
       if (!showTokenFlow || ((sessionBusy || isStreaming) && idx === messages.length - 1)) return null;

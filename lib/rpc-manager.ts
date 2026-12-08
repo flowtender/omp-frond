@@ -8,6 +8,7 @@ import { getSetting } from "@/lib/omp-settings";
 import { refreshAgentDiscovery } from "@oh-my-pi/pi-coding-agent/task";
 import type { ConfiguredThinkingLevel } from "@oh-my-pi/pi-coding-agent/utils/render-utils";
 import { COMPACT_MODES, type CompactMode } from "@/lib/compact-modes";
+import type { Agent } from "@oh-my-pi/pi-agent-core";
 import { CompactionCancelledError } from "@oh-my-pi/pi-agent-core/compaction";
 import {
   applyResolvedSystemPromptInputs,
@@ -74,6 +75,7 @@ import type { SlashCommandInfo } from "./omp-types";
 import { markModelsSeen } from "./seen-models";
 import { modelRef } from "./enabled-models-runtime";
 import type { AgentSessionLike, ExtensionUiContextLike, McpManagerLike, ModelLike, ToolInfo } from "./omp-types";
+import { promptProgressRequested, readPromptPrefillFrame, type PromptPrefillFrame } from "./prompt-prefill";
 import { GoalModeController } from "./goal-mode";
 import { installRootRoutingIrcBus, rootAgentId } from "./root-irc-bus";
 import { formDataFromState, loadFormMedia, parseFormDialogState, prepareFormDialog, type FormDialogAnswer, type FormMediaSource } from "./form-dialog";
@@ -525,6 +527,8 @@ export class AgentSessionWrapper {
   // The latest update of the assistant reply in progress, replayed to new
   // listeners so a client that joins mid-reply catches up at once.
   private activeMessageEvent: AgentEvent | null = null;
+  private promptPrefill?: { frame?: PromptPrefillFrame };
+  private cacheWarming = false;
   // Messages this wrapper has announced with `message_end` that the browser shows, in order.
   // A client that reconnects compares the count against the last one it saw, to learn whether
   // a message ended while no stream reached it.
@@ -868,6 +872,32 @@ export class AgentSessionWrapper {
     setter(this.createExtensionUiContext(), true);
   }
 
+  /** Observe the chat loop's provider frames without replacing its SDK diagnostics. */
+  bindPromptPrefill(agent: Pick<Agent, "streamFn">): void {
+    const stream = agent.streamFn;
+    agent.streamFn = (model, context, options) => {
+      if (this.promptPrefill?.frame?.progress) this.emit({ type: "prompt_prefill" });
+      this.promptPrefill = undefined;
+      if (model.api !== "openai-completions" || !promptProgressRequested((model.compat as { extraBody?: unknown } | undefined)?.extraBody)) {
+        return stream(model, context, options);
+      }
+      const request: { frame?: PromptPrefillFrame } = {};
+      this.promptPrefill = request;
+      return stream(model, context, {
+        ...options,
+        onSseEvent: (frame, frameModel) => {
+          options?.onSseEvent?.(frame, frameModel);
+          // The SDK's cache warmer reuses the main request's stream options.
+          if (this.promptPrefill !== request || !this.requestSentAt || this.cacheWarming || options?.signal?.aborted) return;
+          const next = readPromptPrefillFrame(frame.data, request.frame);
+          if (!next) return;
+          request.frame = next;
+          if (next.progress) this.emit({ type: "prompt_prefill", progress: next.progress });
+        },
+      });
+    };
+  }
+
 
   start(): void {
     this.syncPlanModeFromSession();
@@ -884,8 +914,18 @@ export class AgentSessionWrapper {
       // `agent_pause`; `toWireEvent` folds it back into the per-loop `agent_end`
       // with `isTerminal: false` that `omp --mode rpc` sends and this host reads.
       let event = toWireEvent(sessionEvent) as unknown as AgentEvent;
+      if (event.type === "cache_warming_start") this.cacheWarming = true;
+      if (event.type === "cache_warming_end") this.cacheWarming = false;
       if (event.type === "turn_start") this.requestSentAt = Date.now();
-      else if (event.type === "agent_end" || (event.type === "message_end" && (event.message as { role?: string } | undefined)?.role === "assistant")) this.requestSentAt = undefined;
+      if (event.type === "message_end" && (event.message as { role?: string } | undefined)?.role === "assistant") {
+        const message = event.message as { responseId?: string; stopReason?: string };
+        const prefill = this.promptPrefill?.frame;
+        if (prefill?.final && prefill.responseId === message.responseId && message.stopReason !== "error" && message.stopReason !== "aborted") {
+          event = { ...event, promptPrefill: prefill.final };
+        }
+        this.promptPrefill = undefined;
+        this.requestSentAt = undefined;
+      }
       if (event.type === "agent_start") {
         this.agentRunNeedsCompletion = true;
         this.lastRunAborted = false;
@@ -903,6 +943,8 @@ export class AgentSessionWrapper {
         invalidateSessionListCache();
         // Every tool call of the run has finished; nothing is left to replay.
         this.activeToolEvents.clear();
+        this.promptPrefill = undefined;
+        this.requestSentAt = undefined;
         this.activeMessageEvent = null;
       }
       event = this.trackActiveToolEvent(event);
@@ -1418,6 +1460,8 @@ export class AgentSessionWrapper {
     if (this.inner.getTodoPhases) listener(this.todoPhasesEvent());
     for (const event of this.pendingUiRequests.values()) listener(event);
     for (const event of this.activeToolEvents.values()) listener(event);
+    const progress = this.promptPrefill?.frame?.progress;
+    if (progress) listener({ type: "prompt_prefill", progress });
     if (this.activeMessageEvent) listener(this.activeReplySnapshot(this.activeMessageEvent));
     return () => {
       const i = this.listeners.indexOf(listener);
@@ -3598,6 +3642,7 @@ export async function startRpcSession(
       const session = inner as unknown as AgentSessionLike;
 
       const wrapper = new AgentSessionWrapper(session, { eventBus, projectTrusted, mcpManager, systemPromptInputs: sessionOptions, sessionAuth });
+      wrapper.bindPromptPrefill(inner.agent);
       unownedAuth = undefined;
       wrapper.bindToolUiContext(
         setToolUIContext as unknown as (uiContext: ExtensionUiContextLike, hasUI: boolean) => void,
